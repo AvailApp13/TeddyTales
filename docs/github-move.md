@@ -78,6 +78,31 @@ Settings → Repository name → `TeddyTales` → Rename. Итог:
   `TeddyTales/TeddyTales-new` (GitHub перенаправляет). Новые сессии —
   сразу с `TeddyTales/TeddyTales`.
 
+## Шаг 6. Вход Claude в GitHub — снова AvailApp13 — 29.11, готово
+
+«Install & Authorize» на шаге 3 переключил вход Claude в GitHub на
+TeddyTales — сессии Claude перестали видеть репозитории AvailApp13
+(Avail). Исправлено так, чтобы Claude видел оба проекта, а репозитории
+остались раздельными:
+1. Safari (GitHub — TeddyTales): репозиторий → Settings → Collaborators →
+   Add people → `AvailApp13` (отображаемое имя «avail-telegram-bot») →
+   Add AvailApp13.
+2. Chrome (GitHub — AvailApp13): адресная строка браузера (не поиск
+   GitHub!) → `https://github.com/TeddyTales/TeddyTales/invitations` →
+   Accept invitation. 404 на этой странице = приглашения нет (не
+   отправилось).
+3. Chrome: claude.ai → Плагины → GitHub → «Отключить» → «Подключить» →
+   Authorize. На странице видны обе установки: AvailApp13 и TeddyTales.
+
+Проверено: запись в старый `AvailApp13/TeddyTales` снова есть (туда не
+пишем — резервная копия), в новый — есть.
+
+Урок: «Install & Authorize» под другим аккаунтом GitHub меняет вход Claude
+во всех сессиях — предупреждать до нажатия.
+
+Браузеры у заказчика: **Safari** — GitHub TeddyTales и новый Supabase
+(TeddyTales); **Chrome** — GitHub AvailApp13 и старый Supabase.
+
 ## Дальше
 
 Новый Supabase — `docs/supabase-move.md`, «Порядок переезда».
