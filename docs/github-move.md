@@ -62,6 +62,22 @@ Install & Authorize. После этого claude.ai подключён к GitHu
 - Секретов в GitHub Actions нет (`build-parts.yml`, `fetch-media.yml` их
   не используют).
 
+## Шаг 5. Вернуть имя — 29.11, готово
+
+Settings → Repository name → `TeddyTales` → Rename. Итог:
+**`TeddyTales/TeddyTales`**, закрытый.
+
+- Жёлтые плашки «had recent pushes — Compare & pull request» и синяя
+  «is special» — не нажимать, ничего делать не нужно.
+- В `main` только PDF с ТЗ — так было и в старом; проект — в ветке
+  `claude/greeting-5sa20d`.
+- При первой отправке рабочей ветки в новом репозитории сами отработали
+  наши сборки (`fetch-media.yml`, `build-parts.yml`) и пересобрали ветки
+  `claude/media-cache` и `claude/parts-v6-cache` — так задумано.
+- Эта сессия Claude ходит в репозиторий по прежнему имени
+  `TeddyTales/TeddyTales-new` (GitHub перенаправляет). Новые сессии —
+  сразу с `TeddyTales/TeddyTales`.
+
 ## Дальше
 
-Шаг 5 — вернуть имя: Settings → Repository name → `TeddyTales` → Rename.
+Новый Supabase — `docs/supabase-move.md`, «Порядок переезда».
