@@ -223,6 +223,18 @@ class _KitchenBearState extends State<KitchenBear>
   /// Идёт еда — касания и «не то» её не перебивают.
   bool _eating = false;
 
+  /// Что мишка покажет после «Жуёт», по шагу на каждое «доиграл»
+  /// ([RiveBearTrial.onDone]). Цепочка идёт по настоящему концу клипов, а
+  /// не по настенным таймерам: «Жуёт» (4,1 с) идёт по кадрам, таймер на
+  /// 4,2 с оставлял запас в 67 мс, и любая задержка кадров срезала конец
+  /// жевания (аудит 29.11, `docs/alive/raw/audit-dvizhenie-iz-prilozheniya.md`).
+  final List<BearFace> _next = [];
+
+  /// Мишка так и не доиграл (файл не загрузился) — еда всё равно кончается,
+  /// касания снова работают. Цепочку этот срок не двигает и клипы не режет:
+  /// вся цепочка — около 10 с.
+  static const int _eatingLimitMs = 20000;
+
   @override
   void didUpdateWidget(KitchenBear old) {
     super.didUpdateWidget(old);
@@ -253,23 +265,35 @@ class _KitchenBearState extends State<KitchenBear>
     }
     _later.clear();
     _eating = true;
+    // после «Жуёт»: любимое — «Любовь»; приготовил сам — «Удивление» и
+    // реакция на угощение; остальное — реакция на угощение
+    _next
+      ..clear()
+      ..addAll(switch (mood) {
+        KitchenMood.love => const [BearFace.tenderness],
+        KitchenMood.surprise => const [BearFace.surprised, BearFace.treat],
+        KitchenMood.happy => const [BearFace.treat],
+      });
     widget.cue.show(BearFace.chew);
     _pat.forward(from: 0);
     Sounds.play(Sfx.chew);
     // «Жуёт» — 4,1 с
     _after(4000, () => Sounds.stop(Sfx.chew));
-    switch (mood) {
-      case KitchenMood.love:
-        _after(4200, () => widget.cue.show(BearFace.tenderness));
-        _after(8000, () => _eating = false);
-      case KitchenMood.surprise:
-        _after(4200, () => widget.cue.show(BearFace.surprised));
-        _after(6400, () => widget.cue.show(BearFace.treat));
-        _after(9800, () => _eating = false);
-      case KitchenMood.happy:
-        _after(4200, () => widget.cue.show(BearFace.treat));
-        _after(7600, () => _eating = false);
+    _after(_eatingLimitMs, () {
+      _next.clear();
+      _eating = false;
+    });
+  }
+
+  /// Мишка доиграл — следующий шаг цепочки еды; доиграл последний — еда
+  /// кончилась.
+  void _done() {
+    if (!_eating) return;
+    if (_next.isEmpty) {
+      _eating = false;
+      return;
     }
+    widget.cue.show(_next.removeAt(0));
   }
 
   @override
@@ -417,6 +441,7 @@ class _KitchenBearState extends State<KitchenBear>
                       (KitchenBear.side * w) *
                       1024,
                   onTap: widget.onTap,
+                  onDone: _done,
                 ),
               ),
             ),

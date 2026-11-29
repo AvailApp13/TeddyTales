@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:clock/clock.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/scheduler.dart';
 
 import 'bear_controller.dart';
 import 'bear_rig_spec.dart';
@@ -167,6 +168,7 @@ class BearLife extends ChangeNotifier {
   late DateTime _since;
   bool _asleep = false;
   bool _present = false;
+  bool _disposed = false;
   Timer? _follow;
 
   /// Состояние покоя с гистерезисом.
@@ -183,7 +185,7 @@ class BearLife extends ChangeNotifier {
   set asleep(bool value) {
     if (value == _asleep) return;
     _asleep = value;
-    if (!value) _react(BearLifeEvent.woke);
+    if (!value) _reactAfterFrame(BearLifeEvent.woke);
     _tick();
   }
 
@@ -197,7 +199,21 @@ class BearLife extends ChangeNotifier {
   set present(bool value) {
     if (value == _present) return;
     _present = value;
-    if (value) _react(BearLifeEvent.entered);
+    if (value) _reactAfterFrame(BearLifeEvent.entered);
+  }
+
+  /// «Вошли» и «проснулся» — после ближайшего кадра. Экран сначала говорит
+  /// о новой комнате (или что мишку разбудили) и только потом
+  /// перестраивается: Rive-мишка новой комнаты появляется в этом кадре и
+  /// слушает [cue] с момента появления. Отправленная сразу реакция
+  /// доставалась уходящему мишке или никому (аудит 29.11,
+  /// `docs/alive/raw/audit-dvizhenie-iz-prilozheniya.md`, раздел 3).
+  void _reactAfterFrame(BearLifeEvent event) {
+    final binding = SchedulerBinding.instance;
+    binding.addPostFrameCallback((_) {
+      if (!_disposed) _react(event);
+    });
+    binding.ensureVisualUpdate();
   }
 
   BearMood _initialMood(BearCareStats stats) =>
@@ -285,6 +301,7 @@ class BearLife extends ChangeNotifier {
 
   @override
   void dispose() {
+    _disposed = true;
     _follow?.cancel();
     controller.removeListener(_onController);
     super.dispose();

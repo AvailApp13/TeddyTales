@@ -1,7 +1,45 @@
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:teddy_tales/bear/bear_controller.dart';
 import 'package:teddy_tales/bear/bear_life.dart';
 import 'package:teddy_tales/bear/bear_rig_spec.dart';
+import 'package:teddy_tales/bear/bear_state.dart';
 import 'package:teddy_tales/bear/bear_stats.dart';
+import 'package:teddy_tales/bear/rive_bear_trial.dart';
+
+/// Мишка комнаты, как `RiveBearTrial`: слушает подсказки с момента
+/// появления, прошлую подсказку не доигрывает.
+class _RoomBear extends StatefulWidget {
+  const _RoomBear({super.key, required this.cue, required this.heard});
+
+  final BearFaceCue cue;
+  final List<BearFace> heard;
+
+  @override
+  State<_RoomBear> createState() => _RoomBearState();
+}
+
+class _RoomBearState extends State<_RoomBear> {
+  @override
+  void initState() {
+    super.initState();
+    widget.cue.addListener(_onCue);
+  }
+
+  void _onCue() {
+    final face = widget.cue.face;
+    if (face != null) widget.heard.add(face);
+  }
+
+  @override
+  void dispose() {
+    widget.cue.removeListener(_onCue);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => const SizedBox();
+}
 
 void main() {
   const policy = BearLifePolicy();
@@ -114,5 +152,104 @@ void main() {
       policy.resolve(stats, BearMood.normal, policy.minHold, stage: BearStage.growing),
       BearMood.dirty,
     );
+  });
+
+  // Аудит 29.11: «вошли» и «проснулся» терялись — экран сообщал о них до
+  // перестройки, когда мишки новой комнаты ещё нет.
+  group('BearLife — «вошли» и «проснулся» доходят до мишка комнаты', () {
+    late BearController controller;
+    late BearFaceCue cue;
+    late BearLife life;
+
+    setUp(() {
+      // всё по 100 — радость: при входе улыбка, после сна без зевка
+      controller = BearController(initialState: const BearState());
+      cue = BearFaceCue();
+      life = BearLife(controller: controller, cue: cue);
+    });
+    tearDown(() {
+      life.dispose();
+      cue.dispose();
+      controller.dispose();
+    });
+
+    testWidgets('вошли в игровую — улыбается мишка игровой, не уходящий', (
+      tester,
+    ) async {
+      final outgoing = <BearFace>[];
+      final incoming = <BearFace>[];
+      var nursery = false;
+      late StateSetter setRoom;
+      await tester.pumpWidget(
+        StatefulBuilder(
+          builder: (context, setState) {
+            setRoom = setState;
+            return nursery
+                ? _RoomBear(
+                    key: const ValueKey('nursery'),
+                    cue: cue,
+                    heard: incoming,
+                  )
+                : _RoomBear(
+                    key: const ValueKey('bedroom'),
+                    cue: cue,
+                    heard: outgoing,
+                  );
+          },
+        ),
+      );
+      expect(life.mood, BearMood.happy);
+
+      // как `_showRoom` на главном экране: сначала жизнь узнаёт о
+      // комнате, потом экран перестраивается
+      life.present = true;
+      setRoom(() => nursery = true);
+      await tester.pump();
+
+      expect(incoming, [BearFace.love]);
+      expect(outgoing, isEmpty);
+      expect(life.lastEvent, BearLifeEvent.entered);
+    });
+
+    testWidgets('проснулся — потягивается мишка, который появился', (
+      tester,
+    ) async {
+      final heard = <BearFace>[];
+      var awake = false;
+      late StateSetter setAwake;
+      await tester.pumpWidget(
+        StatefulBuilder(
+          builder: (context, setState) {
+            setAwake = setState;
+            // спит — в игровой мишки нет
+            return awake ? _RoomBear(cue: cue, heard: heard) : const SizedBox();
+          },
+        ),
+      );
+      life
+        ..asleep = true
+        ..present = true;
+      await tester.pump();
+      // спящий при входе ничего не показывает
+      expect(heard, isEmpty);
+
+      // как `_onGame`: сон снят — жизнь узнаёт, потом экран перестраивается
+      life.asleep = false;
+      setAwake(() => awake = true);
+      await tester.pump();
+
+      expect(heard, [BearFace.bonusStretch]);
+      expect(life.lastEvent, BearLifeEvent.woke);
+    });
+
+    testWidgets('ушли из комнаты в том же кадре — реакции нет', (tester) async {
+      final heard = <BearFace>[];
+      await tester.pumpWidget(_RoomBear(cue: cue, heard: heard));
+      life
+        ..present = true
+        ..present = false;
+      await tester.pump();
+      expect(heard, isEmpty);
+    });
   });
 }

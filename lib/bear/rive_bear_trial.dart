@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart' hide Animation;
 import 'package:rive/rive.dart';
 
+import 'bear_idle_schedule.dart';
 import 'bear_rig_spec.dart';
 
 /// ⚠ ПРОВЕРКА ФАЙЛА АНИМАТОРА — не финальный мишка (заказчик 26.09:
@@ -90,7 +91,8 @@ enum BearFace {
 
   /// Разнообразие покоя (ТЗ `idle_bonus_1…6`, 27.09): мишка сам раз в
   /// 15–30 с, пока его не трогают, делает что-то одно
-  /// ([_TrialPainter._advanceBonus]); кнопки 20–25 — для проверки.
+  /// ([_TrialPainter._playBonus], когда — `BearIdleSchedule`); кнопки
+  /// 20–25 — для проверки.
   bonusStretch(0, 0),
   bonusEar(0, 0),
   bonusListen(0, 0),
@@ -378,6 +380,7 @@ class RiveBearTrial extends StatefulWidget {
     this.breath,
     this.reachBottom,
     this.onTap,
+    this.onDone,
     this.skin = BearSkin.boy,
   });
 
@@ -429,6 +432,14 @@ class RiveBearTrial extends StatefulWidget {
   /// Касание мишки (КП 3.1).
   final VoidCallback? onTap;
 
+  /// Мишка доиграл: эмоция или реакция кончилась по своим кадрам (или
+  /// после неё — то, что её перебило: касание, ласка), и больше ничего не
+  /// идёт. Приходит и после собственных движений мишка (разбивка покоя,
+  /// эмоция «сам по себе») — кому важно своё, сверяет сам, как кухня
+  /// флагом еды. Кухня ведёт по нему цепочку еды: «Жуёт» → реакция — не по
+  /// настенным таймерам, которые срезали хвост жевания.
+  final VoidCallback? onDone;
+
   @override
   State<RiveBearTrial> createState() => _RiveBearTrialState();
 }
@@ -445,7 +456,8 @@ class _RiveBearTrialState extends State<RiveBearTrial>
     ..seated = widget.seated
     ..headOnly = widget.headOnly
     ..breath = widget.breath
-    ..setAsleep(widget.asleep, instant: true);
+    ..setAsleep(widget.asleep, instant: true)
+    ..onDone = (() => widget.onDone?.call());
 
   /// Реакция корпуса на эмоцию — длиной с саму эмоцию.
   late final AnimationController _body = AnimationController(vsync: this);
@@ -1008,6 +1020,7 @@ final class _TrialPainter extends BasicArtboardPainter {
       _rest(_clip);
       _clip = null;
       _face = null;
+      _pending = null;
     }
     _loopTo(_loopName());
     scheduleRepaint();
@@ -1271,22 +1284,12 @@ final class _TrialPainter extends BasicArtboardPainter {
   // `mood_normal` играет петля характера `idle_trait_*` (тот же набор
   // каналов — перетекает как настроения); при особом настроении играет
   // настроение, а характер остаётся в темпе дыхания ([_traitSpeed]) и в
-  // разбивках покоя ([_bonusRange], [_bonusLike]).
+  // разбивках покоя (`BearIdleSchedule.bonusRange`, [_bonusLike]).
   static const Map<BearTrait, double> _traitSpeed = {
     BearTrait.active: 1.2,
     BearTrait.curious: 1.05,
     BearTrait.calm: 0.85,
     BearTrait.reserved: 0.95,
-  };
-
-  /// Пауза между разбивками покоя, секунды: от и до.
-  static const Map<BearTrait, (double, double)> _bonusRange = {
-    BearTrait.active: (10, 20),
-    BearTrait.curious: (12, 25),
-    BearTrait.affectionate: (15, 30),
-    BearTrait.calm: (25, 40),
-    BearTrait.independent: (20, 35),
-    BearTrait.reserved: (25, 45),
   };
 
   /// Любимые разбивки характера — выпадают втрое чаще.
@@ -1328,6 +1331,8 @@ final class _TrialPainter extends BasicArtboardPainter {
 
   /// Реакция характера на касание или угощение.
   void playReaction({required bool treat}) {
+    _ownClip = null;
+    _owed = true;
     final name = 'reaction_trait_${_trait.name}_${treat ? 'treat' : 'touch'}';
     final clip = _clips[name];
     if (clip == null) return;
@@ -1389,28 +1394,44 @@ final class _TrialPainter extends BasicArtboardPainter {
   // Пока мишку не трогают и эмоция не идёт, отсчитывается случайная пауза
   // 15–30 с, потом — одна разбивка, подходящая настроению, не та же, что в
   // прошлый раз. Любое касание или эмоция начинают отсчёт заново.
+  // Когда — решает [_quiet] (`BearIdleSchedule`, вместе с эмоциями «сам по
+  // себе»), что — [_playBonus].
   final math.Random _random = math.Random();
-  double? _bonusWait;
+  late final BearIdleSchedule _quiet = BearIdleSchedule(_random);
   BearFace? _lastBonus;
 
-  void _advanceBonus(double dt) {
+  /// Клип, который мишка начал сам (разбивка или эмоция «сам по себе»):
+  /// пока играет он, отсчёт эмоций «сам по себе» стоит, а не начинается
+  /// заново.
+  Animation? _ownClip;
+
+  void _advanceQuiet(double dt) {
+    final clip = _clip;
     final busy =
-        _clip != null ||
+        clip != null ||
         _face != null ||
         _petting ||
         _outOn ||
         _script != null ||
         _asleep ||
         _sleepW > 0;
-    if (busy) {
-      _bonusWait = null;
-      return;
+    switch (_quiet.step(
+      dt,
+      trait: _trait,
+      busy: busy,
+      own: clip != null && identical(clip, _ownClip),
+      settling: _moodW < 1,
+    )) {
+      case BearIdlePick.bonus:
+        _playBonus();
+      case BearIdlePick.spont:
+        _playSpont();
+      case null:
+        break;
     }
-    final (lo, hi) = _bonusRange[_trait] ?? (15.0, 30.0);
-    final wait = (_bonusWait ??= lo + _random.nextDouble() * (hi - lo)) - dt;
-    _bonusWait = wait;
-    if (wait > 0) return;
-    _bonusWait = null;
+  }
+
+  void _playBonus() {
     final like = _bonusLike[_trait] ?? const <BearFace>[];
     final pool = [
       for (final face
@@ -1423,6 +1444,7 @@ final class _TrialPainter extends BasicArtboardPainter {
     final face = pool[_random.nextInt(pool.length)];
     _lastBonus = face;
     play(face);
+    _ownClip = _clip;
   }
 
   // --- Два рта — никогда, и в смесях тоже (заказчик 27.09) -----------------
@@ -1553,6 +1575,8 @@ final class _TrialPainter extends BasicArtboardPainter {
   // улыбается, смеётся, любит; обычный — улыбка и разбивки. Характер
   // сдвигает выбор: ласковый чаще показывает любовь, активный — смех,
   // спокойный реже всех, замкнутый чаще молчит. Подряд одно и то же — нет.
+  // Когда — решает [_quiet]: разбивки покоя отсчёт эмоций только
+  // приостанавливают (до 29.11 сбрасывали — и эмоции не приходили никогда).
   static const Map<String, List<BearFace>> _spontByMood = {
     'mood_hungry': [
       BearFace.lick,
@@ -1570,28 +1594,9 @@ final class _TrialPainter extends BasicArtboardPainter {
     BearTrait.affectionate: BearFace.tenderness,
     BearTrait.active: BearFace.laugh,
   };
-  double? _spontWait;
   BearFace? _lastSpont;
 
-  void _advanceSpont(double dt) {
-    final busy =
-        _clip != null ||
-        _face != null ||
-        _petting ||
-        _outOn ||
-        _script != null ||
-        _moodW < 1 ||
-        _asleep ||
-        _sleepW > 0;
-    if (busy) {
-      _spontWait = null;
-      return;
-    }
-    final slow = _trait == BearTrait.calm ? 1.6 : 1.0;
-    final wait = (_spontWait ??= (40 + _random.nextDouble() * 50) * slow) - dt;
-    _spontWait = wait;
-    if (wait > 0) return;
-    _spontWait = null;
+  void _playSpont() {
     // замкнутый в семи случаях из десяти оставляет всё при себе
     if (_trait == BearTrait.reserved && _random.nextDouble() < 0.7) return;
     final like = _spontLike[_trait];
@@ -1605,9 +1610,39 @@ final class _TrialPainter extends BasicArtboardPainter {
     _lastSpont = face;
     _lastBonus = face;
     play(face);
+    _ownClip = _clip;
   }
 
+  /// Эмоция, которая пришла раньше файла мишка: мишка только что появился
+  /// (вошли в комнату, проснулся), а файл ещё грузится. Играет, как только
+  /// артборд готов ([artboardChanged]), — раньше терялась (аудит 29.11).
+  BearFace? _pending;
+
+  /// Эмоция или реакция начата, а мишка ещё не доиграл: как освободится —
+  /// [onDone].
+  bool _owed = false;
+
+  /// Мишка доиграл: эмоция или реакция кончилась по кадрам своего клипа
+  /// (или после неё — то, что её перебило), и больше ничего не идёт.
+  /// Приходит и после собственных разбивок и эмоций «сам по себе».
+  /// По нему кухня ведёт цепочку еды ([RiveBearTrial.onDone]).
+  VoidCallback? onDone;
+
+  bool get _busy =>
+      _clip != null ||
+      _face != null ||
+      _petting ||
+      _outOn ||
+      _script != null ||
+      _pending != null;
+
   void play(BearFace face) {
+    _ownClip = null;
+    _owed = true;
+    if (artboard == null) {
+      _pending = face;
+      return;
+    }
     petCancel();
     // Прежняя эмоция ещё идёт — вернуть её в покой, иначе её лицо и поза
     // остаются поверх новой (заказчик 26.09: после каждой кнопки мишка
@@ -1737,6 +1772,10 @@ final class _TrialPainter extends BasicArtboardPainter {
       if (signal != null) _mouthSignal[kind] = signal;
     }
     _measureMouths();
+    // эмоция пришла, пока файл грузился, — играет сейчас
+    final pending = _pending;
+    _pending = null;
+    if (pending != null) play(pending);
     notifyListeners();
   }
 
@@ -1746,10 +1785,16 @@ final class _TrialPainter extends BasicArtboardPainter {
     _seatOff();
     _jiggleOff();
     _advanceSleep(elapsedSeconds);
+    // Мишка доиграл в прошлом кадре — сказать здесь, до петли, по той же
+    // причине, что и разбивка ниже: следующая эмоция цепочки (кухня: после
+    // «Жуёт») ложится в этом же кадре.
+    if (_owed && !_busy) {
+      _owed = false;
+      onDone?.call();
+    }
     // Разбивку покоя запускаем до петли: сброс в покой при запуске
     // (`play` → `petCancel`) петля в этом же кадре перекроет.
-    _advanceBonus(elapsedSeconds);
-    _advanceSpont(elapsedSeconds);
+    _advanceQuiet(elapsedSeconds);
     final idle = seated ? (_calm ?? _idle) : _idle;
     idle?.advanceAndApply(elapsedSeconds * _idleSpeed());
     _applySleepIdle(elapsedSeconds);
