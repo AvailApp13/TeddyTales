@@ -96,8 +96,14 @@ TeddyTales («Continue with GitHub»). Организация `TeddyTales` (Free
 В панели старого аккаунта — баннер о неоплаченных счетах другой
 организации (не TeddyTales); не трогаем.
 
-Шаг 1б — переподключить коннектор Supabase в Claude к новому аккаунту
-(29.11 он ещё видел только старый `bwvwzzquiepghebskaib`).
+**29.11, шаг 1б — готово.** Коннектор Supabase в Claude переподключён к
+новому аккаунту — делать в **Safari** (там вход в новый Supabase; в Chrome
+— старый): claude.ai → Настройки → Плагины → Supabase → в блоке
+«Коннекторы» «···» у «Подключено» (не верхние «···» у «Добавлено» —
+те удаляют плагин) → Отключить → Подключить → Organization `TeddyTales`
+(слитно; старая — «Teddy Tales» с пробелом) → Authorize Claude.
+Коннектор видит только новый проект `biqjakknougolmnaqyae`
+(`ACTIVE_HEALTHY`, PostgreSQL 17).
 
 ## Что заказчик настраивает в панели Supabase сам
 
