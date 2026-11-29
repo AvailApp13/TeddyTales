@@ -21,6 +21,18 @@ github.com → New repository:
 Синяя плашка «TeddyTales/TeddyTales is a special repository…» — не про
 нас: это README профиля, работает только у открытых репозиториев с README.
 
+## Шаг 2. Временное имя `TeddyTales-new`
+
+Сессия Claude не может подключить второй репозиторий с тем же именем
+(папки называются по имени, старый `availapp13/teddytales` уже подключён).
+Новый репозиторий: Settings → Repository name → `TeddyTales-new` → Rename.
+После переноса истории имя вернём на `TeddyTales`.
+
+## Шаг 3. Доступ Claude к организации
+
+https://claude.ai/connect-github → установить приложение Claude на
+организацию `TeddyTales` → Only select repositories → `TeddyTales-new`.
+
 ## Дальше
 
 Шаги дописываются по ходу.
