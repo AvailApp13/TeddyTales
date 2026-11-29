@@ -2530,6 +2530,12 @@ abstract class AppLocalizations {
   /// **'Плюшевый малыш, который растёт вместе с тобой'**
   String get signInTagline;
 
+  /// No description provided for @loadingBear.
+  ///
+  /// In ru, this message translates to:
+  /// **'Загружаем мишку…'**
+  String get loadingBear;
+
   /// No description provided for @signInWeChat.
   ///
   /// In ru, this message translates to:

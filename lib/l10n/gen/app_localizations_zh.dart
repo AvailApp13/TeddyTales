@@ -1352,6 +1352,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get signInTagline => '陪你一起长大的毛绒宝宝';
 
   @override
+  String get loadingBear => '正在加载小熊……';
+
+  @override
   String get signInWeChat => '通过微信登录';
 
   @override

@@ -473,6 +473,7 @@
   "signInSoonBody": "Signing in with {method} is coming later. For now, sign up or sign in with e-mail.",
   "signInSoonTitle": "This feature is still in development",
   "signInTagline": "A plush little one who grows up with you",
+  "loadingBear": "Loading your bear…",
   "signInWeChat": "Sign in with WeChat",
   "skinJoy": "JOY",
   "skinSlow": "SLOW",

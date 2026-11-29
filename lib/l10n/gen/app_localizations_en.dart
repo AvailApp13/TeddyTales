@@ -1434,6 +1434,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get signInTagline => 'A plush little one who grows up with you';
 
   @override
+  String get loadingBear => 'Loading your bear…';
+
+  @override
   String get signInWeChat => 'Sign in with WeChat';
 
   @override

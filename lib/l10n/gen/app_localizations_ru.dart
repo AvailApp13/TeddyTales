@@ -1445,6 +1445,9 @@ class AppLocalizationsRu extends AppLocalizations {
   String get signInTagline => 'Плюшевый малыш, который растёт вместе с тобой';
 
   @override
+  String get loadingBear => 'Загружаем мишку…';
+
+  @override
   String get signInWeChat => 'Войти через WeChat';
 
   @override
