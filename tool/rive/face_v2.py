@@ -1977,6 +1977,15 @@ def main():
     import clips_v2  # noqa: F401  (выражения и клипы v2)
     install(BOY)
     clips_v2.register()
+    if rr.PAWS and os.environ.get('PAWS', '1') != '0':
+        # поднятые лапки мальчика (`docs/paws/plan.md`, Р2–Р5, проверки Р8):
+        # вариант А → bear_boy_v3.riv, PAWS_VARIANT=B → bear_boy_v3_b.riv;
+        # PAWS=0 — сборка без лапок, файл как у 31e1897
+        sys.path.insert(0, os.path.join(ROOT, 'tool', 'paws'))
+        import paws_rig
+        paws_rig.install(paws_rig.variant_from_env())
+        paws_rig.build(lambda out: build_bear.main(out=out, prepare=prepare))
+        return
     build_bear.main(out=G['out'], prepare=prepare)
 
 
