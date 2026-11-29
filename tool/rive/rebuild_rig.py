@@ -159,6 +159,13 @@ E_IDS = {}    # имя → id кости эмоции / обёртки
 # Поправки поверх рига (мимика v2, `face_v2.py`): функции ctx → None, их
 # вызывает main, когда лицо, веки и рты построены, — до весов сеток.
 HOOKS = []
+# Поднятые лапки (`docs/paws/plan.md`, Р0): всё новое для лапок — оси
+# плеча, веса, швы `SEAMS`, слои, клипы — только при PAWS. Включает
+# `face_v2.install` (мимика v2: `bear_boy_v3.riv`, `bear_girl_v2.riv`);
+# прежние сборщики `build_bear.py` и `build_girl.py` (`bear_boy_v2.riv`,
+# `bear_girl.riv`, лицо «Прежняя») идут с False. Пока флаг ничего не
+# меняет: файлы всех четырёх сборок байт в байт прежние (29.11).
+PAWS = False
 
 # Обёртки бусин и глазниц (id картинок из исходника)
 WRAPS = {'bead_l': '0:112404', 'bead_r': '0:277344',
@@ -3266,7 +3273,7 @@ def main(project):
     check_eyes(root)
     ET.indent(tree, space='    ')
     tree.write(path, encoding='unicode')
-    print('bones', len(B), 'followers', len(followers))
+    print('bones', len(B), 'followers', len(followers), 'paws', PAWS)
 
 
 if __name__ == '__main__':

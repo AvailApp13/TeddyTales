@@ -63,6 +63,9 @@ BOY = dict(
     seam_rgb='#4a2610', brow_rgb='#4a2a18', arc_rgb='#250806',
     blush_rgb=(236, 128, 128), red_rgb=(232, 96, 86),
     shirt='shirt_img',
+    # поднятые лапки (`docs/paws/plan.md`) — только у лица v2: `rr.PAWS`
+    # ставит install; девочка берёт тот же ключ (`GIRL = dict(fv.BOY, …)`)
+    paws=True,
 )
 G = {}
 
@@ -1390,6 +1393,7 @@ def install(geom):
     _installed.append(True)
     G.clear()
     G.update(geom)
+    rr.PAWS = bool(G.get('paws', False))
     NOSE_BOX_TEX[0] = G.get('nose_box', NOSE_BOX)
     if 'nose_bone' in G:
         (sx_, sy_), (ex, ey) = G['nose_bone']
