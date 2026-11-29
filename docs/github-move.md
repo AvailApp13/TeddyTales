@@ -33,6 +33,35 @@ github.com → New repository:
 https://claude.ai/connect-github → установить приложение Claude на
 организацию `TeddyTales` → Only select repositories → `TeddyTales-new`.
 
+Страница: «Установить в другом аккаунте ↗» (кнопку «Отключить» не
+трогать) → GitHub «Install & Authorize on your personal account
+TeddyTales» → Only select repositories → `TeddyTales/TeddyTales-new` →
+Install & Authorize. После этого claude.ai подключён к GitHub как
+**TeddyTales** (TeddyTales — личный аккаунт GitHub, не организация).
+
+## Шаг 4. Перенос истории (делает Claude) — 29.11, готово
+
+Полная копия старого репозитория (`git clone --mirror`), затем отправка
+всех веток в новый. Перенесено 6 веток: `main`, `gh-pages`,
+`claude/greeting-5sa20d` (рабочая), `claude/hero-animation-setup-exnpp8`,
+`claude/media-cache`, `claude/parts-v6-cache`. Меток (tags) не было.
+Коммиты совпадают с оригиналом один в один; основная ветка — `main`, как
+в старом. Старый репозиторий не тронут — резервная копия.
+
+## Что ещё привязано к старому адресу (решить по ходу)
+
+- Ссылка «поделиться» в приложении — `https://availapp13.github.io/TeddyTales/`
+  (`lib/main.dart:561`, тест `test/share_card_test.dart`) — правка кода,
+  только по команде заказчика.
+- Веб-версия и панель администратора на GitHub Pages (ветка `gh-pages`):
+  у закрытого репозитория на бесплатном личном аккаунте Pages не работает
+  (нужен GitHub Pro) — решить, где держать панель.
+- Codemagic (сборки для App Store) подключён к `AvailApp13/TeddyTales` —
+  переподключить к новому (`docs/release-ios.md`).
+- Новые сессии Claude — с репозиторием `TeddyTales/TeddyTales`.
+- Секретов в GitHub Actions нет (`build-parts.yml`, `fetch-media.yml` их
+  не используют).
+
 ## Дальше
 
-Шаги дописываются по ходу.
+Шаг 5 — вернуть имя: Settings → Repository name → `TeddyTales` → Rename.
