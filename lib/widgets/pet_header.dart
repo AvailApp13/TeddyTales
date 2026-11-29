@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../bear/bear_rig_spec.dart' show BearStage;
 import '../game/game_calendar.dart';
 import '../game/pet_profile.dart';
 import '../l10n/l10n.dart';
@@ -12,8 +13,8 @@ import 'feed_burst.dart';
 import 'scene_label.dart';
 import 'share_button.dart';
 
-/// Шапка главного экрана: монеты, имя питомца с возрастом, вход в профиль
-/// (КП 3.3).
+/// Шапка главного экрана: монеты, имя питомца с возрастом, под ними
+/// стадия, вход в профиль (КП 3.3: «имя, стадия и день, баланс монет»).
 ///
 /// Перестроена 20.09 решением заказчика: профиль поднялся из нижнего меню
 /// сюда, на место, где стояли монеты, а монеты ушли левее. Шапка перестала
@@ -27,6 +28,7 @@ class PetHeader extends StatelessWidget {
     super.key,
     required this.profile,
     required this.age,
+    required this.stage,
     this.onOpenProfile,
     this.onShare,
     this.fx,
@@ -34,6 +36,9 @@ class PetHeader extends StatelessWidget {
 
   final PetProfile profile;
   final GameAge age;
+
+  /// Стадия роста — второй строкой под именем (КП 3.3).
+  final BearStage stage;
 
   /// Пузырь сытости: монеты делают «у-у» в момент его удара (заказчик
   /// 24.09) — до удара на кнопке прежний баланс.
@@ -62,9 +67,10 @@ class PetHeader extends StatelessWidget {
           )
         else
           _CoinBalance(coins: profile.coins),
-        // Имя с возрастом — одной капсулой, как подписи колец и лепестков.
-        // Обводка по букве, стоявшая здесь до 20.09, на светлом потолке
-        // сливалась с фоном, а на тёмном давала ореол.
+        // Имя с возрастом, под ними стадия — одной капсулой, как подписи колец
+        // и лепестков. Обводка по букве, стоявшая здесь до 20.09, на светлом
+        // потолке сливалась с фоном, а на тёмном давала ореол. Две строки
+        // помещаются в высоту кружка профиля — шапка не выше прежней.
         Expanded(
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 8),
@@ -72,11 +78,15 @@ class PetHeader extends StatelessWidget {
               child: SceneLabel(
                 text: petDisplayName(context.l10n, profile.name),
                 trailing: formatAge(context.l10n, age),
+                // Первая строка — как была утверждена 20.09 (имя и возраст),
+                // стадия — второй строкой: «Новорождённый · 0 дней» в одну
+                // строку на обычном телефоне уже обрезалась многоточием.
+                subtitle: stageTitle(context.l10n, stage),
                 size: 13.5,
                 weight: 800,
                 padding: const EdgeInsets.symmetric(
-                  horizontal: 13,
-                  vertical: 5,
+                  horizontal: 14,
+                  vertical: 4,
                 ),
               ),
             ),

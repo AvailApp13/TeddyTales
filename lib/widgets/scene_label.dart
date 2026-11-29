@@ -23,6 +23,7 @@ class SceneLabel extends StatelessWidget {
     this.weight = 700,
     this.trailingColor,
     this.padding = const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+    this.subtitle,
   });
 
   /// Основной текст.
@@ -40,6 +41,10 @@ class SceneLabel extends StatelessWidget {
 
   final Color? trailingColor;
   final EdgeInsets padding;
+
+  /// Вторая строка под основным текстом, мельче и бледнее, — например,
+  /// стадия и возраст под именем в шапке (КП 3.3).
+  final String? subtitle;
 
   @override
   Widget build(BuildContext context) {
@@ -64,27 +69,47 @@ class SceneLabel extends StatelessWidget {
           ),
         ],
       ),
-      child: Text.rich(
-        TextSpan(
-          text: text,
-          children: [
-            if (trailing != null)
-              TextSpan(
-                text: '  $trailing',
-                style: base.copyWith(
-                  color: trailingColor ?? Colors.white.withValues(alpha: 0.75),
-                  fontVariations: [FontVariation('wght', weight - 100)],
+      child: subtitle == null
+          ? _main(base)
+          : Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                _main(base),
+                Text(
+                  subtitle!,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.center,
+                  style: base.copyWith(
+                    fontSize: size - 2,
+                    color: Colors.white.withValues(alpha: 0.75),
+                    fontVariations: [FontVariation('wght', weight - 100)],
+                  ),
                 ),
-              ),
-          ],
-        ),
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        textAlign: TextAlign.center,
-        style: base,
-      ),
+              ],
+            ),
     );
   }
+
+  Widget _main(TextStyle base) => Text.rich(
+    TextSpan(
+      text: text,
+      children: [
+        if (trailing != null)
+          TextSpan(
+            text: '  $trailing',
+            style: base.copyWith(
+              color: trailingColor ?? Colors.white.withValues(alpha: 0.75),
+              fontVariations: [FontVariation('wght', weight - 100)],
+            ),
+          ),
+      ],
+    ),
+    maxLines: 1,
+    overflow: TextOverflow.ellipsis,
+    textAlign: TextAlign.center,
+    style: base,
+  );
 }
 
 /// Тот же округлый шрифт для надписей, которым капсула не нужна, — внутри

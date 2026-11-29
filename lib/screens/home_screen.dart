@@ -1166,6 +1166,7 @@ class _HomeScreenState extends State<HomeScreen>
                               child: PetHeader(
                                 profile: profile,
                                 age: age,
+                                stage: state.stage,
                                 fx: _fx,
                                 onOpenProfile: () =>
                                     _openGlass(_profileScreen()),
