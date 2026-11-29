@@ -105,6 +105,40 @@ TeddyTales («Continue with GitHub»). Организация `TeddyTales` (Free
 Коннектор видит только новый проект `biqjakknougolmnaqyae`
 (`ACTIVE_HEALTHY`, PostgreSQL 17).
 
+**29.11, шаги 2–5 — готово.** Разрешения коннектора на время переезда:
+claude.ai → Плагины → Supabase → вкладка «Разрешения» → группа
+«Инструменты записи/удаления» — «Всегда разрешать» (⚠ после переезда
+вернуть «Спрашивать»). Заказчик 29.11: патч `patch_b_pets_lockdown` —
+**ставить** («давай, супер»).
+
+Как ставили (без перепечатки 285 КБ SQL): временная схема `_stage` и
+функция `public._stage_put(nonce, name, body)` с одноразовым ключом →
+файлы переданы с компьютера через PostgREST байт в байт (md5 каждого
+сверен) → `apply_migration` с обёрткой
+`do $w$ … select body into strict b from _stage.src where name = … and md5 = …; execute b; $w$`
+→ затем в `supabase_migrations.schema_migrations` текст обёртки заменён
+настоящим (md5 совпадают) → `_stage` и `_stage_put` удалены.
+
+В истории 35 миграций: `0001…0032` + `0033_explicit_table_grants`
+(patch_a), `0034_function_grants` (patch_b_function_grants),
+`0035_pets_lockdown` (patch_b_pets_lockdown).
+
+Сверка с эталоном (`run_b.sh` с теми же тремя патчами, PostgreSQL 16) —
+`supabase-move/fingerprint.sql`: совпали таблицы (27, у всех RLS),
+колонки (185), функции (64), политики (31), триггеры (8), права на
+таблицы (527) и функции, задание cron (`store-catalog-refresh`,
+выключено), начальные данные (449 строк по 7 таблицам; у заданий
+обучения отпечаток совпал при сортировке `collate "C"` — база проекта в
+`en_US.UTF-8`). У `postgres` на `auth.users` есть TRIGGER и DELETE (плюс
+стандартный TRUNCATE Supabase). Расширения `http`, `pg_cron`,
+`supabase_vault` — есть. Пользователей — 0.
+
+Советник безопасности (29.11) — ничего нового: 4 таблицы с RLS без
+политик (`player_tasks`, `push_tokens`, `referrals`, `store_catalog` —
+доступ только через функции сервера); SECURITY DEFINER для `authenticated`
+— это API приложения; `refresh_store_catalog()` «доступна anon» — внутри
+отказ при `session_user = 'authenticator'`.
+
 ## Что заказчик настраивает в панели Supabase сам
 
 - **Authentication → Providers:** регистрация включена; Email включён,
