@@ -184,6 +184,15 @@ authenticated», «включите CAPTCHA») — ожидаемые, не тр
 ручной запуск (Run workflow). У закрытого репозитория расписание GitHub
 не отключает.
 
+⚠ На 29.11 GitHub задание не подхватил: в списке Actions его нет, ручной
+запуск через API — 404, отправка в `main` с правкой файла тоже не
+запустила (после смены входа Claude в GitHub на AvailApp13 отправки не
+запускают задания; запуски 06:02 были от отправки под TeddyTales).
+Нужно один раз на сайте: github.com/TeddyTales/TeddyTales → Actions →
+«Supabase keep-alive» → Run workflow; если его нет в списке — открыть
+`.github/workflows/keep-alive.yml` в `main`, «карандаш», Commit changes
+(от имени TeddyTales) — запуск пойдёт сам.
+
 Ждёт: ключ APNs в Vault — после доступа администратора к новому
 аккаунту App Store (ключ выпускает команда, которой принадлежит
 `com.teddytales.app`); где держать панель администратора (старая на
