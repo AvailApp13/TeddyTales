@@ -68,6 +68,27 @@
 9. Чтобы бесплатный проект не засыпал — ежедневный запрос к серверу из
    GitHub Actions (заказчик 21.11 не возражал, ждёт его «да»).
 
+## Ход переезда
+
+**29.11, шаг 1 — готово.** Новый аккаунт Supabase — вход через GitHub
+TeddyTales («Continue with GitHub»). Организация `TeddyTales` (Free).
+Проект `TeddyTales`, ref **`biqjakknougolmnaqyae`**,
+`https://biqjakknougolmnaqyae.supabase.co`, регион Southeast Asia
+(Singapore) `ap-southeast-1`, Nano. При создании:
+- GitHub (optional) — не подключали;
+- пароль базы — «Generate a password», хранит заказчик (в чат не
+  присылать);
+- Region — через «Need a specific region?» (просто «Asia-Pacific» — общая
+  зона, город выбирает Supabase);
+- Data access: Enable Data API — вкл.; Grant API access to new tables
+  automatically — **вкл.** (как в старом проекте); Enable RLS on new
+  tables automatically — **выкл.** (RLS включают сами миграции: все 27
+  таблиц проверены 29.11);
+- Advanced configuration — по умолчанию.
+
+Шаг 1б — переподключить коннектор Supabase в Claude к новому аккаунту
+(29.11 он ещё видел только старый `bwvwzzquiepghebskaib`).
+
 ## Что заказчик настраивает в панели Supabase сам
 
 - **Authentication → Providers:** регистрация включена; Email включён,
