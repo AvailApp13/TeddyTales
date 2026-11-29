@@ -143,13 +143,29 @@ void main() {
   });
 
   test('малышу «грязнулю» не показываем — только со стадии 3', () {
-    const stats = BearCareStats(food: 90, hygiene: 10, sleep: 90, play: 90, love: 90);
+    const stats = BearCareStats(
+      food: 90,
+      hygiene: 10,
+      sleep: 90,
+      play: 90,
+      love: 90,
+    );
     expect(
-      policy.resolve(stats, BearMood.normal, policy.minHold, stage: BearStage.newborn),
+      policy.resolve(
+        stats,
+        BearMood.normal,
+        policy.minHold,
+        stage: BearStage.newborn,
+      ),
       isNot(BearMood.dirty),
     );
     expect(
-      policy.resolve(stats, BearMood.normal, policy.minHold, stage: BearStage.growing),
+      policy.resolve(
+        stats,
+        BearMood.normal,
+        policy.minHold,
+        stage: BearStage.growing,
+      ),
       BearMood.dirty,
     );
   });
@@ -249,6 +265,133 @@ void main() {
         ..present = true
         ..present = false;
       await tester.pump();
+      expect(heard, isEmpty);
+    });
+  });
+
+  // Аудит 29.11: второе движение цепочки шло через 3,8 с по настенным часам
+  // и при медленной загрузке файла срезало первое. Теперь — по сигналу
+  // мишка «доиграл» (`RiveBearTrial.onDone` → `BearLife.bearDone`).
+  group('BearLife — второе движение по «доиграл»', () {
+    late BearController controller;
+    late BearFaceCue cue;
+    late BearLife life;
+    final heard = <BearFace>[];
+
+    // среднее 58 — обычное состояние: при входе мишка ничего не показывает
+    const calm = BearCareStats(
+      food: 50,
+      hygiene: 60,
+      sleep: 60,
+      play: 60,
+      love: 60,
+    );
+
+    Future<void> enter(
+      WidgetTester tester, {
+      BearCareStats stats = calm,
+      bool asleep = false,
+    }) async {
+      heard.clear();
+      controller = BearController(initialState: BearState(stats: stats));
+      cue = BearFaceCue();
+      life = BearLife(controller: controller, cue: cue);
+      addTearDown(() {
+        life.dispose();
+        cue.dispose();
+        controller.dispose();
+      });
+      await tester.pumpWidget(_RoomBear(cue: cue, heard: heard));
+      life
+        ..asleep = asleep
+        ..present = true;
+      await tester.pump();
+      expect(heard, isEmpty);
+    }
+
+    void feed() =>
+        controller.setStats(controller.state.stats.copyWith(food: 70));
+
+    testWidgets('покормили — «Облизнулся» только когда доиграл «Угощение»', (
+      tester,
+    ) async {
+      await enter(tester);
+      feed();
+      expect(heard, [BearFace.treat]);
+      // прежние 3,8 с прошли — мишка ещё жуёт угощение, второго нет
+      await tester.pump(const Duration(seconds: 5));
+      expect(heard, [BearFace.treat]);
+
+      life.bearDone();
+      expect(heard, [BearFace.treat, BearFace.lick]);
+      // «Облизнулся» доиграл — цепочка кончилась
+      life.bearDone();
+      expect(heard, [BearFace.treat, BearFace.lick]);
+    });
+
+    testWidgets('проснулся невыспавшимся — «Зевает» после «Потянулся»', (
+      tester,
+    ) async {
+      // не выспался — сонный: при входе зевнул бы, поэтому входим спящим
+      await enter(
+        tester,
+        stats: const BearCareStats(
+          food: 60,
+          hygiene: 60,
+          sleep: 10,
+          play: 60,
+          love: 60,
+        ),
+        asleep: true,
+      );
+      life.asleep = false;
+      await tester.pump();
+      expect(heard, [BearFace.bonusStretch]);
+
+      life.bearDone();
+      expect(heard, [BearFace.bonusStretch, BearFace.yawn]);
+    });
+
+    testWidgets('выспался — после «Потянулся» ничего', (tester) async {
+      await enter(tester);
+      life.asleep = true;
+      await tester.pump();
+      life.asleep = false;
+      await tester.pump();
+      life.bearDone();
+      expect(heard, [BearFace.bonusStretch]);
+    });
+
+    testWidgets('мишка так и не доиграл — второе снимается, не опаздывает', (
+      tester,
+    ) async {
+      await enter(tester);
+      feed();
+      await tester.pump(const Duration(seconds: 21));
+      life.bearDone();
+      expect(heard, [BearFace.treat]);
+    });
+
+    testWidgets('ушли из комнаты — второго нет', (tester) async {
+      await enter(tester);
+      feed();
+      life.present = false;
+      life.bearDone();
+      expect(heard, [BearFace.treat]);
+    });
+
+    testWidgets('новая реакция снимает недоигранную цепочку', (tester) async {
+      await enter(tester);
+      feed();
+      // еда упала ниже 30 при вас — «Обиделся», облизываться уже не к месту
+      controller.setStats(controller.state.stats.copyWith(food: 20));
+      life.bearDone();
+      expect(heard, [BearFace.treat, BearFace.upset]);
+    });
+
+    testWidgets('«доиграл» без цепочки — ничего', (tester) async {
+      await enter(tester);
+      life.bearDone();
       expect(heard, isEmpty);
     });
   });

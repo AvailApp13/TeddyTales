@@ -1130,6 +1130,7 @@ class _HomeScreenState extends State<HomeScreen>
                     onBottle: _bottle,
                     onDiaper: _diaper,
                     faceCue: _faceCue,
+                    onBearDone: _life.bearDone,
                     onOpenCare: () => _open(
                       CareScreen(
                         controller: widget.controller,
@@ -1370,6 +1371,7 @@ class _RoomScene extends StatelessWidget {
     required this.onBottle,
     required this.onDiaper,
     required this.faceCue,
+    this.onBearDone,
   });
 
   final BearController controller;
@@ -1476,6 +1478,10 @@ class _RoomScene extends StatelessWidget {
 
   /// Выражения лица мишки-проверки в игровой.
   final BearFaceCue faceCue;
+
+  /// Мишка игровой доиграл ([RiveBearTrial.onDone]) — по нему `BearLife`
+  /// ведёт цепочку: «Угощение» → «Облизнулся», «Потянулся» → «Зевает».
+  final VoidCallback? onBearDone;
 
   /// Открыть список действий ухода (КП 6.4). На макете это отдельный экран
   /// «Что будем делать?», но кнопки, ведущей туда, в макете не видно —
@@ -1699,6 +1705,7 @@ class _RoomScene extends StatelessWidget {
               mood: mood,
               skin: controller.state.skin,
               onTap: controller.petBear,
+              onDone: onBearDone,
             ),
           ),
         // Облачко-реплика слева от мишки, у окна, на уровне головы

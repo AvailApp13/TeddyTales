@@ -169,7 +169,16 @@ class BearLife extends ChangeNotifier {
   bool _asleep = false;
   bool _present = false;
   bool _disposed = false;
-  Timer? _follow;
+
+  /// Второе движение цепочки — ждёт, пока мишка доиграет первое
+  /// ([bearDone]): покормили — «Угощение» → «Облизнулся»; проснулся —
+  /// «Потянулся» → «Зевает», если не выспался.
+  BearFace? _second;
+
+  /// Мишка так и не доиграл (файл не загрузился, мишки нет на экране) —
+  /// второе движение снимается, а не показывается с опозданием.
+  Timer? _secondGuard;
+  static const Duration _secondLimit = Duration(seconds: 20);
 
   /// Состояние покоя с гистерезисом.
   BearMood get mood => _mood;
@@ -283,26 +292,42 @@ class BearLife extends ChangeNotifier {
       },
     };
     if (face == null) return;
-    cue.show(face);
     // покормили: угощение → облизнулся; проснулся: потянулся → и если ещё
-    // не выспался, зевнул
-    _follow?.cancel();
+    // не выспался, зевнул. Новая реакция снимает недоигранную цепочку.
+    _dropSecond();
     final second = switch (event) {
       BearLifeEvent.fed => BearFace.lick,
       BearLifeEvent.woke when _stats.sleep < policy.low => BearFace.yawn,
       _ => null,
     };
     if (second != null) {
-      _follow = Timer(const Duration(milliseconds: 3800), () {
-        if (_present && !_asleep) cue.show(second);
-      });
+      _second = second;
+      _secondGuard = Timer(_secondLimit, _dropSecond);
     }
+    cue.show(face);
+  }
+
+  /// Мишка доиграл ([RiveBearTrial.onDone]): если цепочка ждёт второе
+  /// движение — оно идёт сейчас. Раньше шло через 3,8 с по настенным
+  /// часам и при медленной загрузке файла срезало «Потянулся» (аудит
+  /// 29.11, как кухня).
+  void bearDone() {
+    final second = _second;
+    if (second == null) return;
+    _dropSecond();
+    if (_present && !_asleep) cue.show(second);
+  }
+
+  void _dropSecond() {
+    _second = null;
+    _secondGuard?.cancel();
+    _secondGuard = null;
   }
 
   @override
   void dispose() {
     _disposed = true;
-    _follow?.cancel();
+    _dropSecond();
     controller.removeListener(_onController);
     super.dispose();
   }
