@@ -11,6 +11,10 @@ on:
   schedule:
     - cron: "17 3 * * *"   # каждый день в 03:17 UTC
   workflow_dispatch:
+  # Правка самого задания — сразу проверочный запуск.
+  push:
+    branches: [main]
+    paths: [".github/workflows/keep-alive.yml"]
 
 permissions: {}
 
