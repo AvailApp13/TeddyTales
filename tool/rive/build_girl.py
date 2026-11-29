@@ -304,18 +304,17 @@ def girl_breathing(B, rest, period=rr.PERIOD, amp=1.0):
     def add(bone, fn):
         ch[(bone, 15)] = [(t, rest[bone]['rotation'] + fn(t)) for t in range(0, rr.DUR + 1, 4)]
 
-    add('bow_lo', lambda t: 0.035 * wv(t, 30) + 0.025 * math.sin(2 * math.pi * (t - 40) / rr.SWAY)
+    # Живое дыхание (29.11): петли банта от вдоха лишь чуть догоняют голову
+    # (было 0,035 / 0,03 рад), подол почти стоит — таз больше не ходит.
+    # Покачивание и осмотр — как были.
+    add('bow_lo', lambda t: 0.005 * wv(t, 12) + 0.025 * math.sin(2 * math.pi * (t - 40) / rr.SWAY)
         + 0.05 * look(t - 14)[2])
-    add('bow_up', lambda t: -0.03 * wv(t, 36) - 0.02 * math.sin(2 * math.pi * (t - 50) / rr.SWAY)
+    add('bow_up', lambda t: -0.004 * wv(t, 14) - 0.02 * math.sin(2 * math.pi * (t - 50) / rr.SWAY)
         - 0.04 * look(t - 16)[2])
-    add('skirt_l', lambda t: 0.012 * wv(t, 16))
-    add('skirt_r', lambda t: -0.012 * wv(t, 16))
-    # Плечики вместе (заказчик 14.10: «волна через плечи»): корпус на вдохе
-    # не поворачивается. У мальчика поворот живота и груди с дыханием
-    # поднимает левое плечо в полтора раза выше правого — под капюшоном не
-    # видно, а у её кофточки с открытыми плечиками видно.
-    for bone in ('belly', 'chest'):
-        ch[(bone, 15)] = [(t, rest[bone]['rotation']) for t, _ in ch[(bone, 15)]]
+    add('skirt_l', lambda t: 0.002 * wv(t, 8))
+    add('skirt_r', lambda t: -0.002 * wv(t, 8))
+    # Плечики вместе (заказчик 14.10: «волна через плечи»): с 29.11 корпус
+    # не поворачивается от дыхания и у мальчика — `rr.breathing`.
     return ch
 
 

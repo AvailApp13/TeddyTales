@@ -611,10 +611,63 @@ PERIOD_CALM = 360
 AMP_CALM = 0.6
 
 
+# Живое дыхание (29.11, «живой мишка», `docs/alive/README.md`, набросок —
+# `docs/alive/raw/audit-klipy-pokoya-i-dyhanie.md`, раздел 6). Было: чистый
+# синус, вдох = выдох, паузы нет, четыре одинаковых вдоха. Стало: вдох 38 %
+# цикла, выдох 46 % (быстро отпускает, длинный хвост), пауза 16 %; вдохи
+# петли разной длины и глубины — (кадров, глубина). Сумма длин — петля DUR.
+BREATHS = {
+    PERIOD: [(172, 1.00), (188, 0.88), (176, 1.08), (184, 0.94)],
+    PERIOD_CALM: [(352, 1.00), (368, 0.92)],
+}
+BREATH_IN, BREATH_OUT = 0.38, 0.46
+
+
+def cubic_ease(x1, y1, x2, y2):
+    """CSS cubic-bezier(x1, y1, x2, y2): доля времени 0…1 → доля пути."""
+    def bez(s, a, b):
+        return 3 * (1 - s) ** 2 * s * a + 3 * (1 - s) * s * s * b + s ** 3
+
+    def ease(u):
+        lo, hi = 0.0, 1.0
+        for _ in range(40):
+            mid = (lo + hi) / 2
+            if bez(mid, x1, x2) < u:
+                lo = mid
+            else:
+                hi = mid
+        return bez((lo + hi) / 2, y1, y2)
+    return ease
+
+
+EASE_INHALE = cubic_ease(0.45, 0.0, 0.35, 1.0)
+EASE_EXHALE = cubic_ease(0.30, 0.0, 0.25, 1.0)
+
+
+def breath_u(t, period=PERIOD):
+    """Насколько мишка вдохнул в кадре t петли: 0 — выдохнул (и пауза),
+    глубина вдоха — на вершине."""
+    plan = BREATHS.get(period)
+    if plan is None:
+        return (1 - math.cos(2 * math.pi * (t % period) / period)) / 2
+    t %= DUR
+    start = 0
+    for length, depth in plan:
+        if t < start + length:
+            p = (t - start) / length
+            if p < BREATH_IN:
+                return depth * EASE_INHALE(p / BREATH_IN)
+            if p < BREATH_IN + BREATH_OUT:
+                return depth * (1 - EASE_EXHALE((p - BREATH_IN) / BREATH_OUT))
+            return 0.0
+        start += length
+    return 0.0
+
+
 def wave(t, lag=0.0, period=PERIOD):
-    """-1 в конце выдоха, +1 на вершине вдоха; запаздывание lag в кадрах."""
-    ph = 2 * math.pi * ((t - lag) % period) / period
-    return -math.cos(ph)
+    """-1 в конце выдоха и в паузе, +1 на вершине обычного вдоха (глубокий
+    вдох — выше); запаздывание lag в кадрах."""
+    return 2 * breath_u(t - lag, period) - 1
 
 
 def pulse(t, a, b, ramp):
@@ -663,25 +716,37 @@ def breathing(B, rest, period=PERIOD, amp=1.0):
     def ear(t, side):
         return sum(twitch(t, at) for s_, at in EAR_TWITCH if s_ == side)
 
-    R, SX, SY, X, Y = 15, 16, 17, 90, 91
-    # корпус: заметный вдох, на выдохе присел — колени чуть сгибаются (leg_ik)
-    add('hips', Y, lambda t: rest['hips']['y'] - 5.0 * wv(t))
+    R, SX, SY, X, Y, LEN = 15, 16, 17, 90, 91, 89
+
+    def up(t, lag=0.0):
+        """0 — выдохнул, 1 — обычный вдох (глубокий — больше)."""
+        return (wv(t, lag) + 1) / 2
+
+    # Корпус дышит снизу вверх (29.11): таз и ноги стоят — шорты не
+    # тянутся; рёбра поднимаются удлинением живота, следом груди (длина
+    # кости двигает всё, что выше, не растягивая нижнее). Голова, плечи и
+    # руки поднимаются вместе с грудью. Боковой S-волны нет: живот, грудь,
+    # шея и голова от дыхания не поворачиваются (было: голова вбок на
+    # 8,7 px, левое плечо в 1,4–3,2 раза выше правого). Каналы таза и ног
+    # остаются в покое — другие клипы двигают их и должны возвращаться.
+    add('hips', Y, lambda t: rest['hips']['y'])
     for side in ('l', 'r'):
-        add(f'leg_{side}', R, lambda t, s_=side: rest[f'leg_{s_}']['rotation']
-            + leg_ik(s_, dy=-5.0 * wv(t), bend=KNEE_BEND_BREATH)[0])
-        add(f'shin_{side}', R, lambda t, s_=side: rest[f'shin_{s_}']['rotation']
-            + leg_ik(s_, dy=-5.0 * wv(t), bend=KNEE_BEND_BREATH)[1])
-        add(f'leg_{side}', SX, lambda t, s_=side: leg_ik(s_, dy=-5.0 * wv(t), bend=KNEE_BEND_BREATH)[2])
-    add('belly', R, lambda t: rest['belly']['rotation'] - 0.012 * wv(t, 4))
-    add('breath', SY, lambda t: 1 + 0.065 * (wv(t) + 1) / 2)              # грудь шире
-    # плечи на вдохе чуть поднимаются — ключицы (10.10)
-    add('clav_l', R, lambda t: rest['clav_l']['rotation'] + 0.5 * 0.065 * (wv(t, 6) + 1) / 2)
-    add('clav_r', R, lambda t: rest['clav_r']['rotation'] - 0.5 * 0.065 * (wv(t, 6) + 1) / 2)
-    add('breath', SX, lambda t: 1 + 0.04 * (wv(t, 3) + 1) / 2)
-    add('chest', R, lambda t: rest['chest']['rotation'] + 0.02 * wv(t, 6))
-    add('neck', R, lambda t: rest['neck']['rotation'] - 0.014 * wv(t, 10))
-    # голова: вдох + медленное покачивание + наклон, когда осматривается
-    add('head', R, lambda t: rest['head']['rotation'] + 0.03 * wv(t, 14)
+        add(f'leg_{side}', R, lambda t, s_=side: rest[f'leg_{s_}']['rotation'])
+        add(f'shin_{side}', R, lambda t, s_=side: rest[f'shin_{s_}']['rotation'])
+        add(f'leg_{side}', SX, lambda t: 1.0)
+    add('belly', LEN, lambda t: B['belly']['length'] + 5.0 * up(t))
+    add('chest', LEN, lambda t: B['chest']['length'] + 3.5 * up(t, 3))
+    add('belly', R, lambda t: rest['belly']['rotation'])
+    add('breath', SY, lambda t: 1 + 0.065 * up(t))                        # грудь шире
+    # плечи на вдохе чуть поднимаются — ключицы, строго вместе
+    add('clav_l', R, lambda t: rest['clav_l']['rotation'] + 0.028 * up(t, 5))
+    add('clav_r', R, lambda t: rest['clav_r']['rotation'] - 0.028 * up(t, 5))
+    add('breath', SX, lambda t: 1 + 0.04 * up(t, 3))
+    add('chest', R, lambda t: rest['chest']['rotation'])
+    add('neck', R, lambda t: rest['neck']['rotation'])
+    # голова: медленное покачивание + наклон, когда осматривается; от
+    # дыхания не кивает — поднимается вместе с грудью
+    add('head', R, lambda t: rest['head']['rotation']
         + 0.016 * math.sin(2 * math.pi * t / SWAY) + 0.07 * look(t)[2])
     # лицо внутри капюшона: поворот влево-вправо, взгляд вверх
     add('face', Y, lambda t: rest['face']['y'] + 13 * look(t)[0])
@@ -718,28 +783,29 @@ def breathing(B, rest, period=PERIOD, amp=1.0):
         if name in rest:
             add(name, key, lambda t, n=name, ky=key, fs=fns:
                 rest[n].get({X: 'x', Y: 'y', R: 'rotation'}[ky], 0.0) + sum(fn(t) for fn in fs))
-    # капюшон: кончик и боковины догоняют и перелетают
-    add('hood1', R, lambda t: rest['hood1']['rotation'] - 0.018 * wv(t, 22)
+    # Капюшон и уши едут с головой и от вдоха лишь чуть догоняют (29.11:
+    # было — кончик капюшона махал на 20 px с отставанием 0,57 с, уши
+    # «телескопом» сжимались на 7 %). Покачивание головы, осмотр и
+    # вздрагивания ушей — как были.
+    add('hood1', R, lambda t: rest['hood1']['rotation']
         - 0.015 * math.sin(2 * math.pi * (t - 30) / SWAY) - 0.015 * look(t)[2])
-    add('hood2', R, lambda t: rest['hood2']['rotation'] - 0.08 * wv(t, 34)
-        - 0.025 * math.sin(2 * math.pi * (t - 45) / SWAY) + 0.015 * wv(t * 2, 60)
-        - 0.05 * look(t - 12)[2])
-    add('hood_sl', R, lambda t: rest['hood_sl']['rotation'] + 0.03 * wv(t, 20) - 0.025 * look(t - 8)[2])
-    add('hood_sr', R, lambda t: rest['hood_sr']['rotation'] - 0.03 * wv(t, 20) - 0.025 * look(t - 8)[2])
-    # уши: по диагонали к капюшону и складываются к основанию; иногда вздрагивают
-    add('ear_l1', R, lambda t: rest['ear_l1']['rotation'] + 0.06 * wv(t, 26) + 0.07 * ear(t, 'l')
+    add('hood2', R, lambda t: rest['hood2']['rotation'] - 0.006 * wv(t, 12)
+        - 0.025 * math.sin(2 * math.pi * (t - 45) / SWAY) - 0.05 * look(t - 12)[2])
+    add('hood_sl', R, lambda t: rest['hood_sl']['rotation'] + 0.0025 * wv(t, 8) - 0.025 * look(t - 8)[2])
+    add('hood_sr', R, lambda t: rest['hood_sr']['rotation'] - 0.0025 * wv(t, 8) - 0.025 * look(t - 8)[2])
+    add('ear_l1', R, lambda t: rest['ear_l1']['rotation'] + 0.003 * wv(t, 10) + 0.07 * ear(t, 'l')
         + EAR_TURN * 13 * look(t)[0])
-    add('ear_l2', R, lambda t: rest['ear_l2']['rotation'] + 0.09 * wv(t, 38) + 0.12 * ear(t - 3, 'l'))
-    add('ear_l1', SX, lambda t: 1 - 0.07 * (wv(t, 30) + 1) / 2 - 0.06 * ear(t, 'l'))
-    add('ear_r1', R, lambda t: rest['ear_r1']['rotation'] - 0.06 * wv(t, 26) - 0.07 * ear(t, 'r')
+    add('ear_l2', R, lambda t: rest['ear_l2']['rotation'] + 0.004 * wv(t, 14) + 0.12 * ear(t - 3, 'l'))
+    add('ear_l1', SX, lambda t: 1 - 0.06 * ear(t, 'l'))
+    add('ear_r1', R, lambda t: rest['ear_r1']['rotation'] - 0.003 * wv(t, 10) - 0.07 * ear(t, 'r')
         + EAR_TURN * 13 * look(t)[0])
-    add('ear_r2', R, lambda t: rest['ear_r2']['rotation'] - 0.09 * wv(t, 38) - 0.12 * ear(t - 3, 'r'))
-    add('ear_r1', SX, lambda t: 1 - 0.07 * (wv(t, 30) + 1) / 2 - 0.06 * ear(t, 'r'))
-    # плечи поднимаются на вдохе, лапы отходят; звенья руки догоняют друг
-    # друга с запаздыванием — рука мягкая, как у плюшевой игрушки
+    add('ear_r2', R, lambda t: rest['ear_r2']['rotation'] - 0.004 * wv(t, 14) - 0.12 * ear(t - 3, 'r'))
+    add('ear_r1', SX, lambda t: 1 - 0.06 * ear(t, 'r'))
+    # руки поднимаются с плечами и висят: звенья лишь чуть догоняют друг
+    # друга (было — кисть поворачивалась на 9° за вдох)
     for s, sg in (('l', 1), ('r', -1)):
-        for bone, size, lag in ((f'arm_{s}1', 0.02, 8), (f'side_{s}', 0.02, 8), (f'arm_{s}2', 0.014, 15),
-                                (f'arm_{s}3', 0.014, 22), (f'hand_{s}', 0.03, 32)):
+        for bone, size, lag in ((f'arm_{s}1', 0.003, 6), (f'side_{s}', 0.003, 6), (f'arm_{s}2', 0.0015, 9),
+                                (f'arm_{s}3', 0.0015, 12), (f'hand_{s}', 0.0025, 15)):
             add(bone, R, lambda t, b=bone, a=size * sg, g=lag: rest[b]['rotation'] + a * wv(t, g))
     return ch
 
@@ -812,7 +878,8 @@ def sleep_clips(ab, idle, B):
     моргания покоя)."""
     name_of = {b['id']: n for n, b in B.items()}
     el_of = {e.get('id'): e for e in ab.iter() if e.get('id')}
-    attr = {13: 'x', 14: 'y', 90: 'x', 91: 'y', 15: 'rotation', 16: 'scaleX', 17: 'scaleY', 18: 'opacity'}
+    attr = {13: 'x', 14: 'y', 90: 'x', 91: 'y', 15: 'rotation', 16: 'scaleX', 17: 'scaleY', 18: 'opacity',
+            89: 'length'}
     motion = asleep_motion()
     anim = ET.Element('LinearAnimation', {'duration': str(SLEEP_T), 'loopValue': '1', 'name': 'idle_asleep'})
     for ko in idle.findall('KeyedObject'):
