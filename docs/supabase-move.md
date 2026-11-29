@@ -139,6 +139,21 @@ claude.ai → Плагины → Supabase → вкладка «Разрешен�
 — это API приложения; `refresh_store_catalog()` «доступна anon» — внутри
 отказ при `session_user = 'authenticator'`.
 
+**29.11, шаг 6 — готово.** Функции `send-push` (версия из репозитория,
+с тихими часами) и `verify-purchase` развёрнуты через коннектор,
+`verify_jwt = false` (обе проверяют вошедшего сами). Проверка без входа:
+`send-push` OPTIONS → 200 «ok», POST → 403 `forbidden`; `verify-purchase`
+GET → 405, POST → 401 `auth`. Заглушку `apns-check` не переносили.
+
+**29.11, шаг 8 (код) — готово.** Новый адрес и публикуемый ключ
+(`sb_publishable_UVdA…`) — в `lib/backend/supabase_store.dart` и
+`admin/index.html`. Осталось: сборка в Codemagic, панель (где держать —
+см. `docs/github-move.md`), живое приложение — после настроек входа.
+
+Настройки входа нового проекта 29.11 (по `/auth/v1/settings`): почта —
+вкл., **анонимный вход — выкл., Apple — выкл., подтверждение почты —
+вкл.** — заказчику выставить по списку ниже.
+
 ## Что заказчик настраивает в панели Supabase сам
 
 - **Authentication → Providers:** регистрация включена; Email включён,

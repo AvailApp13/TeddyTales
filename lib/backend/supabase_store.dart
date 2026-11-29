@@ -23,7 +23,7 @@ import 'progress_store.dart';
 abstract final class BackendConfig {
   static const String url = String.fromEnvironment(
     'SUPABASE_URL',
-    defaultValue: 'https://bwvwzzquiepghebskaib.supabase.co',
+    defaultValue: 'https://biqjakknougolmnaqyae.supabase.co',
   );
 
   /// Публикуемый ключ. Именно `sb_publishable_...`, а не старый `anon`:
@@ -32,7 +32,7 @@ abstract final class BackendConfig {
   /// поодиночке.
   static const String publishableKey = String.fromEnvironment(
     'SUPABASE_PUBLISHABLE_KEY',
-    defaultValue: 'sb_publishable_FP2uBrz1MNH8d22Gar5Igw_K3RVcpgw',
+    defaultValue: 'sb_publishable_UVdA-oyQugyYYxj5a3jBQw_R--Ruj65',
   );
 
   static bool get isConfigured => url.isNotEmpty && publishableKey.isNotEmpty;

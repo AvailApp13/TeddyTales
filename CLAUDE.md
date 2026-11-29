@@ -398,7 +398,11 @@ flutter build web --release --base-href /TeddyTales/ --dart-define=RIVE_NATIVE_W
 
 Avail (VVL) и всё, что к нему относится, в этой работе не трогать ни при
 каких обстоятельствах. TeddyTales — отдельная организация и отдельный проект
-Supabase (`bwvwzzquiepghebskaib`).
+Supabase: с 29.11 — `biqjakknougolmnaqyae` на отдельном аккаунте (вход через
+GitHub TeddyTales); прежний `bwvwzzquiepghebskaib` не восстановился
+(`docs/supabase-move.md`). Репозиторий — `TeddyTales/TeddyTales`, прежний
+`AvailApp13/TeddyTales` — резервная копия, в него не писать
+(`docs/github-move.md`).
 
 ## Ветка
 
