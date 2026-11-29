@@ -734,8 +734,12 @@ def breathing(B, rest, period=PERIOD, amp=1.0):
         add(f'leg_{side}', R, lambda t, s_=side: rest[f'leg_{s_}']['rotation'])
         add(f'shin_{side}', R, lambda t, s_=side: rest[f'shin_{s_}']['rotation'])
         add(f'leg_{side}', SX, lambda t: 1.0)
-    add('belly', LEN, lambda t: B['belly']['length'] + 5.0 * up(t))
-    add('chest', LEN, lambda t: B['chest']['length'] + 3.5 * up(t, 3))
+    # Длины ходят вокруг покоя (как прежде таз ±5 px): середина вдоха —
+    # поза покоя, по которой посажены мишка за столом и в кровати (кофта
+    # прежнего мишка, одеяло) и с которой смешивается сон; на выдохе грудь
+    # чуть ниже покоя. Размах живота 5 px, груди 3,5 px (за столом ×0,6).
+    add('belly', LEN, lambda t: B['belly']['length'] + 2.5 * wv(t))
+    add('chest', LEN, lambda t: B['chest']['length'] + 1.75 * wv(t, 3))
     add('belly', R, lambda t: rest['belly']['rotation'])
     add('breath', SY, lambda t: 1 + 0.065 * up(t))                        # грудь шире
     # плечи на вдохе чуть поднимаются — ключицы, строго вместе
