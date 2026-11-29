@@ -56,6 +56,9 @@ GIRL_FILES = {'shirt': 'shirt', 'sleeve_l': 'sleeve_left', 'sleeve_r': 'sleeve_r
 REST_ORDER = ['foot_r', 'foot_l', 'shorts', 'shirt', 'paw_r', 'sleeve_r', 'paw_l', 'sleeve_l',
               'hood_lining', 'hood_back', 'ear_l', 'ear_r', 'face', 'hood', 'bow']
 SIDES = ('l', 'r')
+# пиксель слоя «скрыт» в покое, если сквозь слои над ним проходит меньше 2,5 %
+# (внутренность вырезов мальчика — альфа 249–252, т. е. 1,2–2,4 % насквозь)
+HIDDEN_T = 0.025
 
 
 def to_art(px, py):
