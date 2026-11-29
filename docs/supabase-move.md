@@ -150,9 +150,21 @@ GET → 405, POST → 401 `auth`. Заглушку `apns-check` не перен�
 `admin/index.html`. Осталось: сборка в Codemagic, панель (где держать —
 см. `docs/github-move.md`), живое приложение — после настроек входа.
 
-Настройки входа нового проекта 29.11 (по `/auth/v1/settings`): почта —
-вкл., **анонимный вход — выкл., Apple — выкл., подтверждение почты —
-вкл.** — заказчику выставить по списку ниже.
+**29.11, настройки входа — готово** (заказчик в панели, Safari):
+Authentication → Sign In / Providers → User Signups: Allow new users to
+sign up — вкл.; Allow manual linking — **вкл.** (был выкл.); Allow
+anonymous sign-ins — вкл.; Confirm email — выкл.; Save changes.
+Auth Providers → Apple: Enable — вкл., Client IDs `com.teddytales.app`,
+Secret Key — пусто, Allow users without an email — выкл.; Save.
+Attack Protection: CAPTCHA — выкл. (так и было); Prevent use of leaked
+passwords — выкл. (на бесплатном тарифе недоступно). Проверено по
+`/auth/v1/settings`: гости, почта без подтверждения, Apple — вкл.,
+Google — выкл. Предупреждения панели («анонимы получают роль
+authenticated», «включите CAPTCHA») — ожидаемые, не трогаем.
+
+Ждёт: ключ APNs в Vault — после доступа администратора к новому
+аккаунту App Store (ключ выпускает команда, которой принадлежит
+`com.teddytales.app`); почта администратора панели → `staff_invites`.
 
 ## Что заказчик настраивает в панели Supabase сам
 
