@@ -747,9 +747,20 @@ class _Spring {
     while (left > 0) {
       final h = math.min(left, 1 / 120);
       v += (-_k * x - _c * v) * h;
-      x = (x + v * h).clamp(-limit, limit);
+      // Запас на случай сильного толчка; видимый отход мягко
+      // ограничивает [out].
+      x = (x + v * h).clamp(-3 * limit, 3 * limit);
       left -= h;
     }
+  }
+
+  /// Видимый отход кончика: до половины [limit] — как есть, дальше мягко
+  /// упирается (гиперболический тангенс). Жёсткий упор, стоявший до 29.11,
+  /// останавливал кончик за кадр — это и читалось как «подхват».
+  double get out {
+    final z = (x / limit).clamp(-6.0, 6.0);
+    final e = math.exp(2 * z);
+    return limit * (e - 1) / (e + 1);
   }
 }
 
@@ -850,10 +861,14 @@ final class _TrialPainter extends BasicArtboardPainter {
   double _earL3Rest = 0;
   double _earR3Rest = 0;
   double _hood3Rest = 0;
-  final _Spring _earL = _Spring(freq: 4.2, damping: 0.22, limit: 0.3);
-  final _Spring _earR = _Spring(freq: 3.9, damping: 0.22, limit: 0.3);
-  final _Spring _hoodTip = _Spring(freq: 2.6, damping: 0.18, limit: 0.3);
-  final _Spring _cheeks = _Spring(freq: 6.0, damping: 0.3, limit: 3);
+  // Затухание 0,6–0,75 (29.11, разбор «живой мишка»): при прежних
+  // 0,18–0,30 кончик перелетал на 50–60 % и звенел до 0,8 с — смех
+  // «подхватывало», капюшон хлестал втрое быстрее носа («желе»). Теперь
+  // перелёт 5–10 %, кончик догоняет и успокаивается за одно колебание.
+  final _Spring _earL = _Spring(freq: 4.2, damping: 0.65, limit: 0.3);
+  final _Spring _earR = _Spring(freq: 3.9, damping: 0.65, limit: 0.3);
+  final _Spring _hoodTip = _Spring(freq: 2.6, damping: 0.7, limit: 0.3);
+  final _Spring _cheeks = _Spring(freq: 6.0, damping: 0.75, limit: 3);
 
   // Бант девочки (14.10) — петли от узла на макушке (`bow_lo` вниз-вправо
   // с хвостом, `bow_up` вверх-влево), качаются так же, как кончики ушей.
@@ -863,8 +878,8 @@ final class _TrialPainter extends BasicArtboardPainter {
   Component? _eBowUp;
   double _bowLoRest = 0;
   double _bowUpRest = 0;
-  final _Spring _bowLo = _Spring(freq: 2.4, damping: 0.16, limit: 0.14);
-  final _Spring _bowUp = _Spring(freq: 3.0, damping: 0.2, limit: 0.14);
+  final _Spring _bowLo = _Spring(freq: 2.4, damping: 0.6, limit: 0.14);
+  final _Spring _bowUp = _Spring(freq: 3.0, damping: 0.65, limit: 0.14);
 
   /// Голова в прошлом кадре: положение (px артборда), угол и их скорости.
   double? _headX;
@@ -901,13 +916,13 @@ final class _TrialPainter extends BasicArtboardPainter {
     for (final s in [_earL, _earR, _hoodTip, _cheeks, _bowLo, _bowUp]) {
       s.step(dt);
     }
-    _eEarL3?.rotation = _earL3Rest + _earL.x;
-    _eEarR3?.rotation = _earR3Rest + _earR.x;
-    _eHood3?.rotation = _hood3Rest + _hoodTip.x;
-    _eBowLo?.rotation = _bowLoRest + _bowLo.x;
-    _eBowUp?.rotation = _bowUpRest + _bowUp.x;
+    _eEarL3?.rotation = _earL3Rest + _earL.out;
+    _eEarR3?.rotation = _earR3Rest + _earR.out;
+    _eHood3?.rotation = _hood3Rest + _hoodTip.out;
+    _eBowLo?.rotation = _bowLoRest + _bowLo.out;
+    _eBowUp?.rotation = _bowUpRest + _bowUp.out;
     // у костей лица ось x смотрит вверх
-    _cheekOn = _cheeks.x;
+    _cheekOn = _cheeks.out;
     _eCheekL?.x += _cheekOn;
     _eCheekR?.x += _cheekOn;
   }
@@ -934,9 +949,14 @@ final class _TrialPainter extends BasicArtboardPainter {
     while (da < -math.pi) {
       da += 2 * math.pi;
     }
-    final vx = (x - px) / dt;
-    final vy = (y - py) / dt;
-    final va = da / dt;
+    // Скорость головы сглажена (≈ 40 мс): рывок клипа за один кадр больше
+    // не бьёт пружину целиком в этот кадр, а расходится на несколько —
+    // настоящее движение головы при этом доходит до кончиков почти без
+    // задержки (29.11, разбор «живой мишка»).
+    final smooth = 1 - math.exp(-dt / 0.04);
+    final vx = _headVx + ((x - px) / dt - _headVx) * smooth;
+    final vy = _headVy + ((y - py) / dt - _headVy) * smooth;
+    final va = _headVa + (da / dt - _headVa) * smooth;
     // Скачок (переход комнаты, первый кадр после паузы) — не толчок.
     final dvx = (vx - _headVx).clamp(-400.0, 400.0);
     final dvy = (vy - _headVy).clamp(-400.0, 400.0);
