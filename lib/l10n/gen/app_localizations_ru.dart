@@ -2216,6 +2216,29 @@ class AppLocalizationsRu extends AppLocalizations {
   String get linkAppleDone => 'Готово: мишка сохранён в вашем Apple ID.';
 
   @override
+  String get linkEmail => 'Сохранить мишку через почту';
+
+  @override
+  String get linkEmailHint =>
+      'Мишка, монеты и вещи останутся, а войти можно будет и с другого телефона';
+
+  @override
+  String get linkEmailDone => 'Готово: почта привязана, мишка сохранён.';
+
+  @override
+  String get emailLeadLink =>
+      'Укажите почту и придумайте пароль. Мишка останется тем же — с ним монеты, вещи и всё, чего вы добились. Потом по этой почте можно войти и с другого телефона.';
+
+  @override
+  String get emailErrorLinkExists =>
+      'Эта почта уже занята другим аккаунтом. Чтобы сохранить этого мишку, укажите другую почту.';
+
+  @override
+  String emailLinkCheckMail(String email) {
+    return 'Мы отправили письмо на $email. Откройте его и подтвердите почту — тогда мишка сохранится.';
+  }
+
+  @override
   String get restorePurchases => 'Восстановить покупки';
 
   @override

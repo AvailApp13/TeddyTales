@@ -12,7 +12,8 @@ import 'backend/apple_sign_in.dart';
 import 'backend/bootstrap.dart';
 import 'backend/store_purchases.dart';
 import 'backend/supabase_store.dart';
-import 'backend/pet_snapshot.dart' show DailyInfo, GrowthOutlook;
+import 'backend/email_auth.dart' show SignUpOutcome;
+import 'backend/pet_snapshot.dart' show AccountInfo, DailyInfo, GrowthOutlook;
 import 'backend/memory_store.dart';
 import 'backend/progress_store.dart';
 import 'backend/progress_sync.dart';
@@ -420,6 +421,35 @@ class _TeddyTalesAppState extends State<TeddyTalesApp> {
         widget.boot.snapshot.account.isAnonymous &&
         !auth.hasApple) {
       _game.onLinkApple = auth.signInWithApple;
+    }
+    // Гость привязывает почту к своему же кабинету (КП 1.3): тот же id —
+    // тот же мишка, монеты и вещи. После привязки пункты исчезают, а
+    // кабинет больше не гостевой — окно выхода не пугает потерей мишки.
+    if (auth != null &&
+        widget.boot.isOnline &&
+        widget.boot.snapshot.account.isAnonymous) {
+      _game.onLinkEmail = (email, password) async {
+        final outcome = await auth.linkEmail(email, password);
+        if (outcome == SignUpOutcome.signedIn) {
+          final was = _game.account ?? widget.boot.snapshot.account;
+          _game
+            ..onLinkEmail = null
+            // Apple для не-гостя — уже отдельный вход, а не привязка.
+            ..onLinkApple = null
+            ..setAccount(
+              AccountInfo(
+                isAnonymous: false,
+                email: email.trim(),
+                providers: {...was.providers, 'email'},
+                playerAge: was.playerAge,
+                locale: was.locale,
+                registeredAt: was.registeredAt,
+                emailConfirmed: true,
+              ),
+            );
+        }
+        return outcome;
+      };
     }
     _startStore();
     if (widget.boot.isOnline) unawaited(_loadFoodPrices());

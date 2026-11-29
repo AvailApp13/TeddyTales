@@ -114,6 +114,15 @@ abstract interface class AccountAuth {
 
   /// Вошёл ли человек через Apple (или привязал её).
   bool get hasApple;
+
+  /// Гость привязывает почту к своему же кабинету (КП 1.3): тот же id —
+  /// тот же мишка, монеты и вещи, а войти потом можно и с другого
+  /// телефона. Подтверждение почты в Supabase выключено (решение 24.09) —
+  /// почта и пароль встают сразу, ответ [SignUpOutcome.signedIn].
+  /// [SignUpOutcome.confirmEmail] — сервер ждёт подтверждения по письму.
+  /// Бросает [EmailAuthException] ([EmailAuthError.alreadyRegistered] —
+  /// почта занята другим аккаунтом).
+  Future<SignUpOutcome> linkEmail(String email, String password);
 }
 
 /// Код ошибки Supabase Auth → наша причина.

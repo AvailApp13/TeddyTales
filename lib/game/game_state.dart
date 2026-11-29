@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import '../bear/bear_action.dart';
 import '../bear/bear_controller.dart';
 import '../bear/bear_rig_spec.dart' show BearStage;
+import '../backend/email_auth.dart' show SignUpOutcome;
 import '../backend/pet_snapshot.dart'
     show AccountInfo, DailyInfo, GrowthOutlook;
 import 'learning_content.dart' show eduContent, eduLevelsPerCategory;
@@ -505,6 +506,11 @@ class GameState extends ChangeNotifier {
   /// Привязать Apple к гостевому кабинету (КП 1.3, 14.2). `null` — пункта
   /// нет: Apple не настроена, нет сервера или Apple уже привязана.
   Future<bool> Function()? onLinkApple;
+
+  /// Привязать почту к гостевому кабинету (КП 1.3): мишка, монеты и вещи
+  /// остаются. `null` — пункта нет: нет сервера или это уже не гость.
+  /// Бросает `EmailAuthException`.
+  Future<SignUpOutcome> Function(String email, String password)? onLinkEmail;
 
   /// «Восстановить покупки» (КП 11.3). `null` — за деньги ничего не
   /// продаётся (список товаров на сервере пуст), пункта нет.

@@ -5,6 +5,7 @@ import '../bear/bear.dart';
 import '../game/game_state.dart';
 import '../l10n/l10n.dart';
 import '../l10n/notifications_l10n.dart';
+import 'email_auth_screen.dart';
 import 'legal_screen.dart';
 import '../theme/app_colors.dart';
 import '../widgets/glass_panel.dart';
@@ -69,6 +70,28 @@ class SettingsScreen extends StatelessWidget {
     }
     if (message == null) return;
     toasts.show(message);
+  }
+
+  /// Гость привязывает почту (КП 1.3): экран почты в режиме привязки,
+  /// почта встала — экран закрывается, сверху «мишка сохранён».
+  Future<void> _linkEmail(BuildContext context) async {
+    final link = game.onLinkEmail;
+    if (link == null) return;
+    final toasts = topToasts(context);
+    final l10n = context.l10n;
+    final navigator = Navigator.of(context);
+    await navigator.push(
+      MaterialPageRoute<void>(
+        builder: (_) => EmailAuthScreen(
+          auth: null,
+          link: link,
+          onSignedIn: () async {
+            navigator.pop();
+            toasts.show(l10n.linkEmailDone);
+          },
+        ),
+      ),
+    );
   }
 
   @override
@@ -236,6 +259,24 @@ class SettingsScreen extends StatelessWidget {
                                       );
                                       restore();
                                     },
+                                  ),
+                                ],
+                                if (game.onLinkEmail != null) ...[
+                                  const Divider(height: 1),
+                                  ListTile(
+                                    key: const ValueKey('link-email'),
+                                    title: Text(
+                                      l10n.linkEmail,
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                    subtitle: Text(l10n.linkEmailHint),
+                                    trailing: const Icon(
+                                      Icons.alternate_email_rounded,
+                                      size: 22,
+                                    ),
+                                    onTap: () => _linkEmail(context),
                                   ),
                                 ],
                                 if (game.onLinkApple != null) ...[

@@ -2206,6 +2206,29 @@ class AppLocalizationsEn extends AppLocalizations {
   String get linkAppleDone => 'Done: your bear is saved to your Apple ID.';
 
   @override
+  String get linkEmail => 'Save your bear with e-mail';
+
+  @override
+  String get linkEmailHint =>
+      'Keep your bear, coins and items — and sign in on another phone too';
+
+  @override
+  String get linkEmailDone => 'Done: e-mail linked, your bear is saved.';
+
+  @override
+  String get emailLeadLink =>
+      'Enter your e-mail and choose a password. Your bear stays the same — with its coins, items and everything you\'ve achieved. Later you can sign in with this e-mail on another phone.';
+
+  @override
+  String get emailErrorLinkExists =>
+      'This e-mail already belongs to another account. To keep this bear, use a different e-mail.';
+
+  @override
+  String emailLinkCheckMail(String email) {
+    return 'We sent an e-mail to $email. Open it and confirm the address to save your bear.';
+  }
+
+  @override
   String get restorePurchases => 'Restore purchases';
 
   @override

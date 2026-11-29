@@ -3874,6 +3874,42 @@ abstract class AppLocalizations {
   /// **'Готово: мишка сохранён в вашем Apple ID.'**
   String get linkAppleDone;
 
+  /// No description provided for @linkEmail.
+  ///
+  /// In ru, this message translates to:
+  /// **'Сохранить мишку через почту'**
+  String get linkEmail;
+
+  /// No description provided for @linkEmailHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'Мишка, монеты и вещи останутся, а войти можно будет и с другого телефона'**
+  String get linkEmailHint;
+
+  /// No description provided for @linkEmailDone.
+  ///
+  /// In ru, this message translates to:
+  /// **'Готово: почта привязана, мишка сохранён.'**
+  String get linkEmailDone;
+
+  /// No description provided for @emailLeadLink.
+  ///
+  /// In ru, this message translates to:
+  /// **'Укажите почту и придумайте пароль. Мишка останется тем же — с ним монеты, вещи и всё, чего вы добились. Потом по этой почте можно войти и с другого телефона.'**
+  String get emailLeadLink;
+
+  /// No description provided for @emailErrorLinkExists.
+  ///
+  /// In ru, this message translates to:
+  /// **'Эта почта уже занята другим аккаунтом. Чтобы сохранить этого мишку, укажите другую почту.'**
+  String get emailErrorLinkExists;
+
+  /// No description provided for @emailLinkCheckMail.
+  ///
+  /// In ru, this message translates to:
+  /// **'Мы отправили письмо на {email}. Откройте его и подтвердите почту — тогда мишка сохранится.'**
+  String emailLinkCheckMail(String email);
+
   /// No description provided for @restorePurchases.
   ///
   /// In ru, this message translates to:

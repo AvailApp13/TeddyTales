@@ -2094,6 +2094,27 @@ class AppLocalizationsZh extends AppLocalizations {
   String get linkAppleDone => '完成：小熊已保存到你的 Apple ID。';
 
   @override
+  String get linkEmail => '用邮箱保存小熊';
+
+  @override
+  String get linkEmailHint => '保留小熊、金币和物品，还能在其他手机上登录';
+
+  @override
+  String get linkEmailDone => '完成：邮箱已绑定，小熊已保存。';
+
+  @override
+  String get emailLeadLink =>
+      '请输入邮箱并设置密码。小熊不会改变——金币、物品和你取得的一切都会保留。之后可以用这个邮箱在其他手机上登录。';
+
+  @override
+  String get emailErrorLinkExists => '该邮箱已被其他账号使用。要保留这只小熊，请换一个邮箱。';
+
+  @override
+  String emailLinkCheckMail(String email) {
+    return '我们已向 $email 发送邮件。打开邮件并确认邮箱，小熊就会被保存。';
+  }
+
+  @override
   String get restorePurchases => '恢复购买';
 
   @override

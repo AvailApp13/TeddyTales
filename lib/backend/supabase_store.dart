@@ -181,6 +181,33 @@ class SupabaseStore implements ProgressStore, AccountAuth {
       false;
 
   @override
+  Future<SignUpOutcome> linkEmail(String email, String password) async {
+    final address = email.trim();
+    final UserResponse response;
+    try {
+      // Один запрос: гость получает почту и пароль и перестаёт быть
+      // гостем, id прежний (проверено на сервере 29.11: после входа по
+      // почте — тот же кабинет и тот же мишка).
+      response = await _client.auth.updateUser(
+        UserAttributes(email: address, password: password),
+      );
+    } on AuthException catch (error) {
+      throw EmailAuthException(
+        emailErrorFromCode(error.code, statusCode: error.statusCode),
+        cause: error,
+      );
+    } on Object catch (error) {
+      throw EmailAuthException(EmailAuthError.network, cause: error);
+    }
+    final user = response.user;
+    // Включат подтверждение почты — адрес встанет только по письму, а
+    // пока лежит в «новой почте».
+    return user != null && !user.isAnonymous && user.email == address
+        ? SignUpOutcome.signedIn
+        : SignUpOutcome.confirmEmail;
+  }
+
+  @override
   Future<void> signInWithEmail(String email, String password) async {
     try {
       await _client.auth.signInWithPassword(
@@ -277,7 +304,8 @@ class SupabaseStore implements ProgressStore, AccountAuth {
           .not('slot', 'is', null);
       return {
         for (final row in rows)
-          if (row['slot'] case final String slot) slot: row['item_id'].toString(),
+          if (row['slot'] case final String slot)
+            slot: row['item_id'].toString(),
       };
     } on Object catch (error) {
       debugPrint('[TeddyTales] места вещей не прочитаны: $error');
@@ -375,7 +403,11 @@ class SupabaseStore implements ProgressStore, AccountAuth {
   }
 
   @override
-  Future<void> setPlaced(String itemId, {required bool placed, String? slot}) async {
+  Future<void> setPlaced(
+    String itemId, {
+    required bool placed,
+    String? slot,
+  }) async {
     final player = _client.auth.currentUser?.id;
     if (player == null) {
       throw const ProgressStoreException('setPlaced без входа');

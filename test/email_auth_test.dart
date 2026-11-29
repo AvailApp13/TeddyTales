@@ -56,6 +56,13 @@ class _FakeAuth implements AccountAuth {
 
   @override
   bool get hasApple => false;
+
+  @override
+  Future<SignUpOutcome> linkEmail(String email, String password) async {
+    calls.add('link:$email');
+    if (fail case final error?) throw EmailAuthException(error);
+    return outcome;
+  }
 }
 
 Widget _app(Widget home) => MaterialApp(

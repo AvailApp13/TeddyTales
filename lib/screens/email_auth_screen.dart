@@ -20,12 +20,17 @@ import '../widgets/top_toast.dart';
 /// только введя его (заказчик 24.09). Для этого в Supabase включено
 /// подтверждение почты, а в письме стоит код (`docs/account.md`). Если
 /// подтверждение выключено, сервер пускает сразу — экран это тоже умеет.
+///
+/// С [link] — привязка почты гостем (КП 1.3): вместо регистрации почта и
+/// пароль встают к его же кабинету, мишка остаётся. Вкладки «Войти» здесь
+/// нет: вход в другой аккаунт увёл бы от этого мишки.
 class EmailAuthScreen extends StatefulWidget {
   const EmailAuthScreen({
     super.key,
     required this.auth,
     required this.onSignedIn,
     this.startWithSignIn = false,
+    this.link,
   });
 
   /// `null` — сервер не поднялся: экран честно скажет «нет связи».
@@ -35,6 +40,10 @@ class EmailAuthScreen extends StatefulWidget {
   final Future<void> Function() onSignedIn;
 
   final bool startWithSignIn;
+
+  /// Привязать почту к гостевому кабинету. Не `null` — экран привязки;
+  /// [onSignedIn] зовётся, когда почта встала.
+  final Future<SignUpOutcome> Function(String email, String password)? link;
 
   @override
   State<EmailAuthScreen> createState() => _EmailAuthScreenState();
@@ -63,6 +72,11 @@ class _EmailAuthScreenState extends State<EmailAuthScreen> {
 
   /// Почта, на которую ушло письмо с кодом. Не `null` — экран ввода кода.
   String? _sentTo;
+
+  bool get _linking => widget.link != null;
+
+  /// Привязка ждёт подтверждения по письму (если в Supabase его включат).
+  String? _linkPending;
 
   @override
   void dispose() {
@@ -129,7 +143,8 @@ class _EmailAuthScreenState extends State<EmailAuthScreen> {
     if (_emailError != null || _passwordError != null || _busy) return;
 
     final auth = widget.auth;
-    if (auth == null) {
+    final link = widget.link;
+    if (auth == null && link == null) {
       setState(() => _serverError = EmailAuthError.network);
       return;
     }
@@ -137,10 +152,23 @@ class _EmailAuthScreenState extends State<EmailAuthScreen> {
     setState(() {
       _busy = true;
       _serverError = null;
+      _linkPending = null;
     });
     try {
       final email = _email.text.trim();
-      if (_signIn) {
+      if (link != null) {
+        final outcome = await link(email, _password.text);
+        if (outcome == SignUpOutcome.confirmEmail) {
+          if (!mounted) return;
+          setState(() {
+            _busy = false;
+            _linkPending = email;
+          });
+          return;
+        }
+      } else if (auth == null) {
+        return;
+      } else if (_signIn) {
         await auth.signInWithEmail(email, _password.text);
       } else {
         final outcome = await auth.signUpWithEmail(email, _password.text);
@@ -198,7 +226,7 @@ class _EmailAuthScreenState extends State<EmailAuthScreen> {
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
-        title: Text(l10n.emailTitle),
+        title: Text(_linking ? l10n.linkEmail : l10n.emailTitle),
         backgroundColor: AppColors.background,
         foregroundColor: AppColors.textPrimary,
         elevation: 0,
@@ -225,27 +253,35 @@ class _EmailAuthScreenState extends State<EmailAuthScreen> {
         ? _errorText(l10n, _passwordError!)
         : null;
     final serverError = _serverError;
+    final signIn = _signIn && !_linking;
+    final linkPending = _linkPending;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        SegmentedButton<bool>(
-          segments: [
-            ButtonSegment(value: false, label: Text(l10n.emailTabSignUp)),
-            ButtonSegment(value: true, label: Text(l10n.emailTabSignIn)),
-          ],
-          selected: {_signIn},
-          showSelectedIcon: false,
-          onSelectionChanged: _busy
-              ? null
-              : (value) => setState(() {
-                  _signIn = value.first;
-                  _serverError = null;
-                }),
-        ),
-        const SizedBox(height: 16),
+        if (!_linking) ...[
+          SegmentedButton<bool>(
+            segments: [
+              ButtonSegment(value: false, label: Text(l10n.emailTabSignUp)),
+              ButtonSegment(value: true, label: Text(l10n.emailTabSignIn)),
+            ],
+            selected: {_signIn},
+            showSelectedIcon: false,
+            onSelectionChanged: _busy
+                ? null
+                : (value) => setState(() {
+                    _signIn = value.first;
+                    _serverError = null;
+                  }),
+          ),
+          const SizedBox(height: 16),
+        ],
         Text(
-          _signIn ? l10n.emailLeadSignIn : l10n.emailLeadSignUp,
+          _linking
+              ? l10n.emailLeadLink
+              : signIn
+              ? l10n.emailLeadSignIn
+              : l10n.emailLeadSignUp,
           style: const TextStyle(color: AppColors.textSecondary, height: 1.4),
         ),
         const SizedBox(height: 20),
@@ -271,12 +307,12 @@ class _EmailAuthScreenState extends State<EmailAuthScreen> {
           enabled: !_busy,
           obscureText: !_showPassword,
           autofillHints: [
-            _signIn ? AutofillHints.password : AutofillHints.newPassword,
+            signIn ? AutofillHints.password : AutofillHints.newPassword,
           ],
           textInputAction: TextInputAction.done,
           decoration: InputDecoration(
             labelText: l10n.emailPassword,
-            helperText: _signIn
+            helperText: signIn
                 ? null
                 : l10n.emailPasswordHint(minPasswordLength),
             errorText: passwordError,
@@ -294,14 +330,16 @@ class _EmailAuthScreenState extends State<EmailAuthScreen> {
         if (serverError != null) ...[
           const SizedBox(height: 14),
           Text(
-            _errorText(l10n, serverError),
+            _linking && serverError == EmailAuthError.alreadyRegistered
+                ? l10n.emailErrorLinkExists
+                : _errorText(l10n, serverError),
             key: const ValueKey('server-error'),
             style: TextStyle(
               color: Theme.of(context).colorScheme.error,
               fontWeight: FontWeight.w600,
             ),
           ),
-          if (serverError == EmailAuthError.notConfirmed)
+          if (serverError == EmailAuthError.notConfirmed && !_linking)
             Align(
               alignment: Alignment.centerLeft,
               child: TextButton(
@@ -309,7 +347,9 @@ class _EmailAuthScreenState extends State<EmailAuthScreen> {
                 child: Text(l10n.emailEnterCode),
               ),
             ),
-          if (serverError == EmailAuthError.alreadyRegistered && !_signIn)
+          if (serverError == EmailAuthError.alreadyRegistered &&
+              !_signIn &&
+              !_linking)
             Align(
               alignment: Alignment.centerLeft,
               child: TextButton(
@@ -320,6 +360,14 @@ class _EmailAuthScreenState extends State<EmailAuthScreen> {
                 child: Text(l10n.emailSubmitSignIn),
               ),
             ),
+        ],
+        if (linkPending != null) ...[
+          const SizedBox(height: 14),
+          Text(
+            l10n.emailLinkCheckMail(linkPending),
+            key: const ValueKey('link-pending'),
+            style: const TextStyle(color: AppColors.textSecondary, height: 1.4),
+          ),
         ],
         const SizedBox(height: 22),
         FilledButton(
@@ -338,7 +386,11 @@ class _EmailAuthScreenState extends State<EmailAuthScreen> {
                   ),
                 )
               : Text(
-                  _signIn ? l10n.emailSubmitSignIn : l10n.emailSubmitSignUp,
+                  _linking
+                      ? l10n.linkEmail
+                      : signIn
+                      ? l10n.emailSubmitSignIn
+                      : l10n.emailSubmitSignUp,
                   style: const TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.w700,
