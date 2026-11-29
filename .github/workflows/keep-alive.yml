@@ -1,0 +1,36 @@
+# Не даём бесплатному проекту Supabase уснуть: он ставится на паузу после
+# недели без запросов (так 21.11 и пропал прежний сервер). Раз в день —
+# один лёгкий запрос к базе через публичный адрес приложения.
+#
+# Лежит в main: задания по расписанию GitHub запускает только из ветки
+# по умолчанию. Публикуемый ключ — тот же, что в приложении (он открытый,
+# данные защищают правила доступа в базе). Заказчик 29.11: «да».
+name: Supabase keep-alive
+
+on:
+  schedule:
+    - cron: "17 3 * * *"   # каждый день в 03:17 UTC
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Query the database
+        env:
+          SUPABASE_URL: https://biqjakknougolmnaqyae.supabase.co
+          SUPABASE_KEY: sb_publishable_UVdA-oyQugyYYxj5a3jBQw_R--Ruj65
+        run: |
+          for attempt in 1 2 3; do
+            code=$(curl -s -o /tmp/body -w '%{http_code}' -m 30 \
+              -H "apikey: $SUPABASE_KEY" \
+              "$SUPABASE_URL/rest/v1/game_config?select=key&limit=1")
+            echo "attempt $attempt: HTTP $code"
+            [ "$code" = "200" ] && { head -c 200 /tmp/body; echo; exit 0; }
+            sleep 20
+          done
+          echo "::error::Supabase did not answer 200 — check the project (paused?)"
+          exit 1
