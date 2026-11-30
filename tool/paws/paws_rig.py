@@ -772,7 +772,8 @@ def copy_subset(img, keep, name, next_id):
 # бухта остаётся. Поверх кофты — слой `shirt_fill_<s>` (та же сетка и веса,
 # свой рисунок): сплошная ткань кофты до контура бока C_s в круге FILL_R
 # у P. Прозрачность — `checks.fill_law(θ)`: 0 до 3,5° (утверждённые клипы —
-# до 3,4°), 1 с 6° (приложение, `_resolveArms`, этап А2).
+# до 3,4°), 1 с 4,5° (приложение, `_resolveArms`, этап А2); «хвост» угла
+# рукава `sleeve_tail_<s>` — наоборот.
 FILL_R = 16.0            # ед.
 
 
@@ -787,14 +788,25 @@ def shirt_fill_texture(shirt, W, H):
         inside, wx, wy = body_side(s, H, W)
         Px, Py = ST['g']['P'][s]
         zone = np.hypot(wx - Px, wy - Py) <= FILL_R
+        dist = np.hypot(wx - Px, wy - Py)
         target = ndimage.gaussian_filter((inside & zone).astype(np.float64), 0.8)
-        target *= np.clip((FILL_R - np.hypot(wx - Px, wy - Py)) / 3.0, 0, 1)    # к краю круга — на нет
+        target *= np.clip((FILL_R - dist) / 3.0, 0, 1)                         # к краю круга — на нет
         a_f = np.clip((target - a_s) / np.maximum(1 - a_s, 1e-3), 0, 1)
         a_f[target <= a_s + 1 / 255] = 0
+        # цвет — расправленная кофта (`knit.flatten`: без запечённой тени руки
+        # и лапы, своя вязка), и в круге она лежит и поверх сплошной кофты:
+        # серое пятно от лапы и тёмная выемка у P уходят вместе с лапой
+        # (как `shirt_flat`, только сразу); к краю круга — плавно на нет
+        import knit
+        k = 1 / rr.TEX_K
+        flat = knit.flatten(shirt, {s: [(float((Px - rr.TEX_T[0]) * k), float((Py - rr.TEX_T[1]) * k),
+                                         FILL_R * 1.4 * k, FILL_R * 1.4 * k)]})[s]
         solid = (a_s > 0.97) & inside
         _, (iy, ix) = ndimage.distance_transform_edt(~solid, return_indices=True)
-        col = shirt[iy, ix, :3]
-        col = np.dstack([ndimage.gaussian_filter(col[..., c], 1.2) for c in range(3)])
+        col = np.where((flat[..., 3] > 0.05)[..., None], flat[..., :3],
+                       np.where((a_s > 0.1)[..., None], shirt[..., :3], shirt[iy, ix, :3]))
+        cover = target * np.clip((FILL_R - dist) / 6.0, 0, 1)                    # своя ткань поверх — мягко к краю
+        a_f = np.maximum(a_f, cover * (a_s > 0.5))
         rgba = np.zeros((H, W, 4))
         rgba[..., :3] = col
         rgba[..., 3] = a_f
@@ -954,9 +966,7 @@ def rest_pass(project, root, byname, src, W, H):
         # (край добавки — там, где капюшон не пропускает и 0,4 %: её контур
         # в сетке — по растру, и в видимом месте сдвиг на пиксель был бы виден)
         a1 = cv2.dilate((S[..., 3] > 0).astype(np.uint8), np.ones((5, 5), np.uint8)) > 0
-        # (с запасом 2 px: при выборке не по текселям край сетки под
-        # полупрозрачной кромкой иначе виден — проверка `rest_cli`)
-        e0 = a1 & ~oc & (ndimage.maximum_filter(t_head, 5) < 0.004) & (sd[s] >= 0)
+        e0 = a1 & ~oc & (t_head < 0.004) & (sd[s] >= 0)
         ext[s] = (cv2.dilate(e0.astype(np.uint8), np.ones((3, 3), np.uint8)) > 0) & ~oc & (sd[s] >= 0)
         drawn[s] = (oc | ext[s]) & (sd[s] >= 0)
         # хвост угла у P по ту сторону контура бока — в кофту
@@ -964,11 +974,12 @@ def rest_pass(project, root, byname, src, W, H):
         Px, Py = g['P'][s]
         wedge = drawn[s] & inside & (np.hypot(wx - Px, wy - Py) <= 35) & (wy >= Py - 12) & (S[..., 3] > 0)
         wedge &= paw[s][..., 3] < 0.02                  # над лапой — манжета, её не трогаем
-        # «хвост» остаётся в рукаве (свой слой `sleeve_tail_<s>`, прежние
-        # веса и край — покой и дыхание прежние); его вид на подъёме — в слое
-        # угла кофты (`shirt_fill_<s>`): прежний композит покоя
+        # «хвост» остаётся в рукаве: свой слой `sleeve_tail_<s>` (прежние веса и
+        # край — покой и дыхание прежние); это складка рукава на боку — на
+        # подъёме (3,5–4,5°, пока бок идёт за рукой) она гаснет, под ней —
+        # своя кофта (скрытая зона). Край маски гладкий (по нему режется сетка)
+        wedge = (ndimage.gaussian_filter(wedge.astype(np.float64), 1.5) > 0.5) & drawn[s] & (S[..., 3] > 0)
         ST.setdefault('wedge', {})[s] = wedge
-        ST.setdefault('tail_rgba', {})[s] = np.where(wedge[..., None], _straight(under(s)), 0)
         rep[f'sleeve_{s}_wedge_px'] = int(wedge.sum())
         # вне области рисования — прежние тексели (выборка у края как была)
         outside = ~drawn[s] & ~band
@@ -1039,6 +1050,16 @@ def rest_pass(project, root, byname, src, W, H):
     shirt[zone, 3] = soft[zone]
     rep['shirt_edge_smoothed_px'] = int(zone.sum())
 
+    # под полупрозрачным краем «хвоста» угла — прежняя кофта (покой там —
+    # прежний «хвост» над прежней кофтой, плотность та же)
+    for s in SIDES:
+        wm = ST.get('wedge', {}).get(s)
+        if wm is not None:
+            soft = cv2.dilate(wm.astype(np.uint8), np.ones((5, 5), np.uint8)) > 0
+            soft &= sleeve[s][..., 3] < 0.97
+            shirt[soft] = old['shirt_img'][soft]
+            rep[f'shirt_under_tail_edge_old_{s}_px'] = int(soft.sum())
+
     # под подкладкой капюшона (середина, где руки кофту не открывают) —
     # прежняя ткань: подкладка — картинка без сетки, `rive --screenshot` её не
     # рисует, и там видна кофта; в приложении — та же, что у 31e1897
@@ -1060,10 +1081,7 @@ def rest_pass(project, root, byname, src, W, H):
     # прежнего рукава повторил бы край точнее, но на стыке двух картинок при
     # выборке не по текселям — щель в волос (проверено 30.11), а это хуже
     carry_out = carry & ~oc
-    # скрыто с запасом 2 px (край новой сетки у меха лапы и у полупрозрачной
-    # кромки при выборке не по текселям иначе виден — `rest_cli`)
-    t_up_m = ndimage.maximum_filter(t_up, 5)
-    ST['shirt_ext'] = (a1 & ~oc & ((t_up_m < 0.03) | under_sleeve) & ~lin_zone) | carry_out
+    ST['shirt_ext'] = (a1 & ~oc & ((t_up < 0.03) | under_sleeve) & ~lin_zone) | carry_out
     shirt_drawn = oc | ST['shirt_ext']
     # за краем рисования — прежние тексели
     shirt[~shirt_drawn] = old['shirt_img'][~shirt_drawn]
@@ -1194,12 +1212,6 @@ def hook(ctx):
     shirt_rgba = np.asarray(Image.open(os.path.join(project, assets[shirt.get('assetId')].get('file'))).convert('RGBA'),
                             np.float64) / 255
     fills, fzone = shirt_fill_texture(shirt_rgba, W, H)
-    for s in SIDES:                           # «хвост» угла рукава — поверх заливки бухты
-        t = ST.get('tail_rgba', {}).get(s)
-        if t is not None:
-            top, bot = _pm(t), _pm(fills[s])
-            fills[s] = _straight(_over(top, bot))
-            fzone[s] = fzone[s] | (t[..., 3] > 0)
     sp = parent[shirt]
     for i, s in enumerate(SIDES):
         fn = f'paws_shirt_fill_{s}.png'

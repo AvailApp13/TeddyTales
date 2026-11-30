@@ -760,15 +760,18 @@ def _flap_frame(rn, st, spec, synthetic, label, v, art, res, scale):
     - У θ_s ± FLAP_MARGIN кадр с отворотом и кадр с нижним слоем совпадают
       (≤ 1/255): переключение невидимо.
     - Лапа не ближе EYE_MIN ед. к центрам глаз."""
-    arms = [n for s in SIDES for n in ARM_GROUP[s] if n in rn.by_name]
     th = int(label.split('_')[-1]) if synthetic else None
-    flap_on = any(st.opacity(rn.find(n)) > 0 for n in FLAP_LAYERS if n in rn.by_name)
-    if flap_on:
-        arm = _alpha(rn, st, v, only=arms) > 0.5
-        head = _alpha(rn, st, v, only=head_layers(rn)) > 0.5
+    head = None
+    for s in SIDES:                           # отворот стороны s виден — рука s не поверх головы
+        fl = f'hood_flap_{s}_img'
+        if fl not in rn.by_name or st.opacity(rn.find(fl)) <= 0:
+            continue
+        if head is None:
+            head = _alpha(rn, st, v, only=head_layers(rn)) > 0.5
+        arm = _alpha(rn, st, v, only=[n for n in ARM_GROUP[s] if n in rn.by_name]) > 0.5
         over = _big(arm & head, scale, 0.25)
         if over.any():
-            res['flap_scrap'].append((label, int(over.sum())))
+            res['flap_scrap'].append((label, s, int(over.sum())))
     if th is not None and abs(th - FLAP_SWITCH) <= FLAP_MARGIN and LOW_LAYERS[0] in rn.by_name:
         imgs = []
         for up in (False, True):
@@ -870,7 +873,10 @@ def check_motion(new, old, frames, scale=0.5):
                     q = R.mapply(v.m, R.mapply(T, arm0[s])).astype(int)
                     ok = (q[:, 0] >= 0) & (q[:, 0] < v.w) & (q[:, 1] >= 0) & (q[:, 1] < v.h)
                     moved[q[ok, 1], q[ok, 0]] = True
-                moved = cv2.dilate(moved.astype(np.uint8), grow) > 0
+                # ±4 px (8 ед.): впадина покоя при повороте руки ложится на
+                # растр иначе на 1–2 px (замкнутую дыру в руке это не прячет:
+                # она в `arm0` не входит)
+                moved = cv2.dilate(moved.astype(np.uint8), np.ones((9, 9), np.uint8)) > 0
                 holes &= ~moved
                 thin &= ~moved
             else:                                # клип: против 31e1897 в том же кадре, по всему силуэту
