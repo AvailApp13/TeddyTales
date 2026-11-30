@@ -769,7 +769,8 @@ def underarm_install(img, s, project, tex_file, W, H, nid):
     """Ластовица подмышки (`underarm.py`): развёртка в системе руки покоя,
     рисунок в картинке рукава (над рукавом, там пусто), точки — в конце
     списка сетки (в покое каждая — в точке внутреннего края рукава, площадь
-    треугольников 0), треугольники — первыми (под передом рукава). Веса
+    треугольников 0), треугольники — после переда (край ластовицы — пером
+    по той же ткани поверх края рукава). Веса
     точкам ставит сборка, как всем (`weights_for` в той же точке, что и край
     рукава). → метаданные для ключей формы (`arm_keys`)."""
     import underarm as U
@@ -779,7 +780,8 @@ def underarm_install(img, s, project, tex_file, W, H, nid):
     verts, vpx, tri = mesh_px(mesh, W, H)
     TT = np.array(rr.TEX_T, float)
     P = vpx * rr.TEX_K + TT
-    a, nrm, e0 = U.attachment(P, tri, g, s)
+    rgba0 = np.asarray(Image.open(os.path.join(project, tex_file)).convert('RGBA'))
+    a, nrm, e0 = U.attachment(P, tri, g, s, U.alpha_contour(rgba0[..., 3] / 255.0))
     clav = next(st for n, _, st, _ in rr.CHAIN if n == f'clav_{s}')
     k_, start, cap = R.RHYTHM
 
@@ -789,7 +791,7 @@ def underarm_install(img, s, project, tex_file, W, H, nid):
     fs = [U.rigid_analytic(g, s, t, clav, rhythm) for t in poses]
     Cs = np.array(g['C'][s], float)
     reach = U.reach_needed(a, nrm, e0, s, fs, [Cs] * len(poses))
-    lay = U.layout(a, nrm, e0, s, reach)
+    lay, col_pt = U.layout(a, nrm, e0, s, reach)
     N, KR = lay.shape[:2]
     uv = (lay.reshape(-1, 2) - TT) / rr.TEX_K + np.array(U.SHIFT_PX)
     assert uv.min() >= 2 and uv[:, 0].max() < W - 2 and uv[:, 1].max() < H - 2, 'развёртка ластовицы вне картинки'
@@ -798,11 +800,10 @@ def underarm_install(img, s, project, tex_file, W, H, nid):
     fn = os.path.join(project, tex_file)
     rgba = np.asarray(Image.open(fn).convert('RGBA')).astype(np.float64) / 255
     apx = (a - TT) / rr.TEX_K
-    line = np.zeros((H, W), np.uint8)
-    cv2.polylines(line, [np.round(apx).astype(np.int32)], False, 1, 1)
-    strip = (cv2.distanceTransform(1 - line, cv2.DIST_L2, 5) <= 20) & (rgba[..., 3] > 0.9)
     busy = rgba[..., 3] > 0
-    out, dom = U.paint(rgba, uv, wtri, strip, U.SHIFT_PX)
+    cuff = np.asarray(Image.open(os.path.join(PARTS, ST['bear'], f'cuff_{s}_mask.png'))) > 127
+    cuff = cv2.dilate(cuff.astype(np.uint8), np.ones((21, 21), np.uint8)) > 0     # подгибка — рубчик полосами
+    out, dom = U.paint(rgba, uv, wtri, KR - 1, U.SHIFT_PX, exclude=cuff)
     assert not (busy & (cv2.dilate(dom.astype(np.uint8), np.ones((7, 7), np.uint8)) > 0)).any(), \
         'развёртка ластовицы легла на рисунок рукава'
     Image.fromarray(np.clip(np.round(out * 255), 0, 255).astype(np.uint8), 'RGBA').save(fn)
@@ -810,14 +811,17 @@ def underarm_install(img, s, project, tex_file, W, H, nid):
     last = max(i for i, c in enumerate(mesh) if c.tag in VERT_TAGS)
     base = len(verts)
     for n, (ux, uy) in enumerate(uv):
-        px, py = apx[n // KR]
+        px, py = apx[col_pt[n // KR]]
         el = ET.Element('MeshVertex', {'u': f'{ux / W:.8g}', 'v': f'{uy / H:.8g}', 'x': f'{px - W / 2:.8g}',
                                        'y': f'{py - H / 2:.8g}', 'name': 'Component', 'id': nid()})
         ET.SubElement(el, 'Weight', {'indices': '1', 'name': 'Component', 'id': nid(), 'values': '255'})
         mesh.insert(last + 1 + n, el)
-    tris = [int(i) for t in wtri + base for i in t] + [int(i) for t in tri for i in t]
+    # ластовица — после переда: её край ложится на край рукава (кайма и
+    # зубцы у угла манжеты закрыты, перо — по той же ткани); в покое она
+    # нулевой площади, порядок не виден
+    tris = [int(i) for t in tri for i in t] + [int(i) for t in wtri + base for i in t]
     mesh.set('triangleIndexBytes', _write_indices(tris))
-    return dict(base=base, N=int(N), rows=int(KR - 1), reach=round(float(reach), 2), tilt=U.TILT,
+    return dict(base=base, N=int(N), C=int(N), rows=int(KR - 1), reach=round(float(reach), 2), tilt=U.TILT,
                 a=np.round(a, 5).tolist(), nrm=np.round(nrm, 6).tolist(), e0=[float(v) for v in e0],
                 layout=np.round(lay.reshape(-1, 2), 5).tolist(), texels=int(dom.sum()))
 

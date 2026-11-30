@@ -40,15 +40,21 @@ import cv2
 import numpy as np
 from scipy import ndimage
 
-HEM = 30.0           # ед.: начало — выше подгибки, по краю от внутреннего конца манжеты
-STEP = 4.0           # ед.: шаг столбцов вдоль края
+HEM = 0.0            # ед.: начало — у внутреннего угла манжеты (по краю от него)
+PRE = 2.5            # ед.: и столько назад, по подгибке за угол (просвет у лапы в углу)
+HEM_OUT = 3.0        # ед.: начало нижнего контура — за угол манжеты к лапе (зубчатый край подгибки у угла)
+STEP = 3.0           # ед.: шаг столбцов вдоль края
 ROWS = 10            # рядов (ряд 0 — край рукава)
 CAP_PAD = 3.0        # край кончается у круга шапки r_cap + CAP_PAD
-INSET = 1.5          # ед.: ряд 0 — под мягким краем рукава
+INSET = 6.0          # ед.: ряд 0 — внутри рукава (ластовица поверх края рукава, прозрачность — плавно)
+EXTRA = 2.5          # ед.: у начала нижний контур — снаружи края рукава (закрыт зубчатый край у угла манжеты)
+FEATHER = 2.0        # ед.: от ряда 0 прозрачность 0 → 1 (ткань там — сам рукав, без края)
+RIM_PX = 7.0         # px: край рукава (кайма, светлая «губа», зубцы) — не берётся, вязка и свет продолжаются
 DELTA = 2.5          # ед.: вдоль бока — внутрь кофты (бок C_s закрыт тканью)
-FILLET = 10.0        # ед.: скругление подмышки
+FILLET = 14.0        # ед.: скругление подмышки (мягкая дуга ткани, не угол)
 THETA_REF = 110.0    # развёртка — форма на этом угле (P110: ластовица раскрыта больше всего)
-TILT = 13.0           # °: нижний контур — от оси руки на столько к верхнему контуру
+TILT = 8.0           # °: нижний контур — от оси руки на столько к верхнему контуру (решение 30.11:
+                     # подмышка повыше — 615–630 на 80–110°, рука читается одной трубой; 13° — «крыло»)
 SHIFT_PX = (0.0, -700.0)   # развёртка в картинке рукава — над рукавом
 EDGE_PX = 1.5        # мягкий край, px текстуры
 META = 'paws_underarm.json'
@@ -101,11 +107,26 @@ def resample(poly, step):
     return at_len(poly, np.linspace(0, L[-1], n))
 
 
-def chains(P, tri, g, s):
+def alpha_contour(alpha, open_px=4):
+    """Видимый край рукава покоя (ед.): контур маски α > 0,5 после открытия
+    кругом open_px (тонкие прозрачные зубцы и петли края сетки у P — долой)."""
+    m = (alpha > 0.5).astype(np.uint8)
+    k = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * open_px + 1, 2 * open_px + 1))
+    m = cv2.morphologyEx(m, cv2.MORPH_OPEN, k)
+    cs, _ = cv2.findContours(m, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)
+    c = max(cs, key=len)[:, 0, :].astype(float) + 0.5
+    return c * K + np.array([85.9289, -149.3001])
+
+
+def chains(P, tri, g, s, contour=None):
     """Внутренний и наружный края рукава покоя (ед.): от концов манжеты прочь от
-    неё — до круга шапки. → (внутренний, наружный)."""
-    bv = boundary_order(P, tri)
-    bp = P[bv]
+    неё — до круга шапки. contour — видимый край (`alpha_contour`) вместо края
+    сетки. → (внутренний, наружный)."""
+    if contour is not None:
+        bp = np.asarray(contour, float)
+    else:
+        bv = boundary_order(P, tri)
+        bp = P[bv]
     cuff = np.array(g['cuff'][s]['edge'], float)
     ax = np.array(g['axis'][s], float)
     rc = g['r_cap'][s] + CAP_PAD
@@ -115,8 +136,8 @@ def chains(P, tri, g, s):
         ab = b - a
         t = np.clip(((p - a) * ab).sum(1) / (ab ** 2).sum(1), 0, 1)
         return np.hypot(*(a + ab * t[:, None] - p).T).min()
-    n = len(bv)
-    out = []
+    n = len(bp)
+    out, pre = [], []
     for end in (cuff[-1], cuff[0]):
         k0 = int(np.argmin(np.hypot(*(bp - end).T)))
         # прочь от манжеты: в какую сторону обхода край уходит от линии подгибки
@@ -128,19 +149,35 @@ def chains(P, tri, g, s):
             ch.append(k)
             if np.hypot(*(bp[k] - ax)) <= rc:
                 break
-        out.append(bp[ch])
+        # и немного назад, за угол манжеты (по подгибке) — PRE ед.
+        back, k, Lb = [], k0, 0.0
+        while Lb < PRE and len(back) < n // 4:
+            k2 = (k - step) % n
+            Lb += float(np.hypot(*(bp[k2] - bp[k])))
+            back.append(k2)
+            k = k2
+        out.append(bp[back[::-1] + ch])
+        pre.append(Lb)
+    chains.pre = pre
     return out[0], out[1]
 
 
-def attachment(P, tri, g, s):
+def attachment(P, tri, g, s, contour=None):
     """Края ластовицы в покое: столбцы a_i (N×2, ед.) по внутреннему краю от
     верха подгибки до шапки, нормаль n_i внутрь рукава и направление руки e0
     (ось покоя, от плеча к манжете)."""
-    inner, outer = chains(P, tri, g, s)
-    ins = _smooth(inner)
+    inner, outer = chains(P, tri, g, s, contour)
+    # край у угла манжеты зубчатый и с выемкой (справа — петля у P):
+    # сглаживание сильное, и ещё раз после перешага
+    ins = _smooth(_smooth(inner, 9), 9)
     L = arclen(ins)
-    a = resample(at_len(ins, np.linspace(HEM, L[-1], max(3, int((L[-1] - HEM) / 1.0)))), STEP)
-    t = np.gradient(a, axis=0)
+    h0 = max(0.0, chains.pre[0] - PRE + HEM)
+    a = resample(at_len(ins, np.linspace(h0, L[-1], max(3, int((L[-1] - h0) / 1.0)))), STEP)
+    a = np.vstack([a[:1], _smooth(a, 5)[1:-1], a[-1:]])
+    # касательная — по отрезку ±3 столбца (у угла манжеты край поворачивает,
+    # по соседним точкам нормаль смотрела вдоль подгибки)
+    k = np.arange(len(a))
+    t = a[np.minimum(k + 3, len(a) - 1)] - a[np.maximum(k - 3, 0)]
     t /= np.maximum(np.hypot(*t.T), 1e-9)[:, None]
     nrm = np.stack([-t[:, 1], t[:, 0]], -1)
     cen = P[tri].mean((0, 1))
@@ -314,44 +351,70 @@ def web_shape(a, nrm, e0, f, R, Cs, s, fillet=FILLET, delta=DELTA, tilt=TILT):
 
 
 # --- текстура -----------------------------------------------------------------------------
-def paint(rgba, uv_grid_px, tri, inner_strip_px, shift_px, seed=11):
+def paint(rgba, uv_grid_px, tri, rows, shift_px, seed=11, exclude=None):
     """Рисунок ластовицы в картинке рукава (RGBA 0..1, H×W×4) в развёртке
-    uv_grid_px (вершины, px): вязка — лоскуты своей ткани, свет — продолжение
-    края рукава (полоса края inner_strip_px — маска текселей рукава у
-    внутреннего края, переносится на shift_px к развёртке как известное).
-    → новая RGBA, маска развёртки."""
+    uv_grid_px (вершины, px; развёртка — та же система, что у рукава покоя,
+    сдвинутая на shift_px). Где развёртка лежит на самом рукаве (полоса от
+    ряда 0 до края) — тексели рукава как есть, кроме каймы края (RIM_PX:
+    тёмная кайма, светлая «губа», зубцы у угла манжеты); дальше — та же
+    вязка лоскутами своей ткани (`knit.quilt`), свет — продолжение рукава
+    (`knit.continue_light`): шва по яркости нет. Прозрачность: от ряда 0 —
+    плавно 0 → 1 за FEATHER ед. (там ткань та же, что у рукава под ней),
+    снаружи — мягкий край EDGE_PX. exclude — где лоскуты не брать (подгибка
+    манжеты: рубчик полосами). → новая RGBA, маска развёртки."""
     import knit
     H, W = rgba.shape[:2]
+    KR = rows + 1
     dom = np.zeros((H, W), np.uint8)
     for t in tri:
         cv2.fillPoly(dom, [np.round(uv_grid_px[t] * 16).astype(np.int32)], 1, shift=4)
     dom = dom > 0
-    # мягкий край: расстояние от края развёртки внутрь
-    dist = ndimage.distance_transform_edt(dom)
     domain = cv2.dilate(dom.astype(np.uint8), np.ones((5, 5), np.uint8)) > 0
     rgb, a = rgba[..., :3].copy(), rgba[..., 3].copy()
     dx, dy = int(round(shift_px[0])), int(round(shift_px[1]))
-    ys, xs = np.nonzero(inner_strip_px)
+    # рукав, сдвинутый к развёртке: внутренние тексели (дальше каймы от края);
+    # ткань мальчика сама пропускает 1,2–2,4 % (α 249–252) — «сплошная» с 0,9
+    solid = a > 0.9
+    inner = ndimage.distance_transform_edt(solid) >= RIM_PX
+    sh_rgb = np.zeros_like(rgb)
+    sh_in = np.zeros((H, W), bool)
+    ys, xs = np.nonzero(inner)
     ty, tx = ys + dy, xs + dx
     ok = (ty >= 0) & (ty < H) & (tx >= 0) & (tx < W)
-    known = np.zeros((H, W), bool)
-    work = np.zeros((H, W, 3))
-    work[ty[ok], tx[ok]] = rgb[ys[ok], xs[ok]]
-    known[ty[ok], tx[ok]] = True
-    known &= ~domain
-    solid = (a > 0.97) & ~domain
-    lf_known, hf_known = knit.split(work, known)
-    lf = knit.continue_light(lf_known, known, domain)
-    # фактура: лоскуты чистой ткани рукава (неподалёку от края)
+    sh_rgb[ty[ok], tx[ok]] = rgb[ys[ok], xs[ok]]
+    sh_in[ty[ok], tx[ok]] = True
+    near = ndimage.distance_transform_edt(~domain) <= 60
+    known = sh_in & near
+    lf_known, hf_known = knit.split(sh_rgb, known)
+    todo = domain & ~known
+    # свет — гладкое продолжение рукава (размытие по известному, дальше —
+    # ближайшее и сглаживание): без полос, которые давало продолжение по
+    # изофотам (`continue_light`) вдоль длинной развёртки
+    lf = knit.smooth_light(lf_known, known, todo, s=10.0)
     lfr, hfr = knit.split(rgb, solid)
-    src = knit.clean_source(rgb, a, solid)
-    hf = hfr.copy()
+    src = knit.clean_source(rgb, a, solid, exclude=exclude)
+    # лоскуты — из ткани рукава у его внутреннего края (развёртка, сдвинутая назад)
+    back = np.zeros_like(domain)
+    yy, xx = np.nonzero(domain)
+    by, bx = yy - dy, xx - dx
+    okb = (by >= 0) & (by < H) & (bx >= 0) & (bx < W)
+    back[by[okb], bx[okb]] = True
+    src = knit.local_source(src, back, reach=140, min_px=12000)
+    hf = hfr.copy()                      # лоскуты берутся из вязки самого рукава
     hf[known] = hf_known[known]
-    hf[domain] = 0
-    q, _ = knit.quilt(hf, domain, src, seed=seed, valid=known)
-    q = knit.match_amplitude(q, hfr, src, domain)
-    col = np.clip(lf + q, 0, 1)
-    alpha = np.clip(dist / EDGE_PX, 0, 1)
+    hf[todo] = 0
+    q, _ = knit.quilt(hf, todo, src, seed=seed, valid=known)
+    q = knit.match_amplitude(q, hfr, src, todo)
+    col = np.where(known[..., None], sh_rgb, np.clip(lf + q, 0, 1))
+    # прозрачность: перо от ряда 0 и мягкий наружный край
+    row0 = uv_grid_px.reshape(-1, KR, 2)[:, 0]
+    line = np.zeros((H, W), np.uint8)
+    cv2.polylines(line, [np.round(row0).astype(np.int32)], False, 1, 1)
+    d0 = ndimage.distance_transform_edt(line == 0)
+    k_px = 1.0 / K
+    a_feather = np.clip(d0 / (FEATHER * k_px), 0, 1)
+    a_edge = np.clip(ndimage.distance_transform_edt(dom) / EDGE_PX, 0, 1)
+    alpha = np.minimum(a_feather, a_edge)
     out = rgba.copy()
     out[domain, :3] = col[domain]
     out[domain, 3] = alpha[domain]
@@ -386,32 +449,65 @@ def underside_dir(e0, s, tilt=TILT):
 def layout(a, nrm, e0, s, reach, rows=ROWS, tilt=TILT):
     """Развёртка ластовицы в системе руки покоя (ед.): треугольник между
     внутренним краем рукава (ряд 0 — на INSET внутрь рукава) и нижним
-    контуром руки — прямой от верха подгибки вдоль оси (`underside_dir`) на
-    длину reach (дальше угла подмышки на всех позах). Столбцы — веером от
-    точек края к точкам прямой (пропорционально длине), ряды — равномерно.
-    У поднятой руки ластовица — тот же треугольник, повёрнутый с рукой: в
-    кадре она без искажений, кроме обрезки боком и скругления (`place`).
-    → (N, rows+1, 2)."""
+    контуром руки — прямой от угла манжеты (на EXTRA снаружи края) вдоль оси
+    (`underside_dir`) на длину reach (дальше угла подмышки на всех позах).
+    Столбцы — поперёк: от точки края к её проекции на прямую; за проекцией
+    конца края (у шапки) — веер из конца края до reach (там корень руки у
+    высоких поз). Ряды — равномерно. У поднятой руки ластовица — тот же
+    треугольник, повёрнутый с рукой: в кадре без искажений, кроме обрезки
+    боком и скругления (`place`).
+    → (сетка (C, rows+1, 2), номер точки края у каждого столбца (C,))."""
     row0 = a + INSET * nrm
     u = underside_dir(e0, s, tilt)
-    sa = arclen(row0)
-    foot = row0[0] + (sa / sa[-1] * reach)[:, None] * u
-    return grid(row0, foot, rows)
+    p0 = a[0] - EXTRA * nrm[0] - HEM_OUT * u
+    # столбец — по нормали края наружу до прямой нижнего контура, но не
+    # короче EXTRA за краем: у угла манжеты, где прямая ещё у края, ластовица
+    # — полоса EXTRA вдоль края (закрыт зубчатый край и просвет у лапы)
+    nu = np.array([-u[1], u[0]])
+    if (a[0] - p0) @ nu < 0:
+        nu = -nu
+    out_ = np.empty_like(a)
+    for i in range(len(a)):
+        r = -nrm[i]
+        den = r @ nu
+        dist = ((p0 - a[i]) @ nu) / den if abs(den) > 1e-6 else -1.0
+        out_[i] = a[i] + max(EXTRA, dist if dist > 0 else EXTRA) * r
+    t = np.maximum.accumulate((out_ - p0) @ u)
+    foot = out_
+    g1 = grid(row0, foot, rows)
+    t_end = float(max(t[-1], 0.0))
+    m = max(1, int(math.ceil((reach - t_end) / STEP)))
+    tt = t_end + (reach - t_end) * np.arange(1, m + 1) / m
+    g2 = grid(np.repeat(row0[-1:], m, 0), p0 + tt[:, None] * u, rows)
+    idx = np.concatenate([np.arange(len(a)), np.full(m, len(a) - 1)])
+    return np.concatenate([g1, g2], 0), idx
 
 
 def reach_needed(a, nrm, e0, s, fs, Css, tilt=TILT, margin=12.0):
     """Длина нижнего контура в развёртке: от верха подгибки до угла
     подмышки (с боком) на самой высокой позе + запас. fs — преобразования
     руки поз [(f, R)], Css — бок в кадре тех же поз."""
-    row0 = a + INSET * nrm
     u = underside_dir(e0, s, tilt)
     best = 0.0
     for (f, R), Cs in zip(fs, Css):
-        p = f(row0[:1])[0]
+        p = f((a[0] - EXTRA * nrm[0] - HEM_OUT * u)[None])[0]
         hit = _seg_hit(p, R @ u, Cs)
         if hit is not None:
             best = max(best, float(hit[0]))
     return best + margin
+
+
+def nearest_on(P, poly):
+    """Ближайшие точки ломаной для точек P (M×2)."""
+    a, b = poly[:-1], poly[1:]
+    ab = b - a
+    L2 = np.maximum((ab ** 2).sum(1), 1e-12)
+    out = np.empty_like(P)
+    for n, p in enumerate(P):
+        t = np.clip(((p - a) * ab).sum(1) / L2, 0, 1)
+        q = a + ab * t[:, None]
+        out[n] = q[np.argmin(((q - p) ** 2).sum(1))]
+    return out
 
 
 def place(lay, f, R, Cs, s, fillet=FILLET, delta=DELTA):
@@ -439,18 +535,16 @@ def place(lay, f, R, Cs, s, fillet=FILLET, delta=DELTA):
     out = G.copy()
     iX = None
     for i in range(N):
-        if inside(G[i, 0]):
-            out[i] = G[i, 0]
-            iX = i if iX is None else iX
-            continue
         ins = inside(G[i])
+        if ins[0] and iX is None:
+            iX = i
         if ins.any():
-            k = int(np.argmax(ins))
-            hit = _seg_hit(G[i, k - 1], G[i, k] - G[i, k - 1], J)
-            q = hit[1] if hit is not None and hit[0] <= 1.0 + 1e-6 else G[i, k - 1]
-            out[i, k:] = q
-    # угол подмышки: нижний контур (ряд rows неперерезанных столбцов) с боком
-    open_ = [i for i in range(N) if not inside(G[i, 0])]
+            # что за боком J — на бок (каждая точка — в ближайшую точку J):
+            # клетки за боком сплющены на нём (их не видно), а клетка, которую
+            # бок режет, не перекошена
+            out[i, ins] = nearest_on(G[i, ins], J)
+    # угол подмышки: нижний контур (ряд rows столбцов, чей конец снаружи) с боком
+    open_ = [i for i in range(N) if not inside(G[i, -1])]
     res = dict(grid=out, P=None, K=None, iX=iX, open=bool(len(open_) > 1))
     if len(open_) < 2:
         return res
@@ -475,14 +569,17 @@ def place(lay, f, R, Cs, s, fillet=FILLET, delta=DELTA):
     sK = (Kp - G[0, -1]) @ u
     s1 = sK - d
     ends = (G[:, -1] - G[0, -1]) @ u
-    sel = [i for i in open_ if s1 <= ends[i] <= sK + 1e-6 and not inside(out[i, -1] + 0 * u)]
+    sel = [i for i in open_ if s1 <= ends[i] <= sK + 1e-6]
+    after = [i for i in range(N) if ends[i] > sK + 1e-6]
+    if after:
+        sel.append(after[0])                       # первый за углом — в t2 (дуга до самого бока)
     if sel:
         ang1 = math.atan2(*(t1 - ctr)[::-1])
         ang2 = math.atan2(*(t2 - ctr)[::-1])
         da = (ang2 - ang1 + math.pi) % (2 * math.pi) - math.pi
         rr_ = float(np.hypot(*(t1 - ctr)))
         for i in sel:
-            fr = (ends[i] - s1) / max(sK - s1, 1e-9)
+            fr = min(1.0, (ends[i] - s1) / max(sK - s1, 1e-9)) if i != sel[-1] or not after else 1.0
             q = ctr + rr_ * np.array([math.cos(ang1 + da * fr), math.sin(ang1 + da * fr)])
             # ряды — равномерно от края к новой точке
             out[i] = grid(out[i, :1], q[None], KR - 1)[0]
@@ -509,5 +606,5 @@ def carry(P0, P1, tri, pts):
 def frame(meta_s, s, f, R, Cs):
     """Ластовица стороны s в кадре (по метаданным сборки): преобразование
     руки f, R и бок Cs в кадре. → `place`."""
-    lay = np.array(meta_s['layout'], float).reshape(meta_s['N'], meta_s['rows'] + 1, 2)
+    lay = np.array(meta_s['layout'], float).reshape(meta_s['C'], meta_s['rows'] + 1, 2)
     return place(lay, f, R, Cs, s)

@@ -1080,10 +1080,14 @@ def check_stretch(new, frames, side_lim=None):
 
 # --- check_width: рука одной ширины от плеча (замечание заказчика 30.11, план п. 1.8) --------------
 WIDTH_THETAS = list(range(0, 111, 5))
-WIDTH_FROM = 30.0        # ° — с первой позы лестницы: ниже рука ещё лежит вдоль бока (покой утверждён, сам — конус 0,72)
-WIDTH_MIN = 0.9          # min(ширина 10–30 %) ≥ 0,9 · ширина 50 %
+WIDTH_FROM = 30.0        # ° — с первой позы лестницы: ниже рука ещё лежит вдоль бока (покой утверждён, сам — конус)
+WIDTH_ROOT = (0.15, 0.35)   # доли длины корень → манжета: пояс корня
+WIDTH_MID = (0.45, 0.65)    # середина руки
+WIDTH_MIN = 0.80         # min(ширина у корня) ≥ 0,80 · середина (решение 30.11: что видит глаз)
+WIDTH_MAX = 1.15         # max(ширина у корня) ≤ 1,15 · середина — не «крыло»
+WIDTH_GAIN = 0.15        # на позах лестницы — не меньше чем у прежней жёсткой руки + 0,15
 LENGTH_TOL = 0.10        # видимая длина руки — ±10 % к той же руке, повёрнутой жёстко (как в покое)
-WIDTH_FRACS = np.round(np.arange(0.1, 0.91, 0.1), 2)
+WIDTH_FRACS = np.round(np.arange(0.10, 0.901, 0.05), 2)
 
 
 def _run(mask, v, Q, nn, span=170.0, step=0.25):
@@ -1139,9 +1143,10 @@ def arm_profile(rig, st, s, scale=2.0):
     w = np.array([_run(sleeve, v, Mr + f * span * dn, nn) for f in WIDTH_FRACS])
     ys, xs = np.nonzero(paw)
     tip = float(np.hypot(*(R.mapply(R.minv(v.m), np.c_[xs + 0.5, ys + 0.5]) - Mr).T).max()) if len(xs) else float('nan')
-    i50 = list(WIDTH_FRACS).index(0.5)
-    root = w[(WIDTH_FRACS >= 0.1) & (WIDTH_FRACS <= 0.3)]
-    return dict(widths=[round(float(x), 1) for x in w], ratio=round(float(root.min() / max(w[i50], 1e-6)), 3),
+    root = w[(WIDTH_FRACS >= WIDTH_ROOT[0] - 1e-9) & (WIDTH_FRACS <= WIDTH_ROOT[1] + 1e-9)]
+    mid = float(np.median(w[(WIDTH_FRACS >= WIDTH_MID[0] - 1e-9) & (WIDTH_FRACS <= WIDTH_MID[1] + 1e-9)]))
+    return dict(widths=[round(float(x), 1) for x in w], ratio=round(float(root.min() / max(mid, 1e-6)), 3),
+                ratio_max=round(float(root.max() / max(mid, 1e-6)), 3), mid=round(mid, 1),
                 length=round(tip, 1), P=[round(float(x), 1) for x in Pp], axis=round(span, 1))
 
 
@@ -1165,12 +1170,16 @@ def rigid_pose(rig, sides, theta_deg):
 
 
 def check_width(new, thetas=WIDTH_THETAS, sides=('l', 'r', 'lr')):
-    """Рука одной ширины от плеча (замечание заказчика 30.11, план п. 1.8):
-    l, r и lr на θ = 0…110° через 5°; с WIDTH_FROM — min(ширина 10–30 %) ≥
-    WIDTH_MIN · ширина 50 % и видимая длина руки (первое полное сечение →
-    кончик лапы) ±LENGTH_TOL к той же руке, повёрнутой жёстко (рука покоя;
-    кончик лапы ходит так же, корень у неё — у шапки). Ниже WIDTH_FROM —
-    только замер (рука лежит вдоль бока, покой утверждён)."""
+    """Рука одной ширины от плеча (замечание заказчика 30.11, план п. 1.8;
+    пороги — решение 30.11): l, r и lr на θ = 0…110° через 5°. С WIDTH_FROM:
+    ширина поперёк оси в поясе корня (15–35 % длины корень → манжета) —
+    не меньше WIDTH_MIN и не больше WIDTH_MAX от середины руки (45–65 %,
+    медиана); на позах лестницы (30, 55, 80, 100, 110°) отношение у корня —
+    не меньше прежней жёсткой руки + WIDTH_GAIN; видимая длина руки (первое
+    полное сечение → кончик лапы) — ±LENGTH_TOL к той же руке, повёрнутой
+    жёстко (рука покоя; лапа ходит так же). Ниже WIDTH_FROM — только замер
+    (рука лежит вдоль бока, покой утверждён)."""
+    import arm_keys
     rn = R.load(new)
     rows, fails = [], []
     for ss in sides:
@@ -1184,15 +1193,26 @@ def check_width(new, thetas=WIDTH_THETAS, sides=('l', 'r', 'lr')):
                     rows.append(dict(frame=f'{ss}_{th:03d}', side=s, closed=True))
                     continue
                 lr_ = round(p['length'] / q['length'], 3) if q else None
-                row = dict(frame=f'{ss}_{th:03d}', side=s, ratio=p['ratio'], widths=p['widths'], P=p['P'],
-                           length=p['length'], length_rigid=q['length'] if q else None, length_ratio=lr_,
-                           ratio_rigid=q['ratio'] if q else None)
+                row = dict(frame=f'{ss}_{th:03d}', side=s, ratio=p['ratio'], ratio_max=p['ratio_max'],
+                           ratio_rigid=q['ratio'] if q else None, widths=p['widths'], mid=p['mid'], P=p['P'],
+                           length=p['length'], length_rigid=q['length'] if q else None, length_ratio=lr_)
                 rows.append(row)
-                if th >= WIDTH_FROM - 1e-6 and (p['ratio'] < WIDTH_MIN - 1e-9 or
-                                               (lr_ is not None and abs(lr_ - 1) > LENGTH_TOL + 1e-9)):
-                    fails.append((row['frame'], s, p['ratio'], lr_))
+                if th < WIDTH_FROM - 1e-6:
+                    continue
+                bad = []
+                if p['ratio'] < WIDTH_MIN - 1e-9:
+                    bad.append('корень уже')
+                if p['ratio_max'] > WIDTH_MAX + 1e-9:
+                    bad.append('крыло')
+                if th in arm_keys.POSES and q and p['ratio'] < q['ratio'] + WIDTH_GAIN - 1e-9:
+                    bad.append('не шире прежней')
+                if lr_ is not None and abs(lr_ - 1) > LENGTH_TOL + 1e-9:
+                    bad.append('длина')
+                if bad:
+                    fails.append((row['frame'], s, p['ratio'], p['ratio_max'], q['ratio'] if q else None, lr_, bad))
     ok = [r for r in rows if not r.get('closed') and int(r['frame'][-3:]) >= WIDTH_FROM]
     return dict(rows=rows, fails=fails, min_ratio=min((r['ratio'] for r in ok), default=None),
+                max_ratio=max((r['ratio_max'] for r in ok), default=None),
                 length_ratio_range=[min((r['length_ratio'] for r in ok if r['length_ratio']), default=None),
                                     max((r['length_ratio'] for r in ok if r['length_ratio']), default=None)],
                 from_deg=WIDTH_FROM, passed=not fails)
@@ -1378,7 +1398,8 @@ def run(project, riv, out=None, quick=False):
     rep['stretch']['side_reference_31e1897'] = side_stretch_ref(old)
     print('проверки: растяжение', json.dumps(rep['stretch']['worst'], ensure_ascii=False), flush=True)
     rep['width'] = check_width(project, thetas=WIDTH_THETAS if not quick else list(range(0, 111, 10)))
-    print('проверки: ширина', json.dumps({k: rep['width'][k] for k in ('min_ratio', 'length_ratio_range', 'fails', 'passed')},
+    print('проверки: ширина', json.dumps({k: rep['width'][k] for k in ('min_ratio', 'max_ratio', 'length_ratio_range',
+                                                                        'fails', 'passed')},
                                         ensure_ascii=False), flush=True)
     frames = sw + ([] if quick else list(clip_frames(R.load(project))))
     mo = check_motion(project, old, frames)
