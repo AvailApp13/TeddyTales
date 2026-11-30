@@ -210,7 +210,10 @@ enum BearFace {
   };
 
   /// Плитка поднятых лапок (46–49).
-  bool get paw => index >= pawUpLeft.index;
+  bool get paw => switch (this) {
+    pawUpLeft || pawUpRight || pawUpBoth || pawSweep => true,
+    _ => false,
+  };
 
   /// Заказчик утвердил — кнопка на проверочной панели больше не нужна
   /// (заказчик 27.09: «которые утвердил — прятать, показывать только новые»).
