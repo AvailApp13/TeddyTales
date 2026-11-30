@@ -82,6 +82,20 @@ FINE = [t for t in range(1, 21) if t % 5]      # 1° на 0–20°: щель у 
 # 28–32°; переключение — с запасом FLAP_MARGIN на локоть и наклон головы.
 FLAP_SWITCH = 15.0
 FLAP_MARGIN = 5.0
+# Угол у подмышки (`paws_rig`): слой кофты `shirt_fill_<s>` (сплошной угол и
+# «хвост» прежнего рукава на теле) — 0 до FILL_ON (утверждённые клипы — до
+# 3,38°), 1 с FILL_FULL, между — smoothstep; «хвост» в рукаве
+# `sleeve_tail_<s>` — наоборот. До предела бока (4,58°) бок идёт за рукой, и
+# оба «хвоста» на одном месте: смена не видна. Ставит приложение
+# (`_resolveArms`, этап А2).
+FILL_ON, FILL_FULL = 3.5, 4.5
+
+
+def fill_law(theta_deg):
+    t = min(1.0, max(0.0, (theta_deg - FILL_ON) / (FILL_FULL - FILL_ON)))
+    return t * t * (3 - 2 * t)
+
+
 EYES = [(456.0, 418.0), (568.0, 418.0)]         # центры глаз, ед. (geometry.json, п. 1.3)
 EYE_MIN = 40.0
 SHEET_THETAS = [0, 8, 15, 22, 30, 42, 55, 67, 80, 90, 100, 105, 110]
@@ -138,17 +152,26 @@ def rhythm(th):
     return min(k * max(th - start, 0.0), cap)
 
 
+SIDE_BACK = math.radians(8)      # к 8° бок возвращается в покой
+
+
 def side_law(th):
     """Поворот side_* (рад) при подъёме th — в мире, а не от ключицы.
 
-    План, п. 2.4: θ до 0,08 рад, выше 0,08 + 0,3·(θ − 0,08), предел 0,2.
-    Замер 29.11 (`check_stretch`): кофта на прежних весах бока при 0,2 рад
-    тянется на видимом боку в 1,9–2,5 раза (предел 1,15), и даже прежний
-    предел 0,08 даёт 1,35 — столько же у 31e1897 на 4,6° (утверждено). Под
-    рукой теперь целая кофта, щели нет — бок держится прежнего закона: θ до
-    0,08 рад и дальше 0,08. Ключица (плечевой ритм) поднимает бок вместе с
-    собой, поэтому из поворота бока она вычитается: бок не задирается."""
-    return min(th, SIDE_CAP) - rhythm(th)
+    До 0,08 рад — прежний закон бока (`SIDE_CAP`, утверждённые движения):
+    бок идёт за рукой, щели нет. Дальше бок плавно возвращается в покой к
+    P30 (fix_boy 30.11; план, п. 2.4, было 0,08 + 0,3·(θ − 0,08), предел
+    0,2, и у шага А1 — предел 0,08 навсегда): повёрнутый бок тянул кофту
+    под рукой покоя и подол под лапами в 1,34–1,39 раза, а на подъёме рука
+    и лапы оттуда уходят и кофта на виду (предел 1,15). К 8° бок в покое —
+    кофта тянется не больше, чем у 31e1897 при том же повороте бока. Ключица (плечевой ритм) поднимает бок вместе с
+    собой, поэтому из поворота бока она вычитается."""
+    if th <= SIDE_CAP:
+        base = th
+    else:
+        t = min(1.0, (th - SIDE_CAP) / (SIDE_BACK - SIDE_CAP))
+        base = SIDE_CAP * (1 - t * t * (3 - 2 * t))
+    return base - rhythm(th)
 
 
 SIDE_REST = {}           # e_side_*: покой (x, y) в системе ключицы — из файла рига
@@ -172,7 +195,11 @@ def raise_pose(sides, theta_deg, pose=None, rig=None):
             c, sn = math.cos(-a), math.sin(-a)
             sp['x'], sp['y'] = c * x0 - sn * y0, sn * x0 + c * y0
         pose[f'shirt_flat_{s}_img'] = {'opacity': min(1.0, max(0.0, th / 0.6))}
-        if rig is None or f'hood_low_{s}_img' in R.load(rig).by_name:
+        if rig is not None and f'shirt_fill_{s}_img' in R.load(rig).by_name:
+            pose[f'shirt_fill_{s}_img'] = {'opacity': fill_law(theta_deg)}
+        if rig is not None and f'sleeve_tail_{s}_img' in R.load(rig).by_name:
+            pose[f'sleeve_tail_{s}_img'] = {'opacity': 1 - fill_law(theta_deg)}
+        if rig is not None and f'hood_low_{s}_img' in R.load(rig).by_name:
             up = theta_deg >= FLAP_SWITCH
             pose[f'hood_flap_{s}_img'] = {'opacity': 0.0 if up else 1.0}
             pose[f'hood_low_{s}_img'] = {'opacity': 1.0 if up else 0.0}
@@ -380,7 +407,7 @@ def _top_layer_map(rig, step):
     t_above = np.ones(len(pts))
     best = -np.ones(len(pts), int)
     info = {}
-    cand = [n for n in reversed(order) if n in DRIFT_LAYERS or n.startswith(('hood_flap_', 'cuff_', 'shirt_carry'))]
+    cand = [n for n in reversed(order) if n in DRIFT_LAYERS or n.startswith(('hood_flap_', 'sleeve_tail_', 'shirt_fill_'))]
     full = [n for n in reversed(order)]
     # прозрачность каждого слоя (в покое) в точках
     for n in full:
@@ -495,7 +522,8 @@ def check_idle_drift(new, old, out, step=6, every=6):
 def sweep_frames(rig, thetas=THETAS):
     for sides in ('l', 'r', 'lr'):
         for th in thetas:
-            yield f'raise_{sides}_{th:03d}', dict(pose=raise_pose_keys(rig, sides, th)), True
+            yield f'raise_{sides}_{th:03d}', dict(pose=raise_pose_keys(rig, sides, th),
+                                                   side_phi=side_law(math.radians(th)) + rhythm(math.radians(th))), True
 
 
 def clip_frames(rig, step=20):
@@ -552,7 +580,7 @@ def _region(rig, st, v, art=None):
     return m
 
 
-ARM_GROUP = {s: [f'sleeve_{NAME[s]}_img', f'paw_{NAME[s]}_img'] for s in SIDES}
+ARM_GROUP = {s: [f'sleeve_{NAME[s]}_img', f'paw_{NAME[s]}_img', f'sleeve_tail_{s}_img'] for s in SIDES}
 
 
 def _groups(rig):
@@ -581,7 +609,6 @@ def _group_holes(rig, st, v, r, region, full):
 
 
 MIN_DEFECT = 4.0         # ед.² (1 px при 0,5 px/ед.): любой пиксель дыры (fix_boy; было 20 ед.²)
-GAP_MIN = 1.0            # ед.²: щель между рукой и телом у P — любая
 
 
 def _big(mask, scale, min_area=None):
@@ -657,23 +684,58 @@ def _hole_rig(rn, holes):
     return r2
 
 
-GAP_R = 3.0              # ед.: щель уже 6 ед. между рукой и телом
 P_R = 40.0               # ед.: круг у угла подмышки
+P_SCALE = 4.0            # px/ед.: окно подмышки (щель в 1 ед. — 4 px)
+SLIT_R = 1.5             # ед.: щель или зуб уже 3 ед.
+SLIT_ASPECT = 3.0        # длина ≥ 3 ширины — щель / зуб, а не острый угол раствора
+SLIT_LEN = 1.5           # ед.
 
 
-def _armpit_gap(rig, st, v, art, full):
-    """Узкая щель у угла подмышки (fix_boy, находка: правая подмышка на
-    5–11° — угол рукава висел «зубом», по обе стороны фон): в круге 40 ед.
-    у P фон (α < 0,5) внутри закрытия общего силуэта кругом 3 ед. —
-    прорезь уже 6 ед. между рукой и телом (и открытая наружу с одной
-    стороны). Естественный раствор подмышки шире — закрытие его не берёт."""
-    solid = full >= 0.5
-    cl = R.closing(solid, GAP_R * v.m[0])
-    m = np.zeros(full.shape, bool)
+def _thin(mask, ok):
+    """Вытянутые куски маски: ширина 2·max(расстояние до края), длина =
+    площадь / ширина; щель — длина ≥ SLIT_ASPECT ширин и ≥ SLIT_LEN ед."""
+    from scipy import ndimage
+    lab, n = ndimage.label(mask & ok)
+    out = np.zeros(mask.shape, bool)
+    if not n:
+        return out
+    dt = ndimage.distance_transform_edt(mask)
+    for i in range(1, n + 1):
+        c = lab == i
+        w = 2 * max(float(dt[c].max()), 0.5)
+        length = c.sum() / w
+        if length >= SLIT_ASPECT * w and length >= SLIT_LEN * P_SCALE:
+            out |= c
+    return out
+
+
+def armpit_defects(rig, st):
+    """Щель и зуб у угла подмышки (находка проверки А1: правая подмышка на
+    5–11° — угол рукава висел «зубом», по обе стороны фон), в круге 40 ед.
+    у P, окно 4 px/ед., без порога площади:
+    - замкнутый фон внутри силуэта — любой;
+    - щель: фон внутри закрытия силуэта кругом 1,5 ед., вытянутый (длина
+      ≥ 3 ширины): прорезь уже 3 ед. между рукой и телом. Острый угол
+      естественного раствора подмышки и зубчики края — не вытянутые;
+    - зуб: ткань, которую снимает открытие кругом 1,5 ед., вытянутая.
+    → {сторона: (маска замкнутого, щели, зуба, окно)}"""
+    from scipy import ndimage
+    out = {}
     for s in SIDES:
         px, py = GEOM['boy']['P'][s]
-        m |= np.hypot(art[..., 0] - px, art[..., 1] - py) <= P_R
-    return cl & ~solid & m
+        v = R.View.window(px - P_R, py - P_R, px + P_R, py + P_R, P_SCALE)
+        full = R.render(rig, st=st, view=v, premultiplied=True, vectors=False)[..., 3]
+        solid = full >= 0.5
+        yy, xx = np.mgrid[0:v.h, 0:v.w]
+        circ = np.hypot(xx + 0.5 - v.w / 2, yy + 0.5 - v.h / 2) <= P_R * P_SCALE - 2
+        r = SLIT_R * P_SCALE
+        enclosed = ndimage.binary_fill_holes(solid) & ~solid & circ
+        slit = _thin(R.closing(solid, r) & ~solid, circ)
+        k = R.disk(r).astype(np.uint8)
+        opened = cv2.dilate(cv2.erode(solid.astype(np.uint8), k), k) > 0
+        tooth = _thin(solid & ~opened, circ)
+        out[s] = (enclosed, slit, tooth, v)
+    return out
 
 
 FLAP_LAYERS = [f'hood_flap_{s}_img' for s in SIDES]
@@ -752,30 +814,50 @@ def check_motion(new, old, frames, scale=0.5):
     reg0 = _region(rn, st0, v, art)
     full0 = _alpha(rn, st0, v)
     h0, t0 = _group_holes(rn, st0, v, r20, np.ones_like(reg0), full0)
-    gap0 = cv2.dilate(_armpit_gap(rn, st0, v, art, full0).astype(np.uint8), np.ones((5, 5), np.uint8)) > 0
+    ap0 = armpit_defects(rn, st0)
     grow = np.ones((7, 7), np.uint8)
     h0, t0 = cv2.dilate(h0.astype(np.uint8), grow) > 0, cv2.dilate(t0.astype(np.uint8), grow) > 0
     # щели покоя внутри самой руки (у 31e1897 между лапой и манжетой у
     # подмышки просвечивает фон — это в покое и так видно): едут с рукой
+    # и впадины на краю самой руки (мех лапы у манжеты), которые в покое
+    # закрывало тело позади: та же рука, тот же край — едут с рукой;
+    # замкнутая дыра внутри руки сюда не входит (её ловят всегда)
+    from scipy import ndimage
     arm0 = {}
     for s in SIDES:
-        m = (h0 | t0) & (_arm_near(rn, st0, v, s))
+        ga = _alpha(rn, st0, v, only=[n for n in ARM_GROUP[s] if n in rn.by_name])
+        sol = ga >= 0.5
+        notch = R.closing(sol, r20) & (ga < 0.5) & ~ndimage.binary_fill_holes(sol)
+        m = ((h0 | t0) & (_arm_near(rn, st0, v, s))) | (cv2.dilate(notch.astype(np.uint8), grow) > 0)
         arm0[s] = art[m]
+    # крапины фона у P, видимые в покое (прежние, в кофте): едут с кофтой
+    vc = R.View.canvas(rn)
+    solc = R.render(rn, st=st0, view=vc, premultiplied=True, vectors=False)[..., 3] >= 0.5
+    artc = _art_grid(vc)
+    near_p = np.zeros(solc.shape, bool)
+    for s in SIDES:
+        px, py = GEOM['boy']['P'][s]
+        near_p |= np.hypot(artc[..., 0] - px, artc[..., 1] - py) <= P_R
+    specks = ndimage.binary_fill_holes(solc) & ~solc & near_p
+    srig = _hole_rig(rn, {'shirt_img': specks}) if specks.any() else None
+    res['armpit_rest_specks_wu2'] = round(float(specks.sum()) * K * K, 2)
     for label, spec, synthetic in frames:
         st = frame_state(rn, spec)
         full = _alpha(rn, st, v)
         reg = np.ones(full.shape, bool)          # весь силуэт (fix_boy: было — только у оси и у P)
         holes, thin = _group_holes(rn, st, v, r20, reg, full)
-        gap = _armpit_gap(rn, st, v, art, full)
-        if synthetic:
-            gap &= ~gap0
-        else:
-            so_ = frame_state(ro, spec)
-            gap &= ~(cv2.dilate(_armpit_gap(ro, so_, v, art, _alpha(ro, so_, v)).astype(np.uint8),
-                                np.ones((5, 5), np.uint8)) > 0)
-        gap = _big(gap, scale, GAP_MIN)
-        if gap.any():
-            res['armpit_gap'].append((label, int(gap.sum())))
+        ap = armpit_defects(rn, st)
+        apo = ap0 if synthetic else armpit_defects(ro, frame_state(ro, spec))
+        for s_ in SIDES:                          # что было у покоя (синтетика) / у 31e1897 в том же кадре — не считается
+            was = cv2.dilate((apo[s_][0] | apo[s_][1] | apo[s_][2]).astype(np.uint8), np.ones((9, 9), np.uint8)) > 0
+            if srig is not None:
+                sa = R.render(srig, st=frame_state(srig, spec), view=ap[s_][3], only=['shirt_img'],
+                              premultiplied=True, vectors=False)[..., 3] > 0.02
+                was |= cv2.dilate(sa.astype(np.uint8), np.ones((5, 5), np.uint8)) > 0
+            for kind, m in zip(('enclosed', 'slit', 'tooth'), ap[s_][:3]):
+                m = m & ~was
+                if m.any():
+                    res['armpit_gap'].append((label, s_, kind, round(float(m.sum()) / P_SCALE ** 2, 2)))
         if holes.any() or thin.any():
             if synthetic:                        # что было и в покое (те же впадины) — не считается
                 holes &= ~h0
@@ -826,7 +908,7 @@ def side_stretch_ref(old):
         t = SIDE_CAP
         pose = {f'e_arm_{s}1': {'drot': SGN[s] * t}, f'e_side_{s}': {'drot': SGN[s] * t}}
         r = check_stretch(ro, [('ref', dict(pose=pose), True)], side_lim=None)
-        out[s] = r['worst'].get('shirt_img:side', (1.35, ''))[0]
+        out[s] = r['worst'].get('shirt_img:visible', (1.35, ''))[0]
     return out
 
 
@@ -875,12 +957,16 @@ def check_stretch(new, frames, side_lim=None):
                 vis[inside] = True
             smax = np.where(alpha_rest[layer] & vis, smax, np.nan)
             if layer == 'shirt_img':
-                # бок на `side_*` (прежние веса) тянется как у 31e1897 при
-                # прежнем пределе бока 0,08 рад: 1,35 — тот же предел, что у
-                # угла подмышки рукава; остальное видимое — 1,15
-                zone = np.where(side_zone, 'side', 'visible')
-                sl = {q: max(1.35, (side_lim or {}).get(q, 1.35 - SIDE_MARGIN) + SIDE_MARGIN) for q in SIDES}
-                lim = np.where(side_zone, np.where(cen[:, 0] < 512, sl['l'], sl['r']), 1.15)
+                # план: на виду 1,15, в зоне угла подмышки (35 ед. от P) 1,35;
+                # пока бок повёрнут (до 8°, `side_law`), кофта тянется как у
+                # утверждённой 31e1897 при том же повороте бока (`side_lim` —
+                # её растяжение при 0,08 рад), пропорционально повороту
+                dP = np.minimum(np.hypot(*(cen - np.array(g['P']['l'])).T), np.hypot(*(cen - np.array(g['P']['r'])).T))
+                zone = np.where(dP <= 35, 'corner', 'visible')
+                phi = spec.get('side_phi', 0.0)
+                ref = {q: (side_lim or {}).get(q, 1.0) for q in SIDES}
+                lv = {q: max(1.15, 1 + (ref[q] - 1) * min(1.0, phi / SIDE_CAP) + 0.01) for q in SIDES}
+                lim = np.where(zone == 'corner', 1.35, np.where(cen[:, 0] < 512, lv['l'], lv['r']))
             else:
                 s = 'l' if 'left' in layer else 'r'
                 ax = np.array(g['axis'][s])
@@ -891,11 +977,12 @@ def check_stretch(new, frames, side_lim=None):
                 lim = np.where(zone == 'corner', 1.35, np.where(zone == 'cap', 1.2, 1.15))
             ok = np.isfinite(smax)
             over = ok & (np.round(smax, 2) > lim + 1e-9)
-            for z in ('visible', 'cap', 'corner', 'side'):
+            for z in ('visible', 'cap', 'corner'):
                 sel = ok & (zone == z)
                 if sel.any():
                     k = (layer, z)
-                    worst[k] = max(worst.get(k, (0, ''))[0], float(smax[sel].max())), label
+                    if float(smax[sel].max()) > worst.get(k, (0, ''))[0]:
+                        worst[k] = float(smax[sel].max()), label
             if over.any():
                 fails.append((label, layer, int(over.sum()), float(smax[over].max())))
     return dict(worst={f'{a}:{b}': (round(v[0], 3), v[1]) for (a, b), v in worst.items()}, fails=fails[:40],
