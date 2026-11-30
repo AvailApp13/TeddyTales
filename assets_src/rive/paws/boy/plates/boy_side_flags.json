@@ -1,0 +1,115 @@
+{
+ "id": "boy_side",
+ "source": {
+  "project": "proj_m1",
+  "scene_md5": "43fbfaa486b04689e8280e273a9b3243",
+  "riv_md5": "547550beb05e3522aa9a2d26606b48b0",
+  "app_riv_md5": "547550beb05e3522aa9a2d26606b48b0"
+ },
+ "frame": {
+  "size_px": 1404,
+  "frame_F_canvas_px": [
+   -24,
+   460,
+   1380,
+   1864
+  ],
+  "background": "#808080",
+  "art_from_plate": [
+   0.629817,
+   70.8133,
+   140.4156
+  ],
+  "note": "артборд = k·px подложки + (bx; by); холст слоёв px = px подложки·1404/size + (−24; 460)"
+ },
+ "pose": "покой: idle_life@0, руки, лапы и тени кромки на руке убраны, shirt_flat и угол кофты — 1",
+ "face": {
+  "source": "mood_happy@0",
+  "channels": [
+   "e_apple_l",
+   "e_apple_r",
+   "e_cheek_l",
+   "e_cheek_r",
+   "e_chin",
+   "e_ear_l1",
+   "e_ear_l2",
+   "e_ear_r1",
+   "e_ear_r2",
+   "e_face",
+   "e_fore_c",
+   "e_jaw",
+   "e_mouth_l",
+   "e_mouth_r",
+   "e_muzzle",
+   "e_nose",
+   "e_seam_c",
+   "e_seam_l1",
+   "e_seam_l10",
+   "e_seam_l2",
+   "e_seam_l3",
+   "e_seam_l4",
+   "e_seam_l5",
+   "e_seam_l6",
+   "e_seam_l7",
+   "e_seam_l8",
+   "e_seam_l9",
+   "e_seam_r1",
+   "e_seam_r10",
+   "e_seam_r2",
+   "e_seam_r3",
+   "e_seam_r4",
+   "e_seam_r5",
+   "e_seam_r6",
+   "e_seam_r7",
+   "e_seam_r8",
+   "e_seam_r9",
+   "e_zyg_l",
+   "e_zyg_r",
+   "face_blush_img"
+  ]
+ },
+ "side_dark": {
+  "L": -10.0,
+  "px": 20.0
+ },
+ "contour": "C_s (geometry.json), сплайн x(y), средний отход 0.3 ед., вверх — касательной под кромку капюшона на 8.0 ед.",
+ "arms": null,
+ "paws": null,
+ "bow": null,
+ "sides": {
+  "l": {
+   "fill_lab": [
+    75.71,
+    -7.06,
+    -19.9
+   ],
+   "fill_rgb": [
+    149,
+    192,
+    223
+   ],
+   "spline_max_dev_wu_above_P": 0.39,
+   "contour_top_wu": 516.28,
+   "contour_bottom_wu": 746.91,
+   "hidden_area_wu2": 5793.2,
+   "visible_ref_px": 13095
+  },
+  "r": {
+   "fill_lab": [
+    75.45,
+    -6.9,
+    -19.64
+   ],
+   "fill_rgb": [
+    149,
+    191,
+    222
+   ],
+   "spline_max_dev_wu_above_P": 0.37,
+   "contour_top_wu": 505.93,
+   "contour_bottom_wu": 742.5,
+   "hidden_area_wu2": 7122.7,
+   "visible_ref_px": 14500
+  }
+ }
+}

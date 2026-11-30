@@ -1,0 +1,214 @@
+{
+ "id": "boy_p100",
+ "theta_deg": 100.0,
+ "theta_measured_deg": {
+  "l": 99.8281,
+  "r": 99.8281
+ },
+ "theta_note": "по костям (п. 1.1) θ на дыхание `idle_life` с 0 меньше: b_arm_*1 там −0,003 рад; ключи формы — ровно позы θ (как у проверок)",
+ "source": {
+  "project": "proj_m1",
+  "scene_md5": "43fbfaa486b04689e8280e273a9b3243",
+  "riv_md5": "547550beb05e3522aa9a2d26606b48b0",
+  "app_riv_md5": "547550beb05e3522aa9a2d26606b48b0"
+ },
+ "frame": {
+  "size_px": 1404,
+  "frame_F_canvas_px": [
+   -24,
+   460,
+   1380,
+   1864
+  ],
+  "background": "#808080",
+  "art_from_plate": [
+   0.629817,
+   70.8133,
+   140.4156
+  ],
+  "note": "артборд = k·px подложки + (bx; by); холст слоёв px = px подложки·1404/size + (−24; 460)"
+ },
+ "pose": {
+  "path": "checks.raise_pose_keys(rig, \"lr\", θ) поверх idle_life@0 (как checks.sweep_frames)",
+  "ladder": [
+   [
+    100,
+    1.0
+   ],
+   [
+    110,
+    0.0
+   ]
+  ],
+  "elbow": "покой (прямой)",
+  "light_layers": "нет",
+  "composite_vs_direct_max": 1.1920928955078125e-07,
+  "app_clips_check": {
+   "clips": [
+    "aop_l_100@1",
+    "aop_l_110@0",
+    "aop_l_low@1",
+    "aop_l_fill@1",
+    "aop_r_100@1",
+    "aop_r_110@0",
+    "aop_r_low@1",
+    "aop_r_fill@1"
+   ],
+   "max_vertex_wu": 4e-06,
+   "max_pixel_255": 0.006
+  }
+ },
+ "face": {
+  "source": "mood_happy@0 поверх idle_life@0 — как приложение в покое (кадр стенда); каналы тела петли не берутся",
+  "channels": [
+   "e_apple_l",
+   "e_apple_r",
+   "e_cheek_l",
+   "e_cheek_r",
+   "e_chin",
+   "e_ear_l1",
+   "e_ear_l2",
+   "e_ear_r1",
+   "e_ear_r2",
+   "e_face",
+   "e_fore_c",
+   "e_jaw",
+   "e_mouth_l",
+   "e_mouth_r",
+   "e_muzzle",
+   "e_nose",
+   "e_seam_c",
+   "e_seam_l1",
+   "e_seam_l10",
+   "e_seam_l2",
+   "e_seam_l3",
+   "e_seam_l4",
+   "e_seam_l5",
+   "e_seam_l6",
+   "e_seam_l7",
+   "e_seam_l8",
+   "e_seam_l9",
+   "e_seam_r1",
+   "e_seam_r10",
+   "e_seam_r2",
+   "e_seam_r3",
+   "e_seam_r4",
+   "e_seam_r5",
+   "e_seam_r6",
+   "e_seam_r7",
+   "e_seam_r8",
+   "e_seam_r9",
+   "e_zyg_l",
+   "e_zyg_r",
+   "face_blush_img"
+  ]
+ },
+ "flat": {
+  "fabric_lab": [
+   77.35,
+   -7.06,
+   -18.92
+  ],
+  "fabric_rgb": [
+   155,
+   197,
+   226
+  ],
+  "light_L": 8.0,
+  "hem_px": 14.0,
+  "arms": {
+   "l": {
+    "axis_px": [
+     457.26,
+     629.83
+    ],
+    "dir": [
+     -0.6373,
+     -0.7706
+    ],
+    "outer_normal": [
+     0.7706,
+     -0.6373
+    ],
+    "cuff_edge_px": [
+     [
+      395.3,
+      410.1
+     ],
+     [
+      236.1,
+      515.8
+     ]
+    ]
+   },
+   "r": {
+    "axis_px": [
+     948.2,
+     628.01
+    ],
+    "dir": [
+     0.6202,
+     -0.7845
+    ],
+    "outer_normal": [
+     -0.7845,
+     -0.6202
+    ],
+    "cuff_edge_px": [
+     [
+      1004.2,
+      407.0
+     ],
+     [
+      1175.5,
+      480.3
+     ]
+    ]
+   }
+  },
+  "hood_shade_on_sleeve": {
+   "max_alpha": 0.085,
+   "px": 756,
+   "note": "в _tex как в приложении, на _flat на рукав не кладётся"
+  }
+ },
+ "sides": {
+  "l": {
+   "paw_head_overlap_pct": 17.92,
+   "sleeve_behind_head_wu2": 0.0,
+   "paw_center_wu": [
+    262.37,
+    420.63
+   ],
+   "paw_center_to_eyes_wu": [
+    193.65,
+    305.64
+   ],
+   "paw_nearest_to_eye_wu": 120.37,
+   "paw_area_wu2": 8417.7
+  },
+  "r": {
+   "paw_head_overlap_pct": 16.73,
+   "sleeve_behind_head_wu2": 0.0,
+   "paw_center_wu": [
+    762.84,
+    416.09
+   ],
+   "paw_center_to_eyes_wu": [
+    306.85,
+    194.85
+   ],
+   "paw_nearest_to_eye_wu": 122.24,
+   "paw_area_wu2": 8067.9
+  }
+ },
+ "bow": null,
+ "bow_note": "у мальчика банта нет — перекрытие с хвостом банта и расстояние до него не считаются",
+ "eye_min_wu": 40.0,
+ "usable": true,
+ "prompt_phrases": {
+  "paw_hood": "each paw overlaps the outer side of the hood",
+  "sleeve_behind": null,
+  "bow": null
+ }
+}
