@@ -1,13 +1,24 @@
 """Синтетические ключи формы руки и лестница по углу (`docs/paws/plan.md`,
-п. 2.2, 2.4) — без рисунков: «жёсткая рука».
+п. 2.2, 2.4, 1.8) — без рисунков.
 
-У рукава в зоне угла подмышки веса плавно уходят на `side_*` (п. 2.8):
-угол держится за тело, а на позах P30…P100 его ставят ключи формы. Пока
-рисунков нет (шаг А), ключ формы позы — обратный скининг к ЖЁСТКОЙ руке:
-d = S⁻¹·(Σ wᵢ·Mᵢ(θk))⁻¹·(M_arm1(θk)·S·v) − v, то есть в позе θk рукав стоит
-ровно так, как если бы весь был на `arm_*1`. Между позами — лестница
-(п. 2.4): ниже предела бока (0,08 рад) ключей нет, дальше к P30 линейно,
-P30 → P55 → P80 → P100 → P110 (форма P100, жёстко на 110°), выше — P110.
+Перед рукава — «жёсткая рука». У рукава в зоне угла подмышки веса плавно
+уходят на `side_*` (п. 2.8), у шва реглана и у сварок — доли туловища и
+капюшона. Ключ формы позы для этих точек — обратный скининг к ЖЁСТКОЙ руке:
+d = S⁻¹·(Σ wᵢ·Mᵢ(θk))⁻¹·(M_arm1(θk)·S·v) − v, то есть в позе θk перед рукава
+стоит ровно так, как если бы весь был на `arm_*1`.
+
+Ластовица подмышки (решение 30.11, замечание заказчика «рука одной ширины от
+плеча», п. 1.8; `underarm.py`) — точки той же сетки рукава, в покое
+схлопнутые на внутреннем крае. Ключ позы ставит её в кадр: развёртка (клин
+между краем рукава и нижним контуром руки вдоль оси), повёрнутая с рукой,
+обрезанная боком C_s(θ) на 2,5 ед. внутрь кофты, со скруглённой подмышкой
+P'(θ) — без искажений вязки, кроме скругления; тот же обратный скининг.
+Так корень руки — от плеча у кромки капюшона до подмышки P'(θ) на боку, и
+рука одной ширины от плеча до манжеты (`checks.check_width`).
+
+Между позами — лестница (п. 2.4): ниже предела бока (0,08 рад) ключей нет,
+дальше к P30 линейно, P30 → P55 → P80 → P100 → P110 (форма P100, жёстко на
+110°), выше — P110.
 
 Тем же путём этап А2 положит ключи в клипы `aop_*`; проверки сборки
 (`checks.py`) ставят их позой (`render` — 'vertices', до скина), как
@@ -69,36 +80,77 @@ def _apply_rows(M, p):
                      M[:, 1] * p[:, 0] + M[:, 3] * p[:, 1] + M[:, 5]], -1)
 
 
-def rigid_keys(rig, layer, side, pose, eps=1e-3):
-    """Ключ формы слоя `layer` для позы `pose` (State-поза синтетического
-    подъёма): {номер вершины: (x, y)} — локальные точки до скина, при
-    которых слой стоит, как жёсткая рука (`b_arm_<side>1`)."""
+def _side_of(layer):
+    return 'l' if 'left' in layer or layer.endswith('_l_img') else 'r'
+
+
+def _meta(rig):
+    import underarm
+    key = '_underarm_meta'
+    if not hasattr(rig, key):
+        setattr(rig, key, underarm.load_meta(rig.project))
+    return getattr(rig, key)
+
+
+def targets(rig, layer, side, pose, underarm=True):
+    """Слой `layer` в позе `pose` (State-поза синтетического подъёма): мир
+    каждой вершины — перед рукава жёстко с рукой (`b_arm_<side>1`),
+    ластовица (если есть в сборке и underarm) — в кадре по `underarm.frame`.
+    → (мир N×2, сведения: P' подмышка, номера точек ластовицы)."""
+    import underarm as U
     rig = R.load(rig)
     cid = rig.find(layer)
     m = rig.meshes[cid]
     st = R.State(rig, [], pose)
     arm = rig.find(f'b_arm_{side}1')
-    # кость руки в позе привязки: bind — из сухожилия рукава
     bind_inv = dict(m.tendons)[arm]
     T = R.mmul(st.W(arm), bind_inv)
-    S = m.skin
-    pw = R.mapply(S, m.xy)                       # мир в позе привязки
+    pw = R.mapply(m.skin, m.xy)                  # мир в позе привязки
     target = R.mapply(T, pw)
+    info = dict(P=None, web=None)
+    meta = _meta(rig) if underarm and layer.startswith('sleeve_') else None
+    if meta and side in meta:
+        ms = meta[side]
+        n = ms['N'] * (ms['rows'] + 1)
+        web = np.arange(ms['base'], ms['base'] + n)
+        Rl = np.array([[T[0], T[2]], [T[1], T[3]]])
+        f = lambda p: R.mapply(T, np.atleast_2d(np.asarray(p, float))).reshape(np.shape(p))  # noqa: E731
+        sh = rig.find('shirt_img')
+        P0s, _, tri_s = R.State(rig).image_geometry(sh)
+        P1s = st.image_geometry(sh)[0]
+        import checks
+        Cs = U.carry(P0s, P1s, tri_s, np.array(checks.GEOM['boy']['C'][side], float))
+        pl = U.frame(ms, side, f, Rl, Cs)
+        target[web] = pl['grid'].reshape(-1, 2)
+        info.update(P=pl['P'], K=pl['K'], web=web, iX=pl['iX'])
+    return target, st, info
+
+
+def rigid_keys(rig, layer, side, pose, eps=1e-3, underarm=True):
+    """Ключ формы слоя `layer` для позы `pose` (State-поза синтетического
+    подъёма): {номер вершины: (x, y)} — локальные точки до скина, при
+    которых перед рукава стоит, как жёсткая рука (`b_arm_<side>1`), а
+    ластовица — в кадре (`targets`)."""
+    rig = R.load(rig)
+    m = rig.meshes[rig.find(layer)]
+    target, st, _ = targets(rig, layer, side, pose, underarm)
     Mb = _blend_matrix(m, st)
     world = _apply_rows(_inv_rows(Mb), target)  # нужное положение в позе привязки
-    loc = R.mapply(R.minv(S), world)
+    loc = R.mapply(R.minv(m.skin), world)
     d = np.hypot(*(loc - m.xy).T)
     return {int(i): (float(loc[i, 0]), float(loc[i, 1])) for i in np.flatnonzero(d > eps)}
 
 
-def keys_for(rig, layers_by_side, pose_fn):
+def keys_for(rig, layers_by_side, pose_fn, underarm=True):
     """{(слой, поза): ключи} для всех поз лестницы. layers_by_side —
-    {сторона: [слои]}, pose_fn(сторона, θ) → поза синтетического подъёма."""
+    {сторона: [слои]}, pose_fn(сторона, θ) → поза синтетического подъёма.
+    underarm=False — без ластовицы (она остаётся схлопнутой: прежняя
+    «жёсткая рука», для сравнения в `check_width`)."""
     out = {}
     for side, layers in layers_by_side.items():
         for th in POSES:
             for layer in layers:
-                out[(layer, th)] = rigid_keys(rig, layer, side, pose_fn(side, th))
+                out[(layer, th)] = rigid_keys(rig, layer, side, pose_fn(side, th), underarm=underarm)
     return out
 
 

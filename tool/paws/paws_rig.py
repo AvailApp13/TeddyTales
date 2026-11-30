@@ -765,6 +765,63 @@ def copy_subset(img, keep, name, next_id):
     return part
 
 
+def underarm_install(img, s, project, tex_file, W, H, nid):
+    """Ластовица подмышки (`underarm.py`): развёртка в системе руки покоя,
+    рисунок в картинке рукава (над рукавом, там пусто), точки — в конце
+    списка сетки (в покое каждая — в точке внутреннего края рукава, площадь
+    треугольников 0), треугольники — первыми (под передом рукава). Веса
+    точкам ставит сборка, как всем (`weights_for` в той же точке, что и край
+    рукава). → метаданные для ключей формы (`arm_keys`)."""
+    import underarm as U
+    import render as R
+    g = ST['g']
+    mesh = img.find('Mesh')
+    verts, vpx, tri = mesh_px(mesh, W, H)
+    TT = np.array(rr.TEX_T, float)
+    P = vpx * rr.TEX_K + TT
+    a, nrm, e0 = U.attachment(P, tri, g, s)
+    clav = next(st for n, _, st, _ in rr.CHAIN if n == f'clav_{s}')
+    k_, start, cap = R.RHYTHM
+
+    def rhythm(th):
+        return min(k_ * max(th - start, 0.0), cap)
+    poses = (30, 55, 80, 100, 110)
+    fs = [U.rigid_analytic(g, s, t, clav, rhythm) for t in poses]
+    Cs = np.array(g['C'][s], float)
+    reach = U.reach_needed(a, nrm, e0, s, fs, [Cs] * len(poses))
+    lay = U.layout(a, nrm, e0, s, reach)
+    N, KR = lay.shape[:2]
+    uv = (lay.reshape(-1, 2) - TT) / rr.TEX_K + np.array(U.SHIFT_PX)
+    assert uv.min() >= 2 and uv[:, 0].max() < W - 2 and uv[:, 1].max() < H - 2, 'развёртка ластовицы вне картинки'
+    wtri = U.triangles(N)
+    # рисунок: вязка своей ткани, свет — от края рукава (полоса 20 px)
+    fn = os.path.join(project, tex_file)
+    rgba = np.asarray(Image.open(fn).convert('RGBA')).astype(np.float64) / 255
+    apx = (a - TT) / rr.TEX_K
+    line = np.zeros((H, W), np.uint8)
+    cv2.polylines(line, [np.round(apx).astype(np.int32)], False, 1, 1)
+    strip = (cv2.distanceTransform(1 - line, cv2.DIST_L2, 5) <= 20) & (rgba[..., 3] > 0.9)
+    busy = rgba[..., 3] > 0
+    out, dom = U.paint(rgba, uv, wtri, strip, U.SHIFT_PX)
+    assert not (busy & (cv2.dilate(dom.astype(np.uint8), np.ones((7, 7), np.uint8)) > 0)).any(), \
+        'развёртка ластовицы легла на рисунок рукава'
+    Image.fromarray(np.clip(np.round(out * 255), 0, 255).astype(np.uint8), 'RGBA').save(fn)
+    # точки: столбец i — в точке края a_i (покой), uv — развёртка
+    last = max(i for i, c in enumerate(mesh) if c.tag in VERT_TAGS)
+    base = len(verts)
+    for n, (ux, uy) in enumerate(uv):
+        px, py = apx[n // KR]
+        el = ET.Element('MeshVertex', {'u': f'{ux / W:.8g}', 'v': f'{uy / H:.8g}', 'x': f'{px - W / 2:.8g}',
+                                       'y': f'{py - H / 2:.8g}', 'name': 'Component', 'id': nid()})
+        ET.SubElement(el, 'Weight', {'indices': '1', 'name': 'Component', 'id': nid(), 'values': '255'})
+        mesh.insert(last + 1 + n, el)
+    tris = [int(i) for t in wtri + base for i in t] + [int(i) for t in tri for i in t]
+    mesh.set('triangleIndexBytes', _write_indices(tris))
+    return dict(base=base, N=int(N), rows=int(KR - 1), reach=round(float(reach), 2), tilt=U.TILT,
+                a=np.round(a, 5).tolist(), nrm=np.round(nrm, 6).tolist(), e0=[float(v) for v in e0],
+                layout=np.round(lay.reshape(-1, 2), 5).tolist(), texels=int(dom.sum()))
+
+
 # Угол кофты у подмышки (fix_boy 30.11, находка проверки А1: у P ступенька,
 # полупрозрачный клин и точки фона на поднятой руке). У 31e1897 в углу P
 # кофта нарисована полупрозрачной бухтой с крапинами (в покое за ней мех
@@ -1204,6 +1261,15 @@ def hook(ctx):
             pa = parent[img]
             pa.insert(list(pa).index(img) + 1, tail)
             stats[f'sleeve_tail_{s}_triangles'] = int(keep.sum())
+    # ластовица подмышки (замечание 30.11, план п. 1.8): в той же сетке рукава
+    meta = {}
+    for s in SIDES:
+        img = sleeves[s]
+        meta[s] = underarm_install(img, s, project, assets[img.get('assetId')].get('file'), W, H, nid)
+        stats[f'underarm_{s}'] = dict(columns=meta[s]['N'], rows=meta[s]['rows'], reach=meta[s]['reach'],
+                                      texels=meta[s]['texels'])
+    import underarm
+    underarm.save_meta(project, meta)
     # кофта: добавка к прежней сетке
     shirt = byname['shirt_img']
     add = extend_mesh(shirt.find('Mesh'), tex_alpha('bear_shirt.png'), W, H, nid)

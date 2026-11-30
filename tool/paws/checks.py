@@ -522,8 +522,41 @@ def check_idle_drift(new, old, out, step=6, every=6):
 def sweep_frames(rig, thetas=THETAS):
     for sides in ('l', 'r', 'lr'):
         for th in thetas:
-            yield f'raise_{sides}_{th:03d}', dict(pose=raise_pose_keys(rig, sides, th),
-                                                   side_phi=side_law(math.radians(th)) + rhythm(math.radians(th))), True
+            pose = raise_pose_keys(rig, sides, th)
+            st = frame_state(rig, dict(pose=pose))
+            yield f'raise_{sides}_{th:03d}', dict(pose=pose, side_phi=side_law(math.radians(th)) + rhythm(math.radians(th)),
+                                                   pits={s: armpit_point(rig, st, s) for s in sides}), True
+
+
+def side_in_frame(rig, st, s):
+    """Контур бока C_s в кадре (везёт сетка кофты)."""
+    import underarm
+    rig = R.load(rig)
+    sh = rig.find('shirt_img')
+    P0, _, tri = R.State(rig).image_geometry(sh)
+    return underarm.carry(P0, st.image_geometry(sh)[0], tri, np.array(GEOM['boy']['C'][s], float))
+
+
+def armpit_point(rig, st, s, scale=2.0, out=2.0):
+    """Подмышка в кадре — нижняя точка бока C_s, которую рука (рукав с
+    ластовицей, «хвост») закрывает сплошь от верха бока (на out ед. снаружи
+    бока). None — рука бок не закрывает."""
+    rig = R.load(rig)
+    Cs = side_in_frame(rig, st, s)
+    sg = 1.0 if s == 'l' else -1.0
+    q = Cs - np.array([sg * out, 0.0])
+    x0, y0 = q.min(0) - 4
+    x1, y1 = q.max(0) + 4
+    v = R.View.window(x0, y0, x1, y1, scale)
+    arm = _alpha(rig, st, v, only=[n for n in ARM_GROUP[s] if n in rig.by_name and not n.startswith('paw_')]) >= 0.5
+    p = np.round(R.mapply(v.m, q)).astype(int)
+    cov = arm[np.clip(p[:, 1], 0, v.h - 1), np.clip(p[:, 0], 0, v.w - 1)]
+    if not cov[0]:
+        return None
+    k = 0
+    while k + 1 < len(cov) and cov[k + 1]:
+        k += 1
+    return [float(v_) for v_ in Cs[k]]
 
 
 def clip_frames(rig, step=20):
@@ -709,7 +742,7 @@ def _thin(mask, ok):
     return out
 
 
-def armpit_defects(rig, st):
+def armpit_defects(rig, st, pits=None):
     """Щель и зуб у угла подмышки (находка проверки А1: правая подмышка на
     5–11° — угол рукава висел «зубом», по обе стороны фон), в круге 40 ед.
     у P, окно 4 px/ед., без порога площади:
@@ -723,6 +756,8 @@ def armpit_defects(rig, st):
     out = {}
     for s in SIDES:
         px, py = GEOM['boy']['P'][s]
+        if pits and pits.get(s) is not None:          # подмышка поднятой руки — у P'(θ) (п. 2.8)
+            px, py = pits[s]
         v = R.View.window(px - P_R, py - P_R, px + P_R, py + P_R, P_SCALE)
         full = R.render(rig, st=st, view=v, premultiplied=True, vectors=False)[..., 3]
         solid = full >= 0.5
@@ -851,6 +886,17 @@ def check_motion(new, old, frames, scale=0.5):
         holes, thin = _group_holes(rn, st, v, r20, reg, full)
         ap = armpit_defects(rn, st)
         apo = ap0 if synthetic else armpit_defects(ro, frame_state(ro, spec))
+        pits = spec.get('pits') if synthetic else None
+        if pits and any(p is not None and math.hypot(p[0] - GEOM['boy']['P'][q][0], p[1] - GEOM['boy']['P'][q][1]) > 8
+                        for q, p in pits.items()):
+            # подмышка поднятой руки (P'(θ)): тот же разбор в круге 40 ед. у неё
+            app = armpit_defects(rn, st, pits)
+            for s_ in pits:
+                if pits[s_] is None:
+                    continue
+                for kind, m_ in zip(('enclosed', 'slit', 'tooth'), app[s_][:3]):
+                    if m_.any():
+                        res['armpit_gap'].append((label, s_ + "'", kind, round(float(m_.sum()) / P_SCALE ** 2, 2)))
         for s_ in SIDES:                          # что было у покоя (синтетика) / у 31e1897 в том же кадре — не считается
             was = cv2.dilate((apo[s_][0] | apo[s_][1] | apo[s_][2]).astype(np.uint8), np.ones((9, 9), np.uint8)) > 0
             if srig is not None:
@@ -918,6 +964,32 @@ def side_stretch_ref(old):
     return out
 
 
+def _uv_ref(rig, cid, UV):
+    """Опора растяжения: текстура слоя в ед. артборда (uv → холст → ед.)."""
+    m = rig.meshes[cid]
+    tex = rig.texture(cid)
+    th, tw = tex.shape[:2]
+    return R.mapply(m.skin, UV - (tw / 2, th / 2))
+
+
+def _stretch_ref(rig, layer, st, P0):
+    """Главные растяжения треугольников слоя в кадре st против опоры P0."""
+    cid = rig.find(layer)
+    P1, _, tri = st.image_geometry(cid)
+    e1, e2 = P0[tri[:, 1]] - P0[tri[:, 0]], P0[tri[:, 2]] - P0[tri[:, 0]]
+    f1, f2 = P1[tri[:, 1]] - P1[tri[:, 0]], P1[tri[:, 2]] - P1[tri[:, 0]]
+    E = np.stack([e1, e2], -1)
+    Fm = np.stack([f1, f2], -1)
+    det = E[:, 0, 0] * E[:, 1, 1] - E[:, 0, 1] * E[:, 1, 0]
+    ok = np.abs(det) > 1e-12
+    Ei = np.zeros_like(E)
+    Ei[ok, 0, 0], Ei[ok, 1, 1] = E[ok, 1, 1] / det[ok], E[ok, 0, 0] / det[ok]
+    Ei[ok, 0, 1], Ei[ok, 1, 0] = -E[ok, 0, 1] / det[ok], -E[ok, 1, 0] / det[ok]
+    s = np.linalg.svd(Fm @ Ei, compute_uv=False)
+    s[~ok] = np.nan
+    return s[:, 0], s[:, 1], P0[tri].mean(1), Fm @ Ei
+
+
 def check_stretch(new, frames, side_lim=None):
     """Растяжение треугольников рукава и кофты в кадрах подъёма. Пределы
     плана: рукав 1,15, шапка 1,2, угол подмышки 1,35; кофта на виду 1,15,
@@ -931,11 +1003,17 @@ def check_stretch(new, frames, side_lim=None):
     fails = []
     v = body_view(1.0)
     alpha_rest = {}
+    ref_xy = {}
     for layer in ['sleeve_left_img', 'sleeve_right_img', 'shirt_img']:
         cid = rn.find(layer)
         P0, UV, tri = rest.image_geometry(cid)
         tex = rn.texture(cid)[..., 3]
         c = UV[tri].mean(1)
+        # опора растяжения — развёртка (uv → ед.): у переда рукава и кофты это
+        # и есть покой, у ластовицы (в покое схлопнута, площадь 0) — её
+        # развёртка (замечание 30.11, `underarm.py`)
+        P0 = _uv_ref(rn, cid, UV)
+        ref_xy[layer] = P0
         a0 = 0.5 * np.abs((P0[tri[:, 1], 0] - P0[tri[:, 0], 0]) * (P0[tri[:, 2], 1] - P0[tri[:, 0], 1])
                           - (P0[tri[:, 1], 1] - P0[tri[:, 0], 1]) * (P0[tri[:, 2], 0] - P0[tri[:, 0], 0]))
         # треугольник с тканью (α > 0,5 в центре) и не вырожденный (> 0,05 ед.²)
@@ -950,8 +1028,9 @@ def check_stretch(new, frames, side_lim=None):
         st = frame_state(rn, spec)
         # что видно в кадре: над кофтой — всё, что выше неё (рукава, лапы, голова)
         above = _alpha(rn, st, v, only=layers_above(rn, 'shirt_img'))
+        pits = spec.get('pits', {})
         for layer in ['sleeve_left_img', 'sleeve_right_img', 'shirt_img']:
-            smax, smin, cen, A = R.stretch(rn, layer, st=st, rest=rest)
+            smax, smin, cen, A = _stretch_ref(rn, layer, st, ref_xy[layer])
             P1 = st.image_geometry(rn.find(layer))[0]
             tri = rn.meshes[rn.find(layer)].tri
             c1 = R.mapply(v.m, P1[tri].mean(1)).astype(int)
@@ -979,6 +1058,10 @@ def check_stretch(new, frames, side_lim=None):
                 P = np.array(g['P'][s])
                 dc = np.hypot(*(cen - ax).T)
                 dp = np.hypot(*(cen - P).T)
+                # подмышка поднятой руки — у P'(θ) (ластовица, п. 2.8): там
+                # же предел угла (1,35), по месту в кадре
+                if pits.get(s) is not None:
+                    dp = np.minimum(dp, np.hypot(*(P1[tri].mean(1) - np.asarray(pits[s])).T))
                 zone = np.where(dp <= 35, 'corner', np.where(dc <= g['r_cap'][s], 'cap', 'visible'))
                 lim = np.where(zone == 'corner', 1.35, np.where(zone == 'cap', 1.2, 1.15))
             ok = np.isfinite(smax)
@@ -993,6 +1076,126 @@ def check_stretch(new, frames, side_lim=None):
                 fails.append((label, layer, int(over.sum()), float(smax[over].max())))
     return dict(worst={f'{a}:{b}': (round(v[0], 3), v[1]) for (a, b), v in worst.items()}, fails=fails[:40],
                 n_fail_frames=len(fails), passed=not fails)
+
+
+# --- check_width: рука одной ширины от плеча (замечание заказчика 30.11, план п. 1.8) --------------
+WIDTH_THETAS = list(range(0, 111, 5))
+WIDTH_FROM = 30.0        # ° — с первой позы лестницы: ниже рука ещё лежит вдоль бока (покой утверждён, сам — конус 0,72)
+WIDTH_MIN = 0.9          # min(ширина 10–30 %) ≥ 0,9 · ширина 50 %
+LENGTH_TOL = 0.10        # видимая длина руки — ±10 % к той же руке, повёрнутой жёстко (как в покое)
+WIDTH_FRACS = np.round(np.arange(0.1, 0.91, 0.1), 2)
+
+
+def _run(mask, v, Q, nn, span=170.0, step=0.25):
+    ts = np.arange(-span, span, step)
+    pq = np.round(R.mapply(v.m, Q + ts[:, None] * nn)).astype(int)
+    ok = (pq[:, 0] >= 0) & (pq[:, 0] < v.w) & (pq[:, 1] >= 0) & (pq[:, 1] < v.h)
+    on = np.zeros(len(ts), bool)
+    on[ok] = mask[pq[ok, 1], pq[ok, 0]]
+    if not on.any():
+        return 0.0
+    c = len(ts) // 2
+    if not on[c]:
+        idx = np.flatnonzero(on)
+        c = idx[np.argmin(np.abs(idx - c))]
+    a, b = c, c
+    while a > 0 and on[a - 1]:
+        a -= 1
+    while b + 1 < len(ts) and on[b + 1]:
+        b += 1
+    return (b - a + 1) * step
+
+
+def arm_profile(rig, st, s, scale=2.0):
+    """Ширина видимой руки поперёк оси. Корень — от верха бока T до подмышки
+    P' (`armpit_point`), ось — от середины корня к середине края манжеты
+    (жёстко с рукой); рука «сама» начинается за дальней по оси точкой корня
+    (у косого корня перпендикуляр ближе выходит через бок). Ширина —
+    сплошной кусок силуэта рукава (с ластовицей) поперёк оси на 10…90 %
+    длины. Длина — от первого полного сечения до кончика лапы.
+    → dict(widths, ratio, length, P, axis) или None (рука у бока)."""
+    rig = R.load(rig)
+    Pp = armpit_point(rig, st, s)
+    if Pp is None:
+        return None
+    T = side_in_frame(rig, st, s)[0]
+    m = rig.meshes[rig.find(f'sleeve_{NAME[s]}_img')]
+    arm = rig.find(f'b_arm_{s}1')
+    Tm = R.mmul(st.W(arm), dict(m.tendons)[arm])
+    Mc = R.mapply(Tm, np.array(GEOM['boy']['cuff'][s]['edge'], float).mean(0, keepdims=True))[0]
+    ax = R.bone_world(rig, f'b_arm_{s}1', st)[1]
+    v = R.View.window(ax[0] - 260, ax[1] - 260, ax[0] + 260, ax[1] + 260, scale)
+    names = [n for n in ARM_GROUP[s] if n in rig.by_name and not n.startswith('paw_')]
+    sleeve = _alpha(rig, st, v, only=names) >= 0.5
+    paw = _alpha(rig, st, v, only=[f'paw_{NAME[s]}_img']) >= 0.5
+    M0 = (np.asarray(T) + np.asarray(Pp)) / 2
+    d = Mc - M0
+    L = float(np.hypot(*d))
+    dn = d / L
+    nn = np.array([-dn[1], dn[0]])
+    s_hi = max(0.0, float((np.asarray(T) - M0) @ dn), float((np.asarray(Pp) - M0) @ dn))
+    Mr = M0 + s_hi * dn
+    span = L - s_hi
+    w = np.array([_run(sleeve, v, Mr + f * span * dn, nn) for f in WIDTH_FRACS])
+    ys, xs = np.nonzero(paw)
+    tip = float(np.hypot(*(R.mapply(R.minv(v.m), np.c_[xs + 0.5, ys + 0.5]) - Mr).T).max()) if len(xs) else float('nan')
+    i50 = list(WIDTH_FRACS).index(0.5)
+    root = w[(WIDTH_FRACS >= 0.1) & (WIDTH_FRACS <= 0.3)]
+    return dict(widths=[round(float(x), 1) for x in w], ratio=round(float(root.min() / max(w[i50], 1e-6)), 3),
+                length=round(tip, 1), P=[round(float(x), 1) for x in Pp], axis=round(span, 1))
+
+
+def rigid_pose(rig, sides, theta_deg):
+    """Та же поза, но перед рукава жёстко и без ластовицы (рука покоя,
+    повёрнутая с плечом, — эталон длины для `check_width`)."""
+    import arm_keys
+    rig = R.load(rig)
+    init_side(rig)
+    pose = raise_pose(sides, theta_deg, rig=rig)
+    key = ('rigid', id(rig))
+    if key not in _KEYS:
+        layers = {s: [f'sleeve_{NAME[s]}_img'] for s in SIDES}
+        _KEYS[key] = arm_keys.keys_for(rig, layers, lambda s, th: raise_pose(s, th, rig=rig), underarm=False)
+    for s in sides:
+        layer = f'sleeve_{NAME[s]}_img'
+        v = arm_keys.ladder_vertices(rig, _KEYS[key], layer, theta_deg)
+        if v:
+            pose[layer] = {'vertices': v}
+    return pose
+
+
+def check_width(new, thetas=WIDTH_THETAS, sides=('l', 'r', 'lr')):
+    """Рука одной ширины от плеча (замечание заказчика 30.11, план п. 1.8):
+    l, r и lr на θ = 0…110° через 5°; с WIDTH_FROM — min(ширина 10–30 %) ≥
+    WIDTH_MIN · ширина 50 % и видимая длина руки (первое полное сечение →
+    кончик лапы) ±LENGTH_TOL к той же руке, повёрнутой жёстко (рука покоя;
+    кончик лапы ходит так же, корень у неё — у шапки). Ниже WIDTH_FROM —
+    только замер (рука лежит вдоль бока, покой утверждён)."""
+    rn = R.load(new)
+    rows, fails = [], []
+    for ss in sides:
+        for th in thetas:
+            st = frame_state(rn, dict(pose=raise_pose_keys(rn, ss, th)))
+            sr = frame_state(rn, dict(pose=rigid_pose(rn, ss, th)))
+            for s in ss:
+                p = arm_profile(rn, st, s)
+                q = arm_profile(rn, sr, s)
+                if p is None:
+                    rows.append(dict(frame=f'{ss}_{th:03d}', side=s, closed=True))
+                    continue
+                lr_ = round(p['length'] / q['length'], 3) if q else None
+                row = dict(frame=f'{ss}_{th:03d}', side=s, ratio=p['ratio'], widths=p['widths'], P=p['P'],
+                           length=p['length'], length_rigid=q['length'] if q else None, length_ratio=lr_,
+                           ratio_rigid=q['ratio'] if q else None)
+                rows.append(row)
+                if th >= WIDTH_FROM - 1e-6 and (p['ratio'] < WIDTH_MIN - 1e-9 or
+                                               (lr_ is not None and abs(lr_ - 1) > LENGTH_TOL + 1e-9)):
+                    fails.append((row['frame'], s, p['ratio'], lr_))
+    ok = [r for r in rows if not r.get('closed') and int(r['frame'][-3:]) >= WIDTH_FROM]
+    return dict(rows=rows, fails=fails, min_ratio=min((r['ratio'] for r in ok), default=None),
+                length_ratio_range=[min((r['length_ratio'] for r in ok if r['length_ratio']), default=None),
+                                    max((r['length_ratio'] for r in ok if r['length_ratio']), default=None)],
+                from_deg=WIDTH_FROM, passed=not fails)
 
 
 # --- веса, углы, порядок, размер -------------------------------------------------------------------
@@ -1174,6 +1377,9 @@ def run(project, riv, out=None, quick=False):
     rep['stretch'] = check_stretch(project, sw, side_lim=side_stretch_ref(old))
     rep['stretch']['side_reference_31e1897'] = side_stretch_ref(old)
     print('проверки: растяжение', json.dumps(rep['stretch']['worst'], ensure_ascii=False), flush=True)
+    rep['width'] = check_width(project, thetas=WIDTH_THETAS if not quick else list(range(0, 111, 10)))
+    print('проверки: ширина', json.dumps({k: rep['width'][k] for k in ('min_ratio', 'length_ratio_range', 'fails', 'passed')},
+                                        ensure_ascii=False), flush=True)
     frames = sw + ([] if quick else list(clip_frames(R.load(project))))
     mo = check_motion(project, old, frames)
     rep['holes'] = dict(fails=mo['holes'], frames=mo['n_frames'], passed=not mo['holes'])
