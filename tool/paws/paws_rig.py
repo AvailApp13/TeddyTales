@@ -213,6 +213,8 @@ def install(bear='boy'):
         ST['project'] = project
         return main0(project)
     rr.main = main
+    import arm_clips                          # этап А2: клипы лапок — после сборки рига
+    arm_clips.install()
 
 
 # --- веса -----------------------------------------------------------------------------------

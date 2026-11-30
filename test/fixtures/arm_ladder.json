@@ -1,0 +1,428 @@
+{
+ "note": "Лестница лапок (`tool/paws/arm_clips.py --fixture`): приложение (`lib/bear/bear_arms.dart`) сверяет с ней свои законы.",
+ "dead_deg": 4.583662361046586,
+ "poses": [
+  30,
+  55,
+  80,
+  100,
+  110
+ ],
+ "flap_switch_deg": 15.0,
+ "fill_deg": [
+  3.5,
+  4.5
+ ],
+ "side_cap": 0.08,
+ "side_back_deg": 8.0,
+ "rhythm": [
+  0.12,
+  29.999999999999996,
+  0.12
+ ],
+ "cases": [
+  {
+   "theta": -5,
+   "ladder": [],
+   "fill": 0.0,
+   "flap_up": false,
+   "side_base": null,
+   "rhythm": 0.0
+  },
+  {
+   "theta": -3.38,
+   "ladder": [],
+   "fill": 0.0,
+   "flap_up": false,
+   "side_base": null,
+   "rhythm": 0.0
+  },
+  {
+   "theta": 0,
+   "ladder": [],
+   "fill": 0.0,
+   "flap_up": false,
+   "side_base": null,
+   "rhythm": 0.0
+  },
+  {
+   "theta": 2.86,
+   "ladder": [],
+   "fill": 0.0,
+   "flap_up": false,
+   "side_base": null,
+   "rhythm": 0.0
+  },
+  {
+   "theta": 3.4,
+   "ladder": [],
+   "fill": 0.0,
+   "flap_up": false,
+   "side_base": null,
+   "rhythm": 0.0
+  },
+  {
+   "theta": 3.5,
+   "ladder": [],
+   "fill": 0.0,
+   "flap_up": false,
+   "side_base": null,
+   "rhythm": 0.0
+  },
+  {
+   "theta": 3.75,
+   "ladder": [],
+   "fill": 0.15625,
+   "flap_up": false,
+   "side_base": null,
+   "rhythm": 0.0
+  },
+  {
+   "theta": 4,
+   "ladder": [],
+   "fill": 0.5,
+   "flap_up": false,
+   "side_base": null,
+   "rhythm": 0.0
+  },
+  {
+   "theta": 4.25,
+   "ladder": [],
+   "fill": 0.84375,
+   "flap_up": false,
+   "side_base": null,
+   "rhythm": 0.0
+  },
+  {
+   "theta": 4.5,
+   "ladder": [],
+   "fill": 1.0,
+   "flap_up": false,
+   "side_base": null,
+   "rhythm": 0.0
+  },
+  {
+   "theta": 4.58,
+   "ladder": [],
+   "fill": 1.0,
+   "flap_up": false,
+   "side_base": null,
+   "rhythm": 0.0
+  },
+  {
+   "theta": 4.6,
+   "ladder": [
+    [
+     "rest",
+     1.0
+    ],
+    [
+     "30",
+     0.000642801
+    ]
+   ],
+   "fill": 1.0,
+   "flap_up": false,
+   "side_base": 0.079994529,
+   "rhythm": 0.0
+  },
+  {
+   "theta": 5,
+   "ladder": [
+    [
+     "rest",
+     1.0
+    ],
+    [
+     "30",
+     0.016380709
+    ]
+   ],
+   "fill": 1.0,
+   "flap_up": false,
+   "side_base": 0.076725228,
+   "rhythm": 0.0
+  },
+  {
+   "theta": 8,
+   "ladder": [
+    [
+     "rest",
+     1.0
+    ],
+    [
+     "30",
+     0.134415024
+    ]
+   ],
+   "fill": 1.0,
+   "flap_up": false,
+   "side_base": 0.0,
+   "rhythm": 0.0
+  },
+  {
+   "theta": 10,
+   "ladder": [
+    [
+     "rest",
+     1.0
+    ],
+    [
+     "30",
+     0.213104567
+    ]
+   ],
+   "fill": 1.0,
+   "flap_up": false,
+   "side_base": 0.0,
+   "rhythm": 0.0
+  },
+  {
+   "theta": 14.9,
+   "ladder": [
+    [
+     "rest",
+     1.0
+    ],
+    [
+     "30",
+     0.405893948
+    ]
+   ],
+   "fill": 1.0,
+   "flap_up": false,
+   "side_base": 0.0,
+   "rhythm": 0.0
+  },
+  {
+   "theta": 15,
+   "ladder": [
+    [
+     "rest",
+     1.0
+    ],
+    [
+     "30",
+     0.409828426
+    ]
+   ],
+   "fill": 1.0,
+   "flap_up": true,
+   "side_base": 0.0,
+   "rhythm": 0.0
+  },
+  {
+   "theta": 20,
+   "ladder": [
+    [
+     "rest",
+     1.0
+    ],
+    [
+     "30",
+     0.606552284
+    ]
+   ],
+   "fill": 1.0,
+   "flap_up": true,
+   "side_base": 0.0,
+   "rhythm": 0.0
+  },
+  {
+   "theta": 29.9,
+   "ladder": [
+    [
+     "rest",
+     1.0
+    ],
+    [
+     "30",
+     0.996065523
+    ]
+   ],
+   "fill": 1.0,
+   "flap_up": true,
+   "side_base": 0.0,
+   "rhythm": 0.0
+  },
+  {
+   "theta": 30,
+   "ladder": [
+    [
+     "30",
+     1.0
+    ],
+    [
+     "55",
+     0.0
+    ]
+   ],
+   "fill": 1.0,
+   "flap_up": true,
+   "side_base": 0.0,
+   "rhythm": 0.0
+  },
+  {
+   "theta": 42,
+   "ladder": [
+    [
+     "30",
+     1.0
+    ],
+    [
+     "55",
+     0.48
+    ]
+   ],
+   "fill": 1.0,
+   "flap_up": true,
+   "side_base": 0.0,
+   "rhythm": 0.025132741
+  },
+  {
+   "theta": 55,
+   "ladder": [
+    [
+     "55",
+     1.0
+    ],
+    [
+     "80",
+     0.0
+    ]
+   ],
+   "fill": 1.0,
+   "flap_up": true,
+   "side_base": 0.0,
+   "rhythm": 0.052359878
+  },
+  {
+   "theta": 67,
+   "ladder": [
+    [
+     "55",
+     1.0
+    ],
+    [
+     "80",
+     0.48
+    ]
+   ],
+   "fill": 1.0,
+   "flap_up": true,
+   "side_base": 0.0,
+   "rhythm": 0.077492619
+  },
+  {
+   "theta": 80,
+   "ladder": [
+    [
+     "80",
+     1.0
+    ],
+    [
+     "100",
+     0.0
+    ]
+   ],
+   "fill": 1.0,
+   "flap_up": true,
+   "side_base": 0.0,
+   "rhythm": 0.104719755
+  },
+  {
+   "theta": 90,
+   "ladder": [
+    [
+     "80",
+     1.0
+    ],
+    [
+     "100",
+     0.5
+    ]
+   ],
+   "fill": 1.0,
+   "flap_up": true,
+   "side_base": 0.0,
+   "rhythm": 0.12
+  },
+  {
+   "theta": 100,
+   "ladder": [
+    [
+     "100",
+     1.0
+    ],
+    [
+     "110",
+     0.0
+    ]
+   ],
+   "fill": 1.0,
+   "flap_up": true,
+   "side_base": 0.0,
+   "rhythm": 0.12
+  },
+  {
+   "theta": 104,
+   "ladder": [
+    [
+     "100",
+     1.0
+    ],
+    [
+     "110",
+     0.4
+    ]
+   ],
+   "fill": 1.0,
+   "flap_up": true,
+   "side_base": 0.0,
+   "rhythm": 0.12
+  },
+  {
+   "theta": 105,
+   "ladder": [
+    [
+     "100",
+     1.0
+    ],
+    [
+     "110",
+     0.5
+    ]
+   ],
+   "fill": 1.0,
+   "flap_up": true,
+   "side_base": 0.0,
+   "rhythm": 0.12
+  },
+  {
+   "theta": 110,
+   "ladder": [
+    [
+     "110",
+     1.0
+    ]
+   ],
+   "fill": 1.0,
+   "flap_up": true,
+   "side_base": 0.0,
+   "rhythm": 0.12
+  },
+  {
+   "theta": 115,
+   "ladder": [
+    [
+     "110",
+     1.0
+    ]
+   ],
+   "fill": 1.0,
+   "flap_up": true,
+   "side_base": 0.0,
+   "rhythm": 0.12
+  }
+ ]
+}

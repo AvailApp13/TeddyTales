@@ -574,13 +574,22 @@ def clip_frames(rig, step=20):
         dur = int(an.duration)
         frames = sorted(set(list(range(0, dur + 1, step)) + [dur]))
         for fr in frames:
-            yield f'{name}@{fr}', dict(animation=[('idle_life', fr / 60.0), (name, fr / an.fps)]), False
+            anims = [('idle_life', fr / 60.0), (name, fr / an.fps)]
+            if name.startswith(PAW_CLIPS):
+                # клип лапок (А2) — как его покажет приложение (`_resolveArms`):
+                # лестница `aop_*`, бок, отворот, угол кофты; у 31e1897 его нет —
+                # сверка, как у развёртки, с покоем: покой в той же фазе
+                # (`idle_life` с 0), иначе впадины покоя, сдвинутые вдохом,
+                # считались бы щелями
+                import arm_clips
+                anims, pose = arm_clips.resolve(rig, [('idle_life', 0.0), (name, fr / an.fps)])
+                yield f'{name}@{fr}', dict(animation=anims, pose=pose), True
+                continue
+            yield f'{name}@{fr}', dict(animation=anims), False
 
 
 def frame_state(rig, spec):
-    if 'pose' in spec:
-        return R.State(rig, [('idle_life', 0.0)], spec['pose'])
-    return R.State(rig, spec['animation'])
+    return R.State(rig, spec.get('animation', [('idle_life', 0.0)]), spec.get('pose'))
 
 
 def axis_world(rig, st, s):
@@ -811,7 +820,8 @@ def _flap_frame(rn, st, spec, synthetic, label, v, art, res, scale):
     - У θ_s ± FLAP_MARGIN кадр с отворотом и кадр с нижним слоем совпадают
       (≤ 1/255): переключение невидимо.
     - Лапа не ближе EYE_MIN ед. к центрам глаз."""
-    th = int(label.split('_')[-1]) if synthetic else None
+    tail = label.rsplit('_', 1)[-1]           # развёртка `raise_<s>_<θ>`; у клипов лапок θ в имени нет
+    th = int(tail) if synthetic and tail.isdigit() else None
     head = None
     for s in SIDES:                           # отворот стороны s виден — рука s не поверх головы
         fl = f'hood_flap_{s}_img'

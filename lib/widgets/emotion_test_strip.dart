@@ -48,6 +48,9 @@ const List<(int, String, Color)> _groups = [
   (26, 'Характер 26–31', Color(0xFFB0698B)),
   (32, 'Реакции характера 32–33', Color(0xFF8A6FB8)),
   (34, 'Мимика v2: новые эмоции 34–45', Color(0xFFD27A95)),
+  // поднятые лапки (`docs/paws/plan.md`, Р6): клипы — у мальчика с новым
+  // лицом; ⚠ лапки девочки — в работе, у неё плитки ничего не делают
+  (46, 'Лапки 46–49', Color(0xFF4E9A96)),
 ];
 
 (int, String, Color) _groupOf(int number) =>
@@ -380,12 +383,14 @@ class _EmotionTile extends StatelessWidget {
   Widget build(BuildContext context) {
     const ink = Color(0xFF4A3528);
     // «Покой: радость» — «Покой:» на первой строке, настроение на второй;
-    // длинные слова — с переносом, иначе в плитке они слишком мелкие
-    final label = face
+    // длинные слова — с переносом, иначе в плитке они слишком мелкие;
+    // у лапок — «Лапка / слева», «Развёртка / лапок»
+    var label = face
         .labelFor(hero)
         .replaceFirst(': ', ':\n')
         .replaceFirst('Любознательн', 'Любо-\nзнательн')
         .replaceFirst('Самостоятельн', 'Само-\nстоятельн');
+    if (face.paw) label = label.replaceFirst(' ', '\n');
     return GestureDetector(
       key: ValueKey('emotion-test-${face.name}'),
       behavior: HitTestBehavior.opaque,
