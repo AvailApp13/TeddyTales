@@ -1,15 +1,17 @@
 """Риг поднятых лапок мальчика (`docs/paws/plan.md`, разд. 2 и 3: Р2–Р5),
 шаг А1 — локальные слои без генерации.
 
-    PYTHONHASHSEED=0 python3 tool/rive/face_v2.py               # вариант А → assets/rive/bear_boy_v3.riv
-    PAWS_VARIANT=B PYTHONHASHSEED=0 python3 tool/rive/face_v2.py # вариант Б → assets/rive/bear_boy_v3_b.riv
-    PAWS=0 PYTHONHASHSEED=0 python3 tool/rive/face_v2.py         # без лапок: bear_boy_v3.riv байт в байт 31e1897
+    PYTHONHASHSEED=0 python3 tool/rive/face_v2.py                        # без лапок: bear_boy_v3.riv байт в байт 31e1897
+    PAWS=1 PYTHONHASHSEED=0 python3 tool/rive/face_v2.py                 # вариант Б → build/paws/bear_boy_v3_paws_b.riv
+    PAWS=1 PAWS_VARIANT=A PYTHONHASHSEED=0 python3 tool/rive/face_v2.py  # вариант А → build/paws/bear_boy_v3_paws_a.riv
 
-Файл пишется, только если прошли все проверки Р8 (`checks.py`; эталон —
-PAWS_REF или кэш сборки 31e1897); PAWS_CHECKS=0 — без проверок, файл
-остаётся во временной папке. 29.11: вариант А не проходит `flap`
-(в утверждённых клипах рука выходит на капюшон вне круга отворота) —
-по п. 1.6.2 плана основной путь Б.
+Лапки — только по явному PAWS=1, и файл кладётся не в `assets/rive/`
+(приложение его не берёт), пока вариант и вид не утвердил заказчик (шаг
+А3, п. 1.6). Файл пишется, только если прошли все проверки Р8
+(`checks.py`; эталон — PAWS_REF или кэш сборки 31e1897, собирается сам);
+PAWS_CHECKS=0 — без проверок, файл остаётся во временной папке.
+Вариант А не проходит `flap` (в утверждённых клипах рука выходит на
+капюшон вне круга отворота) — по п. 1.6.2 плана основной путь Б.
 
 Включает `face_v2.main` (мальчик, лицо v2, `rr.PAWS`); прежние сборщики и
 девочка этот модуль не трогают. Что делается поверх рига 31e1897:
@@ -74,8 +76,8 @@ from mesh_refine import _read_indices, _write_indices, VERT_TAGS  # noqa: E402
 
 GEOMETRY = json.load(open(os.path.join(HERE, 'geometry.json')))
 PARTS = os.path.join(ROOT, 'assets_src', 'rive', 'paws')
-OUT = {'A': os.path.join(ROOT, 'assets/rive/bear_boy_v3.riv'),
-       'B': os.path.join(ROOT, 'assets/rive/bear_boy_v3_b.riv')}
+OUT = {'A': os.path.join(ROOT, 'build/paws/bear_boy_v3_paws_a.riv'),
+       'B': os.path.join(ROOT, 'build/paws/bear_boy_v3_paws_b.riv')}
 
 SIDES = ('l', 'r')
 NAME = {'l': 'left', 'r': 'right'}
@@ -97,6 +99,7 @@ CORNER_MAX = 0.2
 SLEEVE_EDGE, SLEEVE_AREA = 10.0, 140.0
 SHIRT_EDGE, SHIRT_AREA = 13.0, 84.0
 DENSE_PX = 3.2           # шаг точек кофты у сварки плеча с капюшоном, px
+WELD_PX = 6.0            # шаг точек рукава у сварок `SEAMS`, px (~3,8 ед.)
 SHADE_EDGE, SHADE_AREA = 7.0, 30.0
 FLAP_EDGE = 1.6          # у дуги отворота рёбра капюшона не длиннее, ед. (сгущение делением)
 
@@ -104,7 +107,7 @@ ST = {}                  # bear, variant, g (геометрия), project, stats
 
 
 def variant_from_env():
-    v = os.environ.get('PAWS_VARIANT', 'A').strip().upper() or 'A'
+    v = os.environ.get('PAWS_VARIANT', 'B').strip().upper() or 'B'
     if v not in OUT:
         raise SystemExit(f'PAWS_VARIANT={v}: бывает A или B')
     return v
@@ -122,6 +125,7 @@ def build(run):
         return tmp
     import checks
     checks.run(ST['project'], tmp, ST['variant'])    # не прошла любая — SystemExit
+    os.makedirs(os.path.dirname(OUT[ST['variant']]), exist_ok=True)
     shutil.copy(tmp, OUT[ST['variant']])
     print('лапки: проверки прошли, готово:', OUT[ST['variant']])
     return OUT[ST['variant']]
@@ -143,15 +147,20 @@ def install(variant='A', bear='boy'):
                 start = tuple(float(v) for v in g['axis'][s])
         chain.append((name, parent, start, end))
     rr.CHAIN[:] = chain
-    # швы: из строк плеча — без рукава, строки подмышек — долой
+    # швы: строки плеча (капюшон + кофта + рукав) — как были: рукав у
+    # нижнего угла капюшона ходит с ним, как в 31e1897 (дыхание, осмотр,
+    # эмоции); при подъёме его ставят ключи формы. Строки подмышек (кофта +
+    # рукав) — долой: рука отходит от бока, кофта берёт долю `side_*`.
     seams = []
     ARMPIT_LINES.clear()
     for line, members, reps in rr.SEAMS:
-        if any(m.startswith('sleeve_') for m in members):
-            if set(reps) == {'hood_img', 'shirt_img'}:
-                seams.append((line, tuple(m for m in members if not m.startswith('sleeve_')), reps))
-            else:                                       # подмышка (кофта + рукав)
-                ARMPIT_LINES.append(line)
+        if any(m.startswith('sleeve_') for m in members) and set(reps) != {'hood_img', 'shirt_img'}:
+            # подмышка (кофта + рукав): рукав у угла по-прежнему берёт
+            # половину весов кофты (в покое угол ходит с боком, как в
+            # 31e1897; при подъёме — ключи формы), кофта сама руку не берёт
+            # (её доля сварки — на `side_*`, `ARMPIT_LINES`)
+            ARMPIT_LINES.append(line)
+            seams.append((line, tuple(m for m in members if m.startswith('sleeve_')), reps))
             continue
         seams.append((line, members, reps))
     rr.SEAMS[:] = seams
@@ -168,7 +177,9 @@ def install(variant='A', bear='boy'):
         if layer.startswith(('hood_flap_', 'hood_shade_')):
             return wf0('hood_img', x, y, B)             # тот же капюшон в той же точке
         if layer.startswith('cuff_'):
-            return wf0(f'sleeve_{NAME[layer[5]]}_img', x, y, B)
+            return sleeve_merge(layer[5], x, y, wf0(f'sleeve_{NAME[layer[5]]}_img', x, y, B))
+        if layer in SLEEVES:
+            return sleeve_merge(SLEEVES[layer], x, y, wf0(layer, x, y, B))
         return wf0(layer, x, y, B)
 
     def _weights_for(layer, x, y, B):
@@ -184,23 +195,16 @@ def install(variant='A', bear='boy'):
     if variant == 'B':
         extra += tuple(f'cuff_{s}_img' for s in SIDES)
     rr.BODY_IMAGES = rr.BODY_IMAGES + extra
-    # слои — свои картинки; дорисовка и расправленная ткань уже внутри
+    # слои — свои картинки; дорисовка под капюшоном уже внутри. Кофта без
+    # тени руки (`shirt_flat_*`) — заново от кофты сборки (`rest_pass`
+    # перешивает скрытое), зоны шага А1, мелкая фактура в тени — лоскутами
+    # своей ткани (`knit.flatten`), а не плиткой 48×48
     underpaint.build = lambda project, root, byname: 0
-    flat = {s: np.asarray(Image.open(os.path.join(PARTS, bear, f'shirt_flat_{s}.png')).convert('RGBA'),
-                          np.float64) / 255 for s in SIDES}
+    zones = json.load(open(os.path.join(PARTS, bear, 'parts.json'), encoding='utf-8'))['shirt_flat']['zones']
 
     def flatten(rgba):
-        cut = ST.get('shirt_cut')
-        out = {}
-        for s, f in flat.items():
-            f = f.copy()
-            if cut is not None:
-                f[cut, 3] = 0               # где кофта снята под покой — и копия
-            if 'shirt_edge' in ST:          # и край — как у кофты
-                zone, sa = ST['shirt_edge']
-                f[zone, 3] = np.minimum(f[zone, 3], sa[zone] / 255.0)
-            out[s] = f
-        return out
+        import knit
+        return knit.flatten(rgba, {s: [tuple(z) for z in zones[s]] for s in SIDES})
     crease.flatten = flatten
     rr.HOOKS.append(hook)
     main0 = rr.main
@@ -212,33 +216,33 @@ def install(variant='A', bear='boy'):
 
 
 # --- веса -----------------------------------------------------------------------------------
-CLAV_IN = 60.0           # растяжка доли ключицы вглубь кофты, ед. (у прежней доли руки — 50)
-
-
-def clav_share(x, y):
-    """Доля ключицы в кофте — профиль прежней доли руки (`armness('shirt')`):
-    0,5 на прежнем шве, к 1 в полосу реглана за 35 ед., вглубь — к 0 за
-    CLAV_IN ед. (на 10 шире прежнего: плечевой ритм поднимает ключицу на
-    0,12 рад, вчетверо больше вдоха, и у 50 ед. кофта на виду тянулась до
-    1,156; дыхание от этого меняется на сотые доли ед.)."""
-    out = abs(x - 512) - rr.seam_half(y)
-    g = 0.5 + 0.5 * rr.smooth(0, rr.STRETCH_OUT, out) if out >= 0 else 0.5 * (1 - rr.smooth(0, CLAV_IN, -out))
-    return rr.smooth(470, 495, y) * (1 - rr.smooth(588, 725, y)) * g
-
-
 ARMPIT_LINES = []        # прежние строки `SEAMS` подмышек (кофта + рукав) — для кофты
-ARMPIT_WELD = 0.5        # доля прежней сварки подмышки (1 — как была): дыхание ↔ растяжение бока
+ARMPIT_WELD = 1.0        # доля прежней сварки подмышки (1 — как была)
+
+
+# «Прежняя рука» (fix_boy, 30.11). У 31e1897 кофта у шва, рукав у шва и
+# нижние углы капюшона (сварка с кофтой, `hood_neck`) брали долю `arm_*1` с
+# осью в прежней точке. Кость бока `side_*` начинается ровно там и во всех
+# утверждённых движениях поворачивается как `arm_*1`: в покое и во сне —
+# теми же ключами (размах и запаздывание те же), в эмоциях — автоключом
+# `Emo.track` (подъём, но не больше SIDE_CAP = 0,08 рад; клипы поворачивают
+# руку не больше чем на 0,06). Поэтому доля прежней руки у кофты и у
+# капюшона — на `side_*`: дыхание, эмоции и кухня — как у 31e1897, а при
+# подъёме руки бок держится закона бока (≤ 0,08 рад), капюшон и плечо
+# кофты стоят, руку ведёт новая ось. Рамка `e_side_*` повёрнута по
+# прежнему плечу (`side_frames`), и посадка за стол (приложение,
+# `_seatApply`: поворот и укорочение по оси плеча) ставит ей то же, что
+# руке, — нижние углы капюшона на кухне и в кровати прежние.
+OLD_ARM_END = {'l': (342, 591), 'r': (682, 591)}    # конец прежнего `arm_*1` (= начало `arm_*2`)
 
 
 def shirt_weights(x, y, B):
-    """Кофта: туловище, доля ключицы — прежний профиль доли руки у шва
-    (`armness('shirt')`: 0,5 на прежнем шве, к 0 вглубь на 50 ед., к 1 в
-    полосу реглана на 35 ед.; низ бока — к подолу слабее), бок — `side_*`.
-    У прежней сварки подмышки (строки `SEAMS` кофта + рукав, их больше нет)
-    кофта брала половину весов рукава — теперь ту же долю `side_*` (в покое
-    и во сне бок ходит так же, как плечо): дыхание у подмышки прежнее."""
+    """Кофта — прежняя формула (туловище + доля руки `armness('shirt')` +
+    бок `side_share`), доля руки — на `side_*` («прежняя рука»). У прежней
+    сварки подмышки (строки `SEAMS` кофта + рукав, их больше нет) кофта
+    брала половину весов рукава — теперь ту же долю `side_*`."""
     side = 'l' if x < 512 else 'r'
-    w = rr.stretch(rr.torso_weights(x, y), {f'clav_{side}': 1.0}, clav_share(x, y))
+    w = rr.stretch(rr.torso_weights(x, y), {f'side_{side}': 1.0}, rr.armness('shirt', x, y))
     k = rr.side_share(x, y)
     if k > 0:
         w = {b: v * (1 - k) for b, v in w.items()}
@@ -256,19 +260,66 @@ def corner_share(s, x, y):
     return CORNER_MAX * (1 - rr.smooth(0, CORNER_R, math.hypot(x - px, y - py)))
 
 
-def sleeve_weights(s, x, y, B):
-    """Рукав: `arm_*1` до 60 % длины, дальше `arm_*2` → `arm_*3`; у угла
-    подмышки — к `side_*`; не больше двух костей (лишняя — в соседнюю)."""
+def sleeve_arm(s, x, y, B):
+    """Доля костей руки в рукаве: `arm_*1` до 60 % длины, дальше `arm_*2` →
+    `arm_*3` (полосы не перекрываются — не больше двух костей руки)."""
     t = rr.along((x, y), B[f'arm_{s}1']['start'], B[f'arm_{s}3']['end'])
-    w = rr.blend_chain(t, [f'arm_{s}1', f'arm_{s}2', f'arm_{s}3'], SLEEVE_SPANS)
+    return rr.blend_chain(t, [f'arm_{s}1', f'arm_{s}2', f'arm_{s}3'], SLEEVE_SPANS)
+
+
+def sleeve_weights(s, x, y, B):
+    """Рукав: у шва реглана — прежняя растяжка 31e1897 (`armness('sleeve')`:
+    на шве половина туловища, к 35 ед. в рукав — рука целиком; ниже
+    подмышки рукав от бока отходит), чтобы в покое, во сне и в эмоциях шов
+    ходил, как раньше (fix_boy: рукав целиком на руке сдвигал шов на 1–5
+    ед.). Рука — `sleeve_arm`; у угла подмышки — к `side_*`. Дальше 35 ед.
+    от шва — только кости руки (и бок у угла). Сварка с капюшоном у плеча
+    (строки `SEAMS`) — в `rr.weights_for`, как была. При подъёме доли
+    туловища и капюшона гасят ключи формы (`aop_*`, обратный скининг к
+    руке, п. 2.2)."""
+    w = rr.stretch(rr.torso_weights(x, y), sleeve_arm(s, x, y, B), rr.armness('sleeve', x, y))
     k = corner_share(s, x, y)
     if k > 0:
         w = {b: v * (1 - k) for b, v in w.items()}
         w[f'side_{s}'] = w.get(f'side_{s}', 0) + k
-    if len(w) > 2:                                      # две кости руки + бок: младшую — в старшую
-        arm = sorted((b for b in w if b.startswith('arm_')), key=lambda b: -w[b])
-        w[arm[0]] += sum(w.pop(b) for b in arm[1:])
     return {b: v for b, v in w.items() if v > 1e-4}
+
+
+def sleeve_merge(s, x, y, w):
+    """Сварка рукава с капюшоном и кофтой у плеча (`SEAMS`) приносит долю
+    `side_*` из кофты («прежняя рука», `shirt_weights`); у рукава 31e1897
+    это была та же `arm_*1` — одна кость. Вне зоны угла подмышки доля бока
+    рукава — снова `arm_*1`: костей не пять, а четыре, как было (иначе
+    упаковка весов `rr.pack` роняла пятую — капюшонную — и рукав у угла
+    капюшона ходил на 1,3 ед. иначе), и при подъёме меньше работы ключам."""
+    px, py = ST['g']['P'][s]
+    if math.hypot(x - px, y - py) > CORNER_R + 1 and f'side_{s}' in w:
+        w = dict(w)
+        w[f'arm_{s}1'] = w.get(f'arm_{s}1', 0) + w.pop(f'side_{s}')
+    return w
+
+
+def side_frames(ab, B):
+    """Рамка `e_side_*` — по прежнему плечу (`arm_*1` 31e1897: начало в
+    прежней оси, она же начало бока, направление — к прежнему локтю).
+    Поворот самой кости бока `b_side_*` — остаток до её направления: мир
+    кости бока и её сухожилия прежние, покой тот же. Посадка приложения
+    (поворот и `scaleX` по оси) на `e_side_*` даёт ровно то же, что давала
+    на прежнем `e_arm_*1`."""
+    names = {e.get('name'): e for e in ab.iter() if e.get('name')}
+    out = {}
+    for s in SIDES:
+        sx, sy = B[f'side_{s}']['start']
+        ex, ey = OLD_ARM_END[s]
+        a_old = math.atan2(ey - sy, ex - sx)
+        e_rot = a_old - B[f'clav_{s}']['angle']
+        own = B[f'side_{s}']['angle'] - a_old
+        names[f'e_side_{s}'].set('rotation', rr.fmt(e_rot))
+        names[f'b_side_{s}'].set('rotation', rr.fmt(own))
+        rr.E_REST[f'side_{s}']['rotation'] = e_rot
+        B[f'side_{s}']['local']['rotation'] = own
+        out[s] = dict(e_rotation=round(e_rot, 6), own=round(own, 6))
+    return out
 
 
 # --- сетки ------------------------------------------------------------------------------------
@@ -322,37 +373,102 @@ def set_mesh(mesh, V, T, contour, W, H, next_id):
     return len(order), len(T)
 
 
-def sleeve_mesh(alpha, cut, edge=SLEEVE_EDGE, area=SLEEVE_AREA):
-    """Рукав: контур по прозрачности (alpha > 0, запас 2 px) и линия манжеты
-    `cut` (ломаная px, выходит за край) — сегментами. → V, T, contour, inside."""
-    m = cv2.dilate((alpha > 0).astype(np.uint8), np.ones((5, 5), np.uint8))
-    m = cv2.morphologyEx(m, cv2.MORPH_CLOSE, np.ones((5, 5), np.uint8))
-    polys = _contours(m, edge, eps=1.0)
-    verts, segs = [], []
-    for p in polys:
-        b = len(verts)
+def weld_points(mask, layer, step=WELD_PX):
+    """Точки сгущения у сварок `SEAMS`, где слой — участник: веса там
+    меняются на 13 ед. (SEAM_R), и крупные треугольники рукава (~11 ед.)
+    ходили иначе, чем прежняя сетка (fix_boy: до 1,6 ед. в покое у угла
+    капюшона). Шаг ~2 ед., не ближе 2 px к краю маски."""
+    H, W = mask.shape
+    din = cv2.distanceTransform(mask.astype(np.uint8), cv2.DIST_L2, 5)
+    out = []
+    for line, members, reps in rr.SEAMS:
+        if not layer.startswith(members):
+            continue
+        pl = [((x - rr.TEX_T[0]) / rr.TEX_K, (y - rr.TEX_T[1]) / rr.TEX_K) for x, y in line]
+        r = (rr.SEAM_R[1] + 6) / rr.TEX_K
+        xs = np.arange(min(p[0] for p in pl) - r, max(p[0] for p in pl) + r, step)
+        ys = np.arange(min(p[1] for p in pl) - r, max(p[1] for p in pl) + r, step)
+        for yy in ys:
+            for xx in xs:
+                ix, iy = int(xx), int(yy)
+                if 0 <= ix < W and 0 <= iy < H and din[iy, ix] > 2.0 and rr._seg_dist((xx, yy), pl) <= r:
+                    out.append((xx, yy))
+    return out
+
+
+def band_line(s, step_px=6.0, reach=260.0):
+    """Край области руки R у шва реглана (px текстуры): прямая через ось
+    поперёк руки вне круга шапки и полуокружность шапки со стороны плеча
+    (там же, где край рукава у шага А1, `parts.arm_field`)."""
+    g = ST['g']
+    A, u, r = np.array(g['axis'][s], float), np.array(g['arm_dir'][s], float), float(g['r_cap'][s])
+    n = np.array([u[1], -u[0]])
+    st = step_px * rr.TEX_K
+    pts = [A + t * n for t in np.arange(reach, r, -st)]
+    for phi in np.linspace(0, math.pi, max(8, int(math.pi * r / st))):
+        pts.append(A + r * math.cos(phi) * n - r * math.sin(phi) * u)
+    pts += [A + t * n for t in np.arange(-r - st, -reach, -st)]
+    P = np.array(pts)
+    return np.stack([(P[:, 0] - rr.TEX_T[0]) / rr.TEX_K, (P[:, 1] - rr.TEX_T[1]) / rr.TEX_K], 1)
+
+
+def sd_points(s, pts_px):
+    """`arm_sd` в точках (px текстуры)."""
+    g = ST['g']
+    A, u, r = np.array(g['axis'][s], float), np.array(g['arm_dir'][s], float), g['r_cap'][s]
+    w = pts_px * rr.TEX_K + np.array(rr.TEX_T)
+    return np.maximum(r - np.hypot(*(w - A).T), (w - A) @ u) / rr.TEX_K
+
+
+def sleeve_mesh(s, cut, layer, W, H, area=SLEEVE_AREA):
+    """Рукав (fix_boy 30.11): край — РЁБРА ПРЕЖНЕЙ СЕТКИ (31e1897), а не
+    контур альфы: в покое сетка режет ту же ткань там же, и сглаживание края
+    на любом экране прежнее (у шага А1 край по альфе давал до 95/255 на
+    контуре в `rive --screenshot`). У шва реглана — край области руки R
+    (`band_line`), под капюшоном — добавка шапки (`ST['sleeve_ext']`), внутри
+    — линия манжеты `cut` и сгущение у сварок. Треугольники: центр в прежней
+    сетке или в добавке и по ту сторону края R, что рука. → V, T, contour."""
+    oxy, otri = old_mesh_px(ST['ref_project'], layer, W, H)
+    bed = boundary_edges(otri)
+    used = sorted({i for e in bed for i in e})
+    idx = {o: k for k, o in enumerate(used)}
+    verts = [oxy[i] for i in used]
+    segs = [(idx[a_], idx[b_]) for a_, b_ in bed]
+    ext = cv2.dilate(ST['sleeve_ext'][s].astype(np.uint8), np.ones((3, 3), np.uint8))
+    for p in _contours(ext, SLEEVE_EDGE, eps=1.0):
+        b0 = len(verts)
         verts += list(p)
-        segs += [(b + i, b + (i + 1) % len(p)) for i in range(len(p))]
-    b = len(verts)
-    verts += list(cut)
-    segs += [(b + i, b + i + 1) for i in range(len(cut) - 1)]
-    t = triangle.triangulate({'vertices': np.array(verts), 'segments': np.array(segs)},
-                             f'pq28a{area:.1f}Q')
+        segs += [(b0 + i, b0 + (i + 1) % len(p)) for i in range(len(p))]
+    for line in (band_line(s), np.asarray(cut)):
+        b0 = len(verts)
+        verts += list(line)
+        segs += [(b0 + i, b0 + i + 1) for i in range(len(line) - 1)]
+    region = np.zeros((H, W), np.uint8)
+    for t in otri:
+        cv2.fillPoly(region, [np.round(oxy[t] * 16).astype(np.int32)], 1, shift=4)
+    region = np.maximum(region, ext)
+    cut_d = np.asarray(cut)
+    for q in weld_points(region > 0, layer):
+        if np.min(np.hypot(*(cut_d - q).T)) > 3.0:
+            verts.append(np.array(q))
+    # без требования к углам: у прежней сетки на краю есть вырожденные места
+    # (защемления, рёбра 0,1 px), и уточнение по углам там не сходится
+    t = triangle.triangulate({'vertices': np.array(verts), 'segments': np.array(segs)}, f'pa{area:.1f}Q')
     V, T = t['vertices'], t['triangles']
     cen = V[T].mean(1)
-    H, W = alpha.shape
-    ins = m[np.clip(cen[:, 1].astype(int), 0, H - 1), np.clip(cen[:, 0].astype(int), 0, W - 1)] > 0
-    T = T[ins]
-    # контур — точки на границе сетки (рёбра одного треугольника)
+    cx = np.clip(cen[:, 0].astype(int), 0, W - 1)
+    cy = np.clip(cen[:, 1].astype(int), 0, H - 1)
+    keep = (_in_mesh(cen, oxy, otri) | (ext[cy, cx] > 0)) & (sd_points(s, cen) >= 0)
+    T = T[keep]
     edges = {}
     for tr in T:
-        for a, c in ((tr[0], tr[1]), (tr[1], tr[2]), (tr[2], tr[0])):
-            k = (min(a, c), max(a, c))
+        for a_, c_ in ((tr[0], tr[1]), (tr[1], tr[2]), (tr[2], tr[0])):
+            k = (min(a_, c_), max(a_, c_))
             edges[k] = edges.get(k, 0) + 1
     contour = np.zeros(len(V), bool)
-    for (a, c), n in edges.items():
+    for (a_, c_), n in edges.items():
         if n == 1:
-            contour[a] = contour[c] = True
+            contour[a_] = contour[c_] = True
     return V, T, contour
 
 
@@ -428,7 +544,10 @@ def extend_mesh(mesh, alpha, W, H, next_id, edge=SHIRT_EDGE, area=SHIRT_AREA):
     old_cov = np.zeros((H, W), np.uint8)
     for t in tri:
         cv2.fillPoly(old_cov, [np.round(xy[t] * 16).astype(np.int32)], 1, shift=4)
-    new = cv2.dilate((alpha > 0).astype(np.uint8), np.ones((5, 5), np.uint8))
+    # добавка — только скрытое в покое (`rest_pass`: ST['shirt_ext']); у
+    # видимого края прежней сетки новых треугольников нет — край прежний
+    allow = cv2.dilate(ST['shirt_ext'].astype(np.uint8), np.ones((5, 5), np.uint8))
+    new = allow
     union = np.maximum(new, old_cov)
     union = cv2.dilate(union, np.ones((9, 9), np.uint8))       # ≥ 4 px от прежней сетки
     union = cv2.morphologyEx(union, cv2.MORPH_CLOSE, np.ones((7, 7), np.uint8))
@@ -471,7 +590,7 @@ def extend_mesh(mesh, alpha, W, H, next_id, edge=SHIRT_EDGE, area=SHIRT_AREA):
     cen = TV[TT].mean(1)
     cx = np.clip(cen[:, 0].astype(int), 0, W - 1)
     cy = np.clip(cen[:, 1].astype(int), 0, H - 1)
-    TT = TT[~_in_mesh(cen, xy, tri) & (union[cy, cx] > 0)]
+    TT = TT[~_in_mesh(cen, xy, tri) & (union[cy, cx] > 0) & (allow[cy, cx] > 0)]
     nb = len(bverts)
     assert np.allclose(TV[:nb], np.array([xy[i] for i in bverts])), 'точки края сдвинулись'
     # новые точки
@@ -640,129 +759,358 @@ def split_off(img, keep, name, next_id):
     return part
 
 
-# --- покой: что прежняя сборка не рисовала, то и новая не рисует ------------------------
+# --- покой: композит 31e1897 до уровня, вязка скрытого — своя ------------------------------
 def _rgba(path):
     return np.asarray(Image.open(path).convert('RGBA'))
 
 
-def rest_clip(project, root, byname, src, W, H):
-    """Картинки шага А1 сверены с прежними ТЕКСТУРАМИ, а прежние сетки рисуют
-    не всю текстуру: край рукава, ткань под капюшоном и у подола местами за
-    контуром сетки (кофта — 12 937 px, рукава — по ~5 800), а у подмышки и
-    у манжеты в покое просвечивал фон. Чтобы покой остался прежним до
-    пикселя, новые картинки кладутся в проект по прежнему покою — его
-    рисует тем же рендером эталон 31e1897 (`checks.ref_project`); «виден» —
-    сквозь слои над ним проходит ≥ 2,5 %, «пусто» — прежний покой прозрачен:
-    - рукав — только там, где рисовала прежняя сетка рукава и не пусто;
-    - лапа: новый мех (где лапа плотнее прежней) — только под рукавом, где
-      его не видно;
-    - кофта: где прежняя кофта видна и рукав над ней ничего не добавлял —
-      прежние пиксели; ничего там, где пиксель виден, а прежняя сборка не
-      рисовала ни кофту, ни рукав или там было пусто.
-    Скрытое в покое (ткань под капюшоном, под рукавом, под лапой) остаётся.
-    Возвращает, сколько пикселей снято / возвращено."""
+def _over(top, bot):
+    """Премультиплированное «поверх» (…×4)."""
+    return top + (1 - top[..., 3:4]) * bot
+
+
+def _pm(rgba):
+    return np.concatenate([rgba[..., :3] * rgba[..., 3:4], rgba[..., 3:4]], -1)
+
+
+def _straight(pm):
+    a = pm[..., 3:4]
+    return np.concatenate([np.where(a > 1e-6, pm[..., :3] / np.maximum(a, 1e-6), 0), a], -1)
+
+
+def arm_sd(s, H, W):
+    """Знаковое расстояние (px холста) до края области руки R = круг шапки ∪
+    полуплоскость за осью (как `parts.arm_field`): > 0 — рука."""
+    g = ST['g']
+    yy, xx = np.mgrid[0:H, 0:W]
+    wx, wy = rr.TEX_K * (xx + 0.5) + rr.TEX_T[0], rr.TEX_K * (yy + 0.5) + rr.TEX_T[1]
+    A, u, r = np.array(g['axis'][s], float), np.array(g['arm_dir'][s], float), g['r_cap'][s]
+    sd = np.maximum(r - np.hypot(wx - A[0], wy - A[1]), (wx - A[0]) * u[0] + (wy - A[1]) * u[1])
+    return sd / rr.TEX_K
+
+
+def body_side(s, H, W):
+    """Пиксели по ту сторону контура бока C_s, что тело (внутри кофты)."""
+    C = np.array(ST['g']['C'][s], float)
+    yy, xx = np.mgrid[0:H, 0:W]
+    wx, wy = rr.TEX_K * (xx + 0.5) + rr.TEX_T[0], rr.TEX_K * (yy + 0.5) + rr.TEX_T[1]
+    order = np.argsort(C[:, 1])
+    cx = np.interp(wy, C[order, 1], C[order, 0], left=np.nan, right=np.nan)
+    inside = (wx > cx) if s == 'l' else (wx < cx)
+    return np.where(np.isnan(cx), False, inside), wx, wy
+
+
+def old_mesh_px(ref_project, name, W, H):
+    """Сетка слоя `name` у 31e1897: точки (px текстуры) и треугольники."""
+    root = ET.parse(os.path.join(ref_project, 'scene.rml')).getroot()
+    img = next(e for e in root.iter('Image') if e.get('name') == name)
+    _, xy, tri = mesh_px(img.find('Mesh'), W, H)
+    return xy, tri
+
+
+def boundary_edges(tri):
+    cnt = {}
+    for t in tri:
+        for a_, c_ in ((t[0], t[1]), (t[1], t[2]), (t[2], t[0])):
+            k = (min(a_, c_), max(a_, c_))
+            cnt[k] = cnt.get(k, 0) + 1
+    return [k for k, n in cnt.items() if n == 1]
+
+
+REST_TOL = 0.5 / 255     # покой: премультиплированный композит тела против 31e1897
+BODY_OLD = ['shirt_img', 'sleeve_left_img', 'sleeve_right_img', 'paw_left_img', 'paw_right_img']
+
+
+def rest_pass(project, root, byname, src, W, H):
+    """Картинки шага А1 → картинки сборки, чтобы покой совпал с 31e1897 не
+    только в центрах текселей, но и при любой выборке (телефон, стенд,
+    `rive --screenshot`), и чтобы скрытое было своей вязкой без заплаток
+    (fix_boy 30.11, находки проверки А1):
+
+    1. Лапа: новый мех — только под рукавом (как было).
+    2. Рукав: где у шва реглана рука кончается (край области R), прозрачность
+       рукава — прежняя ткань ещё 3 px за краем: край рисует сетка (как
+       наружный край прежней сетки), а не обрезанная по пикселям альфа.
+       «Хвост» угла рукава у P по ту сторону контура бока (складка на боку,
+       которую прежний рукав рисовал поверх кофты) — в кофту: при подъёме он
+       остаётся на боку, а не висит «зубом» с щелью.
+    3. Кофта: всё, что в покое лежит под рукавом (бок до C_s, плечо под
+       шапкой, след прежнего края рукава), — заново лоскутами своей
+       видимой ткани (`knit.quilt`), свет — продолжение своего; край бока в
+       скрытом — гладкий. Где кофта видна мимо рукава (сквозь край
+       капюшона, головы, у подола) и отличается от прежней — прежние
+       тексели; за краем сетки — тоже прежние (выборка у края та же).
+    4. Рукав поверх изменённой кофты: цвет рукава подбирается так, чтобы
+       рукав + тень кромки + лапа + новая кофта дали ровно прежний композит
+       тела (премультиплированный, без фона): рукав пропускает 1–2 %, и
+       вязка под ним иначе была бы видна на 2–6 уровней.
+    Возвращает отчёт; ST — маски для сеток (`ext` — добавка, скрытая в
+    покое)."""
     import checks
+    import knit
     import render
-    ref = render.load(checks.ref_project())
+    ref_proj = checks.ref_project()
+    ref = render.load(ref_proj)
+    g = ST['g']
+    rep = {}
 
-    def alpha(names):
-        return render.render(ref, only=names, premultiplied=True)[..., 3].astype(np.float64)
-
-    def ref_tex(name):
-        return np.asarray(ref.texture(ref.find(name)))
-    assets = {a.get('id'): a for a in root.iter('ImageAsset')}
+    def tex(name):
+        return np.asarray(ref.texture(ref.find(name)), np.float64) / 255
+    old = {n: tex(n) for n in BODY_OLD}
+    cov = {n: render.coverage(ref, n) >= 0 for n in BODY_OLD[:3]}
+    T_old = render.render(ref, only=BODY_OLD, premultiplied=True).astype(np.float64)
+    t_head = 1 - render.render(ref, only=checks.layers_above(ref, 'sleeve_left_img'),
+                               premultiplied=True)[..., 3].astype(np.float64)
+    assets = {a_.get('id'): a_ for a_ in root.iter('ImageAsset')}
 
     def fn(name):
         return os.path.join(project, assets[byname[name].get('assetId')].get('file'))
-    cov = {n: render.coverage(ref, n) >= 0 for n in ('shirt_img', 'sleeve_left_img', 'sleeve_right_img')}
-    t_head = 1 - alpha(checks.layers_above(ref, 'sleeve_left_img'))      # голова над рукавами
-    empty = render.render(ref, premultiplied=True)[..., 3] < 1 / 255.0
-    old_sleeve_a = {s: alpha([f'sleeve_{NAME[s]}_img']) for s in SIDES}
-    old_paw = {s: ref_tex(f'paw_{NAME[s]}_img') for s in SIDES}
-    old_shirt = ref_tex('shirt_img')
-    out = {}
-    sleeve_a = {}
-    for s in SIDES:
-        rgba = _rgba(os.path.join(src, f'sleeve_{NAME[s]}.png')).copy()
-        cut = (rgba[..., 3] > 0) & (~cov[f'sleeve_{NAME[s]}_img'] | empty)
-        rgba[cut, 3] = 0
-        out[f'sleeve_{s}'] = int(cut.sum())
-        Image.fromarray(rgba, 'RGBA').save(fn(f'sleeve_{NAME[s]}_img'))
-        sleeve_a[s] = rgba[..., 3] / 255.0
-    paw_a = {}
-    for s in SIDES:
-        rgba = _rgba(os.path.join(src, f'paw_{NAME[s]}.png')).copy()
-        vis = (1 - sleeve_a[s]) >= 0.025
-        # новый мех (плотнее прежнего) — только под рукавом; где шаг А1 снял
-        # пиксели лапы (вшиты в рукав) — как у него
-        diff = vis & (rgba[..., 3].astype(int) > old_paw[s][..., 3].astype(int))
-        rgba[diff] = old_paw[s][diff]
-        out[f'paw_{s}'] = int(diff.sum())
-        Image.fromarray(rgba, 'RGBA').save(fn(f'paw_{NAME[s]}_img'))
-        paw_a[s] = rgba[..., 3] / 255.0
-    rgba = _rgba(os.path.join(src, 'shirt.png')).copy()
-    # прежняя кофта, видная в прежнем покое, где прежний рукав над ней ничего
-    # не рисовал, — как была (шаг А1 считал её скрытой там, где есть прежняя
-    # текстура рукава, а сетка рукава её не рисовала)
-    t_old_up = t_head.copy()
-    for s in SIDES:
-        t_old_up *= (1 - old_sleeve_a[s]) * (1 - old_paw[s][..., 3] / 255.0)
-    no_sleeve = (old_sleeve_a['l'] <= 0) & (old_sleeve_a['r'] <= 0)
-    keep_old = cov['shirt_img'] & (old_shirt[..., 3] > 0) & (t_old_up >= 0.025) & no_sleeve & \
-        (np.abs(rgba.astype(int) - old_shirt.astype(int)).max(-1) > 0)
-    rgba[keep_old] = old_shirt[keep_old]
-    out['shirt_restored'] = int(keep_old.sum())
-    drawn = (cov['shirt_img'] | cov['sleeve_left_img'] | cov['sleeve_right_img']) & ~empty
-    t_up = t_head
-    for s in SIDES:
-        t_up = t_up * (1 - sleeve_a[s]) * (1 - paw_a[s])
-    cut = (rgba[..., 3] > 0) & ~drawn & (t_up >= 0.025)
-    rgba[cut, 3] = 0
-    out['shirt'] = int(cut.sum())
-    ST['shirt_cut'] = cut
-    out['shirt_edge'] = smooth_hidden_edge(rgba, t_up < 0.025)
-    Image.fromarray(rgba, 'RGBA').save(fn('shirt_img'))
-    return out
 
+    def load(f):
+        return np.asarray(Image.open(os.path.join(src, f)).convert('RGBA'), np.float64) / 255
+    shirt = load('shirt.png')
+    sleeve = {s: load(f'sleeve_{NAME[s]}.png') for s in SIDES}
+    paw = {s: load(f'paw_{NAME[s]}.png') for s in SIDES}
+    shade = {s: load(f'hood_shade_{s}.png') for s in SIDES}
+    sd = {s: arm_sd(s, H, W) for s in SIDES}
+    if ST['variant'] == 'B':                          # манжета над лапой — по маске шага А1
+        ST['cuff_mask'] = {s: np.asarray(Image.open(os.path.join(src, f'cuff_{s}_mask.png'))) > 127
+                           for s in SIDES}
+    else:                                             # А: рукав над лапой везде, как раньше
+        ST['cuff_mask'] = {s: np.ones((H, W), bool) for s in SIDES}
+    side_of = np.zeros((H, W), bool)
+    side_of[:, :W // 2] = True                        # левая половина холста — левая рука
 
-def smooth_hidden_edge(rgba, hidden, close_px=3, sigma=1.0):
-    """Край кофты, дорисованный шагом А1 (бок до C_s, плечо), — бинарный:
-    на поднятой руке он виден «лесенкой», а у угла подмышки — ступенькой в
-    прежний мягкий край. В скрытой в покое части края: мелкие выемки
-    закрываются (кругом close_px), край сглаживается, как у прежней ткани
-    (Гаусс σ px по маске). Видимые в покое пиксели не меняются."""
+    def under(s):
+        """Прежний композит тела без лапы и тени кромки над ним: то, что
+        должны дать рукав и кофта (лапа и тень лежат сверху)."""
+        P, Sh = _pm(paw[s]), _pm(shade[s])
+        V = (T_old - P) / np.maximum(1 - P[..., 3:4], 1e-6)
+        return np.clip((V - Sh) / np.maximum(1 - Sh[..., 3:4], 1e-6), 0, 1)
+
+    # 1. лапа: новый мех плотнее прежнего — только под рукавом
+    for s in SIDES:
+        vis = (1 - sleeve[s][..., 3]) >= 0.025
+        diff = vis & (paw[s][..., 3] > old[f'paw_{NAME[s]}_img'][..., 3] + 1 / 255)
+        paw[s][diff] = old[f'paw_{NAME[s]}_img'][diff]
+        rep[f'paw_{s}_restored'] = int(diff.sum())
+
+    # 2. рукав: область рисования (как будет у сетки), край у шва — сеткой
+    drawn = {}
+    ext = {}
+    carry = np.zeros((H, W), bool)       # кофта несёт прежний композит (полоса реглана, хвост угла)
+    for s in SIDES:
+        S = sleeve[s]
+        O = old[f'sleeve_{NAME[s]}_img']
+        oc = cov[f'sleeve_{NAME[s]}_img']
+        band = (sd[s] > -3) & (sd[s] < 2.5) & oc
+        S[band, :3] = np.where(S[band, 3:4] > 1e-3, S[band, :3], O[band, :3])
+        S[band, 3] = np.maximum(S[band, 3], O[band, 3])
+        # под краем руки и сразу за ним кофта — прежний пиксель покоя (вместо
+        # «вычтенной» руки шага А1): на подъёме открывается ровная полоса шва
+        shirt[band] = _straight(under(s))[band]
+        # добавка (шапка под капюшоном): только где в покое её не видно
+        # (край добавки — там, где капюшон не пропускает и 0,4 %: её контур
+        # в сетке — по растру, и в видимом месте сдвиг на пиксель был бы виден)
+        a1 = cv2.dilate((S[..., 3] > 0).astype(np.uint8), np.ones((5, 5), np.uint8)) > 0
+        e0 = a1 & ~oc & (t_head < 0.004) & (sd[s] >= 0)
+        ext[s] = (cv2.dilate(e0.astype(np.uint8), np.ones((3, 3), np.uint8)) > 0) & ~oc & (sd[s] >= 0)
+        drawn[s] = (oc | ext[s]) & (sd[s] >= 0)
+        # хвост угла у P по ту сторону контура бока — в кофту
+        inside, wx, wy = body_side(s, H, W)
+        Px, Py = g['P'][s]
+        wedge = drawn[s] & inside & (np.hypot(wx - Px, wy - Py) <= 35) & (wy >= Py - 12) & (S[..., 3] > 0)
+        wedge &= paw[s][..., 3] < 0.02                  # над лапой — манжета, её не трогаем
+        if wedge.any():
+            shirt[wedge] = _straight(under(s))[wedge]     # кофта показывает прежний пиксель
+            S[wedge, 3] = 0
+            carry |= wedge
+        rep[f'sleeve_{s}_wedge_px'] = int(wedge.sum())
+        # вне области рисования — прежние тексели (выборка у края как была)
+        outside = ~drawn[s] & ~band
+        S[outside] = O[outside]
+
+    # где прежний рукав рисовал, а новый — нет (полоса реглана за краем R),
+    # кофта показывает прежний композит тела (рукав над прежней кофтой)
+    for s in SIDES:
+        sel = cov[f'sleeve_{NAME[s]}_img'] & ~drawn[s] & (old[f'sleeve_{NAME[s]}_img'][..., 3] > 0)
+        sel &= (side_of if s == 'l' else ~side_of)
+        shirt[sel] = _straight(under(s))[sel]
+        carry |= sel
+        rep[f'shirt_band_{s}_px'] = int(sel.sum())
+
+    # что видно на кофте в покое (над ней: рукава в своей области, лапы, голова)
+    t_up = t_head.copy()
+    for s in SIDES:
+        t_up *= 1 - sleeve[s][..., 3] * drawn[s]
+        t_up *= 1 - paw[s][..., 3]
+    under_sleeve = np.zeros((H, W), bool)
+    for s in SIDES:
+        under_sleeve |= drawn[s] & (sleeve[s][..., 3] >= 0.95) & (sd[s] >= 3)
+
+    # у края рукава (2,5 px внутрь, кроме шва реглана) кофта — прежняя, если
+    # прежняя там была: край рукава на телефоне смешивает его с тем, что под
+    # ним, и там должно быть прежнее
     from scipy import ndimage
-    a = rgba[..., 3].astype(np.float64)
-    m = a >= 128
-    k = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * close_px + 1,) * 2)
-    mc = cv2.morphologyEx(m.astype(np.uint8), cv2.MORPH_CLOSE, k) > 0
-    edge = mc & ~(cv2.erode(mc.astype(np.uint8), np.ones((3, 3), np.uint8)) > 0)
-    near = cv2.dilate(edge.astype(np.uint8), np.ones((7, 7), np.uint8)) > 0
-    zone = hidden & near & (cv2.erode(hidden.astype(np.uint8), np.ones((5, 5), np.uint8)) > 0)
-    level = np.median(a[m]) if m.any() else 252.0
-    soft = ndimage.gaussian_filter(mc.astype(np.float64), sigma) * level
-    new_a = np.where(zone, soft, a)
-    # цвет новых пикселей — от ближайшего плотного
-    grow = zone & (a < 128) & (new_a > 0.5)
+    edge_strip = np.zeros((H, W), bool)
+    for s in SIDES:
+        din = ndimage.distance_transform_edt(drawn[s])
+        edge_strip |= drawn[s] & (din <= 2.5) & (sd[s] >= 2.5)
+    keep_old = edge_strip & (old['shirt_img'][..., 3] > 0.9) & ~carry     # полупрозрачный прежний край (зазубрина у P) — нет
+    shirt[keep_old] = old['shirt_img'][keep_old]
+    rep['shirt_edge_strip_old_px'] = int(keep_old.sum())
+
+    # 3. кофта: скрытое под рукавом — лоскутами своей ткани
+    sa = shirt[..., 3]
+    known = (sa > 0.97) & ~under_sleeve
+    dom = under_sleeve & (sa > 0.5) & ~keep_old
+    vis_src = (t_up > 0.5) & (old['shirt_img'][..., 3] > 0.97)
+    excl = (np.abs(np.mgrid[0:H, 0:W][1] * rr.TEX_K + rr.TEX_T[0] - 516) < 45)   # планка, пуговицы
+    srcm = knit.clean_source(old['shirt_img'][..., :3], old['shirt_img'][..., 3], vis_src, excl)
+    lf, hf = knit.split(shirt[..., :3], sa > 0.97)
+    hf_q, n = knit.quilt(hf, dom, knit.local_source(srcm, dom), seed=11, valid=known, cand=900)
+    hf_q = knit.match_amplitude(hf_q, hf, known, dom)
+    lf2 = knit.continue_light(lf, known, dom)
+    level = float(np.median(sa[known]))
+    shirt[dom, :3] = np.clip(lf2[dom] + hf_q[dom], 0, 1)
+    shirt[dom, 3] = level
+    rep['shirt_quilted_px'] = int(dom.sum())
+    rep['shirt_quilt_patches'] = n
+    # край кофты в скрытом (под рукавом, под лапой) — гладкий: закрытие и
+    # открытие кругом 3 px, мягкий край σ 1 px, как у прежней ткани
+    hidden = under_sleeve | ((t_up < 0.03) & (t_head >= 0.03))
+    hidden &= ~keep_old
+    sa = shirt[..., 3]
+    m = sa >= 0.5
+    k = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (7, 7))
+    ms = cv2.morphologyEx(cv2.morphologyEx(m.astype(np.uint8), cv2.MORPH_CLOSE, k), cv2.MORPH_OPEN, k) > 0
+    soft = ndimage.gaussian_filter(ms.astype(np.float64), 1.0) * level
+    near = ndimage.distance_transform_edt(ms) <= 3
+    near &= ndimage.distance_transform_edt(~ms) <= 3
+    zone = hidden & (near | (ms != m))
+    grow = zone & (sa < 0.5) & (soft > 0.5 * level)
     if grow.any():
         _, (iy, ix) = ndimage.distance_transform_edt(~m, return_indices=True)
-        rgba[grow, :3] = rgba[iy[grow], ix[grow], :3]
-    # внутри дорисовки (дальше 3 px от края) — без просветов: в ткани под
-    # капюшоном есть дырочки прозрачности исходника (их закрывал прежний
-    # рукав, приваренный к капюшону), и когда край капюшона приподнимается
-    # (наклоны головы), там светился фон
-    inside = hidden & (cv2.erode(mc.astype(np.uint8), np.ones((7, 7), np.uint8)) > 0) & \
-        (cv2.erode(hidden.astype(np.uint8), np.ones((5, 5), np.uint8)) > 0)
-    fill = inside & (new_a < level)
-    holes = fill & (a < 128)
-    if holes.any():                     # дырочки в прозрачности (из исходника) — цвет от соседей
-        _, (iy, ix) = ndimage.distance_transform_edt(~m | holes, return_indices=True)
-        rgba[holes, :3] = rgba[iy[holes], ix[holes], :3]
-    new_a = np.where(fill, level, new_a)
-    zone = zone | fill
-    rgba[..., 3] = np.clip(np.round(new_a), 0, 255).astype(np.uint8)
-    ST['shirt_edge'] = (zone, rgba[..., 3].copy())
-    return int(zone.sum())
+        shirt[grow, :3] = shirt[iy[grow], ix[grow], :3]
+    shirt[zone, 3] = soft[zone]
+    rep['shirt_edge_smoothed_px'] = int(zone.sum())
+
+    # под подкладкой капюшона (середина, где руки кофту не открывают) —
+    # прежняя ткань: подкладка — картинка без сетки, `rive --screenshot` её не
+    # рисует, и там видна кофта; в приложении — та же, что у 31e1897
+    lining = render.render(ref, only=['hood_lining_img'], premultiplied=True)[..., 3] > 0.01
+    xs_art = np.mgrid[0:H, 0:W][1] * rr.TEX_K + rr.TEX_T[0]
+    ys_art = np.mgrid[0:H, 0:W][0] * rr.TEX_K + rr.TEX_T[1]
+    lin_zone = lining & ((np.abs(xs_art - 517) < 150) | (ys_art < 515))    # и новых треугольников там нет
+    lin = lin_zone & ~carry
+    for s in SIDES:
+        lin &= ~drawn[s]
+    shirt[lin] = old['shirt_img'][lin]
+    rep['shirt_under_lining_old_px'] = int(lin.sum())
+
+    # кофта рисуется: прежняя сетка + добавка, скрытая в покое
+    oc = cov['shirt_img']
+    a1 = cv2.dilate((shirt[..., 3] > 0).astype(np.uint8), np.ones((5, 5), np.uint8)) > 0
+    # то, что кофта несёт за краем прежней кофты (полоса реглана, хвост угла),
+    # рисует сама кофта (добавка сетки): отдельный слой на треугольниках
+    # прежнего рукава повторил бы край точнее, но на стыке двух картинок при
+    # выборке не по текселям — щель в волос (проверено 30.11), а это хуже
+    carry_out = carry & ~oc
+    ST['shirt_ext'] = (a1 & ~oc & ((t_up < 0.03) | under_sleeve) & ~lin_zone) | carry_out
+    shirt_drawn = oc | ST['shirt_ext']
+    # за краем рисования — прежние тексели
+    shirt[~shirt_drawn] = old['shirt_img'][~shirt_drawn]
+
+    def body_new():
+        """Композит тела в новом порядке: кофта, рукав, тень кромки, лапа;
+        манжета (Б) — над лапой: в зоне манжеты рукав над лапой, как раньше."""
+        out = _pm(shirt) * shirt_drawn[..., None]
+        for s in SIDES:
+            S1 = _pm(sleeve[s]) * drawn[s][..., None]
+            P = _pm(paw[s])
+            Sh = _pm(shade[s])
+            cm = ST.get('cuff_mask', {}).get(s)
+            body_s = _over(P, _over(Sh, _over(S1, out)))
+            if cm is not None:
+                body_c = _over(S1, _over(P, out))
+                body_s = np.where(cm[..., None], body_c, body_s)
+            sel = side_of if s == 'l' else ~side_of
+            out = np.where(sel[..., None], body_s, out)
+        return out
+
+    # видимая кофта мимо рукава отличается от прежней — прежние тексели
+    for _ in range(2):
+        Bn = body_new()
+        bad = (np.abs(Bn - T_old).max(-1) * t_head > REST_TOL)
+        no_sleeve = np.ones((H, W), bool)
+        for s in SIDES:
+            no_sleeve &= ~(drawn[s] & (sleeve[s][..., 3] > 0.01))
+        fix = bad & no_sleeve & shirt_drawn
+        for s in SIDES:                                   # ровно прежний композит (без лапы и тени)
+            fs = fix & (side_of if s == 'l' else ~side_of)
+            shirt[fs] = _straight(under(s))[fs]
+        rep.setdefault('shirt_restored_visible', 0)
+        rep['shirt_restored_visible'] += int(fix.sum())
+
+    # где прежнее тело было пусто, рукав не рисует, а кофта видна (в т.ч.
+    # краем, выращенным при сглаживании) — пусто и у кофты
+    for s in SIDES:
+        sel = (side_of if s == 'l' else ~side_of) & (under(s)[..., 3] < 1 / 255) & ~drawn[s] & (t_head > 0.002)
+        sel &= shirt[..., 3] > 0
+        shirt[sel, 3] = 0
+        rep[f'shirt_empty_{s}_px'] = int(sel.sum())
+
+    # 4. цвет рукава поверх изменённой кофты — под прежний композит
+    S0 = _pm(shirt) * shirt_drawn[..., None]
+    for s in SIDES:
+        S = sleeve[s]
+        sel_side = side_of if s == 'l' else ~side_of
+        P, Sh = _pm(paw[s]), _pm(shade[s])
+        a_ = S[..., 3:4]
+        cm = ST.get('cuff_mask', {}).get(s)
+        # покрой рукава: P ⊕ Sh ⊕ S1 ⊕ S0 = T_old → S1 ⊕ S0 = U
+        V = (T_old - P) / np.maximum(1 - P[..., 3:4], 1e-6)
+        U = (V - Sh) / np.maximum(1 - Sh[..., 3:4], 1e-6)
+        S1rgb = U[..., :3] - (1 - a_) * S0[..., :3]
+        if cm is not None:                       # манжета: S1 ⊕ P ⊕ S0 = T_old
+            S1c = T_old[..., :3] - (1 - a_) * _over(P, S0)[..., :3]
+            S1rgb = np.where(cm[..., None], S1c, S1rgb)
+        solve = (drawn[s] | ((sd[s] > -3) & cov[f'sleeve_{NAME[s]}_img'])) & (a_[..., 0] > 0.01) & sel_side
+        solve &= (P[..., 3] < 0.995)
+        col = np.clip(S1rgb / np.maximum(a_, 1e-6), 0, 1)
+        S[solve, :3] = col[solve]
+        rep[f'sleeve_{s}_solved_px'] = int(solve.sum())
+    Bn = body_new()
+    d = np.abs(Bn[..., :3] - T_old[..., :3]).max(-1) * t_head
+    da = (Bn[..., 3] - T_old[..., 3]) * t_head
+    rep['rest_body_rgb_pm_max'] = round(float(d.max() * 255), 3)
+    rep['rest_body_rgb_pm_over_0.5'] = int((d > REST_TOL).sum())
+    # прозрачность: где прежний покой был одним слоем ткани (α 0,988, сквозь
+    # неё 1,2 % фона), а теперь под рукавом кофта — композит плотнее на
+    # долю, которую пропускал прежний рукав; это нельзя убрать, не сделав
+    # кофту под рукой прозрачной (тогда на подъёме дыра)
+    rep['rest_body_alpha_max_up'] = round(float(da.max() * 255), 3)
+    rep['rest_body_alpha_max_down'] = round(float(-da.min() * 255), 3)
+    rep['rest_body_alpha_over_0.5'] = int((np.abs(da) > REST_TOL).sum())
+    ST['rest_residual'] = d
+    if ST.get('dbg'):
+        ST['dbg_masks'] = dict(carry=carry, shirt_drawn=shirt_drawn, drawn_l=drawn['l'], drawn_r=drawn['r'], dom=dom,
+                               under_sleeve=under_sleeve, edge_strip=edge_strip, T_old=T_old, Bn=Bn,
+                               cuff_l=ST['cuff_mask']['l'], ext_l=ext['l'])
+    ST['rest_residual_alpha'] = da
+
+    def save(name, rgba):
+        Image.fromarray(np.clip(np.round(rgba * 255), 0, 255).astype(np.uint8), 'RGBA').save(fn(name))
+    rep['shirt_carry_px'] = int(carry_out.sum())
+    save('shirt_img', shirt)
+    for s in SIDES:
+        save(f'sleeve_{NAME[s]}_img', sleeve[s])
+        save(f'paw_{NAME[s]}_img', paw[s])
+    ST['sleeve_drawn'] = drawn
+    ST['sleeve_ext'] = ext
+    ST['sleeve_sd'] = sd
+    ST['ref_project'] = ref_proj
+    return rep
 
 
 # --- хук сборки -----------------------------------------------------------------------------
@@ -775,7 +1123,8 @@ def hook(ctx):
     assets = {a.get('id'): a for a in root.iter('ImageAsset')}
     parent = {c: p for p in root.iter() for c in p}
     W, H = 1333, 2000
-    stats['rest_clip'] = rest_clip(project, root, byname, src, W, H)
+    stats['rest_pass'] = rest_pass(project, root, byname, src, W, H)
+    stats['side_frames'] = side_frames(ab, ctx['B'])
 
     def tex_alpha(fn):
         return np.asarray(Image.open(os.path.join(project, fn)).convert('RGBA'))[..., 3]
@@ -787,7 +1136,7 @@ def hook(ctx):
         alpha = tex_alpha(f'bear_sleeve_{NAME[s]}.png')
         cm = np.asarray(Image.open(os.path.join(src, f'cuff_{s}_mask.png'))) > 127
         cut = cuff_cut(cm, alpha, s)
-        V, T, contour = sleeve_mesh(alpha, cut)
+        V, T, contour = sleeve_mesh(s, cut, f'sleeve_{NAME[s]}_img', W, H)
         n = set_mesh(img.find('Mesh'), V, T, contour, W, H, nid)
         stats[f'sleeve_{s}_mesh'] = dict(vertices=n[0], triangles=n[1])
         sleeves[s] = img

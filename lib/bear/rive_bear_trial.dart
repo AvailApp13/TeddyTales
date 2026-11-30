@@ -857,6 +857,13 @@ final class _TrialPainter extends BasicArtboardPainter {
   Component? _eArmR1;
   Component? _eArmL2;
   Component? _eArmR2;
+  // Риг с лапками (`docs/paws/plan.md`; узел `paws_top`): доля прежнего
+  // плеча у кофты и нижних углов капюшона — на кости бока, её рамка
+  // `e_side_*` повторяет прежнее плечо (`tool/paws/paws_rig.py`,
+  // «Прежняя рука»). Посадка ставит ей то же, что плечу, — углы капюшона
+  // на кухне и в кровати прежние. У рига без лапок — null.
+  Component? _eSideL;
+  Component? _eSideR;
   bool _seatOn = false;
 
   // Докачка (заказчик 10.10: «чтобы мишка был живым»). Кончики ушей и
@@ -1073,7 +1080,9 @@ final class _TrialPainter extends BasicArtboardPainter {
     _seatOn = false;
     _eArmL1?.rotation += _seatTurn;
     _eArmR1?.rotation -= _seatTurn;
-    for (final e in [_eArmL1, _eArmR1]) {
+    _eSideL?.rotation += _seatTurn;
+    _eSideR?.rotation -= _seatTurn;
+    for (final e in [_eArmL1, _eArmR1, _eSideL, _eSideR]) {
       if (e != null) e.scaleX /= _seatUpper;
     }
     for (final e in [_eArmL2, _eArmR2]) {
@@ -1086,7 +1095,9 @@ final class _TrialPainter extends BasicArtboardPainter {
     _seatOn = true;
     _eArmL1?.rotation -= _seatTurn;
     _eArmR1?.rotation += _seatTurn;
-    for (final e in [_eArmL1, _eArmR1]) {
+    _eSideL?.rotation -= _seatTurn;
+    _eSideR?.rotation += _seatTurn;
+    for (final e in [_eArmL1, _eArmR1, _eSideL, _eSideR]) {
       if (e != null) e.scaleX *= _seatUpper;
     }
     for (final e in [_eArmL2, _eArmR2]) {
@@ -1742,6 +1753,9 @@ final class _TrialPainter extends BasicArtboardPainter {
     _eArmR1 = artboard.component('e_arm_r1');
     _eArmL2 = artboard.component('e_arm_l2');
     _eArmR2 = artboard.component('e_arm_r2');
+    final paws = artboard.component('paws_top') != null;
+    _eSideL = paws ? artboard.component('e_side_l') : null;
+    _eSideR = paws ? artboard.component('e_side_r') : null;
     _bHead = artboard.component('b_head');
     _eEarL3 = artboard.component('e_ear_l3');
     _eEarR3 = artboard.component('e_ear_r3');

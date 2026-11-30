@@ -76,6 +76,14 @@ NAME = {'l': 'left', 'r': 'right'}
 HIDDEN_T = 0.025
 FLAP_R = 10.0            # отворот: круг r_cap + 10 (план, п. 2.6)
 THETAS = list(range(0, 111, 5))
+# Наибольший подъём, который разрешён клипам (п. 2.7, 1.6.1; fix_boy 30.11).
+# Б: рукав под капюшоном, манжета и лапа над головой; при прямой руке с 68°
+# манжета ложится на капюшон у видимого рукава (с перелётом +4° и взмахом
+# локтя ±5° по п. 4 — чисто до 66°). Ключевая поза 100° так невозможна:
+# ⚠ ждёт согласования (угол, изгиб локтя по рисунку или вариант А) — п. 1.6.1
+# велит в таком случае ближайший угол без касания. А: как в плане.
+THETA_MAX = {'A': 110.0, 'B': 66.0}
+HEAD_STEP = 2
 SHEET_THETAS = [0, 8, 15, 22, 30, 42, 55, 67, 80, 90, 100, 105, 110]
 SIZE_MAX = 15_000_000
 BODY = (150, 300, 880, 1010)     # окно проверок, ед. артборда (x0, y0, x1, y1)
@@ -96,13 +104,16 @@ def ref_project():
     shutil.rmtree(cache, ignore_errors=True)
     src = os.path.join(cache, 'src')
     os.makedirs(os.path.join(src, 'assets', 'rive'))
-    tar = subprocess.run(['git', '-C', ROOT, 'archive', REF_COMMIT, 'tool/rive', 'assets_src/rive/bear_boy_v2.rev'],
+    # весь `tool` и `assets_src` той сборки: face_v2.py берёт и картинки
+    # выражений (`assets_src/rive/faces/*.webp`), и соседние модули
+    tar = subprocess.run(['git', '-C', ROOT, 'archive', REF_COMMIT, 'tool', 'assets_src'],
                          check=True, capture_output=True).stdout
     subprocess.run(['tar', '-x', '-C', src], input=tar, check=True)
     tmp = os.path.join(cache, 'tmp')
     os.makedirs(tmp)
     env = dict(os.environ, TMPDIR=tmp, PYTHONHASHSEED='0')
-    env.pop('PAWS_VARIANT', None)
+    for k in ('PAWS_VARIANT', 'PAWS', 'PAWS_CHECKS', 'PAWS_REF'):
+        env.pop(k, None)
     log = subprocess.run([sys.executable, 'tool/rive/face_v2.py'], cwd=src, env=env, check=True,
                          capture_output=True, text=True).stdout
     riv = os.path.join(src, 'assets/rive/bear_boy_v3.riv')
@@ -230,40 +241,121 @@ def save(path, img):
 BODY_LAYERS = ['shirt_img', 'sleeve_left_img', 'sleeve_right_img', 'paw_left_img', 'paw_right_img', 'hood_img']
 
 
+ALPHA_SURPLUS = 0.025    # где прежний покой — один слой ткани над пустотой (α 0,976–0,988), а под новым рукавом кофта
+
+
+def _rest_compare(a, b, surplus_ok):
+    """Премультиплированные композиты покоя (без фона): цвет и прозрачность.
+    surplus_ok — где новая сборка может быть плотнее (под рукавом кофта, а у
+    прежнего рукава там был фон): не больше ALPHA_SURPLUS."""
+    drgb = np.abs(a[..., :3] - b[..., :3]).max(-1) * 255
+    da = (b[..., 3] - a[..., 3]) * 255
+    up_bad = (da > 1.0 + 1e-3) & ~(surplus_ok & (da <= ALPHA_SURPLUS * 255 + 1.0))
+    down_bad = da < -(1.0 + 1e-3)
+    return drgb, da, up_bad, down_bad
+
+
+def _surplus_zone(rn, ro, b_old):
+    """Где прежний покой пропускал фон (слой ткани над пустотой или над
+    полупрозрачной кофтой): прежняя альфа < 0,999."""
+    return (b_old[..., 3] > 0.9) & (b_old[..., 3] < 0.999)
+
+
+DOWN_PX_MAX = 40         # прежняя лапа под прежним рукавом (мех лапы шага А1 под рукавом убран): ≤ 2,4 % у 15–30 px
+
+
 def check_rest_identity(new, old, out):
+    """Поза покоя против 31e1897 на холсте слоёв (центры текселей), без
+    фона, премультиплированно (fix_boy: было — на сером, со «скрытой»
+    допуском 2,5 %): цвет ≤ 1/255 везде; прозрачность ≤ 1/255, кроме
+    плотнее на ≤ 2,5 % там, где прежний рукав лежал на пустоте, а под
+    новым — кофта (иначе на подъёме дыра), и прозрачнее — не больше
+    DOWN_PX_MAX пикселей (мех прежней лапы под рукавом)."""
     rn, ro = R.load(new), R.load(old)
     a = R.render(ro, premultiplied=True)
     b = R.render(rn, premultiplied=True)
-    d = np.abs(composite_gray(a) - composite_gray(b)).max(-1) * 255
-    da = np.abs(a[..., 3] - b[..., 3]) * 255
-    # где изменились сами слои и сколько света до них доходит (прежний порядок)
-    hidden = np.zeros(d.shape, bool)
-    changed_vis = np.zeros(d.shape, bool)
-    for L in BODY_LAYERS:
-        lo = R.render(ro, only=[L], premultiplied=True)
-        extra = {'hood_img': [n for n in rn.layer_names() if n.startswith(('hood_flap_', 'hood_shade_'))],
-                 'sleeve_left_img': ['cuff_l_img'], 'sleeve_right_img': ['cuff_r_img']}.get(L, [])
-        extra = [n for n in extra if n in rn.by_name]
-        ln = R.render(rn, only=[L] + extra, premultiplied=True)
-        dl = np.abs(lo - ln).max(-1) * 255 > 1.0
-        t = 1 - R.render(ro, only=layers_above(ro, L), premultiplied=True)[..., 3]
-        hidden |= dl & (t < HIDDEN_T)
-        changed_vis |= dl & (t >= HIDDEN_T)
-    vis = ~hidden
-    res = dict(max_visible=float(d[vis].max()), max_alpha_visible=float(da[vis].max()),
-               n_visible_over_1=int((d[vis] > 1.0 + 1e-3).sum()),
-               n_hidden=int(hidden.sum()), max_hidden=float(d[hidden].max()) if hidden.any() else 0.0,
-               n_layer_changed_visible=int(changed_vis.sum()))
-    res['passed'] = res['n_visible_over_1'] == 0 and res['max_alpha_visible'] <= 1.0 + 1e-3 and \
-        res['max_hidden'] <= HIDDEN_T * 255 + 1.0
-    # карта: видимая разница > 1/255 — красным (должно быть пусто), скрытая — синим
-    m = np.zeros(d.shape + (3,))
-    m[..., 0] = np.where(vis & (d > 1.0), 255, 0)
-    m[..., 2] = np.where(hidden, np.clip(d * 30, 40, 255), 0)
+    drgb, da, up_bad, down_bad = _rest_compare(a, b, _surplus_zone(rn, ro, a))
+    res = dict(max_rgb=round(float(drgb.max()), 3), n_rgb_over_1=int((drgb > 1.0 + 1e-3).sum()),
+               max_alpha_up=round(float(da.max()), 3), n_alpha_up_over_1=int((da > 1.0 + 1e-3).sum()),
+               n_alpha_up_bad=int(up_bad.sum()), max_alpha_down=round(float(-da.min()), 3),
+               n_alpha_down_over_1=int(down_bad.sum()))
+    res['passed'] = res['n_rgb_over_1'] == 0 and res['n_alpha_up_bad'] == 0 and \
+        res['n_alpha_down_over_1'] <= DOWN_PX_MAX
+    m = np.zeros(drgb.shape + (3,))
+    m[..., 2] = np.where(da > 1.0, np.clip(da * 30, 40, 255), 0)
+    m[..., 1] = np.where(da < -1.0, 255, 0)
+    m[..., 0] = np.where(drgb > 1.0, 255, 0)
     base = composite_gray(b) * 255 * 0.35
     save(os.path.join(out, 'rest_diff_map.png'), np.where(m.any(-1, keepdims=True), m, base))
-    save(os.path.join(out, 'rest_diff_x40.png'), np.repeat(np.clip(d * 40, 0, 255)[..., None], 3, -1))
+    save(os.path.join(out, 'rest_diff_x40.png'), np.repeat(np.clip(drgb * 40, 0, 255)[..., None], 3, -1))
     return res
+
+
+CLI_BG = 29 / 255        # фон `rive --screenshot` (CLI 1.1.1)
+
+
+def check_rest_sampled(new, old, out):
+    """Покой на артборде 1024 (как `rive --screenshot`, выборка не по
+    текселям): над фоном CLI — разница ≤ 1/255 почти везде. Край прежней
+    сетки у рукава повторён (`paws_rig.sleeve_mesh`, `shirt_carry_img`),
+    остаток — отдельные точки у угла подмышки и под кромкой капюшона:
+    пикселей > 2/255 — не больше SAMPLED_PX2, кусков > 8/255 — не больше
+    8 px каждый."""
+    rn, ro = R.load(new), R.load(old)
+    kw = dict(view='artboard', size=1024, premultiplied=True)
+    a, b = R.render(ro, **kw), R.render(rn, **kw)
+    ca = a[..., :3] + (1 - a[..., 3:4]) * CLI_BG
+    cb = b[..., :3] + (1 - b[..., 3:4]) * CLI_BG
+    d = np.abs(ca - cb).max(-1) * 255
+    return _sampled_report(d, out, 'rest_sampled')
+
+
+SAMPLED_PX2 = 600
+SAMPLED_BLOB8 = 8
+
+
+def _sampled_report(d, out, name):
+    big = (d > 8).astype(np.uint8)
+    n, lab, st_, _ = cv2.connectedComponentsWithStats(big, connectivity=8)
+    blob = int(st_[1:, cv2.CC_STAT_AREA].max()) if n > 1 else 0
+    res = dict(max=round(float(d.max()), 2), n_over_1=int((d > 1).sum()), n_over_2=int((d > 2).sum()),
+               n_over_8=int(big.sum()), largest_blob_over_8=blob)
+    res['passed'] = res['n_over_2'] <= SAMPLED_PX2 and blob <= SAMPLED_BLOB8
+    m = np.zeros(d.shape + (3,), np.uint8)
+    m[d > 1] = (0, 0, 255)
+    m[d > 2] = (0, 200, 0)
+    m[d > 8] = (255, 0, 0)
+    save(os.path.join(out, name + '_map.png'), m)
+    return res
+
+
+def check_rest_cli(new, old, out):
+    """То же на настоящем рендере Rive: `rive --screenshot` позы привязки
+    (`tool/rive/preview.py bind`) новой сборки и 31e1897 (кэш рядом с
+    эталоном). Подкладку капюшона, лапы, бусины CLI 1.1.1 не рисует — там
+    видно, что под ними (кофту под подкладкой новая сборка не меняет)."""
+    sys.path.insert(0, os.path.join(ROOT, 'tool', 'rive'))
+    import preview
+
+    def shot(project, png):
+        png = os.path.abspath(png)
+        if os.path.exists(png):
+            return np.asarray(Image.open(png).convert('RGB')).astype(np.float64)
+        work, copy_ = preview.stage(os.path.abspath(project), 'bind', True)
+        try:
+            subprocess.run(['rive', copy_, f'--screenshot={png}', '--advance=1'], check=True,
+                           env=dict(os.environ, RIVE_NO_TUI='1'), stdout=subprocess.DEVNULL,
+                           stderr=subprocess.DEVNULL, timeout=600)
+        finally:
+            shutil.rmtree(work, ignore_errors=True)
+        return np.asarray(Image.open(png).convert('RGB')).astype(np.float64)
+    ref_png = os.path.join(os.path.dirname(old), 'paws_ref_bind_cli.png')
+    try:
+        a = shot(old, ref_png)
+    except OSError:
+        a = shot(old, os.path.join(out, 'ref_bind_cli.png'))
+    b = shot(new, os.path.join(out, 'new_bind_cli.png'))
+    return _sampled_report(np.abs(a - b).max(-1), out, 'rest_cli')
 
 
 # --- check_idle_drift ---------------------------------------------------------------------------
@@ -284,7 +376,7 @@ def _top_layer_map(rig, step):
     t_above = np.ones(len(pts))
     best = -np.ones(len(pts), int)
     info = {}
-    cand = [n for n in reversed(order) if n in DRIFT_LAYERS or n.startswith(('hood_flap_', 'cuff_'))]
+    cand = [n for n in reversed(order) if n in DRIFT_LAYERS or n.startswith(('hood_flap_', 'cuff_', 'shirt_carry'))]
     full = [n for n in reversed(order)]
     # прозрачность каждого слоя (в покое) в точках
     for n in full:
@@ -339,9 +431,6 @@ def _positions(rig, st, m):
     return out
 
 
-ARM_BONES = {s: {f'arm_{s}1', f'arm_{s}2', f'arm_{s}3', f'hand_{s}', f'side_{s}', f'clav_{s}'} for s in SIDES}
-
-
 def _bone_names(rig, geo):
     names = []
     for bid, _ in geo.tendons:
@@ -350,113 +439,51 @@ def _bone_names(rig, geo):
     return names
 
 
-def _arm_only(rig, cid, side):
-    """Прежний рукав, если бы он весь был на костях руки (доли костей
-    туловища, головы и капюшона отброшены, остальное нормировано):
-    (вершины → мир в состоянии st) и доля «не руки» у каждой вершины."""
-    m = rig.meshes[cid]
-    names = _bone_names(rig, m)
-    keep = np.array([True] + [n in ARM_BONES[side] for n in names])      # слот 0 — единичный
-    w = m.wv * keep[m.wi]
-    tot = w.sum(1, keepdims=True)
-    non_arm = 1 - tot[:, 0] / np.maximum(m.wv.sum(1), 1e-9)
-    w = w / np.maximum(tot, 1e-9)
-
-    def positions(st):
-        bm = np.empty((len(m.tendons) + 1, 6))
-        bm[0] = R.IDENT
-        for k, (bone, inv_bind) in enumerate(m.tendons):
-            bm[k + 1] = R.mmul(st.W(bone), inv_bind)
-        pw = R.mapply(m.skin, st._local_xy(cid, m))
-        M = np.einsum('ns,nsj->nj', w, bm[m.wi])
-        return np.stack([M[:, 0] * pw[:, 0] + M[:, 2] * pw[:, 1] + M[:, 4],
-                         M[:, 1] * pw[:, 0] + M[:, 3] * pw[:, 1] + M[:, 5]], -1)
-    return positions, non_arm
-
-
 def check_idle_drift(new, old, out, step=6, every=6):
-    """Сдвиг видимых в покое точек ткани против 31e1897 в петлях покоя.
-
-    Рукав по плану (Р5) — отдельная жёсткая деталь на костях руки: у
-    прежнего рукава у шва с кофтой была доля туловища (растяжка `armness`)
-    и у плеча — головы и капюшона (сварка `SEAMS`), и эти точки ходили
-    наполовину с телом. Новые там ходят с рукой — это изменение плана, а не
-    дрейф. Поэтому точки, которые и раньше, и теперь показывает рукав,
-    сравниваются с тем, куда их ставила бы прежняя РУКА (те же точки на
-    костях руки прежнего рига): так меряется, не «едет» ли рука от переноса
-    оси и новых весов. Сколько это изменение плана — пишется отдельно
-    (`planned_*`, карта `idle_drift_planned_map.png`). Все остальные точки
-    (кофта с полосой реглана, капюшон с отворотом, голова, лапы, шорты) —
-    против прежних как есть."""
+    """Сдвиг видимых в покое точек ткани против 31e1897 в петлях покоя:
+    каждая точка сетки холста, которую в покое показывает ткань (слой — тот,
+    что её показывает, у новой и у прежней сборки свой), — где она в кадре у
+    новой сборки и у 31e1897; сдвиг ≤ 0,5 ед. у всех без исключения (план,
+    Р8; fix_boy 30.11: прежнее исключение «плановой зоны» рукава снято —
+    шов реглана и рукав у капюшона ходят по прежним весам)."""
     rn, ro = R.load(new), R.load(old)
     mn, mo = _top_layer_map(rn, step), _top_layer_map(ro, step)
     both = (mn['best'] >= 0) & (mo['best'] >= 0)
     lay_n = np.array([mn['cand'][i] if i >= 0 else '' for i in mn['best']])
-    lay_o = np.array([mo['cand'][i] if i >= 0 else '' for i in mo['best']])
-    # точки рукава у обоих: доля «не руки» у прежнего, прежняя рука
-    planned = np.zeros(len(lay_n), bool)
-    arm_fn = {}
-    for s in SIDES:
-        L = f'sleeve_{NAME[s]}_img'
-        sel = both & np.isin(lay_n, [L, f'cuff_{s}_img']) & (lay_o == L)
-        cid, ti, bary, ok = mo['info'][L]
-        fn, non_arm = _arm_only(ro, cid, s)
-        tri = ro.meshes[cid].tri
-        na = (non_arm[tri[ti[sel]]] * bary[sel]).sum(1)
-        idx = np.flatnonzero(sel)
-        planned[idx[na > 0.02]] = True
-        arm_fn[s] = (fn, cid, ti, bary, idx[na > 0.02])
-    rep, rep_p = {}, {}
+    rep = {}
     worst = (0.0, None, None)
-    worst_p = (0.0, None, None)
     drift_max = np.zeros(len(mn['pts']))
-    planned_max = np.zeros(len(mn['pts']))
     clips = [('idle_life', 720), ('idle_calm', 720), ('idle_asleep', 768)]
     for name, dur in clips:
-        mx = mp = 0.0
+        mx = 0.0
         for fr in range(0, dur + 1, every):
             sn = R.State(rn, [(name, fr / 60.0)])
             so = R.State(ro, [(name, fr / 60.0)])
             pn, po = _positions(rn, sn, mn), _positions(ro, so, mo)
-            raw = np.nan_to_num(np.hypot(*(pn - po).T))
-            raw[~both] = 0
-            pa = po.copy()
-            for s, (fn, cid, ti, bary, idx) in arm_fn.items():
-                P = fn(so)
-                tri = ro.meshes[cid].tri[ti[idx]]
-                b = bary[idx]
-                pa[idx] = P[tri[:, 0]] * b[:, :1] + P[tri[:, 1]] * b[:, 1:2] + P[tri[:, 2]] * b[:, 2:3]
-            d = np.nan_to_num(np.hypot(*(pn - pa).T))
+            d = np.nan_to_num(np.hypot(*(pn - po).T))
             d[~both] = 0
             drift_max = np.maximum(drift_max, d)
-            planned_max = np.maximum(planned_max, np.where(planned, raw, 0))
             mx = max(mx, float(d.max()))
-            mp = max(mp, float(raw[planned].max()) if planned.any() else 0.0)
             if d.max() > worst[0]:
                 worst = (float(d.max()), name, fr)
-            if planned.any() and raw[planned].max() > worst_p[0]:
-                worst_p = (float(raw[planned].max()), name, fr)
         rep[name] = round(mx, 3)
-        rep_p[name] = round(mp, 3)
     i = int(np.argmax(drift_max))
     res = dict(max_wu=round(worst[0], 3), worst_clip=worst[1], worst_frame=worst[2], per_clip=rep,
                worst_point_px=[float(v) for v in mn['pts'][i]], worst_point_layer=lay_n[i],
-               planned_points=int(planned.sum()), planned_max_wu=round(worst_p[0], 3),
-               planned_worst=(worst_p[1], worst_p[2]), planned_per_clip=rep_p)
+               points=int(both.sum()))
     big = drift_max > 0.25
     res['over_0.25_by_layer'] = {L: dict(points=int((big & (lay_n == L)).sum()),
                                          max=round(float(drift_max[big & (lay_n == L)].max()), 3))
                                  for L in sorted(set(lay_n[big]))}
     res['passed'] = worst[0] <= 0.5
-    v = mn['view']
     rest = composite_gray(R.render(rn, premultiplied=True)) * 255 * 0.4
-    for fname, vals, scale in (('idle_drift_map.png', drift_max, 0.5), ('idle_drift_planned_map.png', planned_max, 2.0)):
-        img = rest.copy()
-        for (x, y), dv, ok in zip(mn['pts'].astype(int), vals, both):
-            if ok and dv > 0.02:
-                c = (255 * min(1, dv / scale), 255 * max(0, min(1, (dv - scale) / scale)), 0)
-                cv2.circle(img, (x, y), max(1, step // 2), c, -1)
-        save(os.path.join(out, fname), img)
+    img = rest.copy()
+    scale = 0.5
+    for (x, y), dv, ok in zip(mn['pts'].astype(int), drift_max, both):
+        if ok and dv > 0.02:
+            c = (255 * min(1, dv / scale), 255 * max(0, min(1, (dv - scale) / scale)), 0)
+            cv2.circle(img, (x, y), max(1, step // 2), c, -1)
+    save(os.path.join(out, 'idle_drift_map.png'), img)
     return res
 
 
@@ -549,16 +576,18 @@ def _group_holes(rig, st, v, r, region, full):
     return out & region, thin & region & ~_soft_edge(full, v)
 
 
-MIN_DEFECT = 20.0        # ед.²: меньше — выщербина контура в 1–2 px (лесенка рисунка), а не щель
+MIN_DEFECT = 4.0         # ед.² (1 px при 0,5 px/ед.): любой пиксель дыры (fix_boy; было 20 ед.²)
+GAP_MIN = 1.0            # ед.²: щель между рукой и телом у P — любая
 
 
-def _big(mask, scale):
-    """Только связные куски площадью ≥ MIN_DEFECT ед.²"""
+def _big(mask, scale, min_area=None):
+    """Только связные куски площадью ≥ min_area (MIN_DEFECT) ед.²"""
     if not mask.any():
         return mask
+    min_area = MIN_DEFECT if min_area is None else min_area
     n, lab, stats, _ = cv2.connectedComponentsWithStats(mask.astype(np.uint8), connectivity=8)
     keep = np.zeros(n, bool)
-    keep[1:] = stats[1:, cv2.CC_STAT_AREA] >= MIN_DEFECT * scale * scale
+    keep[1:] = stats[1:, cv2.CC_STAT_AREA] >= min_area * scale * scale
     return keep[lab]
 
 
@@ -624,6 +653,25 @@ def _hole_rig(rn, holes):
     return r2
 
 
+GAP_R = 3.0              # ед.: щель уже 6 ед. между рукой и телом
+P_R = 40.0               # ед.: круг у угла подмышки
+
+
+def _armpit_gap(rig, st, v, art, full):
+    """Узкая щель у угла подмышки (fix_boy, находка: правая подмышка на
+    5–11° — угол рукава висел «зубом», по обе стороны фон): в круге 40 ед.
+    у P фон (α < 0,5) внутри закрытия общего силуэта кругом 3 ед. —
+    прорезь уже 6 ед. между рукой и телом (и открытая наружу с одной
+    стороны). Естественный раствор подмышки шире — закрытие его не берёт."""
+    solid = full >= 0.5
+    cl = R.closing(solid, GAP_R * v.m[0])
+    m = np.zeros(full.shape, bool)
+    for s in SIDES:
+        px, py = GEOM['boy']['P'][s]
+        m |= np.hypot(art[..., 0] - px, art[..., 1] - py) <= P_R
+    return cl & ~solid & m
+
+
 def check_motion(new, old, variant, frames, scale=0.5):
     """Щели, запас, отворот (А) / голова (Б) — по кадрам `frames`."""
     rn, ro = R.load(new), R.load(old)
@@ -631,13 +679,15 @@ def check_motion(new, old, variant, frames, scale=0.5):
     r20 = 20 * scale
     g = GEOM['boy']
     art = _art_grid(v)
-    res = dict(holes=[], flap=[], head_overlap=[], reserve=[], n_frames=0, reserve_rest_holes=[])
+    res = dict(holes=[], flap=[], head_overlap=[], reserve=[], armpit_gap=[], n_frames=0, reserve_rest_holes=[])
     rh = rest_holes(rn, ro)
     res['rest_hole_texels'] = {k: int(m.sum()) for k, m in rh.items()}
     hrig = _hole_rig(rn, rh) if rh else None
     st0 = R.State(rn, [('idle_life', 0.0)])
     reg0 = _region(rn, st0, v, art)
-    h0, t0 = _group_holes(rn, st0, v, r20, np.ones_like(reg0), _alpha(rn, st0, v))
+    full0 = _alpha(rn, st0, v)
+    h0, t0 = _group_holes(rn, st0, v, r20, np.ones_like(reg0), full0)
+    gap0 = cv2.dilate(_armpit_gap(rn, st0, v, art, full0).astype(np.uint8), np.ones((5, 5), np.uint8)) > 0
     grow = np.ones((7, 7), np.uint8)
     h0, t0 = cv2.dilate(h0.astype(np.uint8), grow) > 0, cv2.dilate(t0.astype(np.uint8), grow) > 0
     # щели покоя внутри самой руки (у 31e1897 между лапой и манжетой у
@@ -649,8 +699,18 @@ def check_motion(new, old, variant, frames, scale=0.5):
     for label, spec, synthetic in frames:
         st = frame_state(rn, spec)
         full = _alpha(rn, st, v)
-        reg = _region(rn, st, v, art)
+        reg = np.ones(full.shape, bool)          # весь силуэт (fix_boy: было — только у оси и у P)
         holes, thin = _group_holes(rn, st, v, r20, reg, full)
+        gap = _armpit_gap(rn, st, v, art, full)
+        if synthetic:
+            gap &= ~gap0
+        else:
+            so_ = frame_state(ro, spec)
+            gap &= ~(cv2.dilate(_armpit_gap(ro, so_, v, art, _alpha(ro, so_, v)).astype(np.uint8),
+                                np.ones((5, 5), np.uint8)) > 0)
+        gap = _big(gap, scale, GAP_MIN)
+        if gap.any():
+            res['armpit_gap'].append((label, int(gap.sum())))
         if holes.any() or thin.any():
             if synthetic:                        # что было и в покое (те же впадины) — не считается
                 holes &= ~h0
@@ -804,7 +864,28 @@ def check_stretch(new, frames, side_lim=None):
 
 
 # --- веса, углы, порядок, размер -------------------------------------------------------------------
+TORSO_BONES = {'chest', 'belly', 'breath', 'hips'}
+
+
+def _old_zone(x, y, s):
+    """Где у рукава прежние веса 31e1897 (fix_boy: шов реглана, сварка с
+    капюшоном у плеча и с кофтой у подмышки): доля туловища у шва
+    (`armness('sleeve')` < 1) или ближе SEAM_R[1] к строке `SEAMS`."""
+    import rebuild_rig as rr
+    if rr.armness('sleeve', x, y) < 1 - 1e-6:
+        return True
+    lines = [((359, 527), (371, 522)), ((663, 522), (675, 527)), ((324, 684), (324, 700)), ((709, 697), (709, 704))]
+    return any(rr._seg_dist((x, y), list(ln)) <= rr.SEAM_R[1] for ln in lines)
+
+
 def check_weights(new):
+    """Рукав (Р5 с поправкой fix_boy): вне зоны прежних весов (шов
+    реглана, сварки) — ≤ 2 кости, только кости руки и бок у угла подмышки;
+    головы, капюшона и туловища там нет; `side_*` — только у угла (35 ед.)
+    и у сварки подмышки; по длине руки целиком `arm_*1` (среди костей руки)
+    — ≥ 60 %. В зоне прежних весов — веса 31e1897 (их гасят ключи формы при
+    подъёме, `arm_keys`)."""
+    sys.path.insert(0, os.path.join(ROOT, 'tool', 'rive'))
     rn = R.load(new)
     g = GEOM['boy']
     rep = {}
@@ -817,37 +898,41 @@ def check_weights(new):
         bones = [names.get(t[0], t[0]) for t in m.tendons]
         bones = [b[2:] if b.startswith('b_') else b for b in bones]
         nz = m.wv > 0
-        per = nz.sum(1)
-        bad_head = sorted({bones[i - 1] for row, idx in zip(nz, m.wi) for i in idx[row] if i > 0
-                           and bones[i - 1] in HEAD_BONES})
-        # мир вершин в покое
         P = R.State(rn).image_geometry(cid)[0]
-        side_i = [k + 1 for k, b in enumerate(bones) if b.startswith('side_')]
-        has_side = np.isin(m.wi, side_i) & nz
-        sv = has_side.any(1)
+        zone = np.array([_old_zone(x, y, s) for x, y in P])
         dP = np.hypot(*(P - np.array(g['P'][s])).T)
-        side_far = int((sv & (dP > 35 + 1.0)).sum())
-        arm1 = [k + 1 for k, b in enumerate(bones) if b == f'arm_{s}1']
-        full1 = ((m.wi[:, 0] == (arm1[0] if arm1 else -1)) & (m.wv[:, 0] >= 1.0 - 1e-9))
-        tri = m.tri
-        area = 0.5 * np.abs((P[tri[:, 1], 0] - P[tri[:, 0], 0]) * (P[tri[:, 2], 1] - P[tri[:, 0], 1])
-                            - (P[tri[:, 1], 1] - P[tri[:, 0], 1]) * (P[tri[:, 2], 0] - P[tri[:, 0], 0]))
-        rigid = full1[tri].all(1)
-        share_area = float(area[rigid].sum() / area.sum())
-        # жёсткая доля по длине рукава: от дальней точки шапки до середины
-        # края манжеты вдоль руки (ось → конец arm_*3), сколько целиком на arm_*1
+        corner = dP <= 35 + 1.0
+        per = nz.sum(1)
+        bad_bones, many = set(), 0
+        for k in range(len(P)):
+            if zone[k]:
+                continue
+            bs = {bones[i - 1] for i, z in zip(m.wi[k], nz[k]) if z and i > 0}
+            extra = bs - {f'arm_{s}1', f'arm_{s}2', f'arm_{s}3', f'side_{s}'}
+            if f'side_{s}' in bs and not corner[k]:
+                extra.add(f'side_{s}')
+            bad_bones |= extra
+            many += per[k] > 2
+        # жёсткая доля: среди костей руки только arm_*1
+        arm_i = {f'arm_{s}{j}': [k + 1 for k, b in enumerate(bones) if b == f'arm_{s}{j}'] for j in (1, 2, 3)}
+
+        def share(j):
+            idx = arm_i[f'arm_{s}{j}']
+            return (m.wv * np.isin(m.wi, idx)).sum(1) if idx else np.zeros(len(P))
+        a1, a23 = share(1), share(2) + share(3)
+        rigid = a23 <= 1e-6
         A = np.array(g['axis'][s])
         d = np.array({'l': (290, 662), 'r': (734, 662)}[s]) - A
         t = (P - A) @ d / (d @ d)
         hem = np.array(g['cuff'][s]['edge'])
         t_hem = float(((hem - A) @ d / (d @ d)).mean())
-        soft = ~full1 & ~sv
-        t_rigid = float(t[soft].min()) if soft.any() else float(t.max())
-        share = (t_rigid - t.min()) / (t_hem - t.min())
-        rep[s] = dict(max_bones=int(per.max()), head_bones=bad_head, side_outside_corner=side_far,
-                      rigid_arm1_length=round(share, 3), rigid_arm1_area=round(share_area, 3),
+        t_soft = float(t[~rigid].min()) if (~rigid).any() else float(t.max())
+        frac = (t_soft - t.min()) / (t_hem - t.min())
+        rep[s] = dict(outside_zone_max_bones=int(per[~zone].max()) if (~zone).any() else 0,
+                      outside_zone_over_2=int(many), outside_zone_bad_bones=sorted(bad_bones),
+                      old_weight_zone_vertices=int(zone.sum()), rigid_arm1_length=round(frac, 3),
                       vertices=len(P), tendons=bones)
-        ok &= per.max() <= 2 and not bad_head and side_far == 0 and share >= 0.6
+        ok &= many == 0 and not bad_bones and frac >= 0.6
     rep['passed'] = bool(ok)
     return rep
 
@@ -882,7 +967,7 @@ def check_angles(new, old, variant):
     """Пока клипов лапок нет (этап А2) — утверждённые клипы; ноги и колени
     как у 31e1897."""
     rn, ro = R.load(new), R.load(old)
-    lim = (-3.5, 110.0) if variant == 'A' else (-10.0, 110.0)
+    lim = (-3.5, THETA_MAX['A']) if variant == 'A' else (-10.0, THETA_MAX['B'])
     rep = {}
     ok = True
     for s in SIDES:
@@ -935,33 +1020,37 @@ def run(project, riv, variant, out=None, quick=False):
     rep['angles'] = check_angles(project, old, variant)
     rep['rest_identity'] = check_rest_identity(project, old, out)
     print('проверки: покой', json.dumps(rep['rest_identity'], ensure_ascii=False), flush=True)
+    rep['rest_sampled'] = check_rest_sampled(project, old, out)
+    rep['rest_cli'] = check_rest_cli(project, old, out) if not quick else dict(skipped=True)
+    print('проверки: покой при выборке', json.dumps(rep['rest_sampled']), json.dumps(rep['rest_cli']), flush=True)
     rep['idle_drift'] = check_idle_drift(project, old, out, every=12 if quick else 6)
     print('проверки: дыхание', json.dumps(rep['idle_drift'], ensure_ascii=False), flush=True)
     sw = list(sweep_frames(project, THETAS if not quick else range(0, 111, 10)))
     rep['stretch'] = check_stretch(project, sw, side_lim=side_stretch_ref(old))
     rep['stretch']['side_reference_31e1897'] = side_stretch_ref(old)
-    frames = sw + ([] if quick else list(clip_frames(R.load(project))))
+    th_max = THETA_MAX[variant]
+    head_sw = [f for f in sweep_frames(project, range(0, int(th_max) + 1, HEAD_STEP))
+               if int(f[0].split('_')[-1]) not in THETAS]
+    frames = sw + head_sw + ([] if quick else list(clip_frames(R.load(project))))
     mo = check_motion(project, old, variant, frames)
     rep['holes'] = dict(fails=mo['holes'], frames=mo['n_frames'], passed=not mo['holes'])
+    rep['armpit_gap'] = dict(fails=mo['armpit_gap'], passed=not mo['armpit_gap'])
     rep['reserve'] = dict(fails=mo['reserve'], passed=not mo['reserve'],
                           rest_hole_texels=mo['rest_hole_texels'],
                           rest_holes_exposed=dict(frames=len(mo['reserve_rest_holes']),
                                                   max_px=max([n for _, n in mo['reserve_rest_holes']], default=0)))
-    # отворот (А) / голова (Б): сборку валят кадры клипов этого файла и
-    # подъём до наибольшего угла, который клипы файла дают; вся развёртка
-    # 0–110° — отчёт для выбора А/Б (на шаге А1 рука жёсткая, ключей формы
-    # из рисунков нет; с клипами лапок, этап А2, их углы войдут сами)
-    th_max = max(rep['angles'][s]['max'] for s in SIDES)
+    # отворот (А) / голова (Б): сборку валят кадры клипов и ВСЯ развёртка
+    # до наибольшего разрешённого клипам подъёма THETA_MAX (каждая сторона
+    # и обе; Б — через 2°); выше него клипов нет (это держит `angles`), там
+    # — отчёт (fix_boy: было — только углы утверждённых клипов, ≤ 2,86°)
     key = 'flap' if variant == 'A' else 'head_overlap'
     fails = mo[key]
 
     def angle(label):
         return int(label.split('_')[-1]) if label.startswith('raise_') else None
     hard = [f for f in fails if angle(f[0]) is None or angle(f[0]) <= th_max]
-    sweep = sorted({angle(f[0]) for f in fails if angle(f[0]) is not None})
-    rep[key] = dict(fails_clips_and_used_angles=hard, clip_theta_max=th_max,
-                    sweep_fail_angles=sweep, sweep_ok_up_to=(min(sweep) - 5 if sweep else 110),
-                    passed=not hard)
+    above = sorted({angle(f[0]) for f in fails if angle(f[0]) is not None and angle(f[0]) > th_max})
+    rep[key] = dict(fails=hard, theta_max=th_max, report_fail_angles_above_max=above, passed=not hard)
     rep['seconds'] = round(time.time() - t0, 1)
     failed = [k for k, v in rep.items() if isinstance(v, dict) and v.get('passed') is False]
     rep['failed'] = failed
