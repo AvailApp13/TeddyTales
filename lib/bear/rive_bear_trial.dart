@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart' hide Animation;
 import 'package:rive/rive.dart';
 
+import 'bear_arms.dart';
 import 'bear_idle_schedule.dart';
 import 'bear_rig_spec.dart';
 
@@ -129,7 +130,22 @@ enum BearFace {
   anger(0, 2.5),
   doubt(0, 2.5),
   shy(0, 2.5),
-  confused(0, 2.5);
+  confused(0, 2.5),
+
+  /// Поднятые лапки (`docs/paws/plan.md`, Р6; этап А2): плитки 46–49.
+  /// Подписи — по экрану (решение 29.11, п. 1.6.7): «лапка слева» — та, что
+  /// слева на экране (правая лапа самого мишки, кости `arm_l*`). Клипы —
+  /// только в новом файле мальчика (`bear_boy_v3.riv`); у девочки и у
+  /// прежнего лица их нет — плитки ничего не делают ([_TrialPainter.play]).
+  /// Перед публикацией плитки уходят вместе с лентой; клипы 46–48 остаются
+  /// для жестов, `arm_sweep_test` удаляется.
+  pawUpLeft(0, 2.8),
+  pawUpRight(0, 2.8),
+  pawUpBoth(0, 2.8),
+
+  /// Проверочная развёртка: обе руки 0 → 110 → 0° за 6 с (стенд снимает
+  /// только плитки, отсюда и плитка).
+  pawSweep(0, 6.0);
 
   const BearFace(this.frame, this.hold);
 
@@ -187,7 +203,14 @@ enum BearFace {
     doubt => 'emo_doubt',
     shy => 'emo_shy',
     confused => 'emo_confused',
+    pawUpLeft => 'paw_up_l',
+    pawUpRight => 'paw_up_r',
+    pawUpBoth => 'paw_up_both',
+    pawSweep => 'arm_sweep_test',
   };
+
+  /// Плитка поднятых лапок (46–49).
+  bool get paw => index >= pawUpLeft.index;
 
   /// Заказчик утвердил — кнопка на проверочной панели больше не нужна
   /// (заказчик 27.09: «которые утвердил — прятать, показывать только новые»).
@@ -275,6 +298,10 @@ enum BearFace {
     doubt => 'Сомнение',
     shy => 'Смущение',
     confused => 'Растерянность',
+    pawUpLeft => 'Лапка слева',
+    pawUpRight => 'Лапка справа',
+    pawUpBoth => 'Обе лапки',
+    pawSweep => 'Развёртка лапок',
   };
 
   /// Подпись для героя: у девочки — в женском роде (заказчик 14.10:
@@ -1578,6 +1605,106 @@ final class _TrialPainter extends BasicArtboardPainter {
       ..apply(mix: 1);
   }
 
+  // --- Поднятые лапки (`docs/paws/plan.md`, п. 2.4, Р6; этап А2) ------------
+  // Клипы лапок ключуют только кости. После всех смешиваний (как рты) у
+  // каждой руки по её углу θ ставится остальное: форма рукава — лестница
+  // однокадровых клипов `aop_<s>_<поза>` (ключи вершин), бок выше мёртвой
+  // зоны, отворот капюшона и угол кофты — клипами-переключателями (у
+  // `Component` нет прозрачности). Законы — [ArmResolver]
+  // (`bear_arms.dart`). Утверждённые клипы руку выше 3,5° не поднимают —
+  // для них ничего не пишется. Нет клипов `aop_*` (девочка, прежнее лицо) —
+  // ничего не делает.
+  final Map<String, Animation> _aop = {};
+  final List<_Arm> _arms = [];
+
+  void _loadArms(Artboard artboard) {
+    for (final clip in _aop.values) {
+      clip.dispose();
+    }
+    _aop.clear();
+    _arms.clear();
+    for (final (side, sign) in const [('l', 1.0), ('r', -1.0)]) {
+      for (final k in [
+        'rest',
+        for (final pose in kArmPoses) '$pose',
+        'flap',
+        'low',
+        'tail',
+        'fill',
+      ]) {
+        final clip = artboard.animationNamed('aop_${side}_$k');
+        if (clip != null) _aop['aop_${side}_$k'] = clip;
+      }
+      final eArm = artboard.component('e_arm_${side}1');
+      final bArm = artboard.component('b_arm_${side}1');
+      final eClav = artboard.component('e_clav_$side');
+      final eSide = artboard.component('e_side_$side');
+      if (!_aop.containsKey('aop_${side}_rest') ||
+          eArm == null ||
+          bArm == null ||
+          eClav == null ||
+          eSide == null) {
+        continue;
+      }
+      // покой — значения файла: артборд только что создан, клипы ещё не
+      // играли
+      _arms.add(
+        _Arm(
+          side: side,
+          sign: sign,
+          eArm: eArm,
+          bArm: bArm,
+          eClav: eClav,
+          eSide: eSide,
+          eArmRest: eArm.rotation,
+          bArmRest: bArm.rotation,
+          clavRest: eClav.rotation,
+          resolver: ArmResolver(
+            sign: sign,
+            sideRotation: eSide.rotation,
+            sideX: eSide.x,
+            sideY: eSide.y,
+          ),
+        ),
+      );
+    }
+  }
+
+  void _applyAop(String name, double mix) {
+    _aop[name]
+      ?..time = 0
+      ..apply(mix: mix);
+  }
+
+  void _resolveArms() {
+    for (final arm in _arms) {
+      final step = arm.resolver.step(
+        arm.theta,
+        arm.eClav.rotation - arm.clavRest,
+      );
+      if (step.isEmpty) continue;
+      final s = arm.side;
+      for (final (k, mix) in step.ladder) {
+        _applyAop('aop_${s}_$k', mix);
+      }
+      final side = step.side;
+      if (side != null) {
+        final rotation = side.rotation;
+        if (rotation != null) arm.eSide.rotation = rotation;
+        arm.eSide
+          ..x = side.x
+          ..y = side.y;
+      }
+      final up = step.flapUp;
+      if (up != null) _applyAop('aop_${s}_${up ? 'low' : 'flap'}', 1);
+      final fill = step.fill;
+      if (fill != null) {
+        _applyAop('aop_${s}_tail', 1);
+        if (fill > 0) _applyAop('aop_${s}_fill', fill);
+      }
+    }
+  }
+
   // --- Эмоции сам по себе (заказчик 27.09: «если нет никаких действий, он
   // должен что-то показывать») ------------------------------------------
   // Раз в 40–90 с в тишине — эмоция по состоянию: голодный облизывается,
@@ -1648,6 +1775,12 @@ final class _TrialPainter extends BasicArtboardPainter {
       _pending != null;
 
   void play(BearFace face) {
+    // ⚠ лапки девочки — в работе (`docs/paws/plan.md`, разд. 10): у её рига,
+    // как и у прежнего лица мальчика, клипов лапок нет — плитки 46–49 ничего
+    // не делают и идущую эмоцию не прерывают.
+    if (face.paw && artboard != null && !_clips.containsKey(face.clip)) {
+      return;
+    }
     _ownClip = null;
     _owed = true;
     if (artboard == null) {
@@ -1785,6 +1918,7 @@ final class _TrialPainter extends BasicArtboardPainter {
       final signal = artboard.component('mh_$kind');
       if (signal != null) _mouthSignal[kind] = signal;
     }
+    _loadArms(artboard);
     _measureMouths();
     // эмоция пришла, пока файл грузился, — играет сейчас
     final pending = _pending;
@@ -1857,6 +1991,7 @@ final class _TrialPainter extends BasicArtboardPainter {
     }
     _advancePet(elapsedSeconds);
     _resolveMouths();
+    _resolveArms();
     _applySleepEyes();
     final hips = _eHips;
     if (seated && hips != null) hips.y = _hipsRestY;
@@ -1899,9 +2034,45 @@ final class _TrialPainter extends BasicArtboardPainter {
       ..._moods.values,
       ..._clips.values,
       ..._mouthOp.values,
+      ..._aop.values,
     ]) {
       clip.dispose();
     }
     super.dispose();
   }
+}
+
+/// Рука для [_TrialPainter._resolveArms]: кости, их покой и законы.
+class _Arm {
+  _Arm({
+    required this.side,
+    required this.sign,
+    required this.eArm,
+    required this.bArm,
+    required this.eClav,
+    required this.eSide,
+    required this.eArmRest,
+    required this.bArmRest,
+    required this.clavRest,
+    required this.resolver,
+  });
+
+  final String side;
+  final double sign;
+  final Component eArm;
+  final Component bArm;
+  final Component eClav;
+  final Component eSide;
+  final double eArmRest;
+  final double bArmRest;
+  final double clavRest;
+  final ArmResolver resolver;
+
+  /// θ, градусы (п. 1.1): подъём от покоя `e_arm_*1` и `b_arm_*1`, у правой
+  /// руки — со знаком минус; локоть и кисть не входят.
+  double get theta =>
+      sign *
+      ((eArm.rotation - eArmRest) + (bArm.rotation - bArmRest)) *
+      180 /
+      math.pi;
 }
