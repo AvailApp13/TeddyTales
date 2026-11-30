@@ -52,13 +52,13 @@ def main():
     project = os.path.abspath(sys.argv[1])
     ref = C.ref_project()
     ok = True
-    base = C.check_motion(project, ref, 'B', frames(project))
+    base = C.check_motion(project, ref, frames(project))
     print('целый проект:', {k: base[k] for k in ('holes', 'reserve')})
     ok &= not base['holes'] and not base['reserve']
     for alpha, name in ((0.0, 'дыра'), (0.4, 'полупрозрачное пятно')):
         work, dst = mutate(project, alpha)
         try:
-            r = C.check_motion(dst, ref, 'B', frames(dst))
+            r = C.check_motion(dst, ref, frames(dst))
         finally:
             shutil.rmtree(work, ignore_errors=True)
         caught = bool(r['holes'] or r['reserve'])

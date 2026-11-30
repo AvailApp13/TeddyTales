@@ -1,46 +1,46 @@
 """Проверки сборки лапок (`docs/paws/plan.md`, Р8) — на питоновском рендере
-`render.py`. Сборка (`paws_rig.build`) падает, если не прошла любая.
+`render.py` (покой — и на настоящем `rive --screenshot`). Сборка
+(`paws_rig.build`) падает, если не прошла любая. Мальчик — только вариант
+(А) (решение 30.11).
 
-    python3 tool/paws/checks.py <проект RML> <.riv> [A|B] [--out папка] [--quick]
+    python3 tool/paws/checks.py <проект RML> <.riv> [--out папка] [--quick]
 
 Эталон 31e1897 — RML-проект той сборки: переменная PAWS_REF или кэш
 `<tmp>/paws_ref_31e1897_boy/bear` (если нет — собирается из `git archive
-31e1897` тем же `face_v2.py`, md5 файла сверяется с 593d0619…).
+31e1897` (`tool`, `assets_src`) тем же `face_v2.py`, md5 сверяется).
 
 Синтетический подъём (п. 1.1, 2.4, Р4): `e_arm_*1` на θ, ключица по
-плечевому ритму 0,12·(θ − 30°)₊ (предел 0,12 рад), `side_*` — θ до 0,08 рад,
-выше 0,08 + 0,3·(θ − 0,08), предел 0,2; `shirt_flat_*` — min(1, θ/0,6 рад).
-Ключей формы на шаге А1 нет (они из рисунков, этапы Б–В): рука жёсткая.
+плечевому ритму 0,12·(θ − 30°)₊ (предел 0,12 рад), `side_*` по `side_law`,
+`shirt_flat_*` — min(1, θ/0,6 рад), отворот / нижний слой капюшона — по
+θ_s (`FLAP_SWITCH`); ключи формы «жёсткая рука» по лестнице (`arm_keys`).
 
 Проверки:
-- `rest_identity` — поза покоя против 31e1897 на холсте слоёв, на сером:
-  ≤ 1/255 везде, кроме «скрытых» пикселей (слой изменился там, где сквозь
-  лежащие над ним слои проходит < 2,5 % — внутренность вырезов мальчика
-  пропускает 1,2–2,4 %); там разница сама ≤ 2,5 % · 255 + 1;
-- `idle_drift` — idle_life, idle_calm (0…720), idle_asleep (0…768):
-  каждая видимая в покое точка ткани (сетка того слоя, что её показывает) —
-  где она в кадре у новой сборки и у 31e1897; сдвиг ≤ 0,5 ед.;
-- `holes` — θ 0…110° через 5°, каждая сторона и обе, и кадры клипов:
-  силуэт, закрытие кругом 20 ед.; в круге 120 px холста от оси и в полосе
-  воротника ±30 px — ни одного пикселя с α < 0,5 (что было и у 31e1897 в
-  том же кадре клипа — не считается);
-- `flap` (А): отворот ∩ лапа = ∅; отворот ∩ рука — в круге r_cap + 10;
-  поверх капюшона нет руки ближе r_cap + 10 к оси вне отворота;
-- `head_overlap` (Б): манжета и лапа не на голове/капюшоне там, где ближе
-  20 ед. виден рукав; лапа не на мордочке;
-- `reserve` — всё, что открывается, нарисовано у нижнего слоя: внутри
-  силуэта (дальше 3 px от края) суммарная α ≥ 0,97 (ткань мальчика сама
-  пропускает до 2,4 %), если у 31e1897 в том же кадре клипа так же;
-  сквозные точки прежнего покоя, оставленные в ткани ради `rest_identity`
-  (`rest_holes`), едут с тканью и не считаются — их число в отчёте;
-- `stretch` — главное растяжение треугольников рукава и кофты (видимых в
-  кадре): ≤ 1,15, на шапке ≤ 1,2, в зоне угла подмышки (35 ед.) ≤ 1,35;
-- `weights` — в рукаве ≤ 2 кости на точку; ни головы, ни капюшона, ни
-  груди/живота/вдоха; `side_*` только в зоне угла; целиком `arm_*1` —
-  ≥ 60 % площади рукава;
-- `angles` — θ всех клипов в [−3,5°; 110°] (А) / [−10°; 110°] (Б): пока
-  клипов лапок нет, это утверждённые клипы (до 0,06 рад); ноги и колени —
-  ключи как у 31e1897;
+- `rest_identity` — поза покоя против 31e1897 на холсте слоёв:
+  цвет ≤ 1/255; прозрачность ≤ 1/255, кроме плотнее на ≤ 2,5 % там, где
+  прежний рукав лежал на пустоте, а под новым — кофта;
+- `rest_sampled`, `rest_cli` — покой при выборке не по текселям: артборд
+  1024 питоновским рендером и `rive --screenshot` (поза привязки);
+- `idle_drift` — idle_life, idle_calm, idle_asleep: каждая видимая в покое
+  точка ткани против 31e1897 — сдвиг ≤ 0,5 ед.;
+- `holes` — развёртка θ 0…110° (через 5° и через 1° на 0–20°), каждая
+  сторона и обе, и кадры клипов: силуэт каждой группы, закрытие кругом
+  20 ед. — по всему силуэту, ни одного пикселя с α < 0,5;
+- `armpit_gap` — щель между рукой и телом у угла подмышки (круг 40 ед.),
+  закрытие 3 ед., любая площадь;
+- `reserve` — всё, что открывается, нарисовано у нижнего слоя (α ≥ 0,97
+  внутри силуэта), по всему силуэту;
+- `flap` (решение 30.11) — отворот: покой отворота и капюшона = капюшон
+  31e1897; на развёртке 0–110° (каждая сторона и обе) отворот не лежит на
+  руке (лоскут кромки); у θ_s ± 5° рука не касается зоны отворота
+  (переключение невидимо); в утверждённых клипах рука не ложится на
+  капюшон (как у 31e1897); лапа не ближе 40 ед. к центрам глаз;
+- `stretch` — растяжение треугольников рукава и кофты: ≤ 1,15 на виду,
+  шапка ≤ 1,2, угол подмышки (35 ед.) ≤ 1,35, бок кофты на `side_*` — как
+  у 31e1897 при прежнем пределе бока + 0,05;
+- `weights` — в рукаве ≤ 2 кости на точку вне зоны прежних весов, ни
+  головы, ни капюшона; `side_*` — у угла; целиком `arm_*1` ≥ 60 %;
+- `angles` — клипы лапок: θ в [−3°; 110°]; утверждённые клипы — ключи рук
+  и ног как у 31e1897;
 - `order` — нет `DrawRules` и ключей `KeyFrameId` на свойствах 121 и 296;
 - `size` — .riv ≤ 15 000 000 Б.
 (`check_mouths`, `check_eyes`, `check_keys` — в самой сборке, `rebuild_rig`.)
@@ -76,14 +76,14 @@ NAME = {'l': 'left', 'r': 'right'}
 HIDDEN_T = 0.025
 FLAP_R = 10.0            # отворот: круг r_cap + 10 (план, п. 2.6)
 THETAS = list(range(0, 111, 5))
-# Наибольший подъём, который разрешён клипам (п. 2.7, 1.6.1; fix_boy 30.11).
-# Б: рукав под капюшоном, манжета и лапа над головой; при прямой руке с 68°
-# манжета ложится на капюшон у видимого рукава (с перелётом +4° и взмахом
-# локтя ±5° по п. 4 — чисто до 66°). Ключевая поза 100° так невозможна:
-# ⚠ ждёт согласования (угол, изгиб локтя по рисунку или вариант А) — п. 1.6.1
-# велит в таком случае ближайший угол без касания. А: как в плане.
-THETA_MAX = {'A': 110.0, 'B': 66.0}
-HEAD_STEP = 2
+FINE = [t for t in range(1, 21) if t % 5]      # 1° на 0–20°: щель у подмышки, переключение отворота
+# Отворот (п. 2.6, решение 30.11): до θ_s виден `hood_flap_<s>` (над рукой),
+# с θ_s — `hood_low_<s>` (на месте капюшона). Рука касается капюшона с
+# 28–32°; переключение — с запасом FLAP_MARGIN на локоть и наклон головы.
+FLAP_SWITCH = 15.0
+FLAP_MARGIN = 5.0
+EYES = [(456.0, 418.0), (568.0, 418.0)]         # центры глаз, ед. (geometry.json, п. 1.3)
+EYE_MIN = 40.0
 SHEET_THETAS = [0, 8, 15, 22, 30, 42, 55, 67, 80, 90, 100, 105, 110]
 SIZE_MAX = 15_000_000
 BODY = (150, 300, 880, 1010)     # окно проверок, ед. артборда (x0, y0, x1, y1)
@@ -172,6 +172,10 @@ def raise_pose(sides, theta_deg, pose=None, rig=None):
             c, sn = math.cos(-a), math.sin(-a)
             sp['x'], sp['y'] = c * x0 - sn * y0, sn * x0 + c * y0
         pose[f'shirt_flat_{s}_img'] = {'opacity': min(1.0, max(0.0, th / 0.6))}
+        if rig is None or f'hood_low_{s}_img' in R.load(rig).by_name:
+            up = theta_deg >= FLAP_SWITCH
+            pose[f'hood_flap_{s}_img'] = {'opacity': 0.0 if up else 1.0}
+            pose[f'hood_low_{s}_img'] = {'opacity': 1.0 if up else 0.0}
     return pose
 
 
@@ -192,9 +196,9 @@ def synthetic_keys(rig):
     rig = R.load(rig)
     k = id(rig)
     if k not in _KEYS:
-        layers = {s: [n for n in (f'sleeve_{NAME[s]}_img', f'cuff_{s}_img') if n in rig.by_name] for s in SIDES}
+        layers = {s: [f'sleeve_{NAME[s]}_img'] for s in SIDES}
         init_side(rig)
-        _KEYS[k] = (layers, arm_keys.keys_for(rig, layers, lambda s, th: raise_pose(s, th)))
+        _KEYS[k] = (layers, arm_keys.keys_for(rig, layers, lambda s, th: raise_pose(s, th, rig=rig)))
     return _KEYS[k]
 
 
@@ -202,7 +206,7 @@ def raise_pose_keys(rig, sides, theta_deg):
     """Синтетический подъём с ключами формы по лестнице (п. 2.4)."""
     import arm_keys
     init_side(rig)
-    pose = raise_pose(sides, theta_deg)
+    pose = raise_pose(sides, theta_deg, rig=rig)
     layers, keys = synthetic_keys(rig)
     for s in sides:
         for layer in layers[s]:
@@ -548,12 +552,12 @@ def _region(rig, st, v, art=None):
     return m
 
 
-ARM_GROUP = {s: [f'sleeve_{NAME[s]}_img', f'paw_{NAME[s]}_img', f'cuff_{s}_img'] for s in SIDES}
+ARM_GROUP = {s: [f'sleeve_{NAME[s]}_img', f'paw_{NAME[s]}_img'] for s in SIDES}
 
 
 def _groups(rig):
     """Тело без рук (кофта, шорты, стопы, голова с капюшоном, отворот, тени)
-    и каждая рука (рукав, лапа, манжета) — щель ищется внутри каждой
+    и каждая рука (рукав, лапа) — щель ищется внутри каждой
     группы: впадина силуэта МЕЖДУ рукой и телом (подмышка открылась, рука у
     капюшона) — это фон, а не щель."""
     names = set(rig.layer_names())
@@ -672,14 +676,75 @@ def _armpit_gap(rig, st, v, art, full):
     return cl & ~solid & m
 
 
-def check_motion(new, old, variant, frames, scale=0.5):
-    """Щели, запас, отворот (А) / голова (Б) — по кадрам `frames`."""
+FLAP_LAYERS = [f'hood_flap_{s}_img' for s in SIDES]
+LOW_LAYERS = [f'hood_low_{s}_img' for s in SIDES]
+
+
+def head_layers(rig):
+    """Голова под рукой (вариант А): картинки от подкладки капюшона до первой
+    руки в порядке отрисовки — капюшон, `hood_low_*`, мордочка, уши, задник."""
+    order = [rig.comps[c].name for c in rig.draw_order if rig.comps[c].tag == 'Image']
+    i = order.index('hood_lining_img')
+    j = min(order.index(n) for s in SIDES for n in ARM_GROUP[s] if n in order)
+    return order[i:j]
+
+
+def _flap_frame(rn, st, spec, synthetic, label, v, art, res, scale):
+    """Отворот (решение 30.11) в одном кадре.
+    - Пока виден отворот (θ < θ_s и все утверждённые клипы), рука нигде не
+      лежит поверх головы: капюшон над рукой, как у 31e1897, граница
+      отворота с капюшоном не видна, лоскута кромки на руке нет. С θ_s
+      отворот погашен (виден нижний слой) — рука перед капюшоном (можно).
+    - У θ_s ± FLAP_MARGIN кадр с отворотом и кадр с нижним слоем совпадают
+      (≤ 1/255): переключение невидимо.
+    - Лапа не ближе EYE_MIN ед. к центрам глаз."""
+    arms = [n for s in SIDES for n in ARM_GROUP[s] if n in rn.by_name]
+    th = int(label.split('_')[-1]) if synthetic else None
+    flap_on = any(st.opacity(rn.find(n)) > 0 for n in FLAP_LAYERS if n in rn.by_name)
+    if flap_on:
+        arm = _alpha(rn, st, v, only=arms) > 0.5
+        head = _alpha(rn, st, v, only=head_layers(rn)) > 0.5
+        over = _big(arm & head, scale, 0.25)
+        if over.any():
+            res['flap_scrap'].append((label, int(over.sum())))
+    if th is not None and abs(th - FLAP_SWITCH) <= FLAP_MARGIN and LOW_LAYERS[0] in rn.by_name:
+        imgs = []
+        for up in (False, True):
+            pose = {k: dict(v_) for k, v_ in spec['pose'].items()}
+            for s in SIDES:
+                pose[f'hood_flap_{s}_img'] = {'opacity': 0.0 if up else 1.0}
+                pose[f'hood_low_{s}_img'] = {'opacity': 1.0 if up else 0.0}
+            imgs.append(R.render(rn, st=frame_state(rn, dict(pose=pose)), view=v, premultiplied=True, vectors=False))
+        d = np.abs(imgs[0] - imgs[1]).max(-1) * 255
+        if (d > 1 + 1e-3).any():
+            res['flap_switch'].append((label, int((d > 1 + 1e-3).sum()), round(float(d.max()), 1)))
+    paw = _alpha(rn, st, v, only=[f'paw_{NAME[s]}_img' for s in SIDES]) > 0.5
+    if paw.any():
+        d = min(float(np.hypot(art[..., 0][paw] - ex, art[..., 1][paw] - ey).min()) for ex, ey in EYES)
+        res['paw_eye_min'] = min(res['paw_eye_min'], d)
+        if d < EYE_MIN:
+            res['paw_eye'].append((label, round(d, 1)))
+
+
+def check_rest_flap(new, old):
+    """Покой отворота: капюшон с отворотом и нижним слоем (как в файле) —
+    тот же капюшон, что у 31e1897 (премультиплированно, ≤ 1/255)."""
+    rn, ro = R.load(new), R.load(old)
+    a = R.render(ro, only=['hood_img'], premultiplied=True)
+    b = R.render(rn, only=['hood_img'] + FLAP_LAYERS + LOW_LAYERS, premultiplied=True)
+    d = np.abs(a - b).max(-1) * 255
+    return dict(max=round(float(d.max()), 3), n_over_1=int((d > 1 + 1e-3).sum()), passed=bool((d <= 1 + 1e-3).all()))
+
+
+def check_motion(new, old, frames, scale=0.5):
+    """Щели, запас, отворот — по кадрам `frames`."""
     rn, ro = R.load(new), R.load(old)
     v = body_view(scale)
     r20 = 20 * scale
     g = GEOM['boy']
     art = _art_grid(v)
-    res = dict(holes=[], flap=[], head_overlap=[], reserve=[], armpit_gap=[], n_frames=0, reserve_rest_holes=[])
+    res = dict(holes=[], flap_scrap=[], flap_switch=[], paw_eye=[], paw_eye_min=1e9,
+               reserve=[], armpit_gap=[], n_frames=0, reserve_rest_holes=[])
     rh = rest_holes(rn, ro)
     res['rest_hole_texels'] = {k: int(m.sum()) for k, m in rh.items()}
     hrig = _hole_rig(rn, rh) if rh else None
@@ -744,33 +809,7 @@ def check_motion(new, old, variant, frames, scale=0.5):
             res['holes'].append((label, int(holes.sum())))
         if thin.any():
             res['reserve'].append((label, int(thin.sum())))
-        if variant == 'A':
-            flap = sum(_alpha(rn, st, v, only=[f'hood_flap_{s}_img']) for s in SIDES) > 0.5
-            paw = sum(_alpha(rn, st, v, only=[f'paw_{NAME[s]}_img']) for s in SIDES) > 0.5
-            hood = _alpha(rn, st, v, only=['hood_img']) > 0.5
-            bad = int((flap & paw).sum())                          # отворот ∩ лапа = ∅
-            for s in SIDES:
-                arm = _alpha(rn, st, v, only=[f'sleeve_{NAME[s]}_img']) > 0.5
-                ax = axis_world(rn, st, s)
-                d = np.hypot(art[..., 0] - ax[0], art[..., 1] - ax[1])
-                bad += int((flap & arm & (d > g['r_cap'][s] + FLAP_R + 1)).sum())    # Z ∩ рука ⊂ круг
-                bad += int((arm & hood & ~flap & (d <= g['r_cap'][s] + 10)).sum())  # у оси рука не поверх капюшона
-            if bad:
-                res['flap'].append((label, bad))
-        else:
-            head = _alpha(rn, st, v, only=['hood_img', 'face_img', 'hood_back_img', 'ear_left_img',
-                                           'ear_right_img']) > 0.5
-            face = _alpha(rn, st, v, only=['face_img']) > 0.5
-            bad = 0
-            for s in SIDES:
-                paw = _alpha(rn, st, v, only=[f'paw_{NAME[s]}_img']) > 0.5
-                top = paw | (_alpha(rn, st, v, only=[f'cuff_{s}_img']) > 0.5)
-                sleeve_vis = (_alpha(rn, st, v, only=[f'sleeve_{NAME[s]}_img']) > 0.5) & ~head
-                near = cv2.dilate(sleeve_vis.astype(np.uint8), R.disk(20 * scale)) > 0
-                bad += int((top & head & near).sum())              # манжета/лапа на голове у рукава
-                bad += int((paw & face).sum())                     # лапа не на мордочке
-            if bad:
-                res['head_overlap'].append((label, bad))
+        _flap_frame(rn, st, spec, synthetic, label, v, art, res, scale)
         res['n_frames'] += 1
     return res
 
@@ -937,14 +976,17 @@ def check_weights(new):
     return rep
 
 
-def clip_theta(rig, side):
-    """θ стороны по всем ключам клипов (градусы): (min, max, клип min, клип max)."""
+def clip_theta(rig, side, only=None, skip=()):
+    """θ стороны по ключам клипов (градусы): ((min, клип), (max, клип));
+    only — только эти клипы, skip — без этих."""
     e = rig.find(f'e_arm_{side}1')
     b = rig.find(f'b_arm_{side}1')
     re = rig.comps[e].a.get('rotation', 0.0)
     rb = rig.comps[b].a.get('rotation', 0.0)
     lo, hi = (0.0, ''), (0.0, '')
     for name, an in rig.anims.items():
+        if (only is not None and name not in only) or name in skip:
+            continue
         vals = {}
         for oid, pk, frames in an.keys:
             if pk == 15 and oid in (e, b):
@@ -963,31 +1005,38 @@ def clip_theta(rig, side):
     return lo, hi
 
 
-def check_angles(new, old, variant):
-    """Пока клипов лапок нет (этап А2) — утверждённые клипы; ноги и колени
-    как у 31e1897."""
+PAW_CLIPS = ('paw_up_', 'arm_sweep_test', 'aop_')
+ANGLE_LIM = (-3.0, 110.0)
+
+
+def check_angles(new, old):
+    """Клипы лапок (`paw_up_*`, `arm_sweep_test`, `aop_*`; появятся на этапе
+    А2): θ в [−3°; 110°] (А). Утверждённые клипы — ключи рук, ключиц, бока
+    и ног как у 31e1897 (их θ — до −3,38° в «Расстроился» — прежние)."""
     rn, ro = R.load(new), R.load(old)
-    lim = (-3.5, THETA_MAX['A']) if variant == 'A' else (-10.0, THETA_MAX['B'])
     rep = {}
     ok = True
+    paw = [n for n in rn.anims if n.startswith(PAW_CLIPS)]
     for s in SIDES:
-        lo, hi = clip_theta(rn, s)
+        lo, hi = clip_theta(rn, s, only=paw) if paw else ((0.0, ''), (0.0, ''))
         rep[s] = dict(min=round(lo[0], 2), min_clip=lo[1], max=round(hi[0], 2), max_clip=hi[1])
-        ok &= lim[0] - 1e-6 <= lo[0] and hi[0] <= lim[1] + 1e-6
-    # ноги: ключи бедра, голени, стоп — те же
-    legs = [f'{p}_{s}' for p in ('leg', 'shin', 'foot') for s in SIDES]
+        ok &= ANGLE_LIM[0] - 1e-6 <= lo[0] and hi[0] <= ANGLE_LIM[1] + 1e-6
+        alo, ahi = clip_theta(rn, s, skip=paw)
+        rep[s]['approved'] = dict(min=round(alo[0], 2), min_clip=alo[1], max=round(ahi[0], 2), max_clip=ahi[1])
+    parts = [f'{p}_{s}' for p in ('leg', 'shin', 'foot', 'arm', 'clav', 'hand', 'side') for s in SIDES]
+    parts = [p for p in parts] + [f'arm_{s}{j}' for s in SIDES for j in (1, 2, 3)]
     diff = []
     for name, an in rn.anims.items():
         ao = ro.anims.get(name)
-        if ao is None:
+        if ao is None or name.startswith(PAW_CLIPS):
             continue
-        kn = {(rn.comps[o].name, pk): f for o, pk, f in an.keys if o in rn.comps and rn.comps[o].name[2:] in legs}
-        ko = {(ro.comps[o].name, pk): f for o, pk, f in ao.keys if o in ro.comps and ro.comps[o].name[2:] in legs}
+        kn = {(rn.comps[o].name, pk): f for o, pk, f in an.keys if o in rn.comps and rn.comps[o].name[2:] in parts}
+        ko = {(ro.comps[o].name, pk): f for o, pk, f in ao.keys if o in ro.comps and ro.comps[o].name[2:] in parts}
         if kn != ko:
             diff.append(name)
-    rep['legs_changed_clips'] = diff
-    rep['limits'] = lim
-    rep['note'] = 'клипов лапок ещё нет (А2): проверены утверждённые клипы'
+    rep['approved_changed_clips'] = diff
+    rep['limits'] = ANGLE_LIM
+    rep['paw_clips'] = paw
     rep['passed'] = bool(ok and not diff)
     return rep
 
@@ -1008,49 +1057,43 @@ def check_size(riv):
 
 
 # --- запуск ------------------------------------------------------------------------------------------
-def run(project, riv, variant, out=None, quick=False):
+def run(project, riv, out=None, quick=False):
     t0 = time.time()
     old = ref_project()
-    out = out or os.path.join(os.path.dirname(project), f'paws_checks_{variant}')
+    out = out or os.path.join(os.path.dirname(project), 'paws_checks')
     os.makedirs(out, exist_ok=True)
-    rep = dict(variant=variant, project=project, riv=riv, reference=old)
+    rep = dict(variant='A', project=project, riv=riv, reference=old)
     rep['size'] = check_size(riv)
     rep['order'] = check_order(project)
     rep['weights'] = check_weights(project)
-    rep['angles'] = check_angles(project, old, variant)
+    rep['angles'] = check_angles(project, old)
     rep['rest_identity'] = check_rest_identity(project, old, out)
-    print('проверки: покой', json.dumps(rep['rest_identity'], ensure_ascii=False), flush=True)
+    rep['rest_flap'] = check_rest_flap(project, old)
+    print('проверки: покой', json.dumps(rep['rest_identity'], ensure_ascii=False), json.dumps(rep['rest_flap']),
+          flush=True)
     rep['rest_sampled'] = check_rest_sampled(project, old, out)
     rep['rest_cli'] = check_rest_cli(project, old, out) if not quick else dict(skipped=True)
     print('проверки: покой при выборке', json.dumps(rep['rest_sampled']), json.dumps(rep['rest_cli']), flush=True)
     rep['idle_drift'] = check_idle_drift(project, old, out, every=12 if quick else 6)
     print('проверки: дыхание', json.dumps(rep['idle_drift'], ensure_ascii=False), flush=True)
-    sw = list(sweep_frames(project, THETAS if not quick else range(0, 111, 10)))
+    thetas = sorted(set(THETAS + FINE)) if not quick else list(range(0, 111, 10))
+    sw = list(sweep_frames(project, thetas))
     rep['stretch'] = check_stretch(project, sw, side_lim=side_stretch_ref(old))
     rep['stretch']['side_reference_31e1897'] = side_stretch_ref(old)
-    th_max = THETA_MAX[variant]
-    head_sw = [f for f in sweep_frames(project, range(0, int(th_max) + 1, HEAD_STEP))
-               if int(f[0].split('_')[-1]) not in THETAS]
-    frames = sw + head_sw + ([] if quick else list(clip_frames(R.load(project))))
-    mo = check_motion(project, old, variant, frames)
+    print('проверки: растяжение', json.dumps(rep['stretch']['worst'], ensure_ascii=False), flush=True)
+    frames = sw + ([] if quick else list(clip_frames(R.load(project))))
+    mo = check_motion(project, old, frames)
     rep['holes'] = dict(fails=mo['holes'], frames=mo['n_frames'], passed=not mo['holes'])
     rep['armpit_gap'] = dict(fails=mo['armpit_gap'], passed=not mo['armpit_gap'])
     rep['reserve'] = dict(fails=mo['reserve'], passed=not mo['reserve'],
                           rest_hole_texels=mo['rest_hole_texels'],
                           rest_holes_exposed=dict(frames=len(mo['reserve_rest_holes']),
                                                   max_px=max([n for _, n in mo['reserve_rest_holes']], default=0)))
-    # отворот (А) / голова (Б): сборку валят кадры клипов и ВСЯ развёртка
-    # до наибольшего разрешённого клипам подъёма THETA_MAX (каждая сторона
-    # и обе; Б — через 2°); выше него клипов нет (это держит `angles`), там
-    # — отчёт (fix_boy: было — только углы утверждённых клипов, ≤ 2,86°)
-    key = 'flap' if variant == 'A' else 'head_overlap'
-    fails = mo[key]
-
-    def angle(label):
-        return int(label.split('_')[-1]) if label.startswith('raise_') else None
-    hard = [f for f in fails if angle(f[0]) is None or angle(f[0]) <= th_max]
-    above = sorted({angle(f[0]) for f in fails if angle(f[0]) is not None and angle(f[0]) > th_max})
-    rep[key] = dict(fails=hard, theta_max=th_max, report_fail_angles_above_max=above, passed=not hard)
+    # отворот (решение 30.11): вся развёртка 0–110° каждой стороны и обеих и
+    # все кадры клипов — без исключений
+    rep['flap'] = dict(arm_over_head_while_flap=mo['flap_scrap'], switch=mo['flap_switch'],
+                       paw_eye=mo['paw_eye'], paw_eye_min_wu=round(mo['paw_eye_min'], 1), switch_deg=FLAP_SWITCH,
+                       passed=not (mo['flap_scrap'] or mo['flap_switch'] or mo['paw_eye']))
     rep['seconds'] = round(time.time() - t0, 1)
     failed = [k for k, v in rep.items() if isinstance(v, dict) and v.get('passed') is False]
     rep['failed'] = failed
@@ -1069,4 +1112,4 @@ if __name__ == '__main__':
     if '--out' in sys.argv:
         out = sys.argv[sys.argv.index('--out') + 1]
         args = [a for a in args if a != out]
-    run(args[0], args[1], args[2] if len(args) > 2 else 'A', out=out, quick='--quick' in sys.argv)
+    run(args[0], args[1], out=out, quick='--quick' in sys.argv)
