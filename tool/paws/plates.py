@@ -4,37 +4,59 @@
         [--out assets_src/rive/paws/boy/plates] [--theta 100] [--size 1404] \\
         [--sheet лист.png] [--stand кадр_стенда_покоя.png]
 
-`--sheet` — лист для просмотра: три подложки, крупно плечо и подмышка
-обеих рук на `_tex` и `_flat`, бок подсказки, лицо подложки рядом с лицом
-кадра стенда (`--stand`, рядом с ним `meta.json` стенда).
+`--sheet` — лист для просмотра: три подложки; крупно плечо и подмышка обеих
+рук на `_tex` и `_flat`; бок подсказки, лицо подложки рядом с лицом кадра
+стенда (`--stand`, рядом с ним `meta.json` стенда); манжеты `_tex` / `_flat`,
+верх и низ планок подсказки.
 
 Проект — RML-проект сборки нового лица мальчика (тот, из которого собран
 `assets/rive/bear_boy_v3.riv`; `boy` — свежая сборка во временной папке).
 Только мальчик: девочка — после её шага А.
 
-Что пишется (кадр F из `geometry.json`: холст px x −24…1380, y 460…1864,
-за краем холста и вокруг мишки — ровно #808080; артборд = 0,6298·px_F +
-(70,81; 140,41) при размере 1404):
+⚠ Подложки P100 — ВРЕМЕННЫЕ, пока нет Б1: на 100° открыта кофта, которая в
+покое лежала под руками (полосы между ластовицей и прежним рукавом, ≈8,4
+тыс. ед.²), и она ещё прежняя; по таблице генерации и п. 12 плана пилот Б2
+идёт на утверждённом боку. После приёмки Б1 и записи в `shirt_img` (и
+`shirt_flat_*`) — пересобрать проект и запустить `plates.py` заново; Б2 на
+временных файлах не запускать (флаг `status` в `<id>_flags.json`).
 
-- `boy_p100_tex.png` — подложка позы: кадр рига на θ = 100° (обе руки), как
-  есть, с нашей фактурой;
+Что пишется (кадр F из `geometry.json`: холст px x −24…1380, y 460…1864,
+за краем холста и вокруг мишка — ровно #808080; артборд = 0,6298·px_F +
+(70,81; 140,41) при размере 1404; верх капюшона кадр F срезает — замер во
+флагах, `frame.crop`):
+
+- `boy_p100_tex.png` — подложка позы: кадр рига на θ = 100° (обе руки), с
+  нашей фактурой. От кадра приложения отличается в двух местах (оба —
+  огрехи рига, во флагах `tex_vs_app`): тень кромки капюшона
+  (`hood_shade_*`), которая на 100° лежит на корне рукава, на рукав не
+  кладётся (рука перед капюшоном, промт: «no shadow line on the sleeves»);
+  нитки и крапины у края рукава (у правой манжеты) убраны. Шапка плеча,
+  торчащая у корня, оставлена — это контур рукава рига (флаг `cap_bump`);
 - `boy_p100_flat.png` — то же, рукава (с ластовицей подмышки) — ровная
   заливка среднего цвета ткани со светотенью поперёк руки (±8 L, наружная —
-  она на поднятой руке сверху — светлее), у манжеты полоса подгибки 14 px
-  из нашего рукава; лапы, тело, голова — как в `_tex`; тень кромки капюшона
-  (`hood_shade_*`), которая на 100° лежит на корне рукава, на `_flat` на
-  рукав не кладётся — свет рукава там заданный;
+  она на поднятой руке сверху — светлее); у манжеты полоса подгибки 44 px
+  (сгиб и строчка) из нашего рукава; там, где рукав сходится с видимой
+  кофтой (шов ластовицы J, корень у груди), заливка за 24 px переходит в
+  нашу ткань, бок ниже подмышки P′ — наша ткань (рукав не «приклеен» к
+  боку); шапка плеча, торчащая за контур, не заливается — там кофта и
+  капюшон, как под ней; лапы, тело, голова — как в `_tex`;
 - `boy_side_hint.png` — подсказка бока (Б1): покой без рук и лап, кофта без
   тени руки; скрытые зоны кофты (где в покое лежали руки) — ровная заливка
-  цветом соседней видимой ткани, к контуру темнее (−10 L на 20 px); контур
-  — C_s из `geometry.json`, сглаженный сплайном и продолженный касательной
-  вверх под кромку капюшона; кофта за контуром выше угла P (прямой срез
-  плеча, свой край) убрана, плечо между кромкой и верхом рукава покоя —
-  тоже скрытая зона;
+  цветом соседней видимой ткани, к контуру темнее (−10 L на 20 px; то же
+  затемнение — на видимой кофте у контура 20 px ниже угла P), к видимой
+  кофте — переход в нашу вязку за 10 px; верх заливки уходит под кромку
+  капюшона; контур — C_s из `geometry.json`, сглаженный сплайном и
+  продолженный касательной вверх под кромку; кофта за контуром выше угла P
+  убрана; тёмные клинья складок «к руке» у скрытых зон (нижняя половина
+  бока) подняты к свету соседней кофты, вязка своя;
 - `boy_p100_flags.json`, `boy_side_flags.json` — флаги для фраз промта
-  (п. 5.4): перекрытие лапы с капюшоном / головой, %; рукав за головой,
-  ед.²; бант — нет у мальчика; расстояние центра лапы (и ближней точки
-  лапы) до центров глаз, ед.; годна ли поза (лапа не ближе 40 ед.).
+  (п. 5.4) по ВИДИМОЙ лапе (часть под манжетой не в счёт): перекрытие лапы
+  с капюшоном / головой, %; рукав за головой, ед.²; бант — нет у мальчика;
+  расстояние центра лапы (и ближней точки лапы) до центров глаз, ед.; годна
+  ли поза (лапа не ближе 40 ед.).
+
+Отдельные куски меньше 50 px (не связанные с мишкой) на всех подложках —
+фон.
 
 Поза — ровно тот путь, которым проверки сборки ставят угол θ
 (`checks.raise_pose_keys` в `checks.sweep_frames`, `idle_life` с 0):
@@ -42,9 +64,9 @@
 `shirt_flat` / угол кофты / отворот по θ, ключи формы рукава по лестнице
 (`arm_keys.ladder_vertices`, на 100° — P100 целиком: перед рукава — жёсткая
 рука, ластовица — в кадре). Локоть и кисть — в покое (прямые). Слоёв света
-нет. Проверка: тот же кадр через клипы лестницы самого файла (`aop_*_100`,
-`aop_*_low`, `aop_*_fill` — что смешивает приложение) — разница вершин и
-пикселей пишется во флаги.
+нет. Сверка с приложением (`app_clips_check`): клип `arm_sweep_test` в момент
+θ = 100° поверх `idle_life` с 0 и `arm_clips.resolve` (= `_resolveArms`) —
+θ по костям, смесь клипов лестницы, разница вершин, силуэта рук и пикселей.
 
 Лицо — как в приложении в покое (кадр стенда): поверх `idle_life` с 0 —
 петля настроения `mood_happy` с 0 (её рисует приложение при нынешних
@@ -92,19 +114,34 @@ BODY_PREFIX = ('e_hips', 'e_breath', 'e_clav_', 'e_leg_', 'e_shin_', 'e_arm_', '
 
 # _flat (п. 5.2)
 LIGHT_L = 8.0            # ±L светотени поперёк руки
-HEM_PX = 14.0            # полоса подгибки из нашего рукава, px кадра 1404
+# полоса подгибки из нашего рукава, px кадра 1404: сгиб и строчка нашей
+# подгибки — в 32–38 px от края манжеты (замер по `_tex`; hem_width в
+# geometry.json — 22–24 ед. = 35–38 px), +6 px запаса; 14 px плана брали
+# только кромку
+HEM_PX = 44.0
 HEM_SOFT = 1.5           # px: мягкий переход полосы
 HEM_EXT = 12.0           # px: край манжеты продолжен за углы
 SLICE_PX = 2.0           # px: шаг срезов поперёк руки
 SLICE_SIGMA = 10.0       # px: сглаживание краёв руки вдоль оси
 LIGHT_BLUR = 4.0         # px: сглаживание светотени
 RIM_PX = 6.0             # px от края рукава — не в средний цвет ткани
+JOIN_D0 = 4.0            # px: у видимой кофты — наша ткань рукава
+JOIN_PX = 24.0           # px: дальше заливка нарастает до полной (как свет ластовицы рига, 3 → 24 ед.)
+PIT_SOFT = 4.0           # px: ниже подмышки P′ (±) — бок кофты, наша ткань
+CAP_IN, CAP_OUT = 3.0, 4.0   # px: край рукава идёт по кругу шапки, если на r−3 рукав, на r+4 нет
+CAP_SEARCH = 3.0         # px: уточнение центра шапки вокруг оси
+SPECK_PX = 50            # отдельные куски меньше — фон
 # подсказка бока (п. 5.2)
 SIDE_DARK_L = 10.0       # −L у контура
 SIDE_DARK_PX = 20.0      # на столько px внутрь затемнение гаснет
 SIDE_NEAR_PX = 40.0      # средний цвет — видимой кофты в стольких px от скрытой зоны
 SPLINE_RMS = 0.3         # ед.: сглаживание сплайна контура (средний отход от ломаной)
 UNDER_HOOD = 8.0         # ед.: контур продолжен вверх под кромку капюшона на столько
+HINT_FEATHER_PX = 10.0   # px: заливка скрытой зоны переходит в вязку у видимой кофты
+SIDE_BELOW_PX = 20.0     # px: затемнение у контура продолжено по видимой кофте ниже угла P
+CREASE_L = 7.0           # L: клин темнее соседней кофты на столько — складка «к руке»
+CREASE_NEAR_PX = 6.0     # px: клин — вплотную к скрытой зоне
+CREASE_REF_PX = 14.0     # px: σ света соседней кофты
 
 ARM_LAYERS = {s: [f'sleeve_{NAME[s]}_img', f'sleeve_tail_{s}_img', f'paw_{NAME[s]}_img'] for s in C.SIDES}
 HOOD_SHADE = [f'hood_shade_{s}_img' for s in C.SIDES]
@@ -178,24 +215,6 @@ def raise_state(rig, theta):
     pose = C.raise_pose_keys(rig, 'lr', theta)
     st, face = plate_state(rig, pose)
     return st, pose, face
-
-
-def app_state(rig, theta):
-    """Тот же угол через клипы лестницы файла — как смешивает приложение
-    (`arm_clips.resolve`: `apply(aop_k, 1)`, `apply(aop_k+1, t)`, отворот,
-    угол кофты): кости — та же поза, вершины — из клипов `aop_*`."""
-    import arm_clips
-    pose = C.raise_pose(['l', 'r'], theta, rig=rig)
-    anims = []
-    for s in C.SIDES:
-        anims += [(f'aop_{s}_{k}', 0.0, t) for k, t in arm_clips.ladder_clips(theta)]
-        if arm_clips.flap_up(theta):
-            anims.append((f'aop_{s}_low', 0.0, 1.0))
-        f = arm_clips.fill_law(theta)
-        if f > 0:
-            anims.append((f'aop_{s}_fill', 0.0, f))
-    st, _ = plate_state(rig, pose, anims)
-    return st, anims
 
 
 def layer_groups(rig, st, v, groups):
@@ -309,20 +328,22 @@ def blur_in(field, mask, sigma):
     return np.where(b > 1e-6, a / np.maximum(b, 1e-6), 0.0)
 
 
-def fabric_lab(sleeves, bands):
-    """Средний цвет ткани рукавов (Lab) — без полосы подгибки и края."""
+def fabric_lab(sleeves, fills):
+    """Средний цвет ткани рукавов (Lab) — там, где заливка полная (без
+    подгибки, перехода к кофте и края)."""
     vals = []
-    for pm, band in zip(sleeves, bands):
+    for pm, fill in zip(sleeves, fills):
         a = pm[..., 3]
         inner = cv2.erode((a > 0.98).astype(np.uint8), R.disk(RIM_PX)) > 0
-        sel = inner & (band < 0.01)
+        sel = inner & (fill > 0.99)
         vals.append(to_lab(straight(pm)[sel]))
     return np.concatenate(vals).mean(0)
 
 
-def flat_sleeve(pm, lab0, u, band):
+def flat_sleeve(pm, lab0, u, fill):
     """Рукав ровной заливкой: Lab(L0 + 8·u, a0, b0), прозрачность — наша;
-    в полосе подгибки — наш рукав."""
+    fill — вес заливки (0 — наш рукав: подгибка, переход к видимой кофте,
+    бок ниже подмышки)."""
     mask = pm[..., 3] > 0.02
     dl = blur_in(LIGHT_L * u, mask, LIGHT_BLUR)
     lab = np.empty(pm.shape[:2] + (3,))
@@ -330,35 +351,202 @@ def flat_sleeve(pm, lab0, u, band):
     lab[..., 1], lab[..., 2] = lab0[1], lab0[2]
     rgb = from_lab(lab).astype(np.float32)
     flat = np.concatenate([rgb * pm[..., 3:4], pm[..., 3:4]], -1)
-    w = band[..., None].astype(np.float32)
-    return pm * w + flat * (1 - w), dl
+    w = fill[..., None].astype(np.float32)
+    return pm * (1 - w) + flat * w, dl
 
 
-def hem_band(shape, edge_px, alpha, width=HEM_PX):
-    """Вес полосы подгибки: 1 в width px от края манжеты (внутри рукава)."""
+def hem_band(shape, edge_px, alpha, width, d):
+    """Вес полосы подгибки: 1 в width px от края манжеты внутри рукава и
+    всё, что за краем к лапе (d — направление руки к лапе)."""
     img = np.full(shape, 255, np.uint8)
     pts = np.round(edge_px * 8).astype(np.int32).reshape(-1, 1, 2)
     cv2.polylines(img, [pts], False, 0, 1, cv2.LINE_8, 3)
     dist = cv2.distanceTransform(img, cv2.DIST_L2, 5)
     t = np.clip((width + HEM_SOFT - dist) / (2 * HEM_SOFT), 0, 1)
-    return (t * t * (3 - 2 * t)) * (alpha > 0.02)
+    band = t * t * (3 - 2 * t)
+    beyond = np.zeros(shape, np.uint8)
+    far = edge_px + d * 4 * width
+    poly = np.vstack([edge_px, far[::-1]])
+    cv2.fillPoly(beyond, [np.round(poly * 8).astype(np.int32).reshape(-1, 1, 2)], 1, cv2.LINE_8, 3)
+    return np.maximum(band, beyond.astype(np.float64)) * (alpha > 0.02)
+
+
+# --- чистка ---------------------------------------------------------------------------------
+def _labels(m):
+    lab, n = ndimage.label(m, np.ones((3, 3)))
+    sz = ndimage.sum(m, lab, range(1, n + 1)) if n else np.zeros(0)
+    return lab, n, sz
+
+
+def clean_threads(pm):
+    """Нитки и крапины у края рукава (ткань — без волосков): тоньше 3 px
+    (размыкание 3×3) и оторванные от рукава куски меньше SPECK_PX — прочь
+    (у правой манжеты — голубой обрывок, он есть и в приложении).
+    → (pm, убрано px)."""
+    m = (pm[..., 3] > 1 / 255).astype(np.uint8)
+    sq = np.ones((3, 3), np.uint8)
+    keep = (cv2.dilate(cv2.morphologyEx(m, cv2.MORPH_OPEN, sq), sq) > 0) & (m > 0)
+    lab, n, sz = _labels(keep)
+    if n > 1:
+        keep &= np.isin(lab, 1 + np.nonzero(sz >= SPECK_PX)[0])
+    return pm * keep[..., None].astype(pm.dtype), int(((m > 0) & ~keep).sum())
+
+
+def drop_specks(pm):
+    """Куски кадра, не связанные с мишкой, меньше SPECK_PX — фон."""
+    m = pm[..., 3] > 1 / 255
+    lab, n, sz = _labels(m)
+    if n <= 1:
+        return pm, 0
+    small = np.isin(lab, 1 + np.nonzero(sz < SPECK_PX)[0])
+    return pm * (~small)[..., None].astype(pm.dtype), int(small.sum())
+
+
+def _longest_run(b):
+    """Самая длинная круговая серия True → (начало, длина) или None."""
+    n = len(b)
+    if not b.any():
+        return None
+    if b.all():
+        return 0, n
+    i0 = int(np.argmin(b))
+    rb = np.roll(b, -i0)
+    best, j = (0, 0), 0
+    while j < n:
+        if rb[j]:
+            e = j
+            while e < n and rb[e]:
+                e += 1
+            if e - j > best[1]:
+                best = ((j + i0) % n, e - j)
+            j = e
+        else:
+            j += 1
+    return best
+
+
+def cap_bump(rig, st, v, s, alpha):
+    """Шапка плеча, торчащая за контур поднятого рукава. План, п. 2.2:
+    «круглый шарнир не торчит» — на 100° у груди полукруг шапки выходит на
+    кофту и капюшон (огрех рига, есть и в приложении). Круг r_cap вокруг оси
+    (центр везёт перед рукава), дуга, по которой идёт край рукава, и сегмент
+    за её хордой. → (маска 0…1, сведения или None)."""
+    import underarm
+    k = v.w / 1404.0
+    layer = f'sleeve_{NAME[s]}_img'
+    cid = rig.find(layer)
+    P0, _, tri = R.State(rig).image_geometry(cid)
+    front = tri[~web_triangles(rig, layer, s)]
+    c0 = R.mapply(v.m, underarm.carry(P0, st.image_geometry(cid)[0], front,
+                                      np.array([GEOM['axis'][s]], float)))[0]
+    r = GEOM['r_cap_px'][s] * k
+    phi = np.radians(np.arange(0.0, 360.0, 0.5))
+    dirs = np.stack([np.cos(phi), np.sin(phi)], 1)
+    H, W = alpha.shape
+
+    def at(c, rr):
+        p = c + rr * dirs
+        return alpha[np.clip(p[:, 1].astype(int), 0, H - 1), np.clip(p[:, 0].astype(int), 0, W - 1)]
+    best = None
+    steps = np.arange(-CAP_SEARCH, CAP_SEARCH + 0.25, 0.5) * k
+    for dx in steps:
+        for dy in steps:
+            c = c0 + (dx, dy)
+            run = _longest_run((at(c, r - CAP_IN * k) > 0.5) & (at(c, r + CAP_OUT * k) < 0.5))
+            if run and (best is None or run[1] > best[1]):
+                best = (c, run[1], run[0])
+    if best is None or best[1] < 80:                 # дуга короче 40° — шапка не торчит
+        return np.zeros(alpha.shape, np.float32), None
+    c, n, i0 = best
+    a0, a1 = phi[i0], phi[(i0 + n - 1) % len(phi)]
+    p1 = c + r * np.array([np.cos(a0), np.sin(a0)])
+    p2 = c + r * np.array([np.cos(a1), np.sin(a1)])
+    t = (p2 - p1) / np.linalg.norm(p2 - p1)
+    nrm = np.array([t[1], -t[0]])
+    am = phi[(i0 + n // 2) % len(phi)]              # середина дуги — по ту сторону хорды
+    if (c + r * np.array([np.cos(am), np.sin(am)]) - p1) @ nrm < 0:
+        nrm = -nrm
+    ys, xs = np.mgrid[0:H, 0:W]
+    px = np.stack([xs + 0.5, ys + 0.5], -1)
+    sd = (px - p1) @ nrm
+    rad = np.hypot(px[..., 0] - c[0], px[..., 1] - c[1])
+    m = (np.clip(sd + 0.5, 0, 1) * np.clip(r + 2 * k - rad + 0.5, 0, 1) * (alpha > 0.002)).astype(np.float32)
+    info = dict(center_px=[round(float(x), 1) for x in c], axis_px=[round(float(x), 1) for x in c0],
+                r_px=round(float(r), 2), arc_deg=[round(float(np.degrees(a0)), 1), round(float(np.degrees(a1)), 1)],
+                chord_px=[[round(float(x), 1) for x in p1], [round(float(x), 1) for x in p2]],
+                area_px=int((m * alpha > 0.5).sum()))
+    return m, info
 
 
 # --- подложка позы ---------------------------------------------------------------------------
+def body_side(rig, st, v, s, shape):
+    """Бок кофты ниже подмышки P′(θ): пиксели по ту сторону контура бока C_s
+    (его везёт сетка кофты), что тело, ниже P′ (переход ±PIT_SOFT).
+    → (вес 0…1, P′ px)."""
+    k = v.w / 1404.0
+    pit = C.armpit_point(rig, st, s)
+    Cs = R.mapply(v.m, C.side_in_frame(rig, st, s))
+    o = np.argsort(Cs[:, 1])
+    ys = np.arange(shape[0]) + 0.5
+    xc = np.interp(ys, Cs[o, 1], Cs[o, 0])
+    sg = 1.0 if s == 'l' else -1.0
+    xs = np.arange(shape[1]) + 0.5
+    inside = (sg * (xs[None, :] - xc[:, None]) > -2 * k) & (ys[:, None] >= Cs[:, 1].min()) & \
+        (ys[:, None] <= Cs[:, 1].max())
+    inside = cv2.GaussianBlur(inside.astype(np.float32), (0, 0), 1.5)
+    if pit is None:
+        return np.zeros(shape, np.float32), None
+    py = R.mapply(v.m, np.array([pit]))[0]
+    t = np.clip((ys - (py[1] - PIT_SOFT * k)) / (2 * PIT_SOFT * k), 0, 1)
+    below = (t * t * (3 - 2 * t))[:, None]
+    return (inside * below).astype(np.float32), py
+
+
+def compose(groups, imgs):
+    out = None
+    for g, _ in groups:
+        out = imgs[g] if out is None else over(imgs[g], out)
+    return out
+
+
 def pose_plate(rig, theta=THETA, size=SIZE):
     v = R.View.frame_f(rig, size)
     k = size / 1404.0
     st, pose, face = raise_state(rig, theta)
     groups = split_order(rig)
-    imgs = dict(zip([g for g, _ in groups], layer_groups(rig, st, v, [ls for _, ls in groups])))
-    # _tex: группы по порядку = кадр целиком
-    tex = None
-    for g, _ in groups:
-        tex = imgs[g] if tex is None else over(imgs[g], tex)
+    raw = dict(zip([g for g, _ in groups], layer_groups(rig, st, v, [ls for _, ls in groups])))
+    app = compose(groups, raw)                                   # кадр рига = приложения
     direct = R.render(rig, st=st, view=v, premultiplied=True)
-    comp_err = float(np.abs(direct - tex).max())
+    comp_err = float(np.abs(direct - app).max())
+    # рукава без ниток и обрывков
+    imgs, threads = dict(raw), {}
+    for s in C.SIDES:
+        for L in (f'sleeve_{NAME[s]}_img', f'sleeve_tail_{s}_img'):
+            if L in imgs:
+                imgs[L], threads[L] = clean_threads(imgs[L])
+    arm_layers = [n for s in C.SIDES for n in ARM_LAYERS[s] + [f'sleeve_tail_{s}_img'] if n in imgs]
+    arm_a = np.clip(sum(imgs[n][..., 3] for n in arm_layers), 0, 1)
+    shade_raw = raw['shade']
+    shade_on_sleeve = float((shade_raw[..., 3] * arm_a).max())
+    shade_px = int(((shade_raw[..., 3] > 0.01) & (arm_a > 0.5)).sum())
+    # _tex: тень кромки капюшона на поднятом рукаве не кладётся (рука перед
+    # капюшоном, вариант (А); п. 2.5, промт «no shadow line on the sleeves»)
+    imgs['shade'] = shade_raw * (1 - arm_a[..., None])
+    tex = compose(groups, imgs)
+    # видимая лапа: её вклад в кадр (под манжетой — не видна)
+    order = [g for g, _ in groups]
+    cover = [g for g in order if g != 'shade']
+    vis_paw = {}
+    for s in C.SIDES:
+        g = f'paw_{NAME[s]}_img'
+        a = imgs[g][..., 3].copy()
+        for h in cover[cover.index(g) + 1:]:
+            a *= 1 - imgs[h][..., 3]
+        vis_paw[s] = a
     # _flat: рукава ровной заливкой
-    sleeves, bands, us, info = {}, {}, {}, {}
+    below_a = imgs['below'][..., 3]
+    head_a = R.render(rig, st=st, view=v, only=C.head_layers(rig), premultiplied=True, vectors=False)[..., 3]
+    sleeves, bands, us, info, wfill, bumps = {}, {}, {}, {}, {}, {}
     for s in C.SIDES:
         L = f'sleeve_{NAME[s]}_img'
         pm = imgs[L]
@@ -366,45 +554,105 @@ def pose_plate(rig, theta=THETA, size=SIZE):
         if tail in imgs and imgs[tail][..., 3].max() > 0.004:
             raise SystemExit(f'plates: на {theta}° виден {tail} — угол кофты не тот (п. 2.8)')
         edge = cuff_edge_frame(rig, st, v, s)
-        bands[s] = hem_band(pm.shape[:2], edge, pm[..., 3], HEM_PX * k)
         O, d, n = arm_axes(rig, st, v, s, imgs[f'paw_{NAME[s]}_img'][..., 3])
-        us[s], _ = cross_u(pm[..., 3], O, d, n)
-        sleeves[s] = pm
+        bands[s] = hem_band(pm.shape[:2], edge, pm[..., 3], HEM_PX * k, d)
+        bump, binfo = cap_bump(rig, st, v, s, pm[..., 3])
+        bump = bump * np.clip((below_a - 0.9) / 0.08, 0, 1)     # под шапкой — кофта / капюшон, не фон
+        bumps[s] = bump
+        a_s = pm[..., 3] * (1 - bump)
+        # видимая кофта рядом с рукавом (не капюшон / голова, не фон)
+        shirt = (below_a > 0.5) & (head_a < 0.5) & (a_s < 0.5)
+        dist = cv2.distanceTransform((~shirt).astype(np.uint8), cv2.DIST_L2, 5)
+        t = np.clip((dist - JOIN_D0 * k) / (JOIN_PX * k), 0, 1)
+        join = t * t * (3 - 2 * t)
+        side, pit = body_side(rig, st, v, s, pm.shape[:2])
+        wfill[s] = ((1 - bands[s]) * join * (1 - side)).astype(np.float32)
+        us[s], _ = cross_u(a_s, O, d, n)
+        sleeves[s] = pm * (1 - bump)[..., None]
         info[s] = dict(axis_px=[round(float(x), 2) for x in O], dir=[round(float(x), 4) for x in d],
                        outer_normal=[round(float(x), 4) for x in n],
-                       cuff_edge_px=[[round(float(a), 1), round(float(b), 1)] for a, b in edge[[0, -1]]])
-    lab0 = fabric_lab([sleeves[s] for s in C.SIDES], [bands[s] for s in C.SIDES])
-    flat = None
-    dls = {}
-    arm_a = np.maximum(*[sleeves[s][..., 3] for s in C.SIDES])
-    shade_on_sleeve = float((imgs['shade'][..., 3] * arm_a).max())
-    for g, _ in groups:
-        img = imgs[g]
-        for s in C.SIDES:
-            if g == f'sleeve_{NAME[s]}_img':
-                img, dls[s] = flat_sleeve(img, lab0, us[s], bands[s])
-        if g == 'shade':
-            # тень кромки капюшона на поднятом рукаве — часть его света в
-            # кадре рига; на _flat свет рукава — заданный (±8 L), поэтому
-            # тень ложится только мимо рукава
-            img = img * (1 - arm_a[..., None])
-        flat = img if flat is None else over(img, flat)
-    return dict(view=v, state=st, pose=pose, face=face, tex=tex, flat=flat, direct_err=comp_err,
-                shade_on_sleeve=shade_on_sleeve, shade_px=int(((imgs['shade'][..., 3] > 0.01) & (arm_a > 0.5)).sum()),
-                imgs=imgs, bands=bands, us=us, dls=dls, lab0=lab0, info=info, size=size, theta=theta)
+                       cuff_edge_px=[[round(float(a), 1), round(float(b), 1)] for a, b in edge[[0, -1]]],
+                       armpit_px=None if pit is None else [round(float(x), 1) for x in pit],
+                       cap_bump=binfo,
+                       fill_px=int((wfill[s] * a_s > 0.5).sum()), sleeve_px=int((a_s > 0.5).sum()))
+    lab0 = fabric_lab([sleeves[s] for s in C.SIDES], [1 - wfill[s] for s in C.SIDES])
+    fimgs, dls = dict(imgs), {}
+    for s in C.SIDES:
+        L = f'sleeve_{NAME[s]}_img'
+        fimgs[L], dls[s] = flat_sleeve(sleeves[s], lab0, us[s], wfill[s])
+    arm_f = np.clip(sum(fimgs[n][..., 3] for n in arm_layers), 0, 1)
+    fimgs['shade'] = shade_raw * (1 - arm_f[..., None])
+    flat = compose(groups, fimgs)
+    tex, tex_specks = drop_specks(tex)
+    flat, flat_specks = drop_specks(flat)
+    d_app = np.abs(flatten(tex) - flatten(app)).max(-1) * 255
+    tex_vs_app = dict(max_255=round(float(d_app.max()), 2), px_over_2=int((d_app > 2).sum()),
+                      threads_px=threads, specks_px=tex_specks,
+                      hood_shade_on_sleeve=dict(max_alpha=round(shade_on_sleeve, 3), px=shade_px))
+    return dict(view=v, state=st, pose=pose, face=face, tex=tex, flat=flat, app=app, direct_err=comp_err,
+                imgs=imgs, bands=bands, us=us, dls=dls, lab0=lab0, info=info, size=size, theta=theta,
+                vis_paw=vis_paw, wfill=wfill, bumps=bumps, tex_vs_app=tex_vs_app, flat_specks=flat_specks)
 
 
 def app_check(rig, res):
-    """Кадр через клипы `aop_*` файла против кадра пути проверок."""
-    st_app, anims = app_state(rig, res['theta'])
-    st = res['state']
+    """Кадр приложения против подложки: клип `arm_sweep_test` в момент θ
+    поверх `idle_life` с 0 и `arm_clips.resolve` (= `_resolveArms`): θ — по
+    костям, лестница смешивает соседние клипы `aop_*`."""
+    import arm_clips
+    th = res['theta']
+    clip = 'arm_sweep_test'
+    if clip not in rig.anims:
+        return dict(skipped=f'в риге нет {clip}')
+    lo, hi = 0.25, 2.85
+    for _ in range(60):
+        mid = (lo + hi) / 2
+        lo, hi = (mid, hi) if arm_clips.sweep_theta(mid) < th else (lo, mid)
+    t = (lo + hi) / 2
+    anims, pose = arm_clips.resolve(rig, [('idle_life', 0.0), (clip, t)])
+    st_app, _ = plate_state(rig, pose, anims[1:])
+    st, v = res['state'], res['view']
     dv = 0.0
     for s in C.SIDES:
         cid = rig.find(f'sleeve_{NAME[s]}_img')
         dv = max(dv, float(np.abs(st.image_geometry(cid)[0] - st_app.image_geometry(cid)[0]).max()))
-    img = R.render(rig, st=st_app, view=res['view'], premultiplied=True)
-    di = float(np.abs(img - res['tex']).max()) * 255
-    return dict(clips=[f'{n}@{m:g}' for n, _, m in anims], max_vertex_wu=round(dv, 6), max_pixel_255=round(di, 3))
+    img = R.render(rig, st=st_app, view=v, premultiplied=True)
+    di = np.abs(flatten(img) - flatten(res['app'])).max(-1) * 255      # на фоне #808080, как подложка
+    arms = [n for s in C.SIDES for n in ARM_LAYERS[s] if n in rig.by_name]
+    a1 = R.render(rig, st=st_app, view=v, only=arms, premultiplied=True)[..., 3] > 0.5
+    a0 = R.render(rig, st=st, view=v, only=arms, premultiplied=True)[..., 3] > 0.5
+    return dict(path=f'{clip}@{t:.4f} с поверх idle_life@0, arm_clips.resolve',
+                theta_bones_deg={s: round(R.theta(rig, s, st_app), 3) for s in C.SIDES},
+                clips=[f'{a[0]}@{a[2]:.4g}' for a in anims if a[0].startswith('aop_')],
+                max_vertex_wu=round(dv, 3), max_vertex_px=round(dv * float(v.m[0]), 2),
+                arm_iou=round(float((a0 & a1).sum() / max((a0 | a1).sum(), 1)), 4), arm_xor_px=int((a0 ^ a1).sum()),
+                max_pixel_255=round(float(di.max()), 1), px_over_8=int((di > 8).sum()),
+                note='подложка — ровно ключи P100 (путь проверок); приложение на тех же костях берёт θ по костям '
+                     '(дыхание idle_life@0 даёт −0,003 рад) и смешивает соседние клипы лестницы')
+
+
+def frame_crop(rig, st, v, img):
+    """Что срезает кадр F: мишка над / под / сбоку от кадра, ед.; не-фон в
+    крайних строках и столбцах подложки, px."""
+    inv = R.minv(v.m)
+    k = float(inv[0])
+    x0, y0 = float(inv[4]), float(inv[5])
+    x1, y1 = x0 + v.w * k, y0 + v.h * k
+    pad = 300.0
+    win = R.View.window(x0 - pad, y0 - pad, x1 + pad, y1 + pad, 1.0)
+    a = R.render(rig, st=st, view=win, premultiplied=True)[..., 3] > 0.5
+    rows, cols = np.nonzero(a.any(1))[0], np.nonzero(a.any(0))[0]
+    top, bot = y0 - pad + rows[0], y0 - pad + rows[-1] + 1
+    left, right = x0 - pad + cols[0], x0 - pad + cols[-1] + 1
+    al = img[..., 3] > 0.02
+    return dict(bear_wu=dict(top=round(top, 1), bottom=round(bot, 1), left=round(left, 1), right=round(right, 1)),
+                frame_wu=dict(top=round(y0, 1), bottom=round(y1, 1), left=round(x0, 1), right=round(x1, 1)),
+                cut_top_wu=round(max(0.0, y0 - top), 1), margin_bottom_wu=round(y1 - bot, 1),
+                margin_left_wu=round(left - x0, 1), margin_right_wu=round(x1 - right, 1),
+                edge_rows_px=dict(top=int(al[0].sum()), bottom=int(al[-1].sum()), left=int(al[:, 0].sum()),
+                                  right=int(al[:, -1].sum())),
+                note='⚠ ждёт решения: кадр F (п. 1.3) срезает верхушку капюшона; п. 0.6 и 5.1 — «в кадре '
+                     'целый мишка». Либо сдвинуть F вверх (тогда и масштаб приёмки, и подложки заново), либо '
+                     'в промте прямо сказать, что верх капюшона срезан кадром')
 
 
 # --- флаги ------------------------------------------------------------------------------------
@@ -422,7 +670,10 @@ def pose_flags(rig, res):
     eyes = np.array(C.EYES)
     out = {}
     for s in C.SIDES:
-        paw = res['imgs'][f'paw_{NAME[s]}_img'][..., 3]
+        # лапа — её вклад в кадр: часть под манжетой и под другими слоями не
+        # видна и в фразу не идёт (модель получает только картинку)
+        paw = res['vis_paw'][s]
+        whole = res['imgs'][f'paw_{NAME[s]}_img'][..., 3] > 0.5
         sleeve = res['imgs'][f'sleeve_{NAME[s]}_img'][..., 3] > 0.5
         pm = paw > 0.5
         names = [rig.comps[c].name for c in rig.draw_order]
@@ -442,6 +693,10 @@ def pose_flags(rig, res):
             paw_center_to_eyes_wu=[round(float(np.hypot(*(cen - e))), 2) for e in eyes],
             paw_nearest_to_eye_wu=round(near, 2),
             paw_area_wu2=round(float(pm.sum()) * px_wu * px_wu, 1),
+            whole_paw=dict(head_overlap_pct=round(float((whole & head).sum() / max(whole.sum(), 1) * 100), 2),
+                           area_wu2=round(float(whole.sum()) * px_wu * px_wu, 1),
+                           hidden_under_sleeve_pct=round(float((whole & ~pm).sum() / max(whole.sum(), 1) * 100), 1),
+                           note='вся картинка лапы, с частью под манжетой — только для сравнения, фраза не по ней'),
         )
     worst = max(out[s]['paw_head_overlap_pct'] for s in C.SIDES)
     if worst <= 0:
@@ -516,6 +771,26 @@ def side_inside(v, s, fx, y0, y1, y_cut, ss=4):
     return m, o, dist, poly
 
 
+def _lab_edit(pm, fn, box):
+    """Правка цвета премультиплированного кадра в рамке: fn(Lab, ys, xs) → Lab."""
+    x0, y0, x1, y1 = box
+    sub = pm[y0:y1, x0:x1]
+    a = sub[..., 3:4]
+    lab = to_lab(straight(sub))
+    lab = fn(lab, slice(y0, y1), slice(x0, x1))
+    out = pm.copy()
+    out[y0:y1, x0:x1, :3] = from_lab(lab).astype(np.float32) * a
+    return out
+
+
+def _box(mask, pad, shape):
+    ys, xs = np.nonzero(mask)
+    if not len(ys):
+        return None
+    return (max(0, xs.min() - pad), max(0, ys.min() - pad), min(shape[1], xs.max() + pad + 1),
+            min(shape[0], ys.max() + pad + 1))
+
+
 def hint_plate(rig, size=SIZE):
     """Подсказка бока (Б1): покой без рук, кофта без тени руки, скрытые
     зоны — ровная заливка с затемнением к контуру C_s (сплайн)."""
@@ -542,7 +817,10 @@ def hint_plate(rig, size=SIZE):
     ext = cv2.dilate((sh_a > 0.5).astype(np.uint8), np.ones((1, int(2 * 24 * k) + 1), np.uint8)) > 0
     ext = cv2.GaussianBlur(ext.astype(np.float32), (0, 0), 0.7)
     sh_rgb = straight(psh)
+    sh_L = to_lab(sh_rgb)[..., 0]
+    opaque = np.clip((sh_a - 0.9) / 0.08, 0, 1)
     new = psh.copy()
+    rows = np.arange(hidden.shape[0])[:, None]
     info = {}
     for s in C.SIDES:
         fx, y0, y1, dev = side_spline(s)
@@ -555,9 +833,9 @@ def hint_plate(rig, size=SIZE):
         # плечо между кромкой капюшона и верхом рукава покоя: в покое там
         # полупрозрачный срез кофты (`shirt_img`, α ≈ 0,5) или гладкая кайма
         # расправленной кофты — тоже скрытая зона: столбцы скрытой зоны
-        # внутри контура продолжены вверх до верха контура (выше — капюшон)
+        # внутри контура продолжены вверх до верха контура (под кромку
+        # капюшона, выше кромки на UNDER_HOOD — её закрывает капюшон)
         y_cut = R.mapply(v.m, np.array([[0.0, GEOM['P'][s][1]]]))[0, 1]
-        rows = np.arange(hid.shape[0])[:, None]
         core = (hid > 0.5) & (inside > 0.5) & (rows <= y_cut)
         top = np.where(core.any(0), core.argmax(0), hid.shape[0])
         y_top = R.mapply(v.m, np.array([[0.0, y0]]))[0, 1]
@@ -577,20 +855,67 @@ def hint_plate(rig, size=SIZE):
         col = from_lab(lab).astype(np.float32)
         m = (inside * ext).astype(np.float32)[..., None]
         patch = np.concatenate([col * m, m], -1)
-        h = hid[..., None].astype(np.float32)
+        # тёмные клинья складок «к руке» на видимой кофте вплотную к скрытой
+        # зоне (нижняя половина бока, ниже середины T…P) — контактная тень
+        # руки покоя: цвет крупно — к соседней кофте, сам клин — в скрытую
+        # зону (его рисует модель); швы и складки выше не трогаются
+        vshirt = (sh_a > 0.98) & (hidden < 0.02) & half & (inside > 0.5)
+        Lb = blur_in(sh_L, vshirt, 2.5 * k)
+        Lr0 = blur_in(sh_L, vshirt, CREASE_REF_PX * k)
+        dark0 = vshirt & (Lb < Lr0 - CREASE_L)
+        ref = vshirt & ~(cv2.dilate(dark0.astype(np.uint8), R.disk(3 * k)) > 0)
+        Lr = blur_in(sh_L, ref, CREASE_REF_PX * k)
+        y_mid = R.mapply(v.m, np.array([[0.0, (GEOM['T'][s][1] + GEOM['P'][s][1]) / 2]]))[0, 1]
+        touch = cv2.dilate(zone.astype(np.uint8), R.disk(CREASE_NEAR_PX * k)) > 0
+        dark = vshirt & (Lb < Lr - CREASE_L) & (rows > y_mid)
+        lab_, n_, sz_ = _labels(dark)
+        keep = [i + 1 for i in range(n_) if (touch & (lab_ == i + 1)).any() and sz_[i] >= 12]
+        crease = np.isin(lab_, keep)
+        cw = np.clip(cv2.GaussianBlur((cv2.dilate(crease.astype(np.uint8), R.disk(3 * k)) > 0).astype(np.float32),
+                                      (0, 0), 1.5 * k) * 1.5, 0, 1) * (inside > 0.5) * half
+        lab_sh = to_lab(sh_rgb)
+        lift = np.zeros(hidden.shape + (3,))
+        if crease.any():
+            for c_ in range(3):
+                lift[..., c_] = (blur_in(lab_sh[..., c_], ref, CREASE_REF_PX * k) -
+                                 blur_in(lab_sh[..., c_], vshirt, 2.5 * k)) * cw
+            hid = np.maximum(hid, cw)
+        # у видимой кофты заливка за HINT_FEATHER_PX переходит в нашу вязку
+        # (под рукой покоя кофта слоя есть — расправленная `shirt_flat`):
+        # без жёсткой «планки» на месте руки
+        seen = (sh_a > 0.5) & (hid < 0.5) & (inside > 0.5) & half & (outside < 0.5)
+        dv = cv2.distanceTransform((~seen).astype(np.uint8), cv2.DIST_L2, 5)
+        tv = np.clip(dv / (HINT_FEATHER_PX * k), 0, 1)
+        h2 = hid * (1 - (1 - tv * tv * (3 - 2 * tv)) * opaque)
+        h = h2[..., None].astype(np.float32)
         # кофта за сглаженным контуром выше угла P (прямой угол плеча над T,
         # зубец среза под кромкой, свой край бока) — убрана: там контур рисует
         # только сплайн; ниже P край кофты — видимый, свой
         new = new * (1 - (outside * half)[..., None].astype(np.float32))
+        # затемнение у контура — и на видимой кофте ниже угла P (плавно за
+        # SIDE_BELOW_PX): заливка у контура не обрывается о светлый край кофты
+        py = R.mapply(v.m, np.array([GEOM['P'][s]]))[0, 1]
+        tb = np.clip((rows - py) / (SIDE_BELOW_PX * k), 0, 1)
+        fade = (1 - tb * tb * (3 - 2 * tb)) * np.ones_like(dl)
+        dark_vis = dl * fade * (1 - h2) * (inside > 0.5) * half
+        box = _box((np.abs(dark_vis) > 0.01) | (np.abs(lift).max(-1) > 0.01), 2, hidden.shape)
+        if box:
+            new = _lab_edit(new, lambda L_, ys, xs: L_ + lift[ys, xs] + np.concatenate(
+                [dark_vis[ys, xs][..., None], np.zeros(L_.shape[:2] + (2,))], -1), box)
         new = new * (1 - h) + patch * h
+        cb = _box(crease, 0, hidden.shape)
         info[s] = dict(fill_lab=[round(float(x), 2) for x in lab0],
                        fill_rgb=[int(x) for x in to8(from_lab(lab0))],
                        spline_max_dev_wu_above_P=round(dev, 2), contour_top_wu=round(y0, 2), contour_bottom_wu=round(y1, 2),
                        hidden_area_wu2=round(float((hid * inside).sum()) / (v.m[0] ** 2), 1),
-                       visible_ref_px=int(vis.sum()))
+                       visible_ref_px=int(vis.sum()),
+                       crease_lifted=dict(px=int(crease.sum()), box_px=None if cb is None else [int(x) for x in cb],
+                                          max_lift_L=round(float(lift[..., 0].max()), 1)),
+                       dark_below_P_px=int(((np.abs(dark_vis) > 0.5) & (rows > py)).sum()))
         info[s]['_poly'] = poly
     out = over(pa, over(new, pb))
-    return dict(view=v, state=st, face=face, img=out, hidden=hidden, info=info)
+    out, specks = drop_specks(out)
+    return dict(view=v, state=st, face=face, img=out, hidden=hidden, info=info, specks=specks)
 
 
 # --- лист для просмотра ------------------------------------------------------------------------
@@ -645,7 +970,32 @@ def review_sheet(rig, pres, hres, path, stand=None):
         sim = Image.open(stand).convert('RGB').crop(tuple(int(round(c)) for c in (
             face_box[0] * kk + ox, face_box[1] * kk + oy, face_box[2] * kk + ox, face_box[3] * kk + oy)))
         row3.append(_label(sim.resize((int(sim.width * 570 / sim.height), 570), Image.LANCZOS), 'stand face (app)'))
-    rows = [row1, crops, row3]
+    # манжеты (полоса подгибки) и места подсказки: верх планок, угол P, клинья
+    inv = R.minv(v.m)
+
+    def art(px):
+        return R.mapply(inv, np.array([px], float))[0]
+
+    def tile(img, c, h, label, size=380):
+        im = _crop(img, v, (c[0] - h, c[1] - h, c[0] + h, c[1] + h), size / (2 * h * v.m[0]))
+        return _label(im.resize((size, size), Image.LANCZOS), label)
+    row4 = []
+    for s in C.SIDES:
+        e = np.array(pres['info'][s]['cuff_edge_px'], float).mean(0)
+        c = art(e) + 14 * np.array(pres['info'][s]['dir'][:2]) * -1
+        for name, img in (('tex', tex8), ('flat', flat8)):
+            row4.append(tile(img, c, 45, f'{name} {s}: cuff + hem band'))
+    row5 = []
+    for s in C.SIDES:
+        fx, y0, _, _ = side_spline(s)
+        row5.append(tile(hint8, (float(fx(y0 + 14)), y0 + 14), 24, f'hint {s}: top x{380 / 48 / v.m[0]:.1f}'))
+    for s in C.SIDES:
+        row5.append(tile(hint8, GEOM['P'][s], 24, f'hint {s}: P'))
+    for s in C.SIDES:
+        cb = hres['info'][s]['crease_lifted']['box_px']
+        if cb:
+            row5.append(tile(hint8, art(((cb[0] + cb[2]) / 2, (cb[1] + cb[3]) / 2)), 24, f'hint {s}: crease lifted'))
+    rows = [row1, crops, row3, row4, row5]
     width = max(sum(im.width for im in r) + 10 * (len(r) - 1) for r in rows)
     height = sum(max(im.height for im in r) for r in rows) + 20 * len(rows)
     sheet = Image.new('RGB', (width, height), (40, 40, 40))
@@ -702,20 +1052,38 @@ def main(argv=None):
     save_rgb(os.path.join(a.out, f'{pid}_tex.png'), flatten(pres['tex']))
     save_rgb(os.path.join(a.out, f'{pid}_flat.png'), flatten(pres['flat']))
     th = {s: round(R.theta(rig, s, pres['state']), 4) for s in C.SIDES}
-    flags = dict(id=pid, theta_deg=a.theta, theta_measured_deg=th,
+    crop = frame_crop(rig, pres['state'], pres['view'], pres['tex'])
+    frame = dict(frame_meta(pres['view'], a.size), crop=crop)
+    flags = dict(id=pid,
+                 status=dict(provisional=True,
+                             note='⚠ временная подложка: бок (кофта, открытая на подъёме под руками, и '
+                                  'shirt_flat_*) — до Б1. После приёмки Б1 и записи в shirt_img пересобрать '
+                                  'проект и запустить plates.py заново; Б2 на этих файлах не запускать '
+                                  '(таблица генерации: «утверждённая кофта из Б1»; план, п. 12)'),
+                 theta_deg=a.theta, theta_measured_deg=th,
                  theta_note='по костям (п. 1.1) θ на дыхание `idle_life` с 0 меньше: b_arm_*1 там −0,003 рад; '
                             'ключи формы — ровно позы θ (как у проверок)',
-                 source=src, frame=frame_meta(pres['view'], a.size),
+                 source=src, frame=frame,
                  pose=dict(path='checks.raise_pose_keys(rig, "lr", θ) поверх idle_life@0 (как checks.sweep_frames)',
                            ladder=[[k, t] for k, t in arm_keys.ladder(a.theta)], elbow='покой (прямой)',
                            light_layers='нет', composite_vs_direct_max=pres['direct_err'], app_clips_check=chk),
+                 tex=dict(vs_app_frame=pres['tex_vs_app'],
+                          note='кадр рига, кроме: тень кромки капюшона на поднятом рукаве не кладётся (огрех рига — '
+                               'рука перед капюшоном, а тень лежит на ней; промт: «no shadow line on the sleeves»); '
+                               'нитки и обрывки у края рукава и куски меньше 50 px — фон. Шапка плеча у корня '
+                               '(cap_bump) — как в риге: это контур рукава'),
                  face=dict(source=f'{FACE_MOOD[0]}@{FACE_MOOD[1]:g} поверх idle_life@0 — как приложение в покое '
                                   '(кадр стенда); каналы тела петли не берутся', channels=pres['face']),
                  flat=dict(fabric_lab=[round(float(x), 2) for x in pres['lab0']],
                            fabric_rgb=[int(x) for x in to8(from_lab(pres['lab0']))],
-                           light_L=LIGHT_L, hem_px=HEM_PX * a.size / 1404, arms=pres['info'],
-                           hood_shade_on_sleeve=dict(max_alpha=round(pres['shade_on_sleeve'], 3), px=pres['shade_px'],
-                                                     note='в _tex как в приложении, на _flat на рукав не кладётся')),
+                           light_L=LIGHT_L, hem_px=HEM_PX * a.size / 1404,
+                           hem_note='сгиб и строчка подгибки — 32–38 px от края манжеты; 14 px плана брали только кромку',
+                           join_px=[JOIN_D0 * a.size / 1404, (JOIN_D0 + JOIN_PX) * a.size / 1404],
+                           join_note='у видимой кофты (шов ластовицы J, корень у груди) — наша ткань, за 24 px '
+                                     'заливка нарастает до полной; бок ниже подмышки P′ — наша ткань',
+                           cap_note='шапка плеча, торчащая за контур рукава у груди (п. 2.2 — огрех рига на 100°), '
+                                    'на _flat не заливается: там кофта и капюшон, как под ней (arms.*.cap_bump)',
+                           specks_px=pres['flat_specks'], arms=pres['info']),
                  **pose_flags(rig, pres))
     with open(os.path.join(a.out, f'{pid}_flags.json'), 'w', encoding='utf-8') as fh:
         json.dump(flags, fh, ensure_ascii=False, indent=1)
@@ -723,17 +1091,25 @@ def main(argv=None):
     hres = hint_plate(rig, a.size)
     save_rgb(os.path.join(a.out, 'boy_side_hint.png'), flatten(hres['img']))
     hinfo = {s: {k: v for k, v in d.items() if not k.startswith('_')} for s, d in hres['info'].items()}
-    sflags = dict(id='boy_side', source=src, frame=frame_meta(hres['view'], a.size),
+    sframe = dict(frame_meta(hres['view'], a.size), crop=frame_crop(rig, hres['state'], hres['view'], hres['img']))
+    sflags = dict(id='boy_side', source=src, frame=sframe,
                   pose='покой: idle_life@0, руки, лапы и тени кромки на руке убраны, shirt_flat и угол кофты — 1',
                   face=dict(source=f'{FACE_MOOD[0]}@{FACE_MOOD[1]:g}', channels=hres['face']),
-                  side_dark=dict(L=-SIDE_DARK_L, px=SIDE_DARK_PX * a.size / 1404), contour='C_s (geometry.json), '
+                  side_dark=dict(L=-SIDE_DARK_L, px=SIDE_DARK_PX * a.size / 1404,
+                                 below_P_px=SIDE_BELOW_PX * a.size / 1404),
+                  feather_px=HINT_FEATHER_PX * a.size / 1404,
+                  crease=dict(L=CREASE_L, note='тёмные клинья складок «к руке» вплотную к скрытой зоне, ниже '
+                                               'середины T…P — подняты к свету соседней кофты, вязка своя'),
+                  contour='C_s (geometry.json), '
                   f'сплайн x(y), средний отход {SPLINE_RMS} ед., вверх — касательной под кромку капюшона на {UNDER_HOOD} ед.',
-                  arms=None, paws=None, bow=None, sides=hinfo)
+                  specks_px=hres['specks'], arms=None, paws=None, bow=None, sides=hinfo,
+                  rig_defects='у угла P слева — гладкий светлый диск угла кофты (shirt_fill) без вязки: огрех рига, '
+                              'на подсказке только затемнён у контура')
     with open(os.path.join(a.out, 'boy_side_flags.json'), 'w', encoding='utf-8') as fh:
         json.dump(sflags, fh, ensure_ascii=False, indent=1)
-    print(json.dumps(dict(theta=th, app_check=chk, composite_err=pres['direct_err'],
-                          sides=flags['sides'], usable=flags['usable'], phrases=flags['prompt_phrases'],
-                          hint=hinfo), ensure_ascii=False, indent=1))
+    print(json.dumps(dict(theta=th, app_check=chk, composite_err=pres['direct_err'], tex_vs_app=pres['tex_vs_app'],
+                          crop=crop, sides=flags['sides'], usable=flags['usable'], phrases=flags['prompt_phrases'],
+                          flat_arms=pres['info'], hint=hinfo), ensure_ascii=False, indent=1))
     if a.sheet:
         print('лист:', review_sheet(rig, pres, hres, a.sheet, a.stand))
 
