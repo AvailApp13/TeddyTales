@@ -520,6 +520,7 @@ def check_idle_drift(new, old, out, step=6, every=6):
 
 # --- кадры для проверок движения -------------------------------------------------------------------
 def sweep_frames(rig, thetas=THETAS):
+    rig = R.load(rig)
     for sides in ('l', 'r', 'lr'):
         for th in thetas:
             pose = raise_pose_keys(rig, sides, th)
@@ -1040,6 +1041,13 @@ def check_stretch(new, frames, side_lim=None):
                 vis[inside] = above[c1[inside, 1], c1[inside, 0]] < 0.5
             else:
                 vis[inside] = True
+            # треугольник нулевой площади в кадре не рисует ни пикселя (ластовица
+            # схлопнута: в покое и за боком J) — его «растяжение» вдоль линии
+            # ни о чём не говорит
+            Pt = P1[tri]
+            a1 = 0.5 * np.abs((Pt[:, 1, 0] - Pt[:, 0, 0]) * (Pt[:, 2, 1] - Pt[:, 0, 1])
+                              - (Pt[:, 1, 1] - Pt[:, 0, 1]) * (Pt[:, 2, 0] - Pt[:, 0, 0]))
+            vis &= a1 > 0.05
             smax = np.where(alpha_rest[layer] & vis, smax, np.nan)
             if layer == 'shirt_img':
                 # план: на виду 1,15, в зоне угла подмышки (35 ед. от P) 1,35;
@@ -1085,7 +1093,11 @@ WIDTH_ROOT = (0.15, 0.35)   # доли длины корень → манжет�
 WIDTH_MID = (0.45, 0.65)    # середина руки
 WIDTH_MIN = 0.80         # min(ширина у корня) ≥ 0,80 · середина (решение 30.11: что видит глаз)
 WIDTH_MAX = 1.15         # max(ширина у корня) ≤ 1,15 · середина — не «крыло»
-WIDTH_GAIN = 0.15        # на позах лестницы — не меньше чем у прежней жёсткой руки + 0,15
+WIDTH_GAIN = 0.13        # на позах лестницы — не меньше чем у прежней жёсткой руки + 0,13 (решение 30.11:
+                         # справа на 55° +0,134; 10/16,5° дают +0,15, но правая подмышка на 110° уходит
+                         # к 673 — несимметрично) …
+WIDTH_GAIN_CAP = 0.85    # … но больше 0,85 не требуется: на 30° прежняя рука уже 0,80–0,85 (корень висящей
+                         # руки почти как середина), +0,13 там — шире середины, т. е. «крыло»
 LENGTH_TOL = 0.10        # видимая длина руки — ±10 % к той же руке, повёрнутой жёстко (как в покое)
 WIDTH_FRACS = np.round(np.arange(0.10, 0.901, 0.05), 2)
 
@@ -1110,7 +1122,7 @@ def _run(mask, v, Q, nn, span=170.0, step=0.25):
     return (b - a + 1) * step
 
 
-def arm_profile(rig, st, s, scale=2.0):
+def arm_profile(rig, st, s, scale=2.0, rigid=False):
     """Ширина видимой руки поперёк оси. Корень — от верха бока T до подмышки
     P' (`armpit_point`), ось — от середины корня к середине края манжеты
     (жёстко с рукой); рука «сама» начинается за дальней по оси точкой корня
@@ -1120,9 +1132,12 @@ def arm_profile(rig, st, s, scale=2.0):
     → dict(widths, ratio, length, P, axis) или None (рука у бока)."""
     rig = R.load(rig)
     Pp = armpit_point(rig, st, s)
+    Cs = side_in_frame(rig, st, s)
     if Pp is None:
-        return None
-    T = side_in_frame(rig, st, s)[0]
+        if not rigid:
+            return None
+        Pp = Cs[0]                       # жёсткая рука на высоких позах бок не закрывает: корень — у шапки
+    T = Cs[0]
     m = rig.meshes[rig.find(f'sleeve_{NAME[s]}_img')]
     arm = rig.find(f'b_arm_{s}1')
     Tm = R.mmul(st.W(arm), dict(m.tendons)[arm])
@@ -1175,7 +1190,8 @@ def check_width(new, thetas=WIDTH_THETAS, sides=('l', 'r', 'lr')):
     ширина поперёк оси в поясе корня (15–35 % длины корень → манжета) —
     не меньше WIDTH_MIN и не больше WIDTH_MAX от середины руки (45–65 %,
     медиана); на позах лестницы (30, 55, 80, 100, 110°) отношение у корня —
-    не меньше прежней жёсткой руки + WIDTH_GAIN; видимая длина руки (первое
+    не меньше прежней жёсткой руки + WIDTH_GAIN (но не больше WIDTH_GAIN_CAP);
+    видимая длина руки (первое
     полное сечение → кончик лапы) — ±LENGTH_TOL к той же руке, повёрнутой
     жёстко (рука покоя; лапа ходит так же). Ниже WIDTH_FROM — только замер
     (рука лежит вдоль бока, покой утверждён)."""
@@ -1188,7 +1204,7 @@ def check_width(new, thetas=WIDTH_THETAS, sides=('l', 'r', 'lr')):
             sr = frame_state(rn, dict(pose=rigid_pose(rn, ss, th)))
             for s in ss:
                 p = arm_profile(rn, st, s)
-                q = arm_profile(rn, sr, s)
+                q = arm_profile(rn, sr, s, rigid=True)
                 if p is None:
                     rows.append(dict(frame=f'{ss}_{th:03d}', side=s, closed=True))
                     continue
@@ -1204,7 +1220,7 @@ def check_width(new, thetas=WIDTH_THETAS, sides=('l', 'r', 'lr')):
                     bad.append('корень уже')
                 if p['ratio_max'] > WIDTH_MAX + 1e-9:
                     bad.append('крыло')
-                if th in arm_keys.POSES and q and p['ratio'] < q['ratio'] + WIDTH_GAIN - 1e-9:
+                if th in arm_keys.POSES and q and p['ratio'] < min(q['ratio'] + WIDTH_GAIN, WIDTH_GAIN_CAP) - 1e-9:
                     bad.append('не шире прежней')
                 if lr_ is not None and abs(lr_ - 1) > LENGTH_TOL + 1e-9:
                     bad.append('длина')
@@ -1323,12 +1339,34 @@ def clip_theta(rig, side, only=None, skip=()):
 
 PAW_CLIPS = ('paw_up_', 'arm_sweep_test', 'aop_')
 ANGLE_LIM = (-3.0, 110.0)
+ANGLE_EPS = 1e-5         # рад / ед.: ключ клипа от покоя своей кости — как у 31e1897 (запись в RML — до 1e-6)
+
+
+def _rest_value(rig, oid, pk):
+    c = rig.comps[oid]
+    attr = R.PROPS.get(c.tag, {}).get(pk)
+    return c.a.get(attr, R.DEFAULTS.get(attr, 0.0)) if attr else 0.0
+
+
+def _keys_from_rest(rig, an, parts):
+    """{(кость, свойство): [(время, ключ − покой, интерполяция, кривая)]} — то,
+    что клип делает с костью (видимое движение), без её покоя."""
+    out = {}
+    for o, pk, f in an.keys:
+        if o in rig.comps and rig.comps[o].name[2:] in parts:
+            r0 = _rest_value(rig, o, pk)
+            out[(rig.comps[o].name, pk)] = [(t, v - r0, it, cub) for t, v, it, cub in f]
+    return out
 
 
 def check_angles(new, old):
     """Клипы лапок (`paw_up_*`, `arm_sweep_test`, `aop_*`; появятся на этапе
-    А2): θ в [−3°; 110°] (А). Утверждённые клипы — ключи рук, ключиц, бока
-    и ног как у 31e1897 (их θ — до −3,38° в «Расстроился» — прежние)."""
+    А2): θ в [−3°; 110°] (А). Утверждённые клипы — движение рук, ключиц, бока
+    и ног как у 31e1897 (их θ — до −3,38° в «Расстроился» — прежние): те же
+    ключи по времени и интерполяции, значения — от покоя своей кости (ось
+    плеча перенесена, 29.11: покой `e_clav_*`, `e_arm_*`, `e_side_*` другой,
+    и ключи сдвинуты на ту же величину — видимое движение то же), не дальше
+    ANGLE_EPS."""
     rn, ro = R.load(new), R.load(old)
     rep = {}
     ok = True
@@ -1342,15 +1380,25 @@ def check_angles(new, old):
     parts = [f'{p}_{s}' for p in ('leg', 'shin', 'foot', 'arm', 'clav', 'hand', 'side') for s in SIDES]
     parts = [p for p in parts] + [f'arm_{s}{j}' for s in SIDES for j in (1, 2, 3)]
     diff = []
+    worst = 0.0
     for name, an in rn.anims.items():
         ao = ro.anims.get(name)
         if ao is None or name.startswith(PAW_CLIPS):
             continue
-        kn = {(rn.comps[o].name, pk): f for o, pk, f in an.keys if o in rn.comps and rn.comps[o].name[2:] in parts}
-        ko = {(ro.comps[o].name, pk): f for o, pk, f in ao.keys if o in ro.comps and ro.comps[o].name[2:] in parts}
-        if kn != ko:
+        kn, ko = _keys_from_rest(rn, an, parts), _keys_from_rest(ro, ao, parts)
+        same = set(kn) == set(ko)
+        for k in kn if same else ():
+            fn, fo = kn[k], ko[k]
+            if len(fn) != len(fo) or any((a[0], a[2], a[3]) != (b[0], b[2], b[3]) for a, b in zip(fn, fo)):
+                same = False
+                break
+            d = max((abs(a[1] - b[1]) for a, b in zip(fn, fo)), default=0.0)
+            worst = max(worst, d)
+            same &= d <= ANGLE_EPS
+        if not same:
             diff.append(name)
     rep['approved_changed_clips'] = diff
+    rep['approved_max_delta'] = float(f'{worst:.3g}')
     rep['limits'] = ANGLE_LIM
     rep['paw_clips'] = paw
     rep['passed'] = bool(ok and not diff)

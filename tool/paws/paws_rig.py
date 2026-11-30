@@ -194,8 +194,17 @@ def install(bear='boy'):
     zones = json.load(open(os.path.join(PARTS, bear, 'parts.json'), encoding='utf-8'))['shirt_flat']['zones']
 
     def flatten(rgba):
+        # ластовица берёт свет расправленной кофты у бока раньше, чем её кладёт
+        # `crease.build` (`side_light`): та же кофта — тот же результат
+        import hashlib
         import knit
-        return knit.flatten(rgba, {s: [tuple(z) for z in zones[s]] for s in SIDES})
+        key = hashlib.md5(np.ascontiguousarray(rgba).tobytes()).hexdigest()
+        hit = ST.get('flat_cache')
+        if hit and hit[0] == key:
+            return hit[1]
+        out = knit.flatten(rgba, {s: [tuple(z) for z in zones[s]] for s in SIDES})
+        ST['flat_cache'] = (key, out)
+        return out
     crease.flatten = flatten
     rr.HOOKS.append(hook)
     main0 = rr.main
@@ -765,7 +774,31 @@ def copy_subset(img, keep, name, next_id):
     return part
 
 
-def underarm_install(img, s, project, tex_file, W, H, nid):
+SIDE_BAND = (9.0, 15.0)  # ед. от края кофты: вязка расправленной кофты (за гладкой каймой `knit.flatten`)
+
+
+def side_light(project, shirt_file):
+    """Цвет расправленной кофты у бока (`shirt_flat_*` — она на подъёме
+    поверх кофты): медиана по полосе SIDE_BAND от края, от верха бока до
+    угла P. → {сторона: RGB 0..1} — к нему уходит свет ластовицы у корня
+    руки (`underarm.paint`)."""
+    from scipy import ndimage
+    rgba = np.asarray(Image.open(os.path.join(project, shirt_file)).convert('RGBA'), np.float64) / 255
+    flat = crease.flatten(rgba)
+    H, W = rgba.shape[:2]
+    d = ndimage.distance_transform_edt(rgba[..., 3] > 0.5) * rr.TEX_K
+    yy, xx = np.mgrid[0:H, 0:W]
+    wx, wy = xx * rr.TEX_K + rr.TEX_T[0], yy * rr.TEX_K + rr.TEX_T[1]
+    out = {}
+    for s in SIDES:
+        Cs = np.array(ST['g']['C'][s], float)
+        band = (d >= SIDE_BAND[0]) & (d <= SIDE_BAND[1]) & (wy >= Cs[:, 1].min()) & (wy <= ST['g']['P'][s][1]) & \
+            (np.abs(wx - Cs[:, 0].mean()) < 40) & (flat[s][..., 3] > 0.9)
+        out[s] = np.median(flat[s][..., :3][band], 0)
+    return out
+
+
+def underarm_install(img, s, project, tex_file, W, H, nid, light=None):
     """Ластовица подмышки (`underarm.py`): развёртка в системе руки покоя,
     рисунок в картинке рукава (над рукавом, там пусто), точки — в конце
     списка сетки (в покое каждая — в точке внутреннего края рукава, площадь
@@ -803,7 +836,7 @@ def underarm_install(img, s, project, tex_file, W, H, nid):
     busy = rgba[..., 3] > 0
     cuff = np.asarray(Image.open(os.path.join(PARTS, ST['bear'], f'cuff_{s}_mask.png'))) > 127
     cuff = cv2.dilate(cuff.astype(np.uint8), np.ones((21, 21), np.uint8)) > 0     # подгибка — рубчик полосами
-    out, dom = U.paint(rgba, uv, wtri, KR - 1, U.SHIFT_PX, exclude=cuff)
+    out, dom = U.paint(rgba, uv, wtri, KR - 1, U.SHIFT_PX, exclude=cuff, light=light)
     assert not (busy & (cv2.dilate(dom.astype(np.uint8), np.ones((7, 7), np.uint8)) > 0)).any(), \
         'развёртка ластовицы легла на рисунок рукава'
     Image.fromarray(np.clip(np.round(out * 255), 0, 255).astype(np.uint8), 'RGBA').save(fn)
@@ -821,7 +854,7 @@ def underarm_install(img, s, project, tex_file, W, H, nid):
     # нулевой площади, порядок не виден
     tris = [int(i) for t in tri for i in t] + [int(i) for t in wtri + base for i in t]
     mesh.set('triangleIndexBytes', _write_indices(tris))
-    return dict(base=base, N=int(N), C=int(N), rows=int(KR - 1), reach=round(float(reach), 2), tilt=U.TILT,
+    return dict(base=base, N=int(N), C=int(N), rows=int(KR - 1), reach=round(float(reach), 2), tilt=U.TILT[s],
                 a=np.round(a, 5).tolist(), nrm=np.round(nrm, 6).tolist(), e0=[float(v) for v in e0],
                 layout=np.round(lay.reshape(-1, 2), 5).tolist(), texels=int(dom.sum()))
 
@@ -1267,11 +1300,12 @@ def hook(ctx):
             stats[f'sleeve_tail_{s}_triangles'] = int(keep.sum())
     # ластовица подмышки (замечание 30.11, план п. 1.8): в той же сетке рукава
     meta = {}
+    light = side_light(project, assets[byname['shirt_img'].get('assetId')].get('file'))
     for s in SIDES:
         img = sleeves[s]
-        meta[s] = underarm_install(img, s, project, assets[img.get('assetId')].get('file'), W, H, nid)
+        meta[s] = underarm_install(img, s, project, assets[img.get('assetId')].get('file'), W, H, nid, light[s])
         stats[f'underarm_{s}'] = dict(columns=meta[s]['N'], rows=meta[s]['rows'], reach=meta[s]['reach'],
-                                      texels=meta[s]['texels'])
+                                      texels=meta[s]['texels'], light=np.round(light[s] * 255, 1).tolist())
     import underarm
     underarm.save_meta(project, meta)
     # кофта: добавка к прежней сетке
