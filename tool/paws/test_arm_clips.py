@@ -14,7 +14,10 @@
   картинок; клипы костей — поворот (15) костей рук, ключиц, бока, головы и
   прозрачность (18) `shirt_flat_*`; `rebuild_rig.check_keys` проходит
   (чужой тип ключа рантайм молча пропускает);
-- клипы костей начинаются и кончаются покоем, θ в [−3°; 110°];
+- клипы костей начинаются и кончаются покоем, θ в [0°; 110°] (без замаха
+  и недолёта, решение 30.11);
+- `aop_<s>_rest` — ровно вершины сетки (те же строки x/y): после подъёма
+  рукав в покое стоит как в файле;
 - `resolve` ничего не делает в утверждённых клипах (каждый 6-й кадр
   каждого клипа поверх `idle_life`), а развёртка `arm_sweep_test` через
   клипы `aop_*` совпадает с синтетикой проверок (`raise_pose_keys`).
@@ -99,8 +102,8 @@ def test_motion():
             check(max(abs(v) for v in hand) <= A.HAND_WAVE + A.LAG_CAP + 1e-9 and abs(hand[-1]) < 2.0,
                   f'{name}/{s}: кисть в пределах ±{A.HAND_WAVE + A.LAG_CAP:.0f}° и к концу почти в покое '
                   f'({min(hand):.1f} … {max(hand):.1f}, в конце {hand[-1]:.2f})')
-        check(min(ths) >= -3 - 1e-9 and max(ths) <= 110 + 1e-9,
-              f'{name}: θ в [−3°; 110°] (есть {min(ths):.2f} … {max(ths):.2f})')
+        check(min(ths) >= 0 and max(ths) <= 110 + 1e-9,
+              f'{name}: θ в [0°; 110°] (есть {min(ths):.2f} … {max(ths):.2f})')
     dur, arms, _ = spec['paw_up_l']
     check(dur == 168 and spec['arm_sweep_test'][0] == 360, 'длины: лапка 2,8 с (168 кадров), развёртка 6 с (360)')
     peak = max(arms['l']['arm1'](f / A.FPS) for f in range(dur))
@@ -172,6 +175,15 @@ def test_project(project):
                     ok_types &= tag.get(ko.get('objectId')) in ('MeshVertex', 'ContourMeshVertex') and props == ['24', '25']
                     ok_vals &= all(len(kp) == 1 and kp[0].get('frame') == '0' for kp in ko.findall('KeyedProperty'))
         check(ok_union, 'каждый aop_<s>_<k> ключует объединение вершин keys_for своей стороны')
+        exact, n_rest = True, 0
+        for s in A.SIDES:
+            for ko in anims[f'aop_{s}_rest'].findall('KeyedObject'):
+                v = by_id[ko.get('objectId')]
+                for kp in ko.findall('KeyedProperty'):
+                    want = v.get('x' if kp.get('propertyKey') == '24' else 'y', '0')
+                    exact &= kp[0].get('value') == want
+                    n_rest += 1
+        check(exact, f'aop_<s>_rest — ровно вершины сетки, те же строки x/y ({n_rest} ключей)')
         check(ok_types, 'лестница: только x/y (24/25) вершин сетки')
         check(ok_vals, 'лестница: один ключ в кадре 0')
         ok = True
@@ -203,7 +215,7 @@ def test_project(project):
         rig = R.load(dst)
         for s in A.SIDES:
             lo, hi = C.clip_theta(rig, s, only=list(A.PAW_CLIP_NAMES))
-            check(lo[0] >= -3 - 1e-6 and hi[0] <= 110 + 1e-6, f'θ клипов костей ({s}): {lo[0]:.2f} … {hi[0]:.2f}')
+            check(lo[0] >= -1e-3 and hi[0] <= 110 + 1e-6, f'θ клипов костей ({s}): {lo[0]:.4f} … {hi[0]:.2f}')
         # утверждённые клипы: resolve ничего не добавляет
         changed = []
         n_frames = 0

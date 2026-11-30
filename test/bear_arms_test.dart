@@ -168,6 +168,119 @@ void main() {
     });
   });
 
+  group('перехват клипа лапок — гаснет за 0,3 с', () {
+    test('сила 1 → 0, ease-out, без скачка за кадр', () {
+      expect(pawFadeMix(0), 1);
+      expect(pawFadeMix(kPawFadeSeconds), 0);
+      expect(pawFadeMix(1), 0);
+      var prev = 1.0;
+      for (var f = 1; f <= 20; f++) {
+        final w = pawFadeMix(f / 60);
+        expect(w, lessThanOrEqualTo(prev));
+        // за кадр 60 Гц сила падает не больше чем на 0,1 (лапка со 100° —
+        // не больше 10°)
+        expect(prev - w, lessThan(0.1), reason: 'кадр $f');
+        prev = w;
+      }
+    });
+
+    // Лапка на θf, клип перехвачен: θ = θb·(1 − w) + θf·w, ключица — ритм
+    // клипа с силой w; основа бока — покой (петля характера его не ключует)
+    // или угол утверждённого клипа. Бок не прыгает ни на краю мёртвой зоны,
+    // ни когда клип погас, и после — снова не пишется.
+    for (final (thetaF, thetaB, baseSide) in const [
+      (100.0, 0.0, 0.0),
+      (100.0, 1.43, 0.0),
+      (60.0, 2.0, 0.035),
+      (3.0, 0.5, 0.0),
+    ]) {
+      test('θf = $thetaF°, основа $thetaB° / бок +$baseSide', () {
+        for (final sign in [1.0, -1.0]) {
+          final a = ArmResolver(
+            sign: sign,
+            sideRotation: -0.93,
+            sideX: 102,
+            sideY: -8,
+          );
+          double rhythm(double deg) => math.min(
+            0.12 * math.max(deg * math.pi / 180 - math.pi / 6, 0),
+            0.12,
+          );
+          // до перехвата: клип на θf; бок у клипа — по закону или ключ клипа
+          var side = -0.93 + sign * math.min(thetaF * math.pi / 180, 0.08);
+          final first = a.step(thetaF, sign * rhythm(thetaF));
+          side = first.side?.rotation ?? side;
+          var maxJump = 0.0;
+          for (var f = 1; f <= 30; f++) {
+            final w = pawFadeMix(f / 60);
+            final th = thetaB * (1 - w) + thetaF * w;
+            final clav = sign * rhythm(thetaF) * w;
+            final base = -0.93 + sign * baseSide;
+            final step = a.step(
+              th,
+              clav,
+              fade: w > 0 ? ArmBase(sideRotation: base, mix: w) : null,
+            );
+            final now = step.side?.rotation ?? base;
+            // «горб» закона (4,58–8°) гаснущая лапка проходит за кадр-два —
+            // смешанный с силой клипа, он не дёргает бок
+            maxJump = math.max(maxJump, (now - side).abs());
+            side = now;
+            if (w == 0) {
+              expect(now, closeTo(base, 1e-12));
+            }
+          }
+          expect(maxJump, lessThan(0.03), reason: 'знак $sign');
+          // после затухания бок снова не пишется
+          expect(a.step(thetaB, 0).isEmpty, isTrue);
+        }
+      });
+    }
+
+    test('с основой бок без скачка на краю мёртвой зоны; сила 0 — основа', () {
+      final a = ArmResolver(
+        sign: 1,
+        sideRotation: -0.93,
+        sideX: 102,
+        sideY: -8,
+      );
+      const base = ArmBase(sideRotation: -0.93, mix: 0.3);
+      final above = a.step(kArmDeadDeg + 1e-9, 0.004, fade: base).side!;
+      final below = a.step(kArmDeadDeg - 1e-9, 0.004, fade: base).side!;
+      expect(below.rotation!, closeTo(above.rotation!, 1e-6));
+      expect(below.x, closeTo(above.x, 1e-6));
+      expect(below.y, closeTo(above.y, 1e-6));
+      // сила 0 — ровно бок основы, начало кости в покое
+      final atBase = a
+          .step(1.2, 0, fade: const ArmBase(sideRotation: -0.91, mix: 0))
+          .side!;
+      expect(atBase.rotation, closeTo(-0.91, 1e-12));
+      expect([atBase.x, atBase.y], [102, -8]);
+      // клип погас — начало кости в покой один раз, дальше ничего
+      final after = a.step(1.2, 0).side!;
+      expect(after.rotation, isNull);
+      expect([after.x, after.y], [102, -8]);
+      expect(a.step(1.2, 0).isEmpty, isTrue);
+    });
+  });
+
+  group('пока файл грузится', () {
+    test('плитка лапок не трогает очередь эмоций', () {
+      final p = bearPainterProbe();
+      addTearDown(p.dispose);
+      p.play(BearFace.pawUpLeft);
+      expect(p.pending, isNull);
+      expect(p.owed, isFalse);
+      p.play(BearFace.joy);
+      expect(p.pending, BearFace.joy);
+      expect(p.owed, isTrue);
+      for (final face in BearFace.values.where((f) => f.paw)) {
+        p.play(face);
+        expect(p.pending, BearFace.joy, reason: face.name);
+      }
+    });
+  });
+
   group('плитки 46–49', () {
     test('номера, клипы, подписи по экрану', () {
       const paws = [

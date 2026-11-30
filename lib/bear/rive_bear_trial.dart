@@ -1054,7 +1054,7 @@ final class _TrialPainter extends BasicArtboardPainter {
     if (instant) _sleepW = value ? 1 : 0;
     if (value) {
       petCancel();
-      _rest(_clip);
+      _interrupt(_clip);
       _clip = null;
       _face = null;
       _pending = null;
@@ -1159,7 +1159,7 @@ final class _TrialPainter extends BasicArtboardPainter {
 
   /// Палец коснулся головы и повёл.
   void petStart() {
-    _rest(_clip);
+    _interrupt(_clip);
     _clip = null;
     _face = null;
     if (_outOn) _finishOut();
@@ -1378,7 +1378,7 @@ final class _TrialPainter extends BasicArtboardPainter {
     final clip = _clips[name];
     if (clip == null) return;
     petCancel();
-    _rest(_clip);
+    _interrupt(_clip);
     clip.time = 0;
     _clip = clip;
     _face = null;
@@ -1621,6 +1621,7 @@ final class _TrialPainter extends BasicArtboardPainter {
   final List<_Arm> _arms = [];
 
   void _loadArms(Artboard artboard) {
+    _pawFadeClear();
     for (final clip in _aop.values) {
       clip.dispose();
     }
@@ -1684,6 +1685,7 @@ final class _TrialPainter extends BasicArtboardPainter {
       final step = arm.resolver.step(
         arm.theta,
         arm.eClav.rotation - arm.clavRest,
+        fade: arm.fadeBase,
       );
       if (step.isEmpty) continue;
       final s = arm.side;
@@ -1705,6 +1707,91 @@ final class _TrialPainter extends BasicArtboardPainter {
         _applyAop('aop_${s}_tail', 1);
         if (fill > 0) _applyAop('aop_${s}_fill', fill);
       }
+    }
+  }
+
+  // --- Перехват клипа лапок (решение 30.11) ----------------------------------
+  // Прерванный клип лапок (касание, другая плитка, разбивка покоя, эмоция
+  // живого мишка, ласка, сон) не сбрасывается в покой за кадр, как прочие
+  // клипы ([_rest]): его копия ещё [kPawFadeSeconds] играет поверх нового
+  // клипа в момент перехвата с силой 1 → 0 ([pawFadeMix]) — лапка плавно
+  // опускается, пока начинается новое. Форма, бок, отворот идут за
+  // настоящим углом ([_resolveArms]). В начале каждого кадра копия
+  // возвращает свои каналы в покой (как [_rest]) — основа под ней та, что
+  // ставят покой, петля и новый клип. Копий несколько, если перехватили
+  // снова, пока прежняя гаснет: новая кладётся под прежние — без скачка.
+  // Прочие клипы и эмоции — как раньше.
+  final List<_PawFade> _pawFades = [];
+
+  /// Клипы лапок по имени (плитки 46–49).
+  static final Set<String> _pawClipNames = {
+    for (final face in BearFace.values)
+      if (face.paw) ?face.clip,
+  };
+
+  /// Прервать идущий клип: клип лапок гаснет копией, остальные — в покой.
+  void _interrupt(Animation? clip) {
+    if (clip == null) return;
+    final board = artboard;
+    final name = clip.name;
+    if (board != null && _pawClipNames.contains(name)) {
+      final copy = board.animationNamed(name);
+      if (copy != null) {
+        copy.time = clip.time;
+        _pawFades.add(_PawFade(copy, clip.time, name));
+        if (_pawFades.length > 4) _pawFades.removeAt(0).anim.dispose();
+      }
+    }
+    _rest(clip);
+  }
+
+  /// Начало кадра: каналы гаснущих копий — в покой.
+  void _pawFadeReset() {
+    for (final fade in _pawFades) {
+      fade.anim
+        ..time = 0
+        ..apply(mix: 1);
+    }
+  }
+
+  /// После нового клипа: копии поверх, новая под прежними; погасшие — долой.
+  void _pawFadeApply(double dt) {
+    for (final arm in _arms) {
+      arm.fadeBase = null;
+    }
+    for (final fade in _pawFades) {
+      fade.age += dt;
+    }
+    _pawFades.removeWhere((fade) {
+      final done = pawFadeMix(fade.age) <= 0;
+      if (done) fade.anim.dispose();
+      return done;
+    });
+    if (_pawFades.isEmpty) return;
+    for (final arm in _arms) {
+      // общая сила копий, двигающих эту руку (наложены одна на другую)
+      var keep = 1.0;
+      for (final fade in _pawFades) {
+        if (fade.moves(arm.side)) keep *= 1 - pawFadeMix(fade.age);
+      }
+      if (keep < 1) {
+        arm.fadeBase = ArmBase(sideRotation: arm.eSide.rotation, mix: 1 - keep);
+      }
+    }
+    for (final fade in _pawFades.reversed) {
+      fade.anim
+        ..time = fade.at
+        ..apply(mix: pawFadeMix(fade.age));
+    }
+  }
+
+  void _pawFadeClear() {
+    for (final fade in _pawFades) {
+      fade.anim.dispose();
+    }
+    _pawFades.clear();
+    for (final arm in _arms) {
+      arm.fadeBase = null;
     }
   }
 
@@ -1781,7 +1868,7 @@ final class _TrialPainter extends BasicArtboardPainter {
     // ⚠ лапки девочки — в работе (`docs/paws/plan.md`, разд. 10): у её рига,
     // как и у прежнего лица мальчика, клипов лапок нет — плитки 46–49 ничего
     // не делают и идущую эмоцию не прерывают.
-    if (face.paw && artboard != null && !_clips.containsKey(face.clip)) {
+    if (face.paw && (artboard == null || !_clips.containsKey(face.clip))) {
       return;
     }
     _ownClip = null;
@@ -1794,7 +1881,7 @@ final class _TrialPainter extends BasicArtboardPainter {
     // Прежняя эмоция ещё идёт — вернуть её в покой, иначе её лицо и поза
     // остаются поверх новой (заказчик 26.09: после каждой кнопки мишка
     // должен возвращаться в обычное состояние).
-    _rest(_clip);
+    _interrupt(_clip);
     final name = face.clip;
     final clip = name == null ? null : _clips[name];
     if (clip != null) {
@@ -1935,6 +2022,7 @@ final class _TrialPainter extends BasicArtboardPainter {
     // Руки на столе: снять прошлые смещения, пока клипы не записали новые.
     _seatOff();
     _jiggleOff();
+    _pawFadeReset();
     _advanceSleep(elapsedSeconds);
     // Мишка доиграл в прошлом кадре — сказать здесь, до петли, по той же
     // причине, что и разбивка ниже: следующая эмоция цепочки (кухня: после
@@ -1992,6 +2080,7 @@ final class _TrialPainter extends BasicArtboardPainter {
         faces.apply(mix: Curves.easeInOutCubic.transform(edge.clamp(0.0, 1.0)));
       }
     }
+    _pawFadeApply(elapsedSeconds);
     _advancePet(elapsedSeconds);
     _resolveMouths();
     _resolveArms();
@@ -2038,6 +2127,7 @@ final class _TrialPainter extends BasicArtboardPainter {
       ..._clips.values,
       ..._mouthOp.values,
       ..._aop.values,
+      for (final fade in _pawFades) fade.anim,
     ]) {
       clip.dispose();
     }
@@ -2071,6 +2161,9 @@ class _Arm {
   final double clavRest;
   final ArmResolver resolver;
 
+  /// Пока гаснет прерванный клип лапок, двигающий эту руку, — она до него.
+  ArmBase? fadeBase;
+
   /// θ, градусы (п. 1.1): подъём от покоя `e_arm_*1` и `b_arm_*1`, у правой
   /// руки — со знаком минус; локоть и кисть не входят.
   double get theta =>
@@ -2078,4 +2171,44 @@ class _Arm {
       ((eArm.rotation - eArmRest) + (bArm.rotation - bArmRest)) *
       180 /
       math.pi;
+}
+
+/// Гаснущая копия прерванного клипа лапок: время перехвата и возраст, с.
+class _PawFade {
+  _PawFade(this.anim, this.at, this.name);
+
+  final Animation anim;
+  final double at;
+  final String name;
+  double age = 0;
+
+  /// Какую руку двигает: `paw_up_l` — левую по экрану, `paw_up_r` — правую,
+  /// `paw_up_both` и развёртка — обе.
+  bool moves(String side) => name.endsWith('_l')
+      ? side == 'l'
+      : name.endsWith('_r')
+      ? side == 'r'
+      : true;
+}
+
+/// Только для тестов: художник мишка, у которого артборда ещё нет (файл
+/// грузится, `play` копит эмоцию в очереди).
+@visibleForTesting
+BearPainterProbe bearPainterProbe() => BearPainterProbe._(_TrialPainter());
+
+@visibleForTesting
+final class BearPainterProbe {
+  BearPainterProbe._(this._painter);
+
+  final _TrialPainter _painter;
+
+  void play(BearFace face) => _painter.play(face);
+
+  /// Эмоция в очереди до загрузки файла.
+  BearFace? get pending => _painter._pending;
+
+  /// Эмоция начата, ждём, пока мишка доиграет.
+  bool get owed => _painter._owed;
+
+  void dispose() => _painter.dispose();
 }

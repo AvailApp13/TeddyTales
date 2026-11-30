@@ -53,7 +53,7 @@ FPS = 60
 FIXTURE = os.path.join(ROOT, 'test', 'fixtures', 'arm_ladder.json')
 
 # Клипы лапок: длина (кадры 60 к/с). Развёртка — 6 с (план, Р6: было 22 с;
-# 6 с хватает стенду: 30 к/с — шаг ≈1,2°).
+# 6 с хватает стенду: на 30 к/с шаг в среднем ≈1,39°, наибольший ≈2,01°).
 PAW_UP_DUR = 168          # 2,8 с
 SWEEP_DUR = 360           # 6,0 с
 PAW_CLIP_NAMES = ('paw_up_l', 'paw_up_r', 'paw_up_both', 'arm_sweep_test')
@@ -152,32 +152,31 @@ SOFT = '0.45 0 0.55 1'    # опускание и оседание: мягкие
 SWEEP = '0.3 0 0.7 1'     # развёртка: почти ровная скорость
 
 
-# Края углов — с запасом 0,001° на запись ключа (7 значащих цифр, ошибка до
-# 3·10⁻⁶°): `checks.check_angles` держит [−3°; 110°] с точностью 10⁻⁶°.
+# Край развёртки — с запасом 0,001° на запись ключа (7 значащих цифр,
+# ошибка до 3·10⁻⁶°): `checks.check_angles` держит 110° с точностью 10⁻⁶°.
 EDGE = 1e-3
-WINDUP, PEAK, DIP, KEY, UNDER = -3.0 + EDGE, 104.0, 98.0, 100.0, -2.0    # °: разд. 4
+PEAK, DIP, KEY = 104.0, 98.0, 100.0    # °: разд. 4
 SWEEP_TOP = 110.0 - EDGE
 
 
 def paw_theta(t):
-    """θ поднятой лапки (градусы) в момент t, с (разд. 4): замах −3° (в
-    варианте (А) не ниже −3°), подъём до 104° с замедлением, перелёт
-    104 → 98 → 100, держит до 2,05 с, опускание с недолётом −2°, покой к
-    2,75 с."""
-    if t < 0.15:
-        return WINDUP * _smooth(t / 0.15)
-    if t < 0.65:
-        return WINDUP + (PEAK - WINDUP) * _bez(RISE, (t - 0.15) / 0.5)
+    """θ поднятой лапки (градусы) в момент t, с (разд. 4, решение 30.11):
+    без замаха и недолёта — θ ≥ 0 всегда (ниже покоя риг сам даёт щели в
+    1–2 px). Подъём из покоя с плавным разгоном до 104° с замедлением,
+    перелёт 104 → 98 → 100, держит до 2,05 с, мягкое опускание в покой к
+    2,7 с."""
+    if t <= 0:
+        return 0.0
+    if t < 0.6:
+        return PEAK * _bez(RISE, t / 0.6)
     if t < 0.75:
-        return PEAK + (DIP - PEAK) * _bez(SOFT, (t - 0.65) / 0.1)
+        return PEAK + (DIP - PEAK) * _bez(SOFT, (t - 0.6) / 0.15)
     if t < 0.85:
         return DIP + (KEY - DIP) * _bez(SOFT, (t - 0.75) / 0.1)
     if t < 2.05:
         return KEY
-    if t < 2.62:
-        return KEY + (UNDER - KEY) * _bez(SOFT, (t - 2.05) / 0.57)
-    if t < 2.75:
-        return UNDER * (1 - _bez(SOFT, (t - 2.62) / 0.13))
+    if t < 2.7:
+        return KEY * (1 - _bez(SOFT, (t - 2.05) / 0.65))
     return 0.0
 
 
@@ -232,12 +231,9 @@ def _cap(v):
     return max(-LAG_CAP, min(LAG_CAP, v))
 
 
-WINDUP_CLAV = 0.004       # рад на градус замаха: на −3° плечо опускается на 0,012 рад
-
-
 def clav_rad(theta_deg):
-    """Ключица (рад) при θ в градусах: плечевой ритм Р4, в замахе плечо чуть вниз."""
-    return _checks().rhythm(math.radians(theta_deg)) + WINDUP_CLAV * min(theta_deg, 0.0)
+    """Ключица (рад) при θ в градусах: плечевой ритм Р4."""
+    return _checks().rhythm(math.radians(theta_deg))
 
 
 def arm_channels(th_fn, lag=0.0, waves=True, wave_sign=1.0, links=True):
@@ -396,10 +392,18 @@ def ladder_keys(project):
     return rig, out
 
 
+def vertex_value(v):
+    """Ключ вершины — с той же точностью, что вершины сеток лапок
+    (`paws_rig.set_mesh`, .8g): покой в клипе обязан совпасть с вершиной."""
+    return f'{v:.8g}'
+
+
 def write_aop(sc, project):
-    """Лестница и переключатели (п. 2.4, 2.6, 2.8)."""
-    import rebuild_rig as rr
+    """Лестница и переключатели (п. 2.4, 2.6, 2.8). У `aop_<s>_rest` — сами
+    строки x/y вершин из `scene.rml`: после первого подъёма рукав в покое
+    стоит ровно как в файле, без округления."""
     rig, lk = ladder_keys(project)
+    vert = {e.get('id'): e for e in sc.ab.iter() if e.tag in ('MeshVertex', 'ContourMeshVertex')}
     stats = {}
     for s in SIDES:
         for k in ('rest',) + tuple(str(p) for p in arm_keys.POSES):
@@ -410,11 +414,14 @@ def write_aop(sc, project):
                 for i in sorted(verts):
                     vid = m.vids[i]
                     assert vid is not None, f'{layer}: у вершины {i} нет id — ключ не на что повесить'
-                    x, y = verts[i][k]
+                    if k == 'rest':
+                        xs, ys = vert[vid].get('x', '0'), vert[vid].get('y', '0')
+                    else:
+                        xs, ys = (vertex_value(v) for v in verts[i][k])
                     ko = ET.SubElement(an, 'KeyedObject', {'objectId': vid})
-                    for prop, v in ((VX, x), (VY, y)):
+                    for prop, v in ((VX, xs), (VY, ys)):
                         kp = ET.SubElement(ko, 'KeyedProperty', {'propertyKey': str(prop)})
-                        ET.SubElement(kp, 'KeyFrameDouble', {'value': rr.fmt(v), 'frame': '0',
+                        ET.SubElement(kp, 'KeyFrameDouble', {'value': v, 'frame': '0',
                                                              'interpolationType': 'hold'})
                     n += 1
             stats[f'aop_{s}_{k}'] = n

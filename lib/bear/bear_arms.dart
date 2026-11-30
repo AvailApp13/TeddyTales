@@ -1,5 +1,7 @@
 import 'dart:math' as math;
 
+import 'package:flutter/animation.dart' show Curves;
+
 /// Поднятые лапки мальчика (`docs/paws/plan.md`, п. 1.1, 2.4, 2.6, 2.8, Р6;
 /// этап А2): что приложение ставит руке в каждом кадре по её углу θ.
 ///
@@ -80,6 +82,31 @@ double armSideBase(double thetaRad) {
   return kArmSideCap * (1 - t * t * (3 - 2 * t));
 }
 
+/// Прерванный клип лапок (касание, другая плитка, разбивка покоя, ласка,
+/// сон) не сбрасывается в покой за кадр, а ещё [kPawFadeSeconds] играет
+/// поверх нового клипа в момент перехвата, сила 1 → 0 (ease-out, решение
+/// 30.11): лапка опускается плавно, пока начинается новое.
+const double kPawFadeSeconds = 0.3;
+
+/// Сила прерванного клипа лапок через [age] с после перехвата; 0 — всё.
+double pawFadeMix(double age) {
+  if (age <= 0) return 1;
+  if (age >= kPawFadeSeconds) return 0;
+  return 1 - Curves.easeOut.transform(age / kPawFadeSeconds);
+}
+
+/// Рука под прерванным клипом лапок в этом кадре (`_TrialPainter`): поворот
+/// кости бока `e_side_<s>`, который поставили покой, петля и новый клип (в
+/// начале кадра клип лапок вернул его в покой), и общая сила гаснущих
+/// копий, двигающих эту руку. Начало кости бока клипы не ключуют — его
+/// основа покой.
+class ArmBase {
+  const ArmBase({required this.sideRotation, required this.mix});
+
+  final double sideRotation;
+  final double mix;
+}
+
 /// Запись в кость бока `e_side_<s>`: поворот (null — не трогать, его
 /// ведёт клип) и начало кости в системе ключицы.
 class ArmSideWrite {
@@ -126,6 +153,14 @@ class ArmStep {
 /// кофту, fix_boy 30.11). Когда рука опускается ниже мёртвой зоны, один раз
 /// возвращает рукав в покой (`aop_<s>_rest`) и начало кости бока — поворот
 /// бока к этому времени уже ставит клип.
+///
+/// Исключение — только пока гаснет прерванный клип лапок ([ArmBase]): бок
+/// пишется при любом θ — закон бока по θ (ниже мёртвой зоны — θ, как у
+/// клипов), смешанный с тем, что поставил новый клип, с силой гаснущего
+/// клипа, — как смешал бы сам рантайм, будь закон ключами клипа. Бок не
+/// прыгает ни на краю мёртвой зоны, ни на «горбе» закона (4,58–8°), который
+/// гаснущая лапка проходит за кадр-два, ни когда клип погас. Утверждённые
+/// клипы без поднятой лапки этого не видят.
 class ArmResolver {
   ArmResolver({
     required this.sign,
@@ -143,6 +178,7 @@ class ArmResolver {
   final double sideY;
 
   bool _on = false;
+  bool _faded = false;
   bool _flapUp = false;
   double _fill = 0;
 
@@ -151,27 +187,47 @@ class ArmResolver {
 
   /// [thetaDeg] — θ руки; [clavOffset] — поворот `e_clav_<s>` от покоя, рад
   /// (плечевой ритм клипа): бок держится в мире, подъём ключицы из него
-  /// вычитается, начало кости бока поворачивается обратно.
-  ArmStep step(double thetaDeg, double clavOffset) {
+  /// вычитается, начало кости бока поворачивается обратно. [fade] — рука
+  /// до прерванного клипа лапок, пока он гаснет; иначе null.
+  ArmStep step(double thetaDeg, double clavOffset, {ArmBase? fade}) {
     var ladder = armLadder(thetaDeg);
     ArmSideWrite? side;
-    if (ladder.isNotEmpty) {
-      _on = true;
-      final c = math.cos(-clavOffset);
-      final s = math.sin(-clavOffset);
+    var usedFade = false;
+    final c = math.cos(-clavOffset);
+    final s = math.sin(-clavOffset);
+    // бок по закону: `armSideBase` (до 0,08 рад — θ, дальше назад к покою
+    // к 8°), подъём ключицы вычитается, начало кости повёрнуто обратно
+    ArmSideWrite law(double base) => ArmSideWrite(
+      rotation: sideRotation + sign * base - clavOffset,
+      x: c * sideX - s * sideY,
+      y: s * sideX + c * sideY,
+    );
+    final lawNow = law(armSideBase(thetaDeg * math.pi / 180));
+    if (fade != null) {
+      usedFade = true;
+      final k = fade.mix;
       side = ArmSideWrite(
         rotation:
-            sideRotation +
-            sign * armSideBase(thetaDeg * math.pi / 180) -
-            clavOffset,
-        x: c * sideX - s * sideY,
-        y: s * sideX + c * sideY,
+            fade.sideRotation + (lawNow.rotation! - fade.sideRotation) * k,
+        x: sideX + (lawNow.x - sideX) * k,
+        y: sideY + (lawNow.y - sideY) * k,
       );
-    } else if (_on) {
-      _on = false;
-      ladder = const [('rest', 1.0)];
-      side = ArmSideWrite(rotation: null, x: sideX, y: sideY);
     }
+    if (ladder.isNotEmpty) {
+      _on = true;
+      side ??= lawNow;
+    } else {
+      if (side == null && _faded) {
+        // клип погас: начало кости бока — в покой (поворот уже вернул клип)
+        side = ArmSideWrite(rotation: null, x: sideX, y: sideY);
+      }
+      if (_on) {
+        _on = false;
+        ladder = const [('rest', 1.0)];
+        side ??= ArmSideWrite(rotation: null, x: sideX, y: sideY);
+      }
+    }
+    _faded = usedFade;
     bool? flap;
     final up = armFlapUp(thetaDeg);
     if (up != _flapUp) {
