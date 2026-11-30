@@ -832,7 +832,10 @@ def underarm_install(img, s, project, tex_file, W, H, nid, light=None):
     # рисунок: вязка своей ткани, свет — от края рукава (полоса 20 px)
     fn = os.path.join(project, tex_file)
     rgba = np.asarray(Image.open(fn).convert('RGBA')).astype(np.float64) / 255
-    apx = (a - TT) / rr.TEX_K
+    # точка покоя столбца — ряд 0 (на INSET внутрь рукава от края): на углах
+    # между покоем и P30 (ключи смешиваются линейно) сжатая ластовица лежит
+    # на самом рукаве у края, а не тонкой полосой над щелью у подмышки
+    apx = (a + U.INSET * nrm - TT) / rr.TEX_K
     busy = rgba[..., 3] > 0
     cuff = np.asarray(Image.open(os.path.join(PARTS, ST['bear'], f'cuff_{s}_mask.png'))) > 127
     cuff = cv2.dilate(cuff.astype(np.uint8), np.ones((21, 21), np.uint8)) > 0     # подгибка — рубчик полосами
@@ -840,7 +843,7 @@ def underarm_install(img, s, project, tex_file, W, H, nid, light=None):
     assert not (busy & (cv2.dilate(dom.astype(np.uint8), np.ones((7, 7), np.uint8)) > 0)).any(), \
         'развёртка ластовицы легла на рисунок рукава'
     Image.fromarray(np.clip(np.round(out * 255), 0, 255).astype(np.uint8), 'RGBA').save(fn)
-    # точки: столбец i — в точке края a_i (покой), uv — развёртка
+    # точки: столбец i — в своей точке ряда 0 (покой), uv — развёртка
     last = max(i for i, c in enumerate(mesh) if c.tag in VERT_TAGS)
     base = len(verts)
     for n, (ux, uy) in enumerate(uv):
