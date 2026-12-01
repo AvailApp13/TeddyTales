@@ -43,3 +43,6 @@ teddytales-app*.html
 
 # Личные разрешения на инструменты, у каждого свои
 .claude/settings.local.json
+
+# Кэш шрифтов стенда съёмки (скачивается сам при первом запуске)
+docs/alive/stand/fontcache/
