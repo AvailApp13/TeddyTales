@@ -402,6 +402,7 @@ class RiveBearTrial extends StatefulWidget {
     this.seated = false,
     this.asleep = false,
     this.headOnly = false,
+    this.holdStill = false,
     this.breath,
     this.reachBottom,
     this.onTap,
@@ -423,6 +424,14 @@ class RiveBearTrial extends StatefulWidget {
   /// мишку, его одежду… наложи»): тело рига гаснет (поза `pose_body_off`),
   /// под голову кладётся кофта с рукавами и лапами прежнего мишка.
   final bool headOnly;
+
+  /// Своих движений не начинать — ни разбивок покоя, ни эмоций «сам по
+  /// себе»: малыш пьёт из бутылочки (`KitchenBaby`, 01.12), соска стоит у
+  /// рта, а «Потянулся» или «Встряхнулся» посреди питья увели бы голову
+  /// от неё и раскрыли рот за бутылочкой. Своё движение, которое уже шло,
+  /// возвращается в покой — как перед любой новой эмоцией. Эмоции по
+  /// кнопке и по событию идут как всегда.
+  final bool holdStill;
 
   /// Дыхание мишка для слоёв вокруг него (одеяло спальни, кофта за
   /// кухонным столом): каждый кадр — насколько он сейчас вдохнул, от −1
@@ -481,6 +490,7 @@ class _RiveBearTrialState extends State<RiveBearTrial>
     ..seated = widget.seated
     ..headOnly = widget.headOnly
     ..breath = widget.breath
+    ..holdStill = widget.holdStill
     ..setAsleep(widget.asleep, instant: true)
     ..onDone = (() => widget.onDone?.call());
 
@@ -658,6 +668,9 @@ class _RiveBearTrialState extends State<RiveBearTrial>
     }
     if (oldWidget.mood != widget.mood) {
       _painter.setMood('mood_${widget.mood.name}', real: true);
+    }
+    if (oldWidget.holdStill != widget.holdStill) {
+      _painter.holdStill = widget.holdStill;
     }
     if (oldWidget.asleep != widget.asleep) {
       _painter.setAsleep(widget.asleep);
@@ -844,6 +857,23 @@ final class _TrialPainter extends BasicArtboardPainter {
 
   /// Только голова: тело рига гаснет ([_bodyOff]).
   bool headOnly = false;
+
+  /// Своих движений не начинать ([RiveBearTrial.holdStill]): отсчёты
+  /// тишины стоят ([_advanceQuiet]); своё движение, которое уже шло, —
+  /// в покой, как перед новой эмоцией ([play]).
+  bool get holdStill => _holdStill;
+  bool _holdStill = false;
+  set holdStill(bool value) {
+    if (value == _holdStill) return;
+    _holdStill = value;
+    final clip = _clip;
+    if (value && clip != null && identical(clip, _ownClip)) {
+      _interrupt(clip);
+      _clip = null;
+      _ownClip = null;
+      scheduleRepaint();
+    }
+  }
 
   /// Куда писать вдох для слоёв вокруг мишка ([RiveBearTrial.breath]).
   ValueNotifier<double>? breath;
@@ -1440,6 +1470,7 @@ final class _TrialPainter extends BasicArtboardPainter {
   void _advanceQuiet(double dt) {
     final clip = _clip;
     final busy =
+        _holdStill ||
         clip != null ||
         _face != null ||
         _petting ||

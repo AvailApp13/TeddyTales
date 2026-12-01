@@ -34,8 +34,10 @@ cut — картинки в рамки `lib/widgets/baby_body.dart` и
 2. Своя голова вырезки убрана целиком: всё выше линии шеи (ломаная по
    нижнему краю капюшона листа, снята по увеличенным кадрам).
 3. Ровный край под капюшоном: от верха кофты до самого высокого положения
-   нижнего края капюшона рига — ткань кофты (растянутый цвет и мелкое
-   зерно, без строчки); выше этой линии краска заходит только туда, где
+   нижнего края капюшона рига — ткань кофты (у линии шеи цвет как у кофты
+   под ней, выше — ровный цвет столбца и мелкое зерно, без строчки);
+   заливка плотная до самой кофты, концы у углов капюшона срезаны наискось
+   по линии плеча; выше края покоя краска заходит только туда, где
    капюшон закрывает всегда. Ни на одном кадре ни просвета, ни среза.
 4. Цвет по каналам: синее — к ткани капюшона рига, мех — к меху мордочки,
    белая пуговица и жёлтые шорты почти не меняются.
@@ -91,6 +93,16 @@ B08_PAW_L = [(410, 700), (440, 690), (455, 655), (500, 645), (545, 660), (565, 7
 B08_PAW_R = [(655, 680), (720, 665), (790, 680), (812, 700), (845, 740), (862, 790),
              (870, 905), (800, 905), (770, 860), (720, 840), (680, 830), (655, 780)]
 SLEEVE_DOWN = 140  # рукава под лапками вниз, px ячейки (уходят за стол)
+
+# Ровный край под капюшоном: у линии шеи цвет заливки — как у кофты в
+# полосе EDGE_BAND ед. под линией, выше за EDGE_BLEND ед. переходит в
+# ровный цвет ткани; концы заливки у углов капюшона срезаны наискось
+# (WING_SLOPE — ед. вверх на ед. к середине, как линия плеча на листе) от
+# края кофты на линии шеи (ищем его не дальше WING_REACH ед. от заливки).
+EDGE_BAND = 4.0
+EDGE_BLEND = 14.0
+WING_SLOPE = 0.85
+WING_REACH = 12.0
 
 # Прикидка головы рига до замера: замеры спальни 11.10 (низ капюшона на
 # вершине вдоха, артборд), ткань и мех — по замерам кухни (без её света).
@@ -223,25 +235,37 @@ def grain(shape, seed, sigma=3.5):
     return ndimage.gaussian_filter(np.random.default_rng(seed).normal(0, sigma, shape), 0.7)
 
 
-def smear_fill(rgba, source, target, seed):
+def smear_fill(rgba, source, target, seed, lift=None, edge=None):
     """Ровная ткань в target: цвет — медиана ткани source в своём столбце
     (полоса под линией шеи), сглаженная вдоль шеи, плюс мелкое зерно — без
-    строчки, складок и полос."""
+    строчки, складок и полос. У самой линии шеи цвет — как у кофты прямо
+    под ней (edge — маска этой кромки, lift — на сколько единиц точка выше
+    линии): край заливки не читается полоской, кофта просто продолжается
+    под капюшон."""
     rgb = rgba[..., :3]
     h, w = source.shape
-    base = np.median(rgb[source], axis=0) if source.any() else np.array([140, 180, 210.0])
-    col = np.tile(base, (w, 1)).astype(np.float64)
-    weight = source.sum(0).astype(np.float64)
-    for x in np.nonzero(weight > 3)[0]:
-        col[x] = np.median(rgb[source[:, x], x], axis=0)
-    # пустые столбцы — ближайший цвет; затем сглаживание вдоль шеи
-    have = weight > 3
-    if have.any():
-        idx = np.arange(w)
-        for c in range(3):
-            col[:, c] = np.interp(idx, idx[have], col[have, c])
-    col = ndimage.gaussian_filter1d(col, 18 * UP, axis=0, mode='nearest')
+    idx = np.arange(w)
+
+    def columns(mask, sigma):
+        base = np.median(rgb[mask], axis=0) if mask.any() else np.array([140, 180, 210.0])
+        col = np.tile(base, (w, 1)).astype(np.float64)
+        weight = mask.sum(0).astype(np.float64)
+        have = weight > 3
+        for x in np.nonzero(have)[0]:
+            col[x] = np.median(rgb[mask[:, x], x], axis=0)
+        # пустые столбцы — ближайший цвет; затем сглаживание вдоль шеи
+        if have.any():
+            for c in range(3):
+                col[:, c] = np.interp(idx, idx[have], col[have, c])
+        return ndimage.gaussian_filter1d(col, sigma * UP, axis=0, mode='nearest')
+
+    col = columns(source, 18)
     out = np.broadcast_to(col[None, :, :], (h, w, 3)).copy()
+    if lift is not None and edge is not None and edge.any():
+        near = np.broadcast_to(columns(edge, 5)[None, :, :], (h, w, 3))
+        t = np.clip(lift / EDGE_BLEND, 0, 1)
+        t = (t * t * (3 - 2 * t))[..., None]
+        out = near * (1 - t) + out * t
     out = out + grain(rgb.shape[:2], seed)[..., None]
     res = rgba.copy()
     t = target.astype(np.float64)[..., None]
@@ -441,6 +465,41 @@ def body(kind, rig_data, always, real):
     fill = (~below) & (ay[:, None] <= neck_y[None, :] + 2) & has_body[None, :] & (
         (ay[:, None] >= hmin[None, :]) | alw) & (ay[:, None] >= top[None, :] - 8)
     fill = ndimage.binary_closing(fill, iterations=2)
+    # до самого края капюшона на вершине вдоха (эрозия «закрывает всегда»
+    # оставляла под ним нитку в 1–2 px)
+    fill |= (~below) & has_body[None, :] & (ay[:, None] <= neck_y[None, :] + 2) & \
+        (ay[:, None] >= hmin[None, :] - 3) & (ay[:, None] >= top[None, :] - 8)
+    # Концы заливки — не «полочкой»: у углов капюшона край идёт наискось,
+    # продолжением линии плеча (WING_SLOPE), от самого края кофты на линии
+    # шеи, а не вертикальным срезом — между боком капюшона и плечом
+    # остаётся выемка, как у «ребёнка».
+    cols = np.nonzero((fill & ~alw).any(0))[0]
+    if len(cols):
+        xl, xr = int(cols[0]), int(cols[-1])
+        row = np.clip(((neck_y + 1.5 - a_box[1]) * UP).astype(int), 0, h - 1)
+        body_at = alpha[row, np.arange(w)] > 0.5
+
+        def shoulder(x, step):
+            """Крайний столбец, где кофта доходит до линии шеи: от конца
+            заливки наружу (не дальше WING_REACH), а нет кофты — внутрь."""
+            far = int(WING_REACH * UP)
+            for _ in range(far):
+                if body_at[x]:
+                    break
+                x -= step
+            for _ in range(far):
+                if not (0 <= x + step < w and body_at[x + step]):
+                    break
+                x += step
+            return x
+
+        bl, br = shoulder(xl, -1), shoulder(xr, +1)
+        line = np.maximum(neck_y[bl] - WING_SLOPE * (ax - ax[bl]),
+                          neck_y[br] - WING_SLOPE * (ax[br] - ax))
+        span = (np.arange(w) >= bl) & (np.arange(w) <= br)
+        outer = span & ((np.arange(w) < xl) | (np.arange(w) > xr))
+        fill |= (~below) & outer[None, :] & (ay[:, None] <= neck_y[None, :] + 2)
+        fill &= (ay[:, None] >= line[None, :]) & span[None, :]
 
     # цвет: синее — к ткани рига, мех — к меху рига
     d_fab, d_fur = medians(img, below & (alpha > 0.9))
@@ -456,9 +515,15 @@ def body(kind, rig_data, always, real):
     near = below & (ay[:, None] >= neck_y[None, :] + 8) & (ay[:, None] <= neck_y[None, :] + 45) & \
         (kept[..., 3] > 240) & (blue > 0.9)
     near = ndimage.binary_erosion(near, iterations=int(2 * UP))
-    soft = ndimage.gaussian_filter(fill.astype(np.float64), 0.8 * UP)
+    # Мягкий край — только снаружи (под капюшоном и у плеч); у линии шеи
+    # заливка плотная до самой кофты: иначе между ними оставалась
+    # полупрозрачная нитка, сквозь которую светил фон (проверка 01.12).
+    solid = fill | (below & (kept[..., 3] > 128))
+    soft = ndimage.gaussian_filter(solid.astype(np.float64), 0.8 * UP)
     soft = np.where(below, 0, soft)
-    out_a = smear_fill(kept, near, soft, seed=17 if kind == 'sit' else 23)
+    lift = neck_y[None, :] - ay[:, None]
+    edge = below & (lift > -EDGE_BAND) & (kept[..., 3] > 240) & (blue > 0.5)
+    out_a = smear_fill(kept, near, soft, seed=17 if kind == 'sit' else 23, lift=lift, edge=edge)
 
     # A → рамка S
     s_size = (int((box[2] - box[0]) * UP), int((box[3] - box[1]) * UP))

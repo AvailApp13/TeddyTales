@@ -240,6 +240,20 @@ void main() {
     BearMood headMood(WidgetTester tester) =>
         tester.widget<RiveBearTrial>(find.byType(RiveBearTrial)).mood;
 
+    /// Голова не начинает своих движений и не ловит касаний — бутылочка в
+    /// лапках.
+    bool headHeld(WidgetTester tester) {
+      final head = find.byType(RiveBearTrial);
+      final still = tester.widget<RiveBearTrial>(head).holdStill;
+      final deaf = tester
+          .widget<IgnorePointer>(
+            find.ancestor(of: head, matching: find.byType(IgnorePointer)).first,
+          )
+          .ignoring;
+      expect(deaf, still);
+      return still;
+    }
+
     testWidgets('появилась → у рта пьёт → ушла → довольный', (tester) async {
       await tester.pumpWidget(kitchen());
       await warm(tester);
@@ -249,9 +263,12 @@ void main() {
       );
       // новорождённый: глаза чаще прикрыты
       expect(headMood(tester), BearMood.sleepy);
+      expect(headHeld(tester), isFalse);
 
       await tester.pumpWidget(kitchen(bottle: 1));
       expect(find.image(const AssetImage(KitchenBaby.bottleAsset)), findsOne);
+      // бутылочка в лапках: голова своих движений не начинает
+      expect(headHeld(tester), isTrue);
       // подход: появилась (0,3 с), взял (0,2 с), поднёс (0,6 с)
       await tester.pump(const Duration(milliseconds: 600));
       // повторное нажатие, пока идёт кормление, ничего не делает
@@ -261,16 +278,20 @@ void main() {
       // соской, «Жуёт» открыл бы глаза)
       expect(headMood(tester), BearMood.sleepy);
       expect(shown, isEmpty);
+      expect(headHeld(tester), isTrue);
       // «доиграл» во время питья (разбивка покоя) шаг не двигает
       babyDone(tester);
       await tester.pump(const Duration(seconds: 2));
       expect(away, 0);
       await tester.pump(const Duration(milliseconds: 2600));
       expect(away, 1);
+      // опускает бутылочку — всё ещё в лапках
+      expect(headHeld(tester), isTrue);
 
       // опустил, лапки ушли, бутылочка растаяла — «Вкусно»
       await tester.pump(const Duration(milliseconds: 800));
       expect(shown, [BearFace.treat]);
+      expect(headHeld(tester), isFalse);
       expect(done, 0);
       babyDone(tester);
       await tester.pump();

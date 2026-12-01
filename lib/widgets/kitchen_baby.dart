@@ -29,7 +29,9 @@ import 'kitchen_scene.dart' show KitchenMeal, KitchenMood, KitchenScene;
 ///    [suckRate]) — и понемногу задирается выше ([drinkTilt]), как пустеет;
 ///    глаза довольно прикрыты — сонный покой рига (опускается только
 ///    верхнее веко). Клип «Жуёт» здесь не ставим: он открывает глаза
-///    поверх сонного покоя (проверено по кадрам 01.12);
+///    поверх сонного покоя (проверено по кадрам 01.12). Пока бутылочка в
+///    лапках, голова своих движений не начинает и касаний не ловит
+///    ([RiveBearTrial.holdStill]) — рот остаётся у соски;
 /// 5. опускает к столу ([bottleLower], 400 мс), лапки уходят за кромку,
 ///    бутылочка тает ([bottleFade], 300 мс) — в этот момент [onBottleAway]
 ///    (пузырь «+N» в кружок «Еда»);
@@ -207,6 +209,14 @@ class _KitchenBabyState extends State<KitchenBaby>
   }
 
   bool get _busy => _eating || _feed != _Feed.none;
+
+  /// Бутылочка в лапках (подход, питьё, уход): голова не начинает своих
+  /// движений ([RiveBearTrial.holdStill]) и не ловит касаний — «Потянулся»,
+  /// «Встряхнулся» или реакция на тап увели бы рот от соски (проверка
+  /// 01.12: разбивка покоя пришлась на уход бутылочки). Тап уходит в слой
+  /// «погладить» под сценой и до конца кормления ничего не делает.
+  bool get _holding =>
+      _feed == _Feed.coming || _feed == _Feed.drinking || _feed == _Feed.going;
 
   @override
   void didUpdateWidget(KitchenBaby old) {
@@ -399,19 +409,23 @@ class _KitchenBabyState extends State<KitchenBaby>
               top: origin.dy,
               width: 1024 * u,
               height: 1024 * u,
-              child: ColorFiltered(
-                colorFilter: KitchenBear.warm,
-                child: RiveBearTrial(
-                  cue: widget.cue,
-                  trait: widget.trait,
-                  mood: _mood,
-                  skin: BearSkin.boy,
-                  seated: true,
-                  headOnly: true,
-                  breath: _breath,
-                  reachBottom: (tableY - origin.dy) / u,
-                  onTap: widget.onTap,
-                  onDone: _done,
+              child: IgnorePointer(
+                ignoring: _holding,
+                child: ColorFiltered(
+                  colorFilter: KitchenBear.warm,
+                  child: RiveBearTrial(
+                    cue: widget.cue,
+                    trait: widget.trait,
+                    mood: _mood,
+                    skin: BearSkin.boy,
+                    seated: true,
+                    headOnly: true,
+                    holdStill: _holding,
+                    breath: _breath,
+                    reachBottom: (tableY - origin.dy) / u,
+                    onTap: widget.onTap,
+                    onDone: _done,
+                  ),
                 ),
               ),
             ),
