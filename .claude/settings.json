@@ -1,6 +1,7 @@
 {
   "permissions": {
     "allow": [
+      "mcp__ElevenLabs",
       "mcp__Higgsfield",
       "mcp__32fb6f4f-19f5-43a7-93e7-08f67a96af7b",
       "mcp__Higgsfield__balance",
