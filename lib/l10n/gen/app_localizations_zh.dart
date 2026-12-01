@@ -61,7 +61,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get bedroomAlarmDone => '完成';
 
   @override
-  String get bathWashSoon => '正在修淋浴 — 很快就能洗澡啦';
+  String get bathWashSoon => '宝宝还太小，暂时不洗澡——长大一点就可以啦';
 
   @override
   String get bathToiletSoon => '马桶功能还在制作中';

@@ -91,7 +91,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get bedroomAlarmDone => 'Done';
 
   @override
-  String get bathWashSoon => 'Fixing the shower — bath time is coming soon';
+  String get bathWashSoon =>
+      'No baths for the baby yet — bath time comes when the cub grows up a little';
 
   @override
   String get bathToiletSoon => 'The potty is still in the works';

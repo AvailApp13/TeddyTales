@@ -163,6 +163,31 @@ void main() {
       expect(food, findsNothing);
     });
 
+    testWidgets('искупали — ряд снова показан на 3 с: видно «Гигиену»', (
+      tester,
+    ) async {
+      // Главный экран даёт ключом (комната, сколько купаний засчитано) —
+      // `BathTicket.washes` (01.12).
+      const bath = 'ванная';
+      await pump(tester, tapped: [], revealKey: (bath, 0));
+      await tester.pump(const Duration(milliseconds: 3100));
+      await tester.pumpAndSettle();
+      expect(food, findsNothing);
+
+      // та же комната, купание ещё идёт — ряд свёрнут
+      await pump(tester, tapped: [], revealKey: (bath, 0));
+      await tester.pumpAndSettle();
+      expect(food, findsNothing);
+
+      // докупался
+      await pump(tester, tapped: [], revealKey: (bath, 1));
+      await tester.pumpAndSettle();
+      expect(food, findsOneWidget);
+      await tester.pump(const Duration(milliseconds: 3100));
+      await tester.pumpAndSettle();
+      expect(food, findsNothing);
+    });
+
     testWidgets('выбор показателя уводит в комнату, но ряд остаётся', (
       tester,
     ) async {

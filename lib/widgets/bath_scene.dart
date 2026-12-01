@@ -31,7 +31,8 @@ enum BathStep {
   /// Пар у коврика расходится: мишка снова стоит.
   rugIn,
 
-  /// Отряхивается всем телом — дрожь «грязнули», капли со всего силуэта.
+  /// Отряхивается всем телом, «как собачка»: зажмурился, уши и капюшон
+  /// хлопают, капли во все стороны.
   rugShake,
 }
 
@@ -45,6 +46,10 @@ class BathTicket {
 
   /// Купание идёт.
   bool busy = false;
+
+  /// Сколько купаний дошло до конца ([finish]) — по нему главный экран
+  /// раскрывает ряд колец: видно, как выросла «Гигиена».
+  int washes = 0;
 
   bool _soaked = false;
 
@@ -67,11 +72,12 @@ class BathTicket {
     if (!busy) return false;
     busy = false;
     _soaked = false;
+    washes++;
     return true;
   }
 
-  /// Купание оборвали (ушли из ванной, уснул): `true` — засчитать, мишка
-  /// уже сидел в ванне.
+  /// Купание оборвали (ушли из ванной, уснул, сцену сняли): `true` —
+  /// засчитать, мишка уже сидел в ванне. Повторный вызов — `false`.
   bool cancel() {
     if (!busy) return false;
     final soaked = _soaked;
@@ -92,9 +98,11 @@ class BathTicket {
 /// (`assets/rooms/bath/tub_front.png`, `tool/rooms/cut_bath_v2.py`), который
 /// лежит поверх мишка, как одеяло в спальне. В ванне трёт лапками капюшон и
 /// хихикает, вокруг взлетают мыльные пузыри и брызги, потом встряхивает
-/// головой (уши хлопают). Снова пар — мишка на коврике и отряхивается всем
-/// телом. Тогда — [onWashed]: гигиена и монеты по серверной механике
-/// (`BearController.washBear`, `record_care('wash')`).
+/// головой (уши хлопают) и улыбается среди пузырей. Снова пар — мишка на
+/// коврике и отряхивается всем телом, «как собачка» (заказчик 01.12:
+/// «трясётся всем телом сильно, зажмурившись, уши и капюшон хлопают, капли
+/// во все стороны»). Тогда — [onWashed]: гигиена и монеты по серверной
+/// механике (`BearController.washBear`, `record_care('wash')`).
 ///
 /// Мишка один ([RiveBearTrial]): под паром его коробка переезжает с коврика
 /// в ванну и обратно — файл не грузится заново, дыхание не прерывается. В
@@ -106,8 +114,12 @@ class BathTicket {
 ///
 /// Только готовые клипы рига, ни один не меняется (два рта, нижнее веко,
 /// воротник — правила заказчика): «Смех» `emo_laugh`, «Встряхнулся»
-/// `idle_bonus_5`, дрожь из петли «грязнули» `mood_dirty`
-/// ([BearLoopWindow]), подъём лапок `paw_up_both` ([BearArmPose]).
+/// `idle_bonus_5` (в ванне — головой, на коврике — он же: зажмурился, уши
+/// и капюшон хлопают, улыбка остаётся), подъём лапок `paw_up_both`
+/// ([BearArmPose]). «Всем телом» на коврике добавляет сама сцена: коробка
+/// мишка быстро качается вокруг стоп ([swayAt]) — так же, как эмоции
+/// наклоняют и растягивают корпус (`RiveBearTrial._bodyTransform`); риг не
+/// трогается, у мальчика и у девочки одинаково.
 ///
 /// Девочка — та же сцена: её риг, её клипы, её петли. ⚠ У девочки лапок
 /// пока нет (дорожка «лапки девочки», `docs/paws/plan.md`, разд. 10) — в
@@ -115,9 +127,15 @@ class BathTicket {
 /// уходят под пену. Когда лапки появятся, тот же [BearArmPose] заработает у
 /// неё сам.
 ///
-/// Слои снизу вверх: мишка → передний борт с пеной (только пока мишек в
+/// Слои снизу вверх: мишка → передний борт с пеной (только пока мишка в
 /// ванне; переключается под паром) → пузыри и брызги → пар. Касаний не
 /// ловит ничего, кроме стоящего мишка, — и тот только когда купания нет.
+/// Пузыри всплывают по бокам от головы и на мордочку не заходят
+/// ([foamBands], [faceZone]).
+///
+/// Сцену сняли посреди купания (ушли из комнаты любым путём, уснул,
+/// обустройство) — [onAbort]: главный экран засчитывает купание, если
+/// мишка уже сидел в ванне.
 /// Системная настройка «убрать анимацию» — только переходы прозрачностью,
 /// без пара и частиц.
 class BathScene extends StatefulWidget {
@@ -131,6 +149,7 @@ class BathScene extends StatefulWidget {
     this.run = 0,
     this.onSoaked,
     this.onWashed,
+    this.onAbort,
     this.onTap,
     this.onDone,
     this.onStep,
@@ -158,7 +177,14 @@ class BathScene extends StatefulWidget {
   /// Купание кончилось: мишка на коврике отряхнулся.
   final VoidCallback? onWashed;
 
-  /// Тап по стоящему мишке (погладить, КП 7.6).
+  /// Сцену сняли, пока купание шло. Приходит после кадра, в котором её
+  /// сняли: в самом `dispose` дерево перестраивается, и звать оттуда
+  /// главный экран нельзя.
+  final VoidCallback? onAbort;
+
+  /// Тап по стоящему мишке — сверх его собственной реакции на касание.
+  /// ⚠ ждёт согласования: главный экран его пока не задаёт — «Любовь» и
+  /// монеты за касание в ванной не идут (как до 01.12, проверка 17.11).
   final VoidCallback? onTap;
 
   /// Мишка доиграл, пока купания нет ([RiveBearTrial.onDone], `BearLife`).
@@ -168,6 +194,8 @@ class BathScene extends StatefulWidget {
   final ValueChanged<BathStep>? onStep;
 
   /// Коробка мишка в ванне (артборд 1024 × 1024), доли кадра 941 × 1672.
+  /// ⚠ показать заказчику: в ванне мишка мельче, чем за столом на кухне
+  /// (0.50 против 0.625 артборда на кадр) — так выходит по камере.
   ///
   /// Размер — по камере (`RoomCamera`): середина ванны по глубине — на
   /// линии пола ≈0.698 (перед ванны 0.725, задняя стена 0.675), там всё в
@@ -199,40 +227,94 @@ class BathScene extends StatefulWidget {
   /// «Трёт лапками капюшон» — отрезок того же клипа: лапки от бортика
   /// поднимаются к капюшону (до 104°), три взмаха кистью 2,5 Гц, обратно
   /// до 30° (2,45 с — тот же угол на опускании).
-  /// ⚠ заменить на позу «лапка у капюшона» из дорожки лапок мальчика: в
-  /// риге такой позы пока нет, это временный жест из утверждённого подъёма
-  /// лапок (плитки 46–49).
+  /// ⚠ временный жест из утверждённого подъёма лапок (плитка 48 «Обе
+  /// лапки»): настоящей позы «лапка у капюшона» в риге нет, новую позу
+  /// заказчик 01.12 отложил.
   static const double rubTo = 2.45;
   static const String armsClip = 'paw_up_both';
 
-  /// Отряхивание на коврике — дрожь из петли «грязнули» (`mood_dirty`):
-  /// у мальчика — секунды 5,8–7,2 (таз ±3,5 px 6 раз в секунду, уши и
-  /// капюшон хлопают, лицо морщится), у девочки — 6,1–8,2 (плечики вверх-
-  /// вниз и наклон головы, без дрожи).
-  static const BearLoopWindow boyShake = BearLoopWindow(
-    'mood_dirty',
-    from: 5.8,
-    to: 7.2,
-  );
-  static const BearLoopWindow girlShake = BearLoopWindow(
-    'mood_dirty',
-    from: 6.1,
-    to: 8.2,
-  );
+  /// Отряхивание на коврике «как собачка» (заказчик 01.12): «Встряхнулся»
+  /// рига (зажмурился, уши и капюшон хлопают) — и вся коробка мишка
+  /// быстро качается вокруг стоп: наклон-сдвиг [rugSway] (на телефоне верх
+  /// капюшона ходит на ±13 px, мордочка — на ±9–12 по замеру кадров, таз —
+  /// на ±4, стопы стоят), [swayHz] раз в секунду, с [rugSwayFrom] по
+  /// [rugSwayTo] секунду шага — нарастает за 0,14 с, с середины затухает
+  /// (шаг между кадрами при 60 к/с — не больше 6 px). Дрожь из петли
+  /// «грязнули» (`mood_dirty`), которая была тут до проверки 01.12, на
+  /// экране телефона давала ±1,4 px, у девочки её нет вовсе, а лицо на это
+  /// время делалось недовольным.
+  static const double rugSway = 0.034;
+  static const double swayHz = 6.5;
+  static const double rugSwayFrom = 0.12;
+  static const double rugSwayTo = 1.3;
+
+  /// Встряхивание головой в ванне: «Встряхнулся» качает голову на ±3 px
+  /// экрана — мелко; сцена докачивает коробку вокруг линии бортика
+  /// ([tubPivot]: лапки на бортике стоят, тело под пеной не видно), верх
+  /// капюшона — ещё на ±6 px.
+  static const double tubSway = 0.04;
+  static const double tubSwayFrom = 0.25;
+  static const double tubSwayTo = 0.95;
+
+  /// Вокруг чего качается коробка: стопы стоящего (как у позы корпуса на
+  /// эмоцию, `RiveBearTrial`) и линия бортика ванны (y ≈ 650 артборда).
+  static const Alignment rugPivot = Alignment(0, 0.92);
+  static const Alignment tubPivot = Alignment(0, 0.27);
+
+  /// Слой, который качает коробку мишка, — для проверок.
+  static const Key swayKey = ValueKey('bath-bear-sway');
+
+  /// Наклон-сдвиг коробки на секунде [t] качания от [from] до [to]:
+  /// доля высоты, на которую верх уходит вбок. Нарастает за первые 12 %
+  /// срока, с 45 % плавно затухает; вне срока — ноль.
+  static double swayAt(
+    double t, {
+    required double from,
+    required double to,
+    required double amp,
+  }) {
+    if (t <= from || t >= to) return 0;
+    final u = (t - from) / (to - from);
+    final rise = Curves.easeOut.transform((u / 0.12).clamp(0.0, 1.0));
+    final fall =
+        1 - Curves.easeInOut.transform(((u - 0.45) / 0.55).clamp(0.0, 1.0));
+    return amp * rise * fall * math.sin(2 * math.pi * swayHz * (t - from));
+  }
+
+  /// Откуда всплывают пузыри пены — две полосы по бокам от головы, px кадра
+  /// 941 × 1672: гребень пены у бортика слева и справа. Над мордочкой
+  /// ([faceZone]) пузырей нет (проверка 01.12: кольцо пузыря по 0,3–1 с
+  /// лежало на глазу или на рту); пузырь уплывает только наружу.
+  static const List<Rect> foamBands = [
+    Rect.fromLTRB(268, 845, 372, 885),
+    Rect.fromLTRB(602, 845, 706, 885),
+  ];
+
+  /// Капюшон и мордочка мишка в ванне, px кадра.
+  static const Rect faceZone = Rect.fromLTRB(400, 600, 575, 870);
+
+  /// Пузырь: наибольший радиус и наибольший увод к середине (покачивание),
+  /// px кадра — полосы [foamBands] отстоят от [faceZone] дальше.
+  static const double bubbleMaxR = 14;
+  static const double bubbleMaxSway = 9;
 
   /// Переходы под паром, с: мишка тает и проявляется.
   static const double vanishTime = 0.35;
   static const double appearTime = 0.4;
 
-  /// Пауза в ванне после «встряхнулся», с.
-  static const double settleTime = 0.1;
+  /// После «встряхнулся» мишка ещё улыбается среди пузырей, с (заказчик
+  /// 01.12: «трёт капюшон → трясёт головой → улыбается с пузырьками», в
+  /// ванне ≈6,5 с). У девочки клипы длиннее — пауза короче: в ванне оба
+  /// ≈6,6–6,7 с.
+  static const double settleTime = 0.6;
+  static const double girlSettleTime = 0.1;
 
   /// Страховка шагов, которые ждут конца клипа, с (клипы: «Смех» 4,0–4,2,
-  /// «Встряхнулся» 1,4–2,0, дрожь 1,4–2,1).
+  /// «Встряхнулся» 1,4–2,0).
   static const double giggleLimit = 6.0;
   static const double shakeLimit = 3.5;
 
-  /// Заранее раскодировать передний слой — иначе мишек в ванне на долю
+  /// Заранее раскодировать передний слой — иначе мишка в ванне на долю
   /// секунды оказался бы без пены перед грудью.
   static Future<void> warmUp(BuildContext context) =>
       precacheImage(const AssetImage(tubFrontAsset), context);
@@ -264,16 +346,23 @@ class _BathSceneState extends State<BathScene>
   /// в тике сцены, а не в самом обратном вызове: он приходит из кадра рига.
   bool _done = false;
 
-  /// Слой рук и окно петли — новые значения запускают их у мишка.
+  /// Слой рук — новое значение запускает его у мишка.
   BearArmPose? _arms;
-  BearLoopWindow? _window;
   int _serial = 0;
+
+  /// На какой секунде шага мишка доиграл «встряхнулся» в ванне — от неё
+  /// считается пауза с улыбкой; `null` — ещё играет.
+  double? _doneAt;
 
   /// Девочка ли купается — решается в начале купания.
   bool _girl = false;
 
   /// Сколько мишка виден (0…1) — переходы под паром.
   final ValueNotifier<double> _bearOpacity = ValueNotifier(1);
+
+  /// Наклон-сдвиг коробки мишка — отряхивание ([BathScene.swayAt]).
+  final ValueNotifier<double> _sway = ValueNotifier(0);
+  late final Listenable _look = Listenable.merge([_bearOpacity, _sway]);
 
   /// Пар, пузыри, брызги — перерисовка каждый кадр без пересборки сцены.
   final _BathFx _fx = _BathFx();
@@ -296,8 +385,15 @@ class _BathSceneState extends State<BathScene>
 
   @override
   void dispose() {
+    // Сцену сняли посреди купания — сказать главному экрану после кадра:
+    // сейчас дерево перестраивается.
+    final abort = widget.onAbort;
+    if (_busy && abort != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => abort());
+    }
     _ticker.dispose();
     _bearOpacity.dispose();
+    _sway.dispose();
     _fx.dispose();
     super.dispose();
   }
@@ -316,6 +412,7 @@ class _BathSceneState extends State<BathScene>
     _step = step;
     _stepT = 0;
     _done = false;
+    _doneAt = null;
     _lastBeat = -1;
     _lastBubble = 0;
     widget.onStep?.call(step);
@@ -339,6 +436,7 @@ class _BathSceneState extends State<BathScene>
     _advance();
     _fx.step(dt, _particlesOn);
     _bearOpacity.value = _opacity();
+    _sway.value = _swayNow();
     if (!_busy && _fx.idle) _ticker.stop();
   }
 
@@ -363,12 +461,17 @@ class _BathSceneState extends State<BathScene>
                   );
           });
           _fx.steam(_tubBox, source: false);
-          _fx.foam = Rect.fromLTRB(
-            frame.left + frame.width * 280 / 941,
-            frame.top + frame.height * 845 / 1672,
-            frame.left + frame.width * 700 / 941,
-            frame.top + frame.height * 885 / 1672,
-          );
+          _fx.foam = [
+            for (final band in BathScene.foamBands)
+              Rect.fromLTRB(
+                frame.left + frame.width * band.left / 941,
+                frame.top + frame.height * band.top / 1672,
+                frame.left + frame.width * band.right / 941,
+                frame.top + frame.height * band.bottom / 1672,
+              ),
+          ];
+          _fx.centre =
+              frame.left + frame.width * BathScene.faceZone.center.dx / 941;
           widget.onSoaked?.call();
           _go(BathStep.tubIn);
           // хихикать начинает, пока проявляется: первые 0,3 с «Смеха» —
@@ -397,12 +500,13 @@ class _BathSceneState extends State<BathScene>
         }
       case BathStep.shake:
         _shakeFx();
-        if (_done) {
-          // доиграл — короткая пауза, потом пар
-          _done = false;
-          _stepT = math.max(_stepT, BathScene.shakeLimit - BathScene.settleTime);
-        }
-        if (_stepT >= BathScene.shakeLimit) {
+        // доиграл — ещё улыбается среди пузырей, потом пар
+        if (_done) _doneAt ??= _stepT;
+        final doneAt = _doneAt;
+        final settle = _girl ? BathScene.girlSettleTime : BathScene.settleTime;
+        if (doneAt != null
+            ? _stepT - doneAt >= settle
+            : _stepT >= BathScene.shakeLimit) {
           _go(BathStep.tubOut);
           _fx.steam(_tubBox, source: true);
         }
@@ -419,25 +523,15 @@ class _BathSceneState extends State<BathScene>
       case BathStep.rugIn:
         if (_stepT >= BathScene.appearTime) {
           _go(BathStep.rugShake);
-          final shake = _girl ? BathScene.girlShake : BathScene.boyShake;
-          setState(
-            () => _window = BearLoopWindow(
-              shake.loop,
-              from: shake.from,
-              to: shake.to,
-              edge: shake.edge,
-              serial: ++_serial,
-            ),
-          );
+          // «как собачка»: зажмурился, уши и капюшон хлопают — клип рига;
+          // всем телом — качание коробки ([_swayNow])
+          widget.cue.show(BearFace.bonusShake);
         }
       case BathStep.rugShake:
         _rugShakeFx();
         if (_done || _stepT >= BathScene.shakeLimit) {
           _go(BathStep.stand);
-          setState(() {
-            _arms = null;
-            _window = null;
-          });
+          setState(() => _arms = null);
           widget.onWashed?.call();
         }
     }
@@ -462,6 +556,27 @@ class _BathSceneState extends State<BathScene>
     }
   }
 
+  /// Наклон-сдвиг коробки сейчас: в ванне докачивает «встряхнулся», на
+  /// коврике — отряхивание всем телом. «Убрать анимацию» — без качания.
+  double _swayNow() {
+    if (_still) return 0;
+    return switch (_step) {
+      BathStep.shake => BathScene.swayAt(
+        _stepT,
+        from: BathScene.tubSwayFrom,
+        to: BathScene.tubSwayTo,
+        amp: BathScene.tubSway,
+      ),
+      BathStep.rugShake => BathScene.swayAt(
+        _stepT,
+        from: BathScene.rugSwayFrom,
+        to: BathScene.rugSwayTo,
+        amp: BathScene.rugSway,
+      ),
+      _ => 0,
+    };
+  }
+
   // --- Частицы по ходу клипов ----------------------------------------------
   // Места — точки артборда мишка (1024 × 1024) в его нынешней коробке:
   // лапки у капюшона на подъёме (≈100°), уши, бока капюшона, силуэт.
@@ -478,7 +593,11 @@ class _BathSceneState extends State<BathScene>
       _lastBubble = t;
       _fx.bubble(
         from: rubbing
-            ? _art(_fx.random.nextBool() ? const Offset(240, 400) : const Offset(784, 400))
+            ? _art(
+                _fx.random.nextBool()
+                    ? const Offset(240, 400)
+                    : const Offset(784, 400),
+              )
             : null,
       );
     }
@@ -506,23 +625,26 @@ class _BathSceneState extends State<BathScene>
 
   void _shakeFx() {
     final t = _stepT;
-    // «Встряхнулся»: голова качается с 0,25 с, уши хлопают с 0,37 с
+    // «Встряхнулся»: голова качается с 0,25 с, уши хлопают с 0,37 с —
+    // капли с ушей и с боков капюшона на каждое качание
     final beat = ((t - 0.3) / 0.1).floor();
     if (t > 0.3 && t < (_girl ? 1.4 : 0.9) && beat != _lastBeat) {
       _lastBeat = beat;
       final left = beat.isEven;
       _fx.splash(
         _art(left ? const Offset(330, 230) : const Offset(694, 230)),
-        count: 3,
+        count: 4,
         side: left ? -1 : 1,
       );
       _fx.splash(
         _art(left ? const Offset(285, 420) : const Offset(740, 420)),
-        count: 2,
+        count: 3,
         side: left ? -1 : 1,
       );
     }
-    if (t - _lastBubble >= 0.4 || t < _lastBubble) {
+    // пока трясёт — пузыри редкие; доиграл и улыбается — чаще
+    final every = _doneAt == null ? 0.4 : 0.15;
+    if (t - _lastBubble >= every || t < _lastBubble) {
       _lastBubble = t;
       _fx.bubble();
     }
@@ -530,17 +652,22 @@ class _BathSceneState extends State<BathScene>
 
   void _rugShakeFx() {
     final t = _stepT;
-    final beat = ((t - 0.2) / 0.09).floor();
-    if (t > 0.2 && t < (_girl ? 1.9 : 1.25) && beat != _lastBeat) {
+    // пока коробка качается — капли со всего силуэта в обе стороны
+    final beat = ((t - BathScene.rugSwayFrom) / 0.07).floor();
+    if (t > BathScene.rugSwayFrom &&
+        t < BathScene.rugSwayTo - 0.15 &&
+        beat != _lastBeat) {
       _lastBeat = beat;
-      // капли со всего силуэта: голова и тело — по кругу
       final r = _fx.random;
-      final head = r.nextDouble() < 0.5;
-      final a = r.nextDouble() * 2 * math.pi;
-      final p = head
-          ? Offset(512 + 250 * math.cos(a), 300 + 240 * math.sin(a))
-          : Offset(512 + 200 * math.cos(a), 700 + 220 * math.sin(a));
-      _fx.splash(_art(p), count: 3, side: p.dx < 512 ? -1 : 1);
+      for (final side in const [-1.0, 1.0]) {
+        // точка на краю силуэта с этой стороны: голова или тело
+        final head = r.nextDouble() < 0.5;
+        final a = (r.nextDouble() - 0.5) * math.pi;
+        final p = head
+            ? Offset(512 + side * 250 * math.cos(a), 300 + 240 * math.sin(a))
+            : Offset(512 + side * 200 * math.cos(a), 700 + 220 * math.sin(a));
+        _fx.splash(_art(p), count: 3, side: side, wide: true);
+      }
     }
   }
 
@@ -596,10 +723,18 @@ class _BathSceneState extends State<BathScene>
           rect: _box,
           child: IgnorePointer(
             ignoring: _busy,
-            child: ValueListenableBuilder<double>(
-              valueListenable: _bearOpacity,
-              builder: (context, opacity, child) =>
-                  Opacity(opacity: opacity, child: child),
+            child: ListenableBuilder(
+              listenable: _look,
+              builder: (context, child) => Opacity(
+                opacity: _bearOpacity.value,
+                child: Transform(
+                  key: BathScene.swayKey,
+                  alignment: _inTub ? BathScene.tubPivot : BathScene.rugPivot,
+                  // сдвиг вбок пропорционально высоте над опорой
+                  transform: Matrix4.identity()..setEntry(0, 1, _sway.value),
+                  child: child,
+                ),
+              ),
               child: RiveBearTrial(
                 cue: widget.cue,
                 trait: widget.trait,
@@ -609,7 +744,6 @@ class _BathSceneState extends State<BathScene>
                 seated: _inTub,
                 tuckArms: false,
                 arms: _arms,
-                loopWindow: _window,
                 onTap: widget.onTap,
                 onDone: _bearDone,
               ),
@@ -672,7 +806,13 @@ class _Drop {
 /// расходится, пока мишка проявляется. Оба облака видны вместе на стыке —
 /// скачка нет.
 class _Puff {
-  _Puff(this.c, this.r, {required this.up, required this.hold, required this.down});
+  _Puff(
+    this.c,
+    this.r, {
+    required this.up,
+    required this.hold,
+    required this.down,
+  });
 
   final Offset c;
   final double r;
@@ -700,15 +840,26 @@ class _Puff {
 /// [maxBubbles] пузырей и [maxDrops] капель.
 class _BathFx extends ChangeNotifier {
   static const int maxBubbles = 40;
-  static const int maxDrops = 60;
+  static const int maxDrops = 90;
+
+  /// Покачивание пузыря: скорость вбок — синус с этой частотой; увод от
+  /// прямой — не больше 2 · [_swaySpeed] / [_swayRate] =
+  /// 0,95 · [BathScene.bubbleMaxSway] px кадра.
+  static const double _swayRate = 3.1;
+  static const double _swaySpeed =
+      BathScene.bubbleMaxSway * _swayRate / 2 * 0.95;
 
   final math.Random random = math.Random();
 
   /// px сцены на px кадра 941 × 1672.
   double unit = 1;
 
-  /// Поверхность пены, откуда всплывают пузыри; `null` — мишек не в ванне.
-  Rect? foam;
+  /// Полосы пены, откуда всплывают пузыри ([BathScene.foamBands] на
+  /// сцене); `null` — мишка не в ванне.
+  List<Rect>? foam;
+
+  /// Середина мордочки по x — пузыри уплывают от неё наружу.
+  double centre = 0;
 
   final List<_Bubble> _bubbles = [];
   final List<_Drop> _drops = [];
@@ -743,25 +894,31 @@ class _BathFx extends ChangeNotifier {
     _puffs.add(_Puff(c, size * 0.24, up: up, hold: hold, down: down));
   }
 
-  /// Пузырь из пены (или из точки [from] — у лапок).
+  /// Пузырь из пены (или из точки [from] — у лапок). Уплывает вверх и
+  /// наружу от мордочки, покачиваясь не шире [BathScene.bubbleMaxSway].
   void bubble({Offset? from}) {
-    final area = foam;
-    if (area == null && from == null) return;
+    final bands = foam;
+    if (bands == null) return;
     if (_bubbles.length >= maxBubbles) return;
-    final p =
-        from ??
-        Offset(
-          area!.left + random.nextDouble() * area.width,
-          area.top + random.nextDouble() * area.height,
-        );
+    final Offset p;
+    if (from != null) {
+      p = from;
+    } else {
+      final band = bands[random.nextInt(bands.length)];
+      p = Offset(
+        band.left + random.nextDouble() * band.width,
+        band.top + random.nextDouble() * band.height,
+      );
+    }
+    final out = p.dx < centre ? -1.0 : 1.0;
     _bubbles.add(
       _Bubble(
         p,
         Offset(
-          (random.nextDouble() - 0.5) * 20 * unit,
+          out * random.nextDouble() * 12 * unit,
           -(32 + random.nextDouble() * 34) * unit,
         ),
-        (5 + random.nextDouble() * 9) * unit,
+        (5 + random.nextDouble() * (BathScene.bubbleMaxR - 5)) * unit,
         2.2 + random.nextDouble() * 1.6,
         random.nextDouble() * 2 * math.pi,
       ),
@@ -769,16 +926,22 @@ class _BathFx extends ChangeNotifier {
   }
 
   /// Брызги из точки [at]: [count] капель в сторону [side] (−1 — влево).
-  void splash(Offset at, {int count = 3, double side = 0}) {
+  /// [wide] — отряхивание: капли летят шире и не только вверх.
+  void splash(Offset at, {int count = 3, double side = 0, bool wide = false}) {
     for (var i = 0; i < count && _drops.length < maxDrops; i++) {
       final dir = side == 0 ? (random.nextBool() ? 1.0 : -1.0) : side;
       _drops.add(
         _Drop(
           at,
-          Offset(
-            dir * (90 + random.nextDouble() * 170) * unit,
-            -(150 + random.nextDouble() * 220) * unit,
-          ),
+          wide
+              ? Offset(
+                  dir * (140 + random.nextDouble() * 240) * unit,
+                  -(40 + random.nextDouble() * 300) * unit,
+                )
+              : Offset(
+                  dir * (90 + random.nextDouble() * 170) * unit,
+                  -(150 + random.nextDouble() * 220) * unit,
+                ),
           (2.2 + random.nextDouble() * 2.6) * unit,
           0.55 + random.nextDouble() * 0.35,
         ),
@@ -800,7 +963,7 @@ class _BathFx extends ChangeNotifier {
     if (idle) return;
     for (final b in _bubbles) {
       b.age += dt;
-      final sway = math.sin(b.phase + b.age * 3.1) * 14 * unit;
+      final sway = math.sin(b.phase + b.age * _swayRate) * _swaySpeed * unit;
       b.p += Offset(b.v.dx * dt + sway * dt, b.v.dy * dt);
     }
     _bubbles.removeWhere((b) => b.age >= b.life);
@@ -839,11 +1002,16 @@ class _BathFx extends ChangeNotifier {
       b.p,
       r,
       Paint()
-        ..shader = ui.Gradient.radial(b.p, r, [
-          Color.fromRGBO(255, 255, 255, 0.05 * a),
-          Color.fromRGBO(225, 240, 255, 0.18 * a),
-          Color.fromRGBO(255, 255, 255, 0.75 * a),
-        ], const [0.0, 0.78, 1.0]),
+        ..shader = ui.Gradient.radial(
+          b.p,
+          r,
+          [
+            Color.fromRGBO(255, 255, 255, 0.05 * a),
+            Color.fromRGBO(225, 240, 255, 0.18 * a),
+            Color.fromRGBO(255, 255, 255, 0.75 * a),
+          ],
+          const [0.0, 0.78, 1.0],
+        ),
     );
     canvas.drawCircle(
       b.p + Offset(-r * 0.35, -r * 0.38),
@@ -879,11 +1047,16 @@ class _BathFx extends ChangeNotifier {
       p.c,
       r,
       Paint()
-        ..shader = ui.Gradient.radial(p.c, r, [
-          Color.fromRGBO(255, 255, 255, 0.62 * a),
-          Color.fromRGBO(248, 252, 255, 0.32 * a),
-          const Color.fromRGBO(255, 255, 255, 0),
-        ], const [0.0, 0.55, 1.0]),
+        ..shader = ui.Gradient.radial(
+          p.c,
+          r,
+          [
+            Color.fromRGBO(255, 255, 255, 0.62 * a),
+            Color.fromRGBO(248, 252, 255, 0.32 * a),
+            const Color.fromRGBO(255, 255, 255, 0),
+          ],
+          const [0.0, 0.55, 1.0],
+        ),
     );
   }
 }

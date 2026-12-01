@@ -202,6 +202,11 @@ class BearLife extends ChangeNotifier {
   /// на кухню). Реакции на события — только когда он на экране.
   bool get present => _present;
 
+  /// Мишка занят своей сценой (купание, 01.12): реакции на события не
+  /// показываются — они пришли бы через тот же [cue] и оборвали бы сцену.
+  /// Настроение считается как всегда; пропущенная реакция не копится.
+  bool muted = false;
+
   /// На кухне поел — там кухня сама играет «Жуёт» и реакцию; здесь
   /// «покормили» не дублируется.
   bool inKitchen = false;
@@ -271,7 +276,7 @@ class BearLife extends ChangeNotifier {
 
   /// Однократная реакция на событие — по состоянию и событию.
   void _react(BearLifeEvent event) {
-    if (!_present || _asleep) return;
+    if (!_present || _asleep || muted) return;
     lastEvent = event;
     final face = switch (event) {
       BearLifeEvent.hungry => BearFace.upset,

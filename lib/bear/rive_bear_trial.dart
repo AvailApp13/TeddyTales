@@ -383,40 +383,6 @@ class BearArmPose {
   int get hashCode => Object.hash(clip, at, to, serial);
 }
 
-/// Окно петли настроения ([RiveBearTrial.loopWindow]; ванна, 01.12): кусок
-/// петли [loop] от секунды [from] до [to] ложится поверх текущей петли,
-/// края — по [edge] с. Так из петли «грязнули» берётся одна её дрожь —
-/// отряхивание после купания, — а не всё настроение. Пока окно идёт, мишка
-/// занят; кончилось — [RiveBearTrial.onDone]. Новый [serial] — окно заново.
-@immutable
-class BearLoopWindow {
-  const BearLoopWindow(
-    this.loop, {
-    required this.from,
-    required this.to,
-    this.edge = 0.25,
-    this.serial = 0,
-  });
-
-  final String loop;
-  final double from;
-  final double to;
-  final double edge;
-  final int serial;
-
-  @override
-  bool operator ==(Object other) =>
-      other is BearLoopWindow &&
-      other.loop == loop &&
-      other.from == from &&
-      other.to == to &&
-      other.edge == edge &&
-      other.serial == serial;
-
-  @override
-  int get hashCode => Object.hash(loop, from, to, edge, serial);
-}
-
 /// Кто просит выражение: экран дёргает [show], мишка откликается.
 class BearFaceCue extends ChangeNotifier {
   BearFace? _face;
@@ -464,7 +430,6 @@ class RiveBearTrial extends StatefulWidget {
     this.onDone,
     this.skin = BearSkin.boy,
     this.arms,
-    this.loopWindow,
   });
 
   /// Руки сидящего укорочены и почти не повёрнуты — уходят под край одеяла
@@ -476,11 +441,6 @@ class RiveBearTrial extends StatefulWidget {
   /// Слой рук поверх эмоций — ванна: лапки на бортике и «трёт» ([BearArmPose]).
   /// `null` — руки ведут клипы, как всегда.
   final BearArmPose? arms;
-
-  /// Окно петли настроения поверх покоя — ванна: отряхивание на коврике
-  /// дрожью «грязнули» ([BearLoopWindow]). Начинается, когда значение
-  /// сменилось на новое.
-  final BearLoopWindow? loopWindow;
 
   /// Герой (КП 2.4): мальчик или девочка — свой файл рига. Проверочная
   /// плитка ленты ([BearFaceCue.hero]) подменяет его до перезапуска.
@@ -684,8 +644,6 @@ class _RiveBearTrialState extends State<RiveBearTrial>
     _painter.setMood('mood_${widget.mood.name}', real: true);
     widget.cue.hero.addListener(_load);
     _painter.setArms(widget.arms);
-    final window = widget.loopWindow;
-    if (window != null) _painter.playLoopWindow(window);
     _load();
   }
 
@@ -749,10 +707,6 @@ class _RiveBearTrialState extends State<RiveBearTrial>
       ..seated = widget.seated
       ..tuckArms = widget.tuckArms ?? widget.seated;
     if (oldWidget.arms != widget.arms) _painter.setArms(widget.arms);
-    final window = widget.loopWindow;
-    if (window != null && window != oldWidget.loopWindow) {
-      _painter.playLoopWindow(window);
-    }
   }
 
   @override
@@ -1143,7 +1097,6 @@ final class _TrialPainter extends BasicArtboardPainter {
       _clip = null;
       _face = null;
       _pending = null;
-      _window = null;
     }
     _loopTo(_loopName());
     scheduleRepaint();
@@ -1540,7 +1493,6 @@ final class _TrialPainter extends BasicArtboardPainter {
         _petting ||
         _outOn ||
         _script != null ||
-        _window != null ||
         _asleep ||
         _sleepW > 0;
     switch (_quiet.step(
@@ -1924,39 +1876,6 @@ final class _TrialPainter extends BasicArtboardPainter {
       ..apply(mix: 1);
   }
 
-  // --- Окно петли настроения (ванна, 01.12; [BearLoopWindow]) ----------------
-  // Кусок петли ложится поверх текущей петли (все петли ключуют один набор
-  // каналов — смесь ровная, как при перетекании настроений), до эмоций:
-  // эмоция, если придёт, — поверх. Рты решает [_resolveMouths], как всегда.
-  BearLoopWindow? _window;
-  double _windowT = 0;
-
-  void playLoopWindow(BearLoopWindow window) {
-    if (_asleep) return;
-    _ownClip = null;
-    _owed = true;
-    _window = window;
-    _windowT = 0;
-    scheduleRepaint();
-  }
-
-  void _applyWindow(double dt) {
-    final window = _window;
-    if (window == null) return;
-    final loop = _moods[window.loop];
-    final len = window.to - window.from;
-    _windowT += dt;
-    if (loop == null || _windowT >= len) {
-      _window = null;
-      return;
-    }
-    final edge = math.max(1e-3, window.edge);
-    final k = math.min(_windowT / edge, (len - _windowT) / edge);
-    loop
-      ..time = window.from + _windowT
-      ..apply(mix: Curves.easeInOut.transform(k.clamp(0.0, 1.0)));
-  }
-
   // --- Эмоции сам по себе (заказчик 27.09: «если нет никаких действий, он
   // должен что-то показывать») ------------------------------------------
   // Раз в 40–90 с в тишине — эмоция по состоянию: голодный облизывается,
@@ -2024,8 +1943,7 @@ final class _TrialPainter extends BasicArtboardPainter {
       _petting ||
       _outOn ||
       _script != null ||
-      _pending != null ||
-      _window != null;
+      _pending != null;
 
   void play(BearFace face) {
     // ⚠ лапки девочки — в работе (`docs/paws/plan.md`, разд. 10): у её рига
@@ -2217,7 +2135,6 @@ final class _TrialPainter extends BasicArtboardPainter {
       }
     }
     _advanceMood(elapsedSeconds);
-    _applyWindow(elapsedSeconds);
     final live = _clip;
     if (live != null) {
       // Своя анимация поверх покоя. Края смешиваются за 0,35 с плавной

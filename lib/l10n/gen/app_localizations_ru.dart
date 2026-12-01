@@ -96,7 +96,8 @@ class AppLocalizationsRu extends AppLocalizations {
   String get bedroomAlarmDone => 'Готово';
 
   @override
-  String get bathWashSoon => 'Чиним душ — скоро сможем купать малыша';
+  String get bathWashSoon =>
+      'Малыша пока не купаем — искупаем, когда подрастёт';
 
   @override
   String get bathToiletSoon => 'Горшок ещё в работе — скоро научим';
