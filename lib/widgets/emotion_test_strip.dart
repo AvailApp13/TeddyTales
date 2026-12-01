@@ -308,30 +308,46 @@ class _StageTile extends StatelessWidget {
         // крупный шрифт не выталкивает подпись за плитку
         child: FittedBox(
           fit: BoxFit.scaleDown,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                babyLookTitle(shown),
-                style: const TextStyle(
-                  color: color,
-                  fontSize: 13.5,
-                  height: 1.1,
-                  fontWeight: FontWeight.w900,
+          // Колонка — во всю внутреннюю ширину плитки (поля 4 + 4, рамка
+          // 1,5 + 1,5): длинный заголовок «Новорождённый» и длинная
+          // подпись «показать новорождённого» ужимаются каждый сам по себе
+          // (прежде ужималась вся плитка, и подпись «показать малыша» под
+          // длинным заголовком выходила на телефоне в 5 pt — проверка
+          // 01.12).
+          child: SizedBox(
+            width: EmotionTestStrip.tileWidth - 11,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    babyLookTitle(shown),
+                    maxLines: 1,
+                    style: const TextStyle(
+                      color: color,
+                      fontSize: 13.5,
+                      height: 1.1,
+                      fontWeight: FontWeight.w900,
+                    ),
+                  ),
                 ),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                girl ? 'малыш —\nпозже' : 'показать\n$next',
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  color: ink.withValues(alpha: 0.75),
-                  fontSize: 10.5,
-                  height: 1.1,
-                  fontWeight: FontWeight.w700,
+                const SizedBox(height: 4),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    girl ? 'малыш —\nпозже' : 'показать\n$next',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: ink.withValues(alpha: 0.75),
+                      fontSize: 10.5,
+                      height: 1.1,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),

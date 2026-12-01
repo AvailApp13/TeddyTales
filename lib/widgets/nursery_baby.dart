@@ -52,11 +52,18 @@ class NurseryBaby extends StatefulWidget {
   static double unit(RoomFrame frame) =>
       BabyBody.headScale * frame.bearHeight / 1024;
 
+  /// Линия пола малыша на сцене — там же, где стоят стопы «ребёнка»
+  /// ([BabyBody.childFeet]; край его артборда, [RoomFrame.standY], ниже).
+  static double floorY(RoomFrame frame) =>
+      frame.standY - (1024 - BabyBody.childFeet) * frame.bearHeight / 1024;
+
   /// Начало артборда головы на сцене шириной [sceneWidth]: сидящий — на
-  /// вертикали мишки комнаты, попой на линии пола; лежащий — боком на
-  /// линии пола, по возможности на той же вертикали, но целиком в экране.
+  /// вертикали мишки комнаты, ступнями на линии пола; лежащий — боком чуть
+  /// дальше линии пола ([BabyBody.lieBack]), по возможности на той же
+  /// вертикали, но целиком в экране.
   static Offset origin(RoomFrame frame, BabyLook look, double sceneWidth) {
     final u = unit(frame);
+    final floor = floorY(frame);
     if (look == BabyLook.lying) {
       final half = (BabyBody.lieRight - BabyBody.lieLeft) / 2 * u;
       final lo = 12 + half;
@@ -65,12 +72,12 @@ class NurseryBaby extends StatefulWidget {
       final mid = (BabyBody.lieLeft + BabyBody.lieRight) / 2;
       return Offset(
         cx - mid * u,
-        frame.standY - (BabyBody.lieFloor + BabyBody.lieBack) * u,
+        floor - (BabyBody.lieFloor + BabyBody.lieBack) * u,
       );
     }
     return Offset(
       frame.bearCenterX - BabyBody.sitCenterX * u,
-      frame.standY - BabyBody.sitFloor * u,
+      floor - BabyBody.sitFeet * u,
     );
   }
 
@@ -94,14 +101,17 @@ class NurseryBaby extends StatefulWidget {
   }
 
   /// Куда тянется хвостик облачка-реплики: левый бок капюшона на уровне
-  /// ушей, как у «ребёнка» (у лежащего — макушка: она слева, к облачку).
+  /// ушей, как у «ребёнка». У лежащего — над скатом капюшона между остриём
+  /// и макушкой, в полусотне единиц от ткани: последний кружок хвостика
+  /// остаётся на фоне, а не ложится на остриё (проверка 01.12; точка —
+  /// артборд до поворота, на сцене это (230, 315) при крае ткани y ≈ 368).
   static Offset tailPoint(RoomFrame frame, BabyLook look, double sceneWidth) =>
       toScene(
         frame,
         look,
         sceneWidth,
         look == BabyLook.lying
-            ? const Offset(512, 150)
+            ? const Offset(593, 127)
             : const Offset(312, 246),
       );
 
@@ -117,6 +127,22 @@ class NurseryBaby extends StatefulWidget {
 class _NurseryBabyState extends State<NurseryBaby> {
   /// Вдох мишка — пишет сам риг каждый кадр, тело дышит с ним.
   final ValueNotifier<double> _breath = ValueNotifier(0);
+
+  /// Голова загрузилась и пошла (риг первый раз записал вдох). До этого
+  /// тело и тень не показываются: файл рига грузится не мгновенно, и малыш
+  /// появлялся бы на миг без головы (проверка 01.12).
+  bool _headReady = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _breath.addListener(_onBreath);
+  }
+
+  void _onBreath() {
+    _breath.removeListener(_onBreath);
+    if (mounted) setState(() => _headReady = true);
+  }
 
   @override
   void dispose() {
@@ -138,11 +164,20 @@ class _NurseryBabyState extends State<NurseryBaby> {
     trait: widget.trait,
     mood: _mood,
     skin: BearSkin.boy,
+    keepSkin: true,
     seated: true,
     headOnly: true,
     breath: _breath,
     onTap: widget.onTap,
     onDone: widget.onDone,
+  );
+
+  /// Тело и тень проявляются, когда голова готова ([_headReady]).
+  Widget _withHead(Widget child) => AnimatedOpacity(
+    opacity: _headReady ? 1 : 0,
+    duration: const Duration(milliseconds: 200),
+    curve: Curves.easeOut,
+    child: child,
   );
 
   @override
@@ -167,23 +202,27 @@ class _NurseryBabyState extends State<NurseryBaby> {
             Positioned.fromRect(
               rect: rect,
               child: IgnorePointer(
-                child: Image.asset(
-                  lying ? BabyBody.lieShadowAsset : BabyBody.sitShadowAsset,
-                  fit: BoxFit.fill,
+                child: _withHead(
+                  Image.asset(
+                    lying ? BabyBody.lieShadowAsset : BabyBody.sitShadowAsset,
+                    fit: BoxFit.fill,
+                  ),
                 ),
               ),
             ),
             Positioned.fromRect(
               rect: rect,
               child: IgnorePointer(
-                child: ValueListenableBuilder<double>(
-                  valueListenable: _breath,
-                  builder: (context, b, child) => lying
-                      ? BabyBody.lieBody(breath: b, child: child!)
-                      : BabyBody.sitBody(breath: b, child: child!),
-                  child: Image.asset(
-                    lying ? BabyBody.lieAsset : BabyBody.sitAsset,
-                    fit: BoxFit.fill,
+                child: _withHead(
+                  ValueListenableBuilder<double>(
+                    valueListenable: _breath,
+                    builder: (context, b, child) => lying
+                        ? BabyBody.lieBody(breath: b, child: child!)
+                        : BabyBody.sitBody(breath: b, child: child!),
+                    child: Image.asset(
+                      lying ? BabyBody.lieAsset : BabyBody.sitAsset,
+                      fit: BoxFit.fill,
+                    ),
                   ),
                 ),
               ),

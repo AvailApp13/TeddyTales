@@ -425,7 +425,12 @@ class _HomeScreenState extends State<HomeScreen>
     // нет (заказчик 21.09: «они статичны»). Нажать «Обставить», стоя на
     // кухне, человек может — и попадёт туда, где обставлять есть что, а не
     // в пустую ленту без единого места.
-    if (slotsOf(_room).isEmpty) _room = RoomKind.nursery;
+    if (slotsOf(_room).isEmpty) {
+      _room = RoomKind.nursery;
+      // ушли с кухни мимо [_showRoom] — кормление из бутылочки сбросить,
+      // иначе кнопка «Бутылочка» оставалась занятой до смены комнаты
+      _dropBottle();
+    }
     _furnishing = true;
     _picked = null;
     _surfaceTab = false;
@@ -554,9 +559,12 @@ class _HomeScreenState extends State<HomeScreen>
 
   /// Бутылочка новорождённого (КП 5; заказчик 01.12: «бутылка с малышом
   /// тоже нужна… анимировать»): малыш за столом пьёт из бутылочки
-  /// ([KitchenBaby]), «Еда» растёт, как после блюда, — локально сразу,
-  /// на сервер уходит уход «покормить» ([GameState.feedWithBottle]), пузырь
-  /// «+N» вылетает, когда бутылочка уходит от рта.
+  /// ([KitchenBaby]). «Еда» растёт, когда он допил и бутылочка пошла от
+  /// рта ([_bottleAway]), — той же цепочкой, что после блюда: на телефоне
+  /// сразу, на сервер — уход «покормить» ([GameState.feedWithBottle]),
+  /// пузырь «+N» летит в кружок «Еда». Ушли с кухни, не дождавшись, — не
+  /// допил, «Еда» не меняется (проверка 01.12: засчитанная при нажатии
+  /// давала в игровой «Теперь я сытый» у недопившего).
   ///
   /// Пока малыш по стадии не включён (`kBabyByStage`, ⚠ ждёт «да») и
   /// плиткой не выбран, на экране «ребёнок» — подсказка, где посмотреть.
@@ -574,13 +582,13 @@ class _HomeScreenState extends State<HomeScreen>
       picked: _faceCue.stage.value,
     );
     if (look != BabyLook.lying) {
-      _soon('Бутылочка — у малыша: плитка «Новорождённый» в ленте эмоций');
+      _soon(kBottleHintToast);
       return;
     }
     if (_bottleBusy) return;
     _bottleBusy = true;
-    _holdStats();
-    widget.game.feedWithBottle();
+    // голову до конца кормления ведёт кухня — реакции «живого мишки» ждут
+    _life.feeding = true;
     setState(() => _bottles++);
   }
 
@@ -592,10 +600,20 @@ class _HomeScreenState extends State<HomeScreen>
   int _bottles = 0;
   bool _bottleBusy = false;
 
-  /// Бутылочка ушла от рта — пузырь «+N» из места у рта малыша в кружок
-  /// «Еда»; монеты за уход приходят только с сервера.
+  /// Малыш допил, бутылочка пошла от рта — «Еда» засчитана, пузырь «+N»
+  /// из места у рта малыша летит в её кружок; монеты за уход приходят
+  /// только с сервера.
+  ///
+  /// На сервер бутылочка уходит только настоящему новорождённому. Если
+  /// новорождённого показывает проверочная плитка на аккаунте другой
+  /// стадии — кормление только на телефоне: плитка на сервер не уходит
+  /// (⚠ решение за заказчиком, `docs/baby-stage.md`).
   void _bottleAway() {
     if (!_bottleBusy) return;
+    _holdStats();
+    widget.game.feedWithBottle(
+      toServer: widget.controller.state.stage == BearStage.newborn,
+    );
     final tablet = TabletScale.isTablet(context);
     _fx.launch(
       FeedLaunch(
@@ -607,22 +625,19 @@ class _HomeScreenState extends State<HomeScreen>
         coins: 0,
       ),
     );
-    _bottleLaunched = true;
   }
 
-  bool _bottleLaunched = false;
-
+  /// Кормление кончилось (малыш доиграл реакцию) или малыш ушёл со сцены.
   void _bottleDone() {
     _bottleBusy = false;
-    _bottleLaunched = false;
+    _life.feeding = false;
   }
 
-  /// Ушли с кухни посреди кормления: пузыря не будет, числа добегают до
-  /// настоящих (как у брошенной готовки).
+  /// Ушли с кухни посреди кормления. Не допил — «Еда» не засчитана, и
+  /// держать на экране нечего; допил — пузырь уже летит и сам донесёт
+  /// числа.
   void _dropBottle() {
-    if (!_bottleBusy) return;
-    if (!_bottleLaunched) _fx.settle();
-    _bottleDone();
+    if (_bottleBusy) _bottleDone();
   }
 
   /// Сообщение «этого ещё нет». Нарочно одинаковое для всех недоделок:

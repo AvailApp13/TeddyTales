@@ -40,13 +40,20 @@ cut — картинки в рамки `lib/widgets/baby_body.dart` и
    по линии плеча; выше края покоя краска заходит только туда, где
    капюшон закрывает всегда. Ни на одном кадре ни просвета, ни среза.
 4. Цвет по каналам: синее — к ткани капюшона рига, мех — к меху мордочки,
-   белая пуговица и жёлтые шорты почти не меняются.
+   белая пуговица и жёлтые шорты почти не меняются. Лёжа мех лапок и
+   ступней на листе светлее и розовее мордочки, а рядом — жёлтые шорты в
+   тени: мех берётся по своим зонам (`D_LIE_FUR`), а не по цвету на всей
+   картинке, и подгоняется к меху рига так же, как у сидящего.
 5. Тень на полу — та же раскладка, отдельной картинкой.
 6. Бутылочка и лапки (B08) — в рамку с началом у соски; бутылочка
    достроена цилиндром там, где её закрывала правая лапка, левая лапка за
    бутылочкой залита мехом (лапки сдвигаются, когда берут бутылочку).
+   Лапки вырезаны по самому краю меха и рукава — без капюшона и мордочки
+   листа над ними; края вырезок мягкие (`feather`): жёсткий срез после
+   поворота давал «зубчики» и светлый пунктир.
 
-Печатает, что подставить в Dart, если прикидка разошлась с замером.
+В конце печатает замеры вырезок — только для сверки: числа в Dart
+подобраны по кадрам приложения, без пересъёмки их по этой печати не менять.
 """
 import json
 import math
@@ -88,11 +95,28 @@ D_LIE_NECK = [(560, 620), (660, 612), (680, 606), (820, 606), (880, 601), (940, 
               (990, 577), (1030, 560), (1060, 548), (1120, 540)]
 
 # Лапки B08 с рукавами — многоугольники (px ячейки); бутылочка — своя маска.
-B08_PAW_L = [(410, 700), (440, 690), (455, 655), (500, 645), (545, 660), (565, 700),
-             (530, 780), (500, 850), (475, 905), (400, 905), (398, 760)]
-B08_PAW_R = [(655, 680), (720, 665), (790, 680), (812, 700), (845, 740), (862, 790),
-             (870, 905), (800, 905), (770, 860), (720, 840), (680, 830), (655, 780)]
+# Верх — по самому краю меха лапки и рукава (сняты по увеличенным кадрам
+# 01.12): выше — капюшон и мордочка листа, в вырезку они не входят (раньше
+# верх шёл на 15–20 px выше меха, и над лапками оставалась серо-коричневая
+# полоска — тень под капюшоном и мех щёк). Слева у левой лапки и справа у
+# правой граница идёт по фону — между капюшоном и рукавом.
+B08_PAW_L = [(398, 760), (403, 705), (440, 682), (458, 676), (460, 675), (470, 670),
+             (480, 666), (490, 664), (504, 663), (518, 665), (533, 671), (542, 681),
+             (565, 700), (530, 780), (500, 850), (475, 905), (400, 905)]
+B08_PAW_R = [(656, 692), (662, 685), (673, 678), (690, 675), (707, 676), (720, 681),
+             (731, 688), (745, 691), (770, 694), (790, 694), (806, 689), (840, 695),
+             (862, 790), (870, 905), (800, 905), (770, 860), (720, 840), (680, 830),
+             (655, 780)]
 SLEEVE_DOWN = 140  # рукава под лапками вниз, px ячейки (уходят за стол)
+EDGE_SOFT = 1.2    # мягкий край вырезок лапок и бутылочки, px ячейки
+
+# Мех лежащего (лист D, 04) — зоны, px ячейки: лапка сверху, лапка снизу,
+# ступни. Внутри зоны мех — всё, что не синее и не жёлтое.
+D_LIE_FUR = [
+    [(740, 545), (850, 545), (850, 670), (740, 670)],
+    [(640, 980), (800, 980), (800, 1110), (640, 1110)],
+    [(980, 640), (1125, 640), (1125, 1060), (980, 1060)],
+]
 
 # Ровный край под капюшоном: у линии шеи цвет заливки — как у кофты в
 # полосе EDGE_BAND ед. под линией, выше за EDGE_BLEND ед. переходит в
@@ -229,6 +253,23 @@ def medians(rgba, mask):
     fab = solid & (blue > 0.9)
     fu = solid & (fur > 0.9)
     return np.median(rgb[fab], axis=0), np.median(rgb[fu], axis=0)
+
+
+def feather(mask, sigma=EDGE_SOFT):
+    """Мягкий край маски внутрь: на границе 0, через ~sigma px — 1. Жёсткий
+    срез после поворота и сжатия (Lanczos) звенел — «зубчики» над лапками и
+    светлый пунктир по краю бутылочки (проверка 01.12)."""
+    soft = ndimage.gaussian_filter(mask.astype(np.float64), sigma)
+    return np.clip((soft - 0.5) * 2, 0, 1)
+
+
+def zone_fur(rgb, zone):
+    """Доля меха в зонах zone (0…1): не синее и не жёлтое. У меха лапок
+    зелёный почти равен синему, у шорт — заметно больше."""
+    r, g, b = rgb[..., 0], rgb[..., 1], rgb[..., 2]
+    blue = np.clip((b - r - 10) / 30, 0, 1)
+    yellow = np.clip((g - b - 28) / 10, 0, 1)
+    return zone * (1 - blue) * (1 - yellow)
 
 
 def grain(shape, seed, sigma=3.5):
@@ -509,7 +550,25 @@ def body(kind, rig_data, always, real):
           f'мех {np.round(d_fur, 1)} → {np.round(rig_data["fur"], 1)}')
     kept = img.copy()
     kept[..., 3] = np.where(below, img[..., 3], 0)
-    kept = recolor(kept, fabric_gain, fur_gain)
+    if kind == 'lie':
+        # Мех лапок и ступней — по зонам: по цвету на всей картинке в «мех»
+        # попадали жёлтые шорты в тени, их медиана уводила лапки в
+        # серо-розовое (проверка 01.12: кисть 202/190/193 при мордочке
+        # кремовой). Теперь мех листа → мех рига, как у сидящего.
+        zone = np.zeros(src.shape[:2], np.uint8)
+        for poly in D_LIE_FUR:
+            cv2.fillPoly(zone, [np.array(poly, np.int32)], 1)
+        zone = ndimage.gaussian_filter(zone.astype(np.float32), 3.0)
+        zone = cv2.warpAffine(zone, compose(a_canvas, to_a).astype(np.float32), a_size,
+                              flags=cv2.INTER_LINEAR).astype(np.float64)
+        fur_w = zone_fur(img[..., :3], zone)
+        d_fur = np.median(img[..., :3][below & (alpha > 0.94) & (fur_w > 0.9)], axis=0)
+        fur_gain = np.array(rig_data['fur']) / d_fur
+        print(f'  мех по зонам: {np.round(d_fur, 1)} → {np.round(rig_data["fur"], 1)}')
+        kept = recolor(kept, fabric_gain, np.ones(3))
+        kept[..., :3] = np.clip(kept[..., :3] * (1 + fur_w[..., None] * (fur_gain - 1)), 0, 255)
+    else:
+        kept = recolor(kept, fabric_gain, fur_gain)
     # ткань у шеи — источник ровного края: синее в полосе под линией шеи
     blue, _, _ = classes(kept[..., :3])
     near = below & (ay[:, None] >= neck_y[None, :] + 8) & (ay[:, None] <= neck_y[None, :] + 45) & \
@@ -603,9 +662,12 @@ def bottle(rig_data):
             j = len(cnt) - 1 - i
             prof[i] = prof[j] if cnt[j] >= 5 else rgb[seen].mean(0)
     synth = prof[qi]
-    b_rgb = np.where(seen[..., None], rgb, synth)
-    b_a = np.where(seen, src[..., 3], full * 255.0)
-    b_a = np.where(full | seen, b_a, 0)
+    # у самой кромки цвет — из сечения (на листе там светлый ореол), край
+    # мягкий: без ореола и без звона после поворота
+    core = ndimage.binary_erosion(seen, iterations=2)
+    b_rgb = np.where(core[..., None], rgb, synth)
+    whole = ndimage.binary_erosion(full | seen, iterations=1)
+    b_a = 255.0 * feather(whole)
     bottle_rgba = np.dstack([b_rgb, b_a])
     save_rgba(warp(bottle_rgba, to_c, size), os.path.join(KITCHEN, 'bottle.png'))
 
@@ -615,23 +677,26 @@ def bottle(rig_data):
     for side, poly in (('l', B08_PAW_L), ('r', B08_PAW_R)):
         m = np.zeros((H, W), np.uint8)
         cv2.fillPoly(m, [np.array(poly, np.int32)], 1)
+        poly_soft = feather(m.astype(bool))
         m = m.astype(bool) & (src[..., 3] > 10)
         if side == 'r':
             paw = m
         else:
             paw = m & ~full
         layer = src.copy()
-        layer[..., 3] = np.where(paw, src[..., 3], 0)
-        # рукав вниз: нижние 12 строк многоугольника тянутся на SLEEVE_DOWN
+        # край многоугольника мягкий (у бутылочки левая лапка режется по
+        # ней — там её закрывает сама бутылочка и заливка мехом); наружный
+        # край рукава подрезан на пару px — без светлой каймы вырезки листа
+        outline = feather(ndimage.binary_erosion(src[..., 3] > 200, iterations=2))
+        layer[..., 3] = np.where(paw, src[..., 3] * poly_soft * outline, 0)
+        # рукав вниз: строка у низа многоугольника тянется на SLEEVE_DOWN —
+        # ровно вниз (прежде повторялись 8 строк по кругу, край шёл пилой)
         rows = np.nonzero(paw.any(1))[0]
         y_end = rows.max()
-        strip = layer[y_end - 12:y_end - 4].copy()
-        for k in range(1, SLEEVE_DOWN + 1):
-            yk = y_end - 4 + k
-            if yk >= H:
-                break
-            layer[yk] = strip[k % len(strip)]
-            layer[yk, :, 3] = np.where(strip[k % len(strip)][:, 3] > 0, strip[k % len(strip)][:, 3], 0)
+        last = src[y_end - 4].copy()
+        last[:, 3] = np.where(paw[y_end - 4], last[:, 3], 0)
+        for yk in range(y_end - 3, min(H, y_end - 3 + SLEEVE_DOWN)):
+            layer[yk] = last
         d_fab, d_fur = medians(layer, layer[..., 3] > 200)
         layer = recolor(layer, fab_gain / d_fab, fur_gain / d_fur)
         if side == 'l':
@@ -659,12 +724,18 @@ def cut():
     sit = body('sit', rig_data, always, real)
     lie = body('lie', rig_data, always, real)
     b = bottle(rig_data)
-    print('\nDart (baby_body.dart / kitchen_baby.dart):')
-    print(f"  sitFloor = {sit['floor']:.0f}; sitCenterX = {sit['centre_x']:.0f}; sitNeck = {sit['neck']:.0f}")
-    print(f"  lieFloor = {lie['floor']:.0f}; lieLeft = {lie['left']:.0f}; lieRight = {lie['right']:.0f}")
-    print(f"  neckRise = {rig_data['neck_rise']:.2f}; mouth (рот рига) = {rig_data['mouth']}")
-    print(f"  sheetTilt = {b['tilt']:.1f}°; bottleLength = {b['length']:.0f}; "
-          f"bottleMiddle = ({b['middle'][0]:.0f}, {b['middle'][1]:.0f})")
+    # Только для сверки. Числа в Dart (baby_body.dart, kitchen_baby.dart)
+    # подобраны по кадрам приложения и значат не то же, что эти замеры
+    # (линия пола — не 99,8-й процентиль низа, середина — вертикаль головы,
+    # lieLeft в Dart — макушка капюшона рига, а не край тела): по этой
+    # печати их не менять — только после пересъёмки.
+    print('\nЗамеры вырезок — для сверки, в Dart НЕ переносить без пересъёмки:')
+    print(f"  сидит: низ тела {sit['floor']:.0f}, середина по краям {sit['centre_x']:.0f}, "
+          f"шея {sit['neck']:.0f}")
+    print(f"  лежит: низ тела {lie['floor']:.0f}, тело по x {lie['left']:.0f}…{lie['right']:.0f}")
+    print(f"  риг: подъём шеи на ед. вдоха {rig_data['neck_rise']:.2f}, рот {rig_data['mouth']}")
+    print(f"  бутылочка: наклон на листе {b['tilt']:.1f}°, длина {b['length']:.0f}, "
+          f"середина от соски ({b['middle'][0]:.0f}, {b['middle'][1]:.0f})")
 
 
 if __name__ == '__main__':

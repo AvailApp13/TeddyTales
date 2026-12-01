@@ -291,6 +291,7 @@ void main() {
       WidgetTester tester, {
       BearCareStats stats = calm,
       bool asleep = false,
+      bool quiet = true,
     }) async {
       heard.clear();
       controller = BearController(initialState: BearState(stats: stats));
@@ -306,7 +307,8 @@ void main() {
         ..asleep = asleep
         ..present = true;
       await tester.pump();
-      expect(heard, isEmpty);
+      // голодный при входе облизывается — такие тесты чистят список сами
+      if (quiet) expect(heard, isEmpty);
     }
 
     void feed() =>
@@ -393,6 +395,65 @@ void main() {
       await enter(tester);
       life.bearDone();
       expect(heard, isEmpty);
+    });
+
+    // Малыш пьёт из бутылочки (`KitchenBaby`, 01.12): соска у рта, голову
+    // ведёт кухня. «Полегчало» от выросшей «Еды» или зевок от ответа
+    // сервера посреди кормления увели бы рот от соски.
+    testWidgets('бутылочка: реакции на события ждут конца кормления', (
+      tester,
+    ) async {
+      // голоден (еда 20), на кухне
+      await enter(
+        tester,
+        stats: const BearCareStats(
+          food: 20,
+          hygiene: 60,
+          sleep: 60,
+          play: 60,
+          love: 60,
+        ),
+        quiet: false,
+      );
+      heard.clear();
+      life
+        ..inKitchen = true
+        ..feeding = true;
+      // допил — «Еда» выросла выше порога отпускания (38): «полегчало»
+      controller.feedBear(amount: 35);
+      expect(heard, isEmpty, reason: 'голова занята бутылочкой');
+      // ответ сервера посреди кормления перевёл «Сон» через порог
+      controller.setStats(controller.state.stats.copyWith(sleep: 20));
+      expect(heard, isEmpty, reason: 'зевок посреди кормления не нужен');
+      // покой при этом считается как всегда
+      await tester.pump(const Duration(seconds: 21));
+      life.tick();
+      expect(life.mood, isNot(BearMood.hungry));
+
+      // кормление кончилось — события снова играются
+      life.feeding = false;
+      controller.setStats(controller.state.stats.copyWith(hygiene: 20));
+      expect(heard, [BearFace.bonusShake]);
+    });
+
+    testWidgets('без бутылочки «полегчало» играется, как раньше', (
+      tester,
+    ) async {
+      await enter(
+        tester,
+        stats: const BearCareStats(
+          food: 20,
+          hygiene: 60,
+          sleep: 60,
+          play: 60,
+          love: 60,
+        ),
+        quiet: false,
+      );
+      heard.clear();
+      life.inKitchen = true;
+      controller.feedBear(amount: 35);
+      expect(heard, [BearFace.love]);
     });
   });
 }

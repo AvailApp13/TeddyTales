@@ -24,17 +24,20 @@ import 'kitchen_scene.dart' show KitchenMeal, KitchenMood, KitchenScene;
 /// 1. бутылочка мягко появляется на столе ([bottleAppear], 300 мс);
 /// 2. лапки выходят из-за кромки стола и берут её ([bottleGrab], 200 мс);
 /// 3. подносят ко рту и наклоняют ([bottleLift], 600 мс, плавно);
-/// 4. пьёт [drinkTime]: соска закрывает рот (второго рта нет), бутылочка
-///    мерно «посасывается» — чуть подаётся ко рту и обратно ([suckDepth],
-///    [suckRate]) — и понемногу задирается выше ([drinkTilt]), как пустеет;
-///    глаза довольно прикрыты — сонный покой рига (опускается только
-///    верхнее веко). Клип «Жуёт» здесь не ставим: он открывает глаза
-///    поверх сонного покоя (проверено по кадрам 01.12). Пока бутылочка в
-///    лапках, голова своих движений не начинает и касаний не ловит
+/// 4. пьёт [drinkTime]: соска закрывает рот (второго рта нет), малыш мерно
+///    «посасывает» ([suckRate] глотков в секунду): на каждом глотке лапки
+///    подают бутылочку ко рту ([suckDepth]) и покачивают донышком вверх
+///    ([suckSwing]), голова чуть тянется к соске ([suckNod]); бутылочка
+///    понемногу задирается выше ([drinkTilt]), как пустеет; глаза довольно
+///    прикрыты — сонный покой рига (опускается только верхнее веко). Клип
+///    «Жуёт» здесь не ставим: он открывает глаза поверх сонного покоя
+///    (проверено по кадрам 01.12). Пока бутылочка в лапках, голова своих
+///    движений не начинает и касаний не ловит
 ///    ([RiveBearTrial.holdStill]) — рот остаётся у соски;
-/// 5. опускает к столу ([bottleLower], 400 мс), лапки уходят за кромку,
-///    бутылочка тает ([bottleFade], 300 мс) — в этот момент [onBottleAway]
-///    (пузырь «+N» в кружок «Еда»);
+/// 5. опускает к столу ([bottleLower], 400 мс), лапки уходят за кромку
+///    ([bottleRelease]), бутылочка тает ([bottleFade], 300 мс) — в момент,
+///    когда бутылочка пошла от рта, [onBottleAway] (малыш допил: «Еда» и
+///    пузырь «+N» в кружок «Еда»);
 /// 6. довольная реакция характера на угощение («Вкусно») — и
 ///    [onBottleDone].
 ///
@@ -82,7 +85,9 @@ class KitchenBaby extends StatefulWidget {
   /// Бутылочка ушла от рта — пора выпускать пузырь сытости.
   final VoidCallback? onBottleAway;
 
-  /// Кормление кончилось: малыш доиграл реакцию.
+  /// Кормление кончилось: малыш доиграл реакцию. Приходит и тогда, когда
+  /// малыш ушёл со сцены посреди кормления (сменилась комната или вид), —
+  /// чтобы кнопка «Бутылочка» не осталась занятой.
   final VoidCallback? onBottleDone;
 
   /// Съёмка (`kBabyProbe` = `check`): пурпурный фон вместо кухни.
@@ -110,8 +115,16 @@ class KitchenBaby extends StatefulWidget {
 
   static const Rect bottleBox = Rect.fromLTRB(-230, -90, 230, 380);
 
-  /// Рот рига в покое — артборд: сюда встаёт соска.
+  /// Рот рига в покое — артборд (вершина «домика»; уголки — на 15 ед.
+  /// ниже): к нему встаёт соска. Голова живая — соска идёт за ртом
+  /// ([RiveBearTrial.mouthSpot]): на сколько рот ушёл от покоя, на столько
+  /// же сдвигается бутылочка с лапками.
   static const Offset mouth = Offset(513, 502);
+
+  /// Соска стоит чуть глубже рта — на столько единиц дальше вдоль
+  /// бутылочки: крышка закрывает и вершину ротика. Без запаса при наклоне
+  /// из-за угла крышки выглядывал её краешек (кадры 01.12).
+  static const double nippleIn = 3;
 
   /// Наклон бутылочки на листе от вертикали (соска вверху справа) —
   /// стоя на столе она повёрнута назад на столько же.
@@ -123,11 +136,15 @@ class KitchenBaby extends StatefulWidget {
   static const Offset bottleMiddle = Offset(-36, 95);
 
   /// Где стоит на столе: середина донышка — доли кадра (на скатерти у
-  /// дальней кромки, чуть правее рта — лапки берут её у самого тела).
-  static const Offset tableSpot = Offset(545 / 941, 1060 / 1672);
+  /// дальней кромки, перед грудью малыша чуть правее рта). Правее (545,
+  /// до проверки 01.12) правая лапка с рукавом выходила за плечо на фоне
+  /// спинки стула — рука «отдельно от тела».
+  static const Offset tableSpot = Offset(500 / 941, 1060 / 1672);
 
-  /// Насколько бутылочка задирается, пока малыш пьёт (как пустеет).
-  static const double drinkTilt = 12 * math.pi / 180;
+  /// Насколько бутылочка задирается, пока малыш пьёт (как пустеет). Больше
+  /// нельзя: бутылочка с лапками поворачивается вокруг соски, и правая
+  /// лапка уходит за кромку стола.
+  static const double drinkTilt = 18 * math.pi / 180;
 
   /// Лапки спрятаны за кромкой стола — на столько ниже хвата (ед.).
   static const double pawHide = 150;
@@ -138,13 +155,35 @@ class KitchenBaby extends StatefulWidget {
   static const Duration bottleLower = Duration(milliseconds: 400);
   static const Duration bottleFade = Duration(milliseconds: 300);
 
+  /// За сколько лапки уходят за кромку, когда бутылочка опустилась
+  /// (бутылочка в это время уже тает).
+  static const Duration bottleRelease = Duration(milliseconds: 200);
+
+  /// Подход целиком (появилась, взял, поднёс) и уход (опустил, растаяла).
+  static const Duration bottleIn = Duration(milliseconds: 1100);
+  static const Duration bottleOut = Duration(milliseconds: 700);
+
+  /// С какого момента подхода глаза довольно прикрыты.
+  static const Duration contentAfter = Duration(milliseconds: 800);
+
   /// Сколько пьёт.
   static const Duration drinkTime = Duration(milliseconds: 4500);
 
-  /// Посасывание: бутылочка подаётся ко рту на столько (ед. артборда) и
-  /// обратно, столько раз в секунду.
-  static const double suckDepth = 7;
+  /// Посасывание — столько глотков в секунду. На каждом глотке:
+  /// - бутылочка подаётся ко рту на [suckDepth] ед. артборда и обратно —
+  ///   больше нельзя: низ носа всего в 14 ед. над ртом (с [nippleIn]
+  ///   крышка подходит к нему на 3 ед.), а отойди она от рта — из-за
+  ///   крышки покажется ротик покоя;
+  /// - донышко с лапками качается вверх на [suckSwing] вокруг соски (ход
+  ///   донышка ≈ 10 ед.) — это и читается как «пьёт»;
+  /// - голова тянется к соске — опускается на [suckNod] ед. и возвращается
+  ///   (только вниз: капюшон сильнее заходит на кофту, шов не открывается).
+  /// Вход и выход — мягко, за [suckEase].
   static const double suckRate = 1.6;
+  static const double suckDepth = 8;
+  static const double suckSwing = 3 * math.pi / 180;
+  static const double suckNod = 3;
+  static const Duration suckEase = Duration(milliseconds: 400);
 
   /// Откуда летит пузырь — у рта малыша, в кадре кухни размера [frame].
   static Offset mouthSpot(Size frame) {
@@ -171,6 +210,13 @@ class _KitchenBabyState extends State<KitchenBaby>
   final List<Timer> _later = [];
   final ValueNotifier<double> _breath = ValueNotifier(0);
 
+  /// Где сейчас рот рига (кость `mouth`, артборд) — пишет сам риг каждый
+  /// кадр: соска идёт за ртом, когда голова дышит, покачивается и
+  /// оглядывается ([RiveBearTrial.mouthSpot]).
+  final ValueNotifier<Offset> _mouthNow = ValueNotifier(
+    RiveBearTrial.mouthRest,
+  );
+
   // --- Блюда (стадия 2) — как у «ребёнка» ----------------------------------
   bool _eating = false;
   final List<BearFace> _next = [];
@@ -181,31 +227,35 @@ class _KitchenBabyState extends State<KitchenBaby>
   /// Глаза довольно прикрыты: с подноса ко рту (0,8 с) до ухода бутылочки.
   bool _content = false;
 
-  /// Подход: появилась, лапки взяли, поднесли — 0…1 за 1,1 с.
+  /// Подход: появилась, лапки взяли, поднесли — 0…1 за
+  /// [KitchenBaby.bottleIn].
   late final AnimationController _in;
 
   /// Пьёт: 0…1 за [KitchenBaby.drinkTime].
   late final AnimationController _drink;
 
-  /// Уход: опустил, лапки ушли, бутылочка растаяла — 0…1 за 0,7 с.
+  /// Уход: опустил, лапки ушли, бутылочка растаяла — 0…1 за
+  /// [KitchenBaby.bottleOut].
   late final AnimationController _out;
 
   @override
   void initState() {
     super.initState();
-    _in = AnimationController(
-      vsync: this,
-      duration:
+    assert(
+      KitchenBaby.bottleIn ==
           KitchenBaby.bottleAppear +
-          KitchenBaby.bottleGrab +
-          KitchenBaby.bottleLift,
-    )..addStatusListener(_inStatus);
+              KitchenBaby.bottleGrab +
+              KitchenBaby.bottleLift,
+    );
+    assert(
+      KitchenBaby.bottleOut == KitchenBaby.bottleLower + KitchenBaby.bottleFade,
+    );
+    _in = AnimationController(vsync: this, duration: KitchenBaby.bottleIn)
+      ..addStatusListener(_inStatus);
     _drink = AnimationController(vsync: this, duration: KitchenBaby.drinkTime)
       ..addStatusListener(_drinkStatus);
-    _out = AnimationController(
-      vsync: this,
-      duration: KitchenBaby.bottleLower + KitchenBaby.bottleFade,
-    )..addStatusListener(_outStatus);
+    _out = AnimationController(vsync: this, duration: KitchenBaby.bottleOut)
+      ..addStatusListener(_outStatus);
   }
 
   bool get _busy => _eating || _feed != _Feed.none;
@@ -214,8 +264,9 @@ class _KitchenBabyState extends State<KitchenBaby>
   /// ([RiveBearTrial.holdStill]) — не начинает своих движений, сонная петля
   /// идёт без зевка — и не ловит касаний: «Потянулся», зевок или реакция на
   /// тап увели бы рот от соски (проверка 01.12: зевок сонной петли пришёлся
-  /// на уход бутылочки). Тап уходит в слой «погладить» под сценой и до
-  /// конца кормления ничего не делает.
+  /// на уход бутылочки). Тап уходит в слой «погладить» под сценой: «Любовь»
+  /// и уход «погладить» засчитываются, как от касания мимо малыша, но
+  /// реакции до конца кормления нет ([_busy] в [didUpdateWidget]).
   bool get _holding =>
       _feed == _Feed.coming || _feed == _Feed.drinking || _feed == _Feed.going;
 
@@ -277,7 +328,7 @@ class _KitchenBabyState extends State<KitchenBaby>
     _next.clear();
     setState(() => _feed = _Feed.coming);
     _in.forward(from: 0);
-    _after(const Duration(milliseconds: 800), () {
+    _after(KitchenBaby.contentAfter, () {
       if (_feed == _Feed.coming || _feed == _Feed.drinking) {
         setState(() => _content = true);
       }
@@ -345,10 +396,13 @@ class _KitchenBabyState extends State<KitchenBaby>
   @override
   void dispose() {
     _cancelLater();
+    // малыш ушёл со сцены посреди кормления — кнопку «Бутылочка» отпустить
+    if (_feed != _Feed.none) widget.onBottleDone?.call();
     _in.dispose();
     _drink.dispose();
     _out.dispose();
     _breath.dispose();
+    _mouthNow.dispose();
     super.dispose();
   }
 
@@ -412,20 +466,30 @@ class _KitchenBabyState extends State<KitchenBaby>
               height: 1024 * u,
               child: IgnorePointer(
                 ignoring: _holding,
-                child: ColorFiltered(
-                  colorFilter: KitchenBear.warm,
-                  child: RiveBearTrial(
-                    cue: widget.cue,
-                    trait: widget.trait,
-                    mood: _mood,
-                    skin: BearSkin.boy,
-                    seated: true,
-                    headOnly: true,
-                    holdStill: _holding,
-                    breath: _breath,
-                    reachBottom: (tableY - origin.dy) / u,
-                    onTap: widget.onTap,
-                    onDone: _done,
+                // на каждом глотке голова чуть тянется к соске
+                child: AnimatedBuilder(
+                  animation: _drink,
+                  builder: (context, child) => Transform.translate(
+                    offset: Offset(0, KitchenBaby.suckNod * _suck() * u),
+                    child: child,
+                  ),
+                  child: ColorFiltered(
+                    colorFilter: KitchenBear.warm,
+                    child: RiveBearTrial(
+                      cue: widget.cue,
+                      trait: widget.trait,
+                      mood: _mood,
+                      skin: BearSkin.boy,
+                      keepSkin: true,
+                      seated: true,
+                      headOnly: true,
+                      holdStill: _holding,
+                      breath: _breath,
+                      mouthSpot: _mouthNow,
+                      reachBottom: (tableY - origin.dy) / u,
+                      onTap: widget.onTap,
+                      onDone: _done,
+                    ),
                   ),
                 ),
               ),
@@ -438,12 +502,35 @@ class _KitchenBabyState extends State<KitchenBaby>
     );
   }
 
+  /// Глоток сейчас, 0…1: 0 — между глотками, 1 — бутылочка подана ко рту;
+  /// не пьёт — 0. В начале и в конце питья размах мягко растёт и спадает
+  /// ([KitchenBaby.suckEase]).
+  double _suck() {
+    if (_feed != _Feed.drinking) return 0;
+    final total = KitchenBaby.drinkTime.inMilliseconds / 1000;
+    final secs = _drink.value * total;
+    final ease = KitchenBaby.suckEase.inMilliseconds / 1000;
+    final ramp = (math.min(secs, total - secs) / ease).clamp(0.0, 1.0);
+    return ramp *
+        (0.5 - 0.5 * math.cos(2 * math.pi * KitchenBaby.suckRate * secs));
+  }
+
   /// Бутылочка с лапками сейчас: где соска (px кадра), поворот рамки
   /// листа, насколько лапки ниже хвата (px), прозрачность и масштаб
   /// бутылочки.
   ({Offset nipple, double angle, double pawDrop, double fade, double grow})
   _pose(double w, double h, double u, Offset origin) {
-    final atMouth = origin + KitchenBaby.mouth * u;
+    // вдоль бутылочки к соске (от донышка вверх) при повороте рамки [angle]
+    Offset axis(double angle) => Offset(
+      math.sin(KitchenBaby.sheetTilt + angle),
+      -math.cos(KitchenBaby.sheetTilt + angle),
+    );
+    // соска у рта — там, где он сейчас (голова дышит и оглядывается):
+    // чуть глубже его вершины, вдоль бутылочки
+    final mouth =
+        KitchenBaby.mouth + (_mouthNow.value - RiveBearTrial.mouthRest);
+    Offset atMouth(double angle) =>
+        origin + mouth * u + axis(angle) * (KitchenBaby.nippleIn * u);
     // стоит на столе: ось вертикальна, соска над донышком
     final atTable = Offset(
       KitchenBaby.tableSpot.dx * w,
@@ -453,10 +540,13 @@ class _KitchenBabyState extends State<KitchenBaby>
     final hide = KitchenBaby.pawHide * u;
     double part(double t, double a, double b) =>
         ((t - a) / (b - a)).clamp(0.0, 1.0);
-    final appear = KitchenBaby.bottleAppear.inMilliseconds / 1100;
-    final grab =
-        (KitchenBaby.bottleAppear + KitchenBaby.bottleGrab).inMilliseconds /
-        1100;
+    double share(Duration part, Duration whole) =>
+        part.inMicroseconds / whole.inMicroseconds;
+    final appear = share(KitchenBaby.bottleAppear, KitchenBaby.bottleIn);
+    final grab = share(
+      KitchenBaby.bottleAppear + KitchenBaby.bottleGrab,
+      KitchenBaby.bottleIn,
+    );
     switch (_feed) {
       case _Feed.coming:
         final t = _in.value;
@@ -464,46 +554,43 @@ class _KitchenBabyState extends State<KitchenBaby>
         final g = Curves.easeOutCubic.transform(part(t, appear, grab));
         final l = Curves.easeInOutCubic.transform(part(t, grab, 1));
         return (
-          nipple: Offset.lerp(atTable, atMouth, l)!,
+          nipple: Offset.lerp(atTable, atMouth(0), l)!,
           angle: upright * (1 - l),
           pawDrop: hide * (1 - g),
           fade: a,
           grow: 0.9 + 0.1 * a,
         );
       case _Feed.drinking:
-        final v = _drink.value;
-        final d = Curves.easeInOutSine.transform(v);
-        // посасывание: к рту и обратно, мягко входит и выходит
-        final secs = v * KitchenBaby.drinkTime.inMilliseconds / 1000;
-        final ramp = math.min(1.0, math.min(secs, (1 - v) * 4.5) / 0.4);
-        final suck =
-            KitchenBaby.suckDepth *
-            ramp *
-            (0.5 - 0.5 * math.cos(2 * math.pi * KitchenBaby.suckRate * secs));
-        final angle = KitchenBaby.drinkTilt * d;
-        // вдоль бутылочки к соске: от донышка вверх, с её наклоном
-        final axis = Offset(
-          math.sin(KitchenBaby.sheetTilt + angle),
-          -math.cos(KitchenBaby.sheetTilt + angle),
-        );
+        final d = Curves.easeInOutSine.transform(_drink.value);
+        // глоток: бутылочка подаётся ко рту, донышко качается вверх, рот
+        // (и соска с ним) чуть опускается вместе с головой
+        final suck = _suck();
+        final angle = KitchenBaby.drinkTilt * d + KitchenBaby.suckSwing * suck;
         return (
-          nipple: atMouth + axis * (suck * u),
-          angle: KitchenBaby.drinkTilt * d,
+          nipple:
+              atMouth(angle) +
+              Offset(0, KitchenBaby.suckNod * suck * u) +
+              axis(angle) * (KitchenBaby.suckDepth * suck * u),
+          angle: angle,
           pawDrop: 0,
           fade: 1,
           grow: 1,
         );
       case _Feed.going:
         final t = _out.value;
-        final lower = KitchenBaby.bottleLower.inMilliseconds / 700;
+        final lower = share(KitchenBaby.bottleLower, KitchenBaby.bottleOut);
         final l = Curves.easeInOutCubic.transform(part(t, 0, lower));
         final g = Curves.easeInCubic.transform(
-          part(t, lower, lower + 200 / 700),
+          part(
+            t,
+            lower,
+            lower + share(KitchenBaby.bottleRelease, KitchenBaby.bottleOut),
+          ),
         );
         final f = Curves.easeIn.transform(part(t, lower, 1));
         final from = KitchenBaby.drinkTilt * _drink.value.clamp(0.0, 1.0);
         return (
-          nipple: Offset.lerp(atMouth, atTable, l)!,
+          nipple: Offset.lerp(atMouth(from), atTable, l)!,
           angle: from + (upright - from) * l,
           pawDrop: hide * g,
           fade: 1 - f,
@@ -531,7 +618,7 @@ class _KitchenBabyState extends State<KitchenBaby>
     Widget layer(String asset, {required bool paw}) => Positioned.fill(
       child: IgnorePointer(
         child: AnimatedBuilder(
-          animation: Listenable.merge([_in, _drink, _out]),
+          animation: Listenable.merge([_in, _drink, _out, _mouthNow]),
           builder: (context, _) {
             final p = _pose(w, h, u, origin);
             final box = KitchenBaby.bottleBox;

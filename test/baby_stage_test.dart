@@ -10,6 +10,7 @@ import 'package:teddy_tales/game/baby_look.dart';
 import 'package:teddy_tales/game/game_state.dart';
 import 'package:teddy_tales/game/pet_profile.dart';
 import 'package:teddy_tales/game/test_stubs.dart';
+import 'package:teddy_tales/widgets/baby_body.dart';
 import 'package:teddy_tales/widgets/emotion_test_strip.dart';
 import 'package:teddy_tales/widgets/kitchen_baby.dart';
 import 'package:teddy_tales/widgets/kitchen_scene.dart';
@@ -177,6 +178,45 @@ void main() {
       expect(cue.hero.value, isNull);
     });
 
+    testWidgets('у «Новорождённого» ужат только заголовок, подпись — нет', (
+      tester,
+    ) async {
+      await pump(tester);
+      await tester.tap(find.byKey(const ValueKey('emotion-test-stage')));
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.text('Новорождённый'), findsOneWidget);
+      // (шрифт тестов шире настоящего — проверяем устройство, не пиксели)
+      Finder boxes(String text) => find.descendant(
+        of: find.byKey(const ValueKey('emotion-test-stage')),
+        matching: find.ancestor(
+          of: find.text(text),
+          matching: find.byType(FittedBox),
+        ),
+      );
+      // заголовок и подпись ужимаются каждый сам (свой FittedBox внутри
+      // общего) — длинный заголовок не уменьшает подпись
+      expect(boxes('Новорождённый'), findsNWidgets(2));
+      expect(boxes('показать\nмалыша'), findsNWidgets(2));
+      // ближайший FittedBox заголовка подпись не содержит
+      final own = find
+          .ancestor(
+            of: find.text('Новорождённый'),
+            matching: find.byType(FittedBox),
+          )
+          .first;
+      expect(
+        find.descendant(of: own, matching: find.text('показать\nмалыша')),
+        findsNothing,
+      );
+      // заголовок — в пределах плитки
+      final tile = tester.getRect(
+        find.byKey(const ValueKey('emotion-test-stage')),
+      );
+      final title = tester.getRect(find.text('Новорождённый'));
+      expect(title.left, greaterThanOrEqualTo(tile.left + 4));
+      expect(title.right, lessThanOrEqualTo(tile.right - 4));
+    });
+
     testWidgets('у девочки — уведомление сверху, стадия не меняется', (
       tester,
     ) async {
@@ -324,6 +364,74 @@ void main() {
       expect(done, 1);
     });
 
+    testWidgets('малыш ушёл со сцены посреди кормления — кнопка отпущена', (
+      tester,
+    ) async {
+      await tester.pumpWidget(kitchen());
+      await warm(tester);
+      await tester.pumpWidget(kitchen(bottle: 1));
+      await tester.pump(const Duration(milliseconds: 600));
+      expect(done, 0);
+      // сменилась комната или вид — малыша на сцене больше нет
+      await tester.pumpWidget(const MaterialApp(home: SizedBox()));
+      expect(done, 1);
+      // не допил — «Еда» не засчитана
+      expect(away, 0);
+    });
+
+    testWidgets('глоток: бутылочка качается, соска остаётся у рта', (
+      tester,
+    ) async {
+      await tester.pumpWidget(kitchen());
+      await warm(tester);
+      await tester.pumpWidget(kitchen(bottle: 1));
+      await tester.pump(KitchenBaby.bottleIn);
+      await tester.pump(const Duration(milliseconds: 20));
+      final bottle = find.image(const AssetImage(KitchenBaby.bottleAsset));
+      // середины кадров бутылочки за секунду питья
+      final seen = <Offset>[];
+      for (var i = 0; i < 30; i++) {
+        await tester.pump(const Duration(milliseconds: 33));
+        seen.add(tester.getCenter(bottle));
+      }
+      final xs = seen.map((p) => p.dx);
+      final ys = seen.map((p) => p.dy);
+      double span(Iterable<double> v) =>
+          v.reduce((a, b) => a > b ? a : b) - v.reduce((a, b) => a < b ? a : b);
+      // донышко ходит на десяток единиц артборда — середина картинки
+      // смещается на несколько единиц
+      final w = tester.getSize(find.byType(KitchenBaby)).width;
+      final u = w * KitchenBaby.side / 1024;
+      expect(span(xs) + span(ys), greaterThan(4 * u));
+      await tester.pump(const Duration(seconds: 20));
+    });
+
+    testWidgets('соска идёт за ртом: голова оглянулась — бутылочка с ней', (
+      tester,
+    ) async {
+      await tester.pumpWidget(kitchen());
+      await warm(tester);
+      await tester.pumpWidget(kitchen(bottle: 1));
+      await tester.pump(KitchenBaby.bottleIn);
+      await tester.pump(const Duration(milliseconds: 20));
+      // пьёт; глоток замирает на миг в начале питья — берём два кадра подряд
+      final bottle = find.image(const AssetImage(KitchenBaby.bottleAsset));
+      final before = tester.getCenter(bottle);
+      // риг пишет, где сейчас рот: оглянулся — рот на 25 ед. правее
+      final spot = tester
+          .widget<RiveBearTrial>(find.byType(RiveBearTrial))
+          .mouthSpot!;
+      spot.value = RiveBearTrial.mouthRest + const Offset(25, 0);
+      await tester.pump();
+      final after = tester.getCenter(bottle);
+      // единица артборда головы в кадре кухни шириной w — w · 512 / 941 / 1024
+      final w = tester.getSize(find.byType(KitchenBaby)).width;
+      final u = w * KitchenBaby.side / 1024;
+      expect(after.dx - before.dx, closeTo(25 * u, 0.1));
+      expect(after.dy - before.dy, closeTo(0, 0.1));
+      await tester.pump(const Duration(seconds: 20));
+    });
+
     testWidgets('малыш (стадия 2) ест блюда как «ребёнок»', (tester) async {
       await tester.pumpWidget(kitchen(newborn: false));
       expect(headMood(tester), BearMood.normal);
@@ -368,6 +476,26 @@ void main() {
       expect(store.pending, [BearAction.feed]);
     });
 
+    test('плитка на аккаунте другой стадии — только на телефоне', () async {
+      final bear = BearController();
+      final game = GameState(
+        bear: bear,
+        profile: PetProfile(name: 'Тишка', birthAt: DateTime.utc(2026, 12, 1)),
+        walletFloor: 0,
+      );
+      final store = MemoryStore();
+      final sync = ProgressSync(store: store, bear: bear, game: game);
+      addTearDown(sync.dispose);
+      final before = bear.stats.food;
+      game.feedWithBottle(toServer: false);
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+      expect(
+        bear.stats.food,
+        closeTo((before + GameState.bottleFood).clamp(0, 100), 0.01),
+      );
+      expect(store.pending, isEmpty, reason: 'на сервер не уходит');
+    });
+
     test('блюда через уход не дублируются', () async {
       final bear = BearController();
       final game = GameState(
@@ -410,6 +538,34 @@ void main() {
           expect(head.dy, greaterThan(size.height * 0.3));
         });
       }
+
+      test('сидит на линии стоп «ребёнка», не ниже — $size', () {
+        final tablet = size.width >= 700;
+        final frame = RoomFrame.of(size, RoomKind.nursery, tablet: tablet);
+        final u = NurseryBaby.unit(frame);
+        final o = NurseryBaby.origin(frame, BabyLook.sitting, size.width);
+        // стопы «ребёнка»: y 978 его артборда высотой во весь рост
+        final childFeet =
+            frame.bearTop + BabyBody.childFeet * frame.bearHeight / 1024;
+        expect(o.dy + BabyBody.sitFeet * u, closeTo(childFeet, 0.01));
+        // под подпись ленты эмоций (она ниже стоп «ребёнка») не уходит
+        expect(o.dy + BabyBody.sitFeet * u, lessThan(frame.standY - 10));
+        // лежащий — чуть дальше от нас, бок выше линии стоп
+        final lie = NurseryBaby.origin(frame, BabyLook.lying, size.width);
+        expect(lie.dy + BabyBody.lieFloor * u, lessThan(childFeet));
+      });
+
+      test('хвостик облачка у лежащего — над капюшоном, не на нём — $size', () {
+        final tablet = size.width >= 700;
+        final frame = RoomFrame.of(size, RoomKind.nursery, tablet: tablet);
+        final u = NurseryBaby.unit(frame);
+        final o = NurseryBaby.origin(frame, BabyLook.lying, size.width);
+        final tail = NurseryBaby.tailPoint(frame, BabyLook.lying, size.width);
+        // край ткани капюшона под этой точкой — y 368 сцены (замер 01.12)
+        final scene = (tail - o) / u;
+        expect(scene.dx, closeTo(230, 2));
+        expect(368 - scene.dy, greaterThan(40));
+      });
     }
   });
 }
