@@ -426,11 +426,12 @@ class RiveBearTrial extends StatefulWidget {
   final bool headOnly;
 
   /// Своих движений не начинать — ни разбивок покоя, ни эмоций «сам по
-  /// себе»: малыш пьёт из бутылочки (`KitchenBaby`, 01.12), соска стоит у
-  /// рта, а «Потянулся» или «Встряхнулся» посреди питья увели бы голову
-  /// от неё и раскрыли рот за бутылочкой. Своё движение, которое уже шло,
-  /// возвращается в покой — как перед любой новой эмоцией. Эмоции по
-  /// кнопке и по событию идут как всегда.
+  /// себе», ни зевка сонной петли: малыш пьёт из бутылочки (`KitchenBaby`,
+  /// 01.12), соска стоит у рта, а «Потянулся», «Встряхнулся» или зевок
+  /// посреди питья увели бы голову от неё и раскрыли рот за бутылочкой.
+  /// Своё движение, которое уже шло, возвращается в покой — как перед
+  /// любой новой эмоцией; сонная петля плавно переходит на свой тихий
+  /// отрезок. Эмоции по кнопке и по событию идут как всегда.
   final bool holdStill;
 
   /// Дыхание мишка для слоёв вокруг него (одеяло спальни, кофта за
@@ -860,7 +861,8 @@ final class _TrialPainter extends BasicArtboardPainter {
 
   /// Своих движений не начинать ([RiveBearTrial.holdStill]): отсчёты
   /// тишины стоят ([_advanceQuiet]); своё движение, которое уже шло, —
-  /// в покой, как перед новой эмоцией ([play]).
+  /// в покой, как перед новой эмоцией ([play]); сонная петля идёт своим
+  /// тихим отрезком — без зевка и клевка ([_applyStill]).
   bool get holdStill => _holdStill;
   bool _holdStill = false;
   set holdStill(bool value) {
@@ -1450,6 +1452,48 @@ final class _TrialPainter extends BasicArtboardPainter {
         ..time = _moodT % cur.duration
         ..apply(mix: 1);
     }
+    _applyStill(dt);
+  }
+
+  // --- Тихий отрезок петли ([holdStill]) ------------------------------------
+  // В сонной петле (12 с) есть клевок носом (3,8–6,2 с) и зевок во весь
+  // рот (7,8–10,2 с) — `mood_sleepy` в `tool/rive/rebuild_rig.py`. Малыш
+  // пьёт из бутылочки с сонными глазами 4,5 с: зевок приходился бы на
+  // каждое второе кормление и раскрывал рот за бутылочкой (съёмка 01.12).
+  // Пока голова «не отвлекается», поверх петли ложится она же со своего
+  // тихого отрезка — с 10,2 с: 3,7 с без клевка и зевка, потом медленное
+  // моргание; сила 0 → 1 за 0,6 с (начатый зевок за это время гаснет), после
+  // — так же обратно. Часы самой петли идут как шли.
+  static const Map<String, double> _quietFrom = {'mood_sleepy': 10.2};
+  static const double _stillFade = 0.6;
+  double _stillW = 0;
+  double _stillT = 0;
+  String? _stillFor;
+
+  void _applyStill(double dt) {
+    // на какой петле держаться; начинаем с её тихого отрезка
+    final want = _holdStill && _quietFrom.containsKey(_mood) ? _mood : null;
+    if (want != null && _stillFor != want && _stillW <= 0) {
+      _stillFor = want;
+      _stillT = _quietFrom[want]!;
+    }
+    final loop = _moods[_stillFor];
+    if (loop == null) {
+      _stillW = 0;
+      _stillFor = null;
+      return;
+    }
+    // настроение сменилось или голову отпустили — тихая копия гаснет
+    final on = want != null && want == _stillFor;
+    _stillW = (_stillW + (on ? dt : -dt) / _stillFade).clamp(0.0, 1.0);
+    if (_stillW <= 0) {
+      _stillFor = null;
+      return;
+    }
+    _stillT += dt;
+    loop
+      ..time = _stillT % loop.duration
+      ..apply(mix: Curves.easeInOut.transform(_stillW));
   }
 
   // --- Разнообразие покоя (ТЗ idle_bonus_1…6; заказчик 27.09) --------------
