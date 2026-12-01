@@ -425,12 +425,7 @@ class _HomeScreenState extends State<HomeScreen>
     // нет (заказчик 21.09: «они статичны»). Нажать «Обставить», стоя на
     // кухне, человек может — и попадёт туда, где обставлять есть что, а не
     // в пустую ленту без единого места.
-    if (slotsOf(_room).isEmpty) {
-      _room = RoomKind.nursery;
-      // ушли с кухни мимо [_showRoom] — кормление из бутылочки сбросить,
-      // иначе кнопка «Бутылочка» оставалась занятой до смены комнаты
-      _dropBottle();
-    }
+    if (slotsOf(_room).isEmpty) _room = RoomKind.nursery;
     _furnishing = true;
     _picked = null;
     _surfaceTab = false;
@@ -587,8 +582,8 @@ class _HomeScreenState extends State<HomeScreen>
     }
     if (_bottleBusy) return;
     _bottleBusy = true;
-    // голову до конца кормления ведёт кухня — реакции «живого мишки» ждут
-    _life.feeding = true;
+    // голову до конца кормления ведёт кухня — реакции «живого мишки» молчат
+    _life.muted = true;
     setState(() => _bottles++);
   }
 
@@ -627,18 +622,19 @@ class _HomeScreenState extends State<HomeScreen>
     );
   }
 
-  /// Кормление кончилось (малыш доиграл реакцию) или малыш ушёл со сцены.
+  /// Кормление кончилось: малыш доиграл реакцию — или ушёл со сцены
+  /// посреди кормления (сменили комнату, открыли обустройство с кухни:
+  /// [KitchenBaby] сам сообщает об этом, когда его убирают).
   void _bottleDone() {
+    if (!_bottleBusy) return;
     _bottleBusy = false;
-    _life.feeding = false;
+    _life.muted = false;
   }
 
   /// Ушли с кухни посреди кормления. Не допил — «Еда» не засчитана, и
   /// держать на экране нечего; допил — пузырь уже летит и сам донесёт
   /// числа.
-  void _dropBottle() {
-    if (_bottleBusy) _bottleDone();
-  }
+  void _dropBottle() => _bottleDone();
 
   /// Сообщение «этого ещё нет». Нарочно одинаковое для всех недоделок:
   /// тестировщик по нему сразу понимает, что нажатие обработано, а работы

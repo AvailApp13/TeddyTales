@@ -4,7 +4,10 @@ import 'package:teddy_tales/backend/memory_store.dart';
 import 'package:teddy_tales/backend/progress_sync.dart';
 import 'package:teddy_tales/bear/bear_action.dart';
 import 'package:teddy_tales/bear/bear_controller.dart';
+import 'package:teddy_tales/bear/bear_life.dart';
 import 'package:teddy_tales/bear/bear_rig_spec.dart';
+import 'package:teddy_tales/bear/bear_state.dart';
+import 'package:teddy_tales/bear/bear_stats.dart';
 import 'package:teddy_tales/bear/rive_bear_trial.dart';
 import 'package:teddy_tales/game/baby_look.dart';
 import 'package:teddy_tales/game/game_state.dart';
@@ -452,6 +455,77 @@ void main() {
         findsNothing,
       );
       await tester.pump(const Duration(seconds: 20));
+    });
+  });
+
+  // Малыш пьёт из бутылочки: соска у рта, голову ведёт кухня. «Полегчало»
+  // от выросшей «Еды» или зевок от ответа сервера посреди кормления увели
+  // бы рот от соски — на время кормления экран глушит реакции «живого
+  // мишки» (`BearLife.muted`, как у купания).
+  group('Кормление не перебивается реакциями на события', () {
+    late BearController controller;
+    late BearFaceCue cue;
+    late BearLife life;
+    late List<BearFace?> heard;
+
+    // голоден (еда 20), на кухне
+    void enter() {
+      controller = BearController(
+        initialState: const BearState(
+          stats: BearCareStats(
+            food: 20,
+            hygiene: 60,
+            sleep: 60,
+            play: 60,
+            love: 60,
+          ),
+        ),
+      );
+      cue = BearFaceCue();
+      life = BearLife(controller: controller, cue: cue);
+      heard = [];
+      cue.addListener(() => heard.add(cue.face));
+      addTearDown(() {
+        life.dispose();
+        cue.dispose();
+        controller.dispose();
+      });
+    }
+
+    testWidgets('пока пьёт — молчат, допил и доиграл — снова играются', (
+      tester,
+    ) async {
+      enter();
+      life
+        ..present = true
+        ..inKitchen = true;
+      await tester.pump();
+      heard.clear();
+      life.muted = true;
+      // допил — «Еда» выросла выше порога отпускания (38): «полегчало»
+      controller.feedBear(amount: 35);
+      expect(heard, isEmpty, reason: 'голова занята бутылочкой');
+      // ответ сервера посреди кормления перевёл «Сон» через порог
+      controller.setStats(controller.state.stats.copyWith(sleep: 20));
+      expect(heard, isEmpty, reason: 'зевок посреди кормления не нужен');
+
+      // кормление кончилось — события снова играются
+      life.muted = false;
+      controller.setStats(controller.state.stats.copyWith(hygiene: 20));
+      expect(heard, [BearFace.bonusShake]);
+    });
+
+    testWidgets('без бутылочки «полегчало» играется, как раньше', (
+      tester,
+    ) async {
+      enter();
+      life
+        ..present = true
+        ..inKitchen = true;
+      await tester.pump();
+      heard.clear();
+      controller.feedBear(amount: 35);
+      expect(heard, [BearFace.love]);
     });
   });
 
