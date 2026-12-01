@@ -55,6 +55,8 @@ flutter:
     # мишка, передний край одеяла и свет ночника лежат отдельно от фона.
     - assets/rooms/bedroom/
     - assets/rooms/bedroom/dreams/
+    # Ванная (01.12): передний борт ванны с пеной — мишка сидит за ним.
+    - assets/rooms/bath/
     - assets/rooms/kitchen/
     # Блюда на столе кухни (дуга «Готовые блюда»): тарелки без фона.
     - assets/rooms/kitchen/dishes/

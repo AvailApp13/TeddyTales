@@ -187,7 +187,7 @@ abstract class AppLocalizations {
   /// No description provided for @bathWashSoon.
   ///
   /// In ru, this message translates to:
-  /// **'Чиним душ — скоро сможем купать малыша'**
+  /// **'Малыша пока не купаем — искупаем, когда подрастёт'**
   String get bathWashSoon;
 
   /// No description provided for @bathToiletSoon.

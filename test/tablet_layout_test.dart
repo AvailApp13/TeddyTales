@@ -11,6 +11,7 @@ import 'package:teddy_tales/game/room_renders.dart';
 import 'package:teddy_tales/game/room_slots.dart';
 import 'package:teddy_tales/game/shop_items.dart';
 import 'package:teddy_tales/l10n/l10n.dart';
+import 'package:teddy_tales/widgets/bath_scene.dart';
 import 'package:teddy_tales/widgets/bedroom_scene.dart';
 import 'package:teddy_tales/widgets/pet_header.dart';
 import 'package:teddy_tales/widgets/room_scene_backdrop.dart';
@@ -181,16 +182,42 @@ void main() {
       }
     });
 
-    test('ванная: срезан сначала пол под ковриком', () {
+    test('ванная: ноги стоящего мишки — над рядом «Искупаться»', () {
+      // Новая ванная (01.12): мишка стоит на мордочке коврика. Кнопки — 44
+      // над отступом 34 (на Android с кнопками навигации ряд поднят вместе
+      // с ногами — сцена та же). Видимые стопы — на 0,03 роста выше линии
+      // пола (подошва рига).
       for (final MapEntry(:key, :value) in tablets.entries) {
         final scene = inside(value);
-        final frame = tabletFrame(value, RoomKind.bath).rect;
-        // Коврик (до 0,889 кадра) — на экране.
+        final frame = tabletFrame(value, RoomKind.bath);
         expect(
-          frame.top + 0.889 * frame.height,
-          lessThanOrEqualTo(scene.height + 1e-6),
+          frame.standY - 0.03 * frame.bearHeight,
+          lessThanOrEqualTo(scene.height - 34 - 44),
           reason: key,
         );
+      }
+    });
+
+    test('ванная: мишка в ванне — ниже шапки и колец', () {
+      // Голова в ванне — верх капюшона ≈40 ед. артборда коробки
+      // [BathScene] (масштаб 0,5 → 20 px кадра под верхом коробки). Шапка
+      // и свёрнутый круг колец кончаются на ~140 точках (с подписью %).
+      for (final MapEntry(:key, :value) in tablets.entries) {
+        final frame = tabletFrame(value, RoomKind.bath).rect;
+        final hood =
+            frame.top +
+            BathScene.tubTop * frame.height +
+            40 / 1024 * BathScene.tubSide * frame.width;
+        expect(hood, greaterThan(headerBottomOf(value) + 100), reason: key);
+      }
+      // И на телефонах.
+      for (final scene in phones) {
+        final frame = RoomFrame.of(scene, RoomKind.bath).rect;
+        final hood =
+            frame.top +
+            BathScene.tubTop * frame.height +
+            40 / 1024 * BathScene.tubSide * frame.width;
+        expect(hood, greaterThan(150), reason: '$scene');
       }
     });
 

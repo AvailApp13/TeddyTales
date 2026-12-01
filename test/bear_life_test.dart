@@ -394,5 +394,29 @@ void main() {
       life.bearDone();
       expect(heard, isEmpty);
     });
+
+    testWidgets('мишка занят сценой (купается) — реакции молчат', (
+      tester,
+    ) async {
+      await enter(tester);
+      // проголодался посреди купания — «Обиделся» оборвал бы «Смех»
+      life.muted = true;
+      controller.setStats(controller.state.stats.copyWith(food: 20));
+      await tester.pump();
+      expect(heard, isEmpty);
+      expect(life.lastEvent, isNot(BearLifeEvent.hungry));
+
+      // купание кончилось — следующая реакция снова слышна, пропущенная
+      // не догоняет
+      life.muted = false;
+      await tester.pump();
+      expect(heard, isEmpty);
+      controller.setStats(controller.state.stats.copyWith(food: 70));
+      // накормили голодного: «облегчение» и «покормили»
+      expect(heard, [BearFace.love, BearFace.treat]);
+      // цепочка «Угощение» → «Облизнулся» доиграна
+      life.bearDone();
+      expect(heard, [BearFace.love, BearFace.treat, BearFace.lick]);
+    });
   });
 }
