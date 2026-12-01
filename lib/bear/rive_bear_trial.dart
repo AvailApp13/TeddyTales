@@ -352,6 +352,71 @@ class BodyPose {
   final double lift;
 }
 
+/// Слой рук поверх эмоций ([RiveBearTrial.arms]; ванна, заказчик 01.12):
+/// клип лапок [clip] держится на секунде [at] — или, если задано [to],
+/// играет отрезок от [at] до [to] со своей скоростью и остаётся на [to].
+/// Эмоции, петли и покой идут как шли — слой ставит только то, что ключует
+/// клип лапок (руки, кисти, ключицы, бок), и до формы рукава: рукав, бок,
+/// отворот и угол кофты идут за углом руки (`_resolveArms`), как у плиток
+/// 46–49. Новый [serial] с теми же числами — отрезок заново.
+///
+/// У девочки клипов лапок нет — слой ничего не делает (⚠ лапки девочки —
+/// дорожка «лапки девочки», `docs/paws/plan.md`, разд. 10).
+@immutable
+class BearArmPose {
+  const BearArmPose(this.clip, {required this.at, this.to, this.serial = 0});
+
+  final String clip;
+  final double at;
+  final double? to;
+  final int serial;
+
+  @override
+  bool operator ==(Object other) =>
+      other is BearArmPose &&
+      other.clip == clip &&
+      other.at == at &&
+      other.to == to &&
+      other.serial == serial;
+
+  @override
+  int get hashCode => Object.hash(clip, at, to, serial);
+}
+
+/// Окно петли настроения ([RiveBearTrial.loopWindow]; ванна, 01.12): кусок
+/// петли [loop] от секунды [from] до [to] ложится поверх текущей петли,
+/// края — по [edge] с. Так из петли «грязнули» берётся одна её дрожь —
+/// отряхивание после купания, — а не всё настроение. Пока окно идёт, мишка
+/// занят; кончилось — [RiveBearTrial.onDone]. Новый [serial] — окно заново.
+@immutable
+class BearLoopWindow {
+  const BearLoopWindow(
+    this.loop, {
+    required this.from,
+    required this.to,
+    this.edge = 0.25,
+    this.serial = 0,
+  });
+
+  final String loop;
+  final double from;
+  final double to;
+  final double edge;
+  final int serial;
+
+  @override
+  bool operator ==(Object other) =>
+      other is BearLoopWindow &&
+      other.loop == loop &&
+      other.from == from &&
+      other.to == to &&
+      other.edge == edge &&
+      other.serial == serial;
+
+  @override
+  int get hashCode => Object.hash(loop, from, to, edge, serial);
+}
+
 /// Кто просит выражение: экран дёргает [show], мишка откликается.
 class BearFaceCue extends ChangeNotifier {
   BearFace? _face;
@@ -390,6 +455,7 @@ class RiveBearTrial extends StatefulWidget {
     this.trait = BearTrait.active,
     this.mood = BearMood.normal,
     this.seated = false,
+    this.tuckArms,
     this.asleep = false,
     this.headOnly = false,
     this.breath,
@@ -397,7 +463,24 @@ class RiveBearTrial extends StatefulWidget {
     this.onTap,
     this.onDone,
     this.skin = BearSkin.boy,
+    this.arms,
+    this.loopWindow,
   });
+
+  /// Руки сидящего укорочены и почти не повёрнуты — уходят под край одеяла
+  /// («Сон», 11.10). `null` — как [seated]. В ванне мишка сидит (спокойное
+  /// дыхание, таз без подскоков), но руки целые: лапки лежат на бортике
+  /// (заказчик 01.12) — там `false`.
+  final bool? tuckArms;
+
+  /// Слой рук поверх эмоций — ванна: лапки на бортике и «трёт» ([BearArmPose]).
+  /// `null` — руки ведут клипы, как всегда.
+  final BearArmPose? arms;
+
+  /// Окно петли настроения поверх покоя — ванна: отряхивание на коврике
+  /// дрожью «грязнули» ([BearLoopWindow]). Начинается, когда значение
+  /// сменилось на новое.
+  final BearLoopWindow? loopWindow;
 
   /// Герой (КП 2.4): мальчик или девочка — свой файл рига. Проверочная
   /// плитка ленты ([BearFaceCue.hero]) подменяет его до перезапуска.
@@ -469,13 +552,17 @@ class _RiveBearTrialState extends State<RiveBearTrial>
   String? _loading;
   late final _TrialPainter _painter = _TrialPainter()
     ..seated = widget.seated
+    ..tuckArms = widget.tuckArms ?? widget.seated
     ..headOnly = widget.headOnly
     ..breath = widget.breath
     ..setAsleep(widget.asleep, instant: true)
     ..onDone = (() => widget.onDone?.call());
 
-  /// Реакция корпуса на эмоцию — длиной с саму эмоцию.
-  late final AnimationController _body = AnimationController(vsync: this);
+  /// Реакция корпуса на эмоцию — длиной с саму эмоцию. Создаётся сразу
+  /// (не лениво): мишка, которого убрали раньше первой эмоции (ушли из
+  /// комнаты, пока файл грузился), создавал бы его в `dispose` — на уже
+  /// снятом элементе (ошибка в отладочной сборке и в тестах ванной, 01.12).
+  late final AnimationController _body;
   BearFace? _bodyFace;
 
   /// Эмоция целиком: лицо из файла и поза корпуса.
@@ -591,10 +678,14 @@ class _RiveBearTrialState extends State<RiveBearTrial>
   @override
   void initState() {
     super.initState();
+    _body = AnimationController(vsync: this);
     widget.cue.addListener(_onCue);
     _painter.setTrait(widget.trait, real: true);
     _painter.setMood('mood_${widget.mood.name}', real: true);
     widget.cue.hero.addListener(_load);
+    _painter.setArms(widget.arms);
+    final window = widget.loopWindow;
+    if (window != null) _painter.playLoopWindow(window);
     _load();
   }
 
@@ -651,6 +742,16 @@ class _RiveBearTrialState extends State<RiveBearTrial>
     }
     if (oldWidget.asleep != widget.asleep) {
       _painter.setAsleep(widget.asleep);
+    }
+    // Посадка меняется на ходу (ванна: стоит на коврике ↔ сидит в ванне);
+    // прошлые смещения рук снимаются в начале следующего кадра.
+    _painter
+      ..seated = widget.seated
+      ..tuckArms = widget.tuckArms ?? widget.seated;
+    if (oldWidget.arms != widget.arms) _painter.setArms(widget.arms);
+    final window = widget.loopWindow;
+    if (window != null && window != oldWidget.loopWindow) {
+      _painter.playLoopWindow(window);
     }
   }
 
@@ -831,6 +932,9 @@ final class _TrialPainter extends BasicArtboardPainter {
   /// Сидит за столом или лежит в кровати — корпус не подпрыгивает, дышит
   /// спокойно ([_calm]).
   bool seated = false;
+
+  /// Руки сидящего укорочены ([_seatApply]) — только вместе с [seated].
+  bool tuckArms = false;
 
   /// Только голова: тело рига гаснет ([_bodyOff]).
   bool headOnly = false;
@@ -1039,6 +1143,7 @@ final class _TrialPainter extends BasicArtboardPainter {
       _clip = null;
       _face = null;
       _pending = null;
+      _window = null;
     }
     _loopTo(_loopName());
     scheduleRepaint();
@@ -1102,7 +1207,7 @@ final class _TrialPainter extends BasicArtboardPainter {
   }
 
   void _seatApply() {
-    if (!seated || _seatOn) return;
+    if (!seated || !tuckArms || _seatOn) return;
     _seatOn = true;
     _eArmL1?.rotation -= _seatTurn;
     _eArmR1?.rotation += _seatTurn;
@@ -1435,6 +1540,7 @@ final class _TrialPainter extends BasicArtboardPainter {
         _petting ||
         _outOn ||
         _script != null ||
+        _window != null ||
         _asleep ||
         _sleepW > 0;
     switch (_quiet.step(
@@ -1768,6 +1874,89 @@ final class _TrialPainter extends BasicArtboardPainter {
     }
   }
 
+  // --- Слой рук (ванна, заказчик 01.12; [BearArmPose]) -----------------------
+  // Своя копия клипа лапок, не [_clip]: эмоции и реакции идут как шли, а
+  // руки, кисти, ключицы и бок ставит этот слой — после всех смешиваний, до
+  // [_resolveArms], поэтому форма рукава, отворот и угол кофты идут за
+  // настоящим углом руки. В начале кадра его каналы возвращаются в покой
+  // (как у гаснущих копий, [_pawFadeReset]): основа под слоем — то, что
+  // ставят покой, петля и клип этого кадра; сняли слой — руки в покое со
+  // следующего кадра. Включается и снимается разом — в ванне это делается
+  // под паром, когда мишку не видно. Клипа нет (девочка) — ничего.
+  BearArmPose? _armPose;
+  Animation? _armAnim;
+  double _armT = 0;
+
+  void setArms(BearArmPose? pose) {
+    if (pose == _armPose) return;
+    final clip = pose?.clip;
+    if (clip != null && (_armAnim == null || _armPose?.clip != clip)) {
+      _armAnim?.dispose();
+      _armAnim = artboard?.animationNamed(clip);
+    }
+    _armPose = pose;
+    if (pose != null) _armT = pose.at;
+    scheduleRepaint();
+  }
+
+  /// Начало кадра: каналы слоя рук — в покой; слой снят — копия долой.
+  void _armsReset() {
+    final anim = _armAnim;
+    if (anim == null) return;
+    anim
+      ..time = 0
+      ..apply(mix: 1);
+    if (_armPose == null) {
+      anim.dispose();
+      _armAnim = null;
+    }
+  }
+
+  /// После клипов и петель, до формы рукава: руки — по слою.
+  void _armsApply(double dt) {
+    final pose = _armPose;
+    final anim = _armAnim;
+    if (pose == null || anim == null) return;
+    final to = pose.to;
+    if (to != null) _armT = math.min(to, _armT + dt);
+    anim
+      ..time = _armT
+      ..apply(mix: 1);
+  }
+
+  // --- Окно петли настроения (ванна, 01.12; [BearLoopWindow]) ----------------
+  // Кусок петли ложится поверх текущей петли (все петли ключуют один набор
+  // каналов — смесь ровная, как при перетекании настроений), до эмоций:
+  // эмоция, если придёт, — поверх. Рты решает [_resolveMouths], как всегда.
+  BearLoopWindow? _window;
+  double _windowT = 0;
+
+  void playLoopWindow(BearLoopWindow window) {
+    if (_asleep) return;
+    _ownClip = null;
+    _owed = true;
+    _window = window;
+    _windowT = 0;
+    scheduleRepaint();
+  }
+
+  void _applyWindow(double dt) {
+    final window = _window;
+    if (window == null) return;
+    final loop = _moods[window.loop];
+    final len = window.to - window.from;
+    _windowT += dt;
+    if (loop == null || _windowT >= len) {
+      _window = null;
+      return;
+    }
+    final edge = math.max(1e-3, window.edge);
+    final k = math.min(_windowT / edge, (len - _windowT) / edge);
+    loop
+      ..time = window.from + _windowT
+      ..apply(mix: Curves.easeInOut.transform(k.clamp(0.0, 1.0)));
+  }
+
   // --- Эмоции сам по себе (заказчик 27.09: «если нет никаких действий, он
   // должен что-то показывать») ------------------------------------------
   // Раз в 40–90 с в тишине — эмоция по состоянию: голодный облизывается,
@@ -1835,7 +2024,8 @@ final class _TrialPainter extends BasicArtboardPainter {
       _petting ||
       _outOn ||
       _script != null ||
-      _pending != null;
+      _pending != null ||
+      _window != null;
 
   void play(BearFace face) {
     // ⚠ лапки девочки — в работе (`docs/paws/plan.md`, разд. 10): у её рига
@@ -1982,6 +2172,10 @@ final class _TrialPainter extends BasicArtboardPainter {
       if (signal != null) _mouthSignal[kind] = signal;
     }
     _loadArms(artboard);
+    // слой рук — своя копия клипа нового артборда (у девочки клипа нет)
+    _armAnim?.dispose();
+    final armClip = _armPose?.clip;
+    _armAnim = armClip == null ? null : artboard.animationNamed(armClip);
     _measureMouths();
     // эмоция пришла, пока файл грузился, — играет сейчас
     final pending = _pending;
@@ -1996,6 +2190,7 @@ final class _TrialPainter extends BasicArtboardPainter {
     _seatOff();
     _jiggleOff();
     _pawFadeReset();
+    _armsReset();
     _advanceSleep(elapsedSeconds);
     // Мишка доиграл в прошлом кадре — сказать здесь, до петли, по той же
     // причине, что и разбивка ниже: следующая эмоция цепочки (кухня: после
@@ -2022,6 +2217,7 @@ final class _TrialPainter extends BasicArtboardPainter {
       }
     }
     _advanceMood(elapsedSeconds);
+    _applyWindow(elapsedSeconds);
     final live = _clip;
     if (live != null) {
       // Своя анимация поверх покоя. Края смешиваются за 0,35 с плавной
@@ -2056,6 +2252,7 @@ final class _TrialPainter extends BasicArtboardPainter {
     _pawFadeApply(elapsedSeconds);
     _advancePet(elapsedSeconds);
     _resolveMouths();
+    _armsApply(elapsedSeconds);
     _resolveArms();
     _applySleepEyes();
     final hips = _eHips;
@@ -2095,6 +2292,7 @@ final class _TrialPainter extends BasicArtboardPainter {
     _eyesSquash?.dispose();
     _eyesShut?.dispose();
     _mouthZero?.dispose();
+    _armAnim?.dispose();
     for (final clip in [
       ..._moods.values,
       ..._clips.values,

@@ -28,6 +28,7 @@ import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
 import '../widgets/emotion_test_strip.dart';
 import '../widgets/alarm_sheet.dart';
+import '../widgets/bath_scene.dart';
 import '../widgets/bedroom_scene.dart';
 import '../widgets/kitchen_cooking.dart';
 import '../widgets/kitchen_scene.dart';
@@ -200,8 +201,11 @@ class _HomeScreenState extends State<HomeScreen>
 
   void _showRoom(RoomKind room) {
     if (room == _room) return;
+    // Ушли из ванной посреди купания — оно обрывается; мишка уже успел
+    // сесть в ванну — купание засчитано.
+    _cancelBath();
     _life
-      ..present = room == RoomKind.nursery || room == RoomKind.kitchen
+      ..present = _bearShownIn(room)
       ..inKitchen = room == RoomKind.kitchen;
     setState(() {
       _room = room;
@@ -213,6 +217,13 @@ class _HomeScreenState extends State<HomeScreen>
       _resetArc();
     });
   }
+
+  /// Мишка на экране — в игровой, на кухне и в ванной (с 01.12 он стоит на
+  /// коврике и купается); реакции «живого мишки» — только при нём.
+  static bool _bearShownIn(RoomKind room) =>
+      room == RoomKind.nursery ||
+      room == RoomKind.kitchen ||
+      room == RoomKind.bath;
 
   /// Кнопки на ковре: «Уложить спать» — мишка засыпает и закрывает глаза,
   /// «Разбудить» — открывает и дальше просто моргает.
@@ -294,6 +305,7 @@ class _HomeScreenState extends State<HomeScreen>
     // открытия, мишка появляется по частям. Греем, пока человек на главной.
     BedroomScene.warmUp(context);
     KitchenBear.warmUp(context);
+    BathScene.warmUp(context);
   }
 
   void _runAction(BearAction action, {bool fromBubble = false}) {
@@ -535,15 +547,39 @@ class _HomeScreenState extends State<HomeScreen>
   /// видел состав ванной целиком, и честно говорит, что её ещё нет.
   void _toilet() => _soon(context.l10n.bathToiletSoon);
 
-  /// Купание. Показатель гигиены поднимался, а самого купания не было: ни
-  /// пены, ни воды, ни анимации — просто росла цифра. Заказчик 20.09
-  /// попросил и здесь говорить честно, как про горшок: «мы чиним душ, скоро
-  /// будет работать».
+  /// Купание (заказчик 01.12, ТЗ `act_wash`): мишка в облачке пара
+  /// переносится в ванну, трёт лапками капюшон и хихикает, встряхивает
+  /// головой, снова пар — и на коврике отряхивается ([BathScene]). Когда
+  /// отряхнулся — `controller.washBear` (гигиена, монеты и задание дня — по
+  /// серверной механике `record_care('wash')`). До 01.12 здесь было честное
+  /// «Чиним душ» (заказчик 20.09): цифра росла без самого купания.
   ///
-  /// Поэтому кнопка больше ничего не поднимает. Механика мытья цела
-  /// (`controller.washBear`) и вернётся сюда, когда у аниматора будет сцена
-  /// купания.
-  void _wash() => _soon(context.l10n.bathWashSoon);
+  /// ⚠ ждёт согласования: новорождённому — по-прежнему «скоро» (ТЗ
+  /// аниматора: `act_wash` со стадии 2), как бутылочка и подгузник.
+  void _wash() {
+    if (_bath.busy || _asleep) return;
+    if (widget.controller.state.stage == BearStage.newborn) {
+      _soon(context.l10n.bathWashSoon);
+      return;
+    }
+    setState(_bath.start);
+  }
+
+  /// Учёт купания: номер для сцены, занята ли кнопка, засчитано ли.
+  final BathTicket _bath = BathTicket();
+
+  /// Мишка на коврике отряхнулся — купание кончилось.
+  void _bathDone() {
+    if (!_bath.busy) return;
+    setState(_bath.finish);
+    widget.controller.washBear();
+  }
+
+  /// Купание оборвали (ушли из ванной, мишка уснул): мишка уже успел сесть
+  /// в ванну — засчитать один раз.
+  void _cancelBath() {
+    if (_bath.cancel()) widget.controller.washBear();
+  }
 
   /// Бутылочка и подгузник новорождённого (КП 5, заказчик 26.09: «с
   /// заглушками до анимации»). ⚠ Ждут клипов аниматора — пока честное
@@ -686,7 +722,7 @@ class _HomeScreenState extends State<HomeScreen>
     _life
       ..addListener(_onLife)
       ..asleep = widget.game.asleep
-      ..present = _room == RoomKind.nursery || _room == RoomKind.kitchen
+      ..present = _bearShownIn(_room)
       ..inKitchen = _room == RoomKind.kitchen;
     _lifeTimer = Timer.periodic(
       const Duration(seconds: 1),
@@ -734,6 +770,8 @@ class _HomeScreenState extends State<HomeScreen>
   void _onGame() {
     _life.asleep = widget.game.asleep;
     if (!mounted) return;
+    // Уснул посреди купания (сон пришёл с сервера) — сцены ванной нет.
+    if (widget.game.asleep) _cancelBath();
     setState(() {});
     final stage = widget.game.stageUp;
     if (stage != null) {
@@ -1149,6 +1187,10 @@ class _HomeScreenState extends State<HomeScreen>
                       onFinished: _finishCooking,
                     ),
                     onWash: _wash,
+                    bathRun: _bath.run,
+                    bathing: _bath.busy,
+                    onBathSoaked: _bath.soak,
+                    onBathWashed: _bathDone,
                     onToilet: _toilet,
                     onBottle: _bottle,
                     onDiaper: _diaper,
@@ -1391,6 +1433,10 @@ class _RoomScene extends StatelessWidget {
     required this.onStartCooking,
     required this.cookCallbacks,
     required this.onWash,
+    this.bathRun = 0,
+    this.bathing = false,
+    this.onBathSoaked,
+    this.onBathWashed,
     required this.onToilet,
     required this.onBottle,
     required this.onDiaper,
@@ -1491,9 +1537,17 @@ class _RoomScene extends StatelessWidget {
   final ValueChanged<Recipe> onStartCooking;
   final CookCallbacks cookCallbacks;
 
-  /// Купание и горшок. Механики пока нет — кнопки честно об этом говорят.
+  /// Купание ([BathScene]) и горшок. Горшка в ТЗ нет — кнопка честно
+  /// говорит «скоро».
   final VoidCallback onWash;
   final VoidCallback onToilet;
+
+  /// Купание: счётчик нажатий, идёт ли оно, мишка сел в ванну, купание
+  /// кончилось.
+  final int bathRun;
+  final bool bathing;
+  final VoidCallback? onBathSoaked;
+  final VoidCallback? onBathWashed;
 
   /// Новорождённый (КП 5): бутылочка на кухне и подгузник в ванной вместо
   /// горшка. ⚠ Ждут анимации — пока честное «скоро», как у душа.
@@ -1659,14 +1713,34 @@ class _RoomScene extends StatelessWidget {
         // он перехватывал бы касания по дальним вещам, которые рисуются
         // под ним. Внизу же он проигрывает всему, что выше: сначала вещи,
         // и только если тапнули мимо — поглаживание.
-        // В ванной мишки нет (решение 24.09) — и гладить там некого: тап
-        // мимо вещей не прибавляет «Любовь» и монеты (проверка 17.11).
+        // В ванной мишка с 01.12 стоит на коврике — гладить его можно, как
+        // на кухне; пока купается — нет (до 01.12 мишки в ванной не было, и
+        // тап мимо вещей «Любовь» и монеты не прибавлял — проверка 17.11).
+        // ⚠ ждёт согласования (вопрос заказчику 4 по ванной).
         Positioned.fill(
           child: GestureDetector(
             behavior: HitTestBehavior.opaque,
-            onTap: room == RoomKind.bath ? null : onPet,
+            onTap: room == RoomKind.bath && bathing ? null : onPet,
           ),
         ),
+        // Ванная (заказчик 01.12): мишка стоит на коврике, по «Искупаться» —
+        // пар, ванна с пеной, брызги, пузыри, отряхивание ([BathScene]).
+        // Над слоем «погладить»: тап по самому мишке — реакция на касание.
+        if (room == RoomKind.bath && !asleep && !furnishing)
+          Positioned.fill(
+            child: BathScene(
+              frame: frame,
+              cue: faceCue,
+              mood: mood,
+              trait: controller.state.trait,
+              skin: controller.state.skin,
+              run: bathRun,
+              onSoaked: onBathSoaked,
+              onWashed: onBathWashed,
+              onTap: controller.petBear,
+              onDone: onBearDone,
+            ),
+          ),
         // Мишка на кухне — над слоем «погладить», чтобы палец доходил до
         // него самого: тап — реакция на касание, ведёт по голове — ласка,
         // по животу — щекотка (заказчик 27.09: «включи поглаживание на
@@ -1722,9 +1796,9 @@ class _RoomScene extends StatelessWidget {
         // ноги оказались бы поверх столешницы.
         //
         // Заказчик 24.09: «убрать мишку с главного, где комната игра, и в
-        // душевой; во сне и на кухне оставляем». Там мишка — часть живой
-        // сцены (KitchenScene, BedroomScene), здесь же был бы временный
-        // демонстрационный, поэтому в игровой и душевой его пока нет.
+        // душевой; во сне и на кухне оставляем». С тех пор мишка — часть
+        // живых сцен: игровой (Rive-мишка ниже), кухни, спальни и с 01.12 —
+        // ванной (`BathScene`); полосами здесь рисуется только прежний.
         if ((room == RoomKind.kitchen && !asleep) || room == RoomKind.bedroom)
           for (final slice in frame.bearSlices)
             Positioned(
@@ -1939,6 +2013,7 @@ class _RoomScene extends StatelessWidget {
             bottom: 34 + navLift,
             child: _BathMenu(
               onWash: onWash,
+              washing: bathing,
               onToilet: onToilet,
               onDiaper: newborn ? onDiaper : null,
             ),
@@ -2117,11 +2192,15 @@ class _BedroomMenu extends StatelessWidget {
 class _BathMenu extends StatelessWidget {
   const _BathMenu({
     required this.onWash,
+    this.washing = false,
     required this.onToilet,
     this.onDiaper,
   });
 
   final VoidCallback onWash;
+
+  /// Купание идёт: «Искупаться» залита зелёным и не нажимается.
+  final bool washing;
   final VoidCallback onToilet;
 
   /// Новорождённому — подгузник вместо горшка (КП 5). `null` — горшок.
@@ -2134,9 +2213,11 @@ class _BathMenu extends StatelessWidget {
     return _ActionRow(
       children: [
         _Pill(
+          key: const ValueKey('bath-wash'),
           label: l10n.bathActionWash,
           icon: Icons.bathtub_outlined,
-          onTap: onWash,
+          selected: washing,
+          onTap: washing ? null : onWash,
         ),
         const SizedBox(width: 8),
         if (onDiaper case final diaper?)
@@ -2148,6 +2229,7 @@ class _BathMenu extends StatelessWidget {
           )
         else
           _Pill(
+            key: const ValueKey('bath-toilet'),
             label: l10n.bathActionToilet,
             icon: Icons.wc_outlined,
             onTap: onToilet,
@@ -2358,7 +2440,9 @@ class _Pill extends StatelessWidget {
 
   final String label;
   final IconData icon;
-  final VoidCallback onTap;
+
+  /// `null` — не нажимается (купание уже идёт).
+  final VoidCallback? onTap;
 
   /// Включена ли: блюда на столе — кнопка залита зелёным.
   final bool selected;
