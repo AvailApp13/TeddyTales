@@ -137,8 +137,10 @@ def targets(rig, layer, side, pose, underarm=True):
     pw = R.mapply(m.skin, m.xy)                  # мир в позе привязки
     target = R.mapply(T, pw)
     info = dict(P=None, web=None)
-    if layer.startswith('sleeve_'):
-        # шапка (доводка 01.12): полудиск за осью — к прямой через ось поперёк руки
+    if underarm and layer.startswith('sleeve_'):
+        # шапка (доводка 01.12): полудиск за осью — к прямой через ось поперёк
+        # руки; underarm=False — прежняя «жёсткая рука» для сравнения в
+        # `check_width`, её шапка как была
         info['cap'] = cap_flatten(rig, layer, side, pw, T, target)
     meta = _meta(rig) if underarm and layer in MAIN_SLEEVES else None
     if meta and side in meta:

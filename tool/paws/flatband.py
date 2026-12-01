@@ -37,7 +37,9 @@ D_REF = (28.0, 36.0)     # ед.: свет «на виду» — полоса з
 D_FLAT = 32.0            # ед.: ближе к краю — расправляем
 GRAD = 0.45 / 255        # на ед.: мягкий спад к низу руки (как у правой)
 DL_MAX, DL_MIN = 60 / 255, -8 / 255      # поправка по яркости: светлее / темнее не больше
-LINE_T = 10.0            # L: порог тонкой тёмной линии (закрытие 9×9 минус L)
+LINE_T = 6.0             # L: порог тонкой тёмной линии (закрытие 13×13 минус L, σ 1,6 px)
+LINE_SIGMA, LINE_KER = 1.6, 13
+LINE_LEN, LINE_AREA = 25, 40     # px: линия складки — длинная (рубчик короче)
 BAND_LINE = (6.0, 24.0)  # ед.: где ищем линии складки
 RIM_PX = 7               # px: кайма силуэта не трогается
 CAP_PAD = 4.0            # ед.: круг шапки r_cap + CAP_PAD не трогается
@@ -47,6 +49,7 @@ BAND_WU = 40.0           # ед.: накладка — треугольники 
 MIRROR_WU = 6.0          # ед.: у края — отражение по нормали (кайма не видна)
 MIRROR_SKIP = 3          # станций от угла манжеты — без отражения (подгибка)
 OUT_PX = 3               # px: за силуэтом вдоль края накладка сплошная
+CORNER_ST = 8            # станций от угла манжеты: там поверх переда — первые столбцы ластовицы
 BOOST_MAX = 1.6
 
 
@@ -129,16 +132,18 @@ def band_clean(rgba, s, g, a_wu, nrm, cuff, seed=5, log=None):
     out = rgba.copy()
     out[..., :3] = np.clip(rgb + dlt * wgt[..., None], 0, 1)
     # тонкие тёмные линии складки (2–4 px) — лоскутами своей ткани
-    L2 = (lum(out[..., :3]) * 255).astype(np.float32)
-    ker = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (9, 9))
-    bth = cv2.GaussianBlur(cv2.morphologyEx(L2, cv2.MORPH_CLOSE, ker) - L2, (0, 0), 1.0)
+    # (на размытой σ 1,6 px яркости: рубчик вязки — период 4–5 px — линией не
+    # считается, иначе лоскуты заменяли бы весь рубчик полосы)
+    L2 = cv2.GaussianBlur((lum(out[..., :3]) * 255).astype(np.float32), (0, 0), LINE_SIGMA)
+    ker = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (LINE_KER, LINE_KER))
+    bth = cv2.morphologyEx(L2, cv2.MORPH_CLOSE, ker) - L2
     cand = (bth > LINE_T) & solid & (d >= BAND_LINE[0]) & (d <= BAND_LINE[1]) & ~keep
     n_, lb, stt, _ = cv2.connectedComponentsWithStats(cand.astype(np.uint8), connectivity=8)
     lm = np.zeros_like(cand)
     for i in range(1, n_):
-        if max(stt[i, 2], stt[i, 3]) >= 14 and stt[i, 4] >= 20:
+        if max(stt[i, 2], stt[i, 3]) >= LINE_LEN and stt[i, 4] >= LINE_AREA:
             lm |= lb == i
-    lm = cv2.dilate(lm.astype(np.uint8), np.ones((3, 3), np.uint8)).astype(bool)
+    lm = cv2.dilate(lm.astype(np.uint8), np.ones((5, 5), np.uint8)).astype(bool)
     n_line = int(lm.sum())
     if n_line:
         import knit
@@ -161,7 +166,7 @@ def band_clean(rgba, s, g, a_wu, nrm, cuff, seed=5, log=None):
 def overlay(clean, s, g, a_wu, nrm, cuff):
     """Рисунок накладки (RGBA 0..1, тот же холст): расчищенная полоса, у края
     отражение по нормали, сплошная; за силуэтом вдоль края — OUT_PX px
-    ближайшего внутреннего цвета. Вне полосы — пусто."""
+    отражения через силуэт. Вне полосы — пусто."""
     K, TT = _tex()
     al = clean[..., 3]
     H, W = al.shape
@@ -173,14 +178,27 @@ def overlay(clean, s, g, a_wu, nrm, cuff):
     hem = cuff & (ndimage.distance_transform_edt(inside) < HEM_PX)
     ax = (np.array(g['axis'][s], float) - TT) / K
     cap = np.hypot(xx - ax[0], yy - ax[1]) * K < g['r_cap'][s] + CAP_PAD
-    # у края: тексель(d) ← тексель(2·MIRROR − d) по нормали станции
+    # у края: тексель(d) ← тексель(2·MIRROR − d) — вдоль направления от
+    # ближайшей точки края (непрерывно, без ступенек между станциями),
+    # билинейно
+    line = np.zeros((H, W), np.uint8)
+    cv2.polylines(line, [np.round(e).astype(np.int32)], False, 1, 1)
+    dpx, (ly, lx) = ndimage.distance_transform_edt(line == 0, return_indices=True)
     mir = inside & (d < MIRROR_WU) & (lab > MIRROR_SKIP) & ~hem & ~cap
     mir[:SOLID_Y] = False
     ys, xs = np.nonzero(mir)
-    off = nn[lab[ys, xs]] * ((2 * MIRROR_WU - 2 * d[ys, xs]) / K)[:, None]
-    sx = np.clip(np.round(xs + off[:, 0]).astype(int), 0, W - 1)
-    sy = np.clip(np.round(ys + off[:, 1]).astype(int), 0, H - 1)
-    out[ys, xs, :3] = clean[sy, sx, :3]
+    vx, vy = xs - lx[ys, xs], ys - ly[ys, xs]
+    dd = dpx[ys, xs]
+    m_px = MIRROR_WU / K
+    small = dd < 0.75
+    nl = nn[lab[ys, xs]]
+    sg = np.where(vx * nl[:, 0] + vy * nl[:, 1] < 0, -1.0, 1.0)      # снаружи линии края — к ней
+    ux = np.where(small, nl[:, 0], sg * vx / np.maximum(dd, 1e-6))
+    uy = np.where(small, nl[:, 1], sg * vy / np.maximum(dd, 1e-6))
+    sd = np.where(small, 0.0, sg * dd)
+    sx = lx[ys, xs] + ux * (2 * m_px - sd)
+    sy = ly[ys, xs] + uy * (2 * m_px - sd)
+    out[ys, xs, :3] = _sample(clean[..., :3], sx, sy)
     # сплошная в полосе (ткань сама пропускает 1,2–2,4 %), к краю полосы — как была
     t = np.clip((d - (BAND_WU - 10)) / 8.0, 0, 1)
     f = (1 - t * t * (3 - 2 * t)) * (lab >= 0)
@@ -189,14 +207,35 @@ def overlay(clean, s, g, a_wu, nrm, cuff):
     a_new = np.where(al > 0.9, al + (1 - al) * f, al)
     # за силуэтом вдоль края (кроме подгибки и шапки) — сплошная полоса OUT_PX
     dout = ndimage.distance_transform_edt(~inside)
-    ext = (~inside) & (dout <= OUT_PX) & (d < 2.5) & (lab > MIRROR_SKIP) & ~cap & \
+    ext = (~inside) & (dout <= OUT_PX) & (d < 2.5) & (lab > CORNER_ST) & ~cap & \
         ~cv2.dilate(cuff.astype(np.uint8), np.ones((2 * HEM_PX + 1,) * 2, np.uint8)).astype(bool)
     ext[:SOLID_Y] = False
+    # цвет за силуэтом — отражение через край силуэта (вязка продолжается;
+    # ближайший цвет давал штрихи поперёк края)
     _, (iy, ix) = ndimage.distance_transform_edt(~inside, return_indices=True)
-    out[ext, :3] = out[iy[ext], ix[ext], :3]
+    ys, xs = np.nonzero(ext)
+    out[ys, xs, :3] = _sample(out[..., :3], 2.0 * ix[ys, xs] - xs, 2.0 * iy[ys, xs] - ys)
     a_new = np.where(ext, 1.0, a_new)
+    # у угла манжеты и у подгибки мягкий край накладка не повторяет: поверх
+    # того же края рукава полупрозрачная бахрома в два слоя гуще — на 8–19°
+    # у подмышки рос «зуб» (`checks.armpit_defects`); край там закрывают
+    # первые столбцы ластовицы (`paws_rig.GUSSET_OVER`)
+    near_cuff = cv2.dilate(cuff.astype(np.uint8), np.ones((2 * HEM_PX + 1,) * 2, np.uint8)).astype(bool)
+    soft = (al < 0.9) & ~ext & (((lab >= 0) & (lab <= CORNER_ST)) | near_cuff)
+    a_new = np.where(soft, 0.0, a_new)
     out[..., 3] = a_new
     return out
+
+
+def _sample(img, sx, sy):
+    """Билинейная выборка img (H×W×C) в точках (sx, sy) px."""
+    H, W = img.shape[:2]
+    sx = np.clip(sx, 0, W - 1.001)
+    sy = np.clip(sy, 0, H - 1.001)
+    x0, y0 = np.floor(sx).astype(int), np.floor(sy).astype(int)
+    fx, fy = (sx - x0)[:, None], (sy - y0)[:, None]
+    return (img[y0, x0] * (1 - fx) * (1 - fy) + img[y0, x0 + 1] * fx * (1 - fy) +
+            img[y0 + 1, x0] * (1 - fx) * fy + img[y0 + 1, x0 + 1] * fx * fy)
 
 
 def boost(rgba, gusset, front):

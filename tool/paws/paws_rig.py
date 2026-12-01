@@ -36,10 +36,17 @@ PAWS_REF или кэш сборки 31e1897, собирается сам); PAWS_
   `arm_*2` / `arm_*3`; у шва реглана — прежняя растяжка; в 35 ед. от угла
   подмышки — плавно к `side_*`. Кофта — прежняя формула, доля руки на
   `side_*` («прежняя рука»). Отворот, нижний слой и тень — веса капюшона.
-- **Порядок (Р3), постоянный, без ключей.** Отворот > тени > рукав и лапа
-  слева > справа > голова и капюшон (с `hood_low_*`) > сердце > кофта.
-- **Кухня и кровать.** `BODY_IMAGES` пополнены тенями — `pose_body_off`
-  прячет их вместе с телом; отворот не прячется (это капюшон).
+- **Порядок (Р3), постоянный, без ключей.** Отворот > тени > накладка
+  полосы, рукав и лапа слева > справа > копии теней (`paws_under`) >
+  голова и капюшон (с `hood_low_*`) > сердце > кофта.
+- **Доводка 01.12 (без рисунков).** Шапка не торчит на подъёме
+  (`arm_keys.cap_flatten`, щель кофты — `cap_crack_fill`); тень кромки на
+  подъёме переходит в копию под руками; складка у внутреннего края —
+  накладкой `sleeve_flat_<s>` с расчищенной полосой (`flatband.py`),
+  ластовица — от расчищенного рукава и под передом.
+- **Кухня и кровать.** `BODY_IMAGES` пополнены тенями, копиями теней и
+  накладками — `pose_body_off` прячет их вместе с телом; отворот не
+  прячется (это капюшон).
 - **Проверки (Р8)** — `tool/paws/checks.py`, после сборки; сборка падает,
   если не прошла любая.
 """
@@ -170,11 +177,15 @@ def install(bear='boy'):
         if layer.startswith('sleeve_tail_'):
             w = old_sleeve_weights(layer[12], x, y)     # «хвост» угла — как прежний рукав
             return w if w is not None else wf0(f'sleeve_{NAME[layer[12]]}_img', x, y, B)
+        if layer.startswith('sleeve_flat_'):           # накладка полосы — тот же рукав в той же точке
+            return weights_for(f'sleeve_{NAME[layer[12]]}_img', x, y, B)
         if layer in SLEEVES:
             return armpit_weld(SLEEVES[layer], x, y, B, sleeve_merge(SLEEVES[layer], x, y, wf0(layer, x, y, B)))
         return wf0(layer, x, y, B)
 
     def _weights_for(layer, x, y, B):
+        if layer.startswith('sleeve_flat_'):
+            layer = f'sleeve_{NAME[layer[12]]}_img'
         if layer in SHIRTS:
             return shirt_weights(x, y, B)
         if layer in SLEEVES:
@@ -185,7 +196,7 @@ def install(bear='boy'):
     # кухня и кровать: тени и угол кофты гаснут с телом (отворот и нижний
     # слой — это капюшон)
     rr.BODY_IMAGES = rr.BODY_IMAGES + tuple(f'hood_shade_{s}_img' for s in SIDES) + \
-        tuple(f'hood_shade_low_{s}_img' for s in SIDES) + \
+        tuple(f'hood_shade_low_{s}_img' for s in SIDES) + tuple(f'sleeve_flat_{s}_img' for s in SIDES) + \
         tuple(f'shirt_fill_{s}_img' for s in SIDES) + tuple(f'sleeve_tail_{s}_img' for s in SIDES)
     # слои — свои картинки; дорисовка под капюшоном уже внутри. Кофта без
     # тени руки (`shirt_flat_*`) — заново от кофты сборки (`rest_pass`
@@ -848,8 +859,9 @@ def underarm_install(img, s, project, tex_file, W, H, nid, light=None):
     """Ластовица подмышки (`underarm.py`): развёртка в системе руки покоя,
     рисунок в картинке рукава (над рукавом, там пусто), точки — в конце
     списка сетки (в покое каждая — в точке внутреннего края рукава, площадь
-    треугольников 0), треугольники — после переда (край ластовицы — пером
-    по той же ткани поверх края рукава). Веса
+    треугольников 0), треугольники — под передом, у угла манжеты — поверх
+    (доводка 01.12). Рисует и накладку полосы `sleeve_flat_<s>`
+    (`ST['flat_layers']`, ставит `hook`). Веса
     точкам ставит сборка, как всем (`weights_for` в той же точке, что и край
     рукава). → метаданные для ключей формы (`arm_keys`)."""
     import underarm as U
@@ -883,12 +895,55 @@ def underarm_install(img, s, project, tex_file, W, H, nid, light=None):
     # на самом рукаве у края, а не тонкой полосой над щелью у подмышки
     apx = (a + U.INSET * nrm - TT) / rr.TEX_K
     busy = rgba[..., 3] > 0
-    cuff = np.asarray(Image.open(os.path.join(PARTS, ST['bear'], f'cuff_{s}_mask.png'))) > 127
-    cuff = cv2.dilate(cuff.astype(np.uint8), np.ones((21, 21), np.uint8)) > 0     # подгибка — рубчик полосами
-    out, dom = U.paint(rgba, uv, wtri, KR - 1, U.SHIFT_PX, exclude=cuff, light=light)
+    cuff_raw = np.asarray(Image.open(os.path.join(PARTS, ST['bear'], f'cuff_{s}_mask.png'))) > 127
+    cuff = cv2.dilate(cuff_raw.astype(np.uint8), np.ones((21, 21), np.uint8)) > 0     # подгибка — рубчик полосами
+    # полоса у внутреннего края (доводка 01.12, `flatband.py`): ластовица
+    # рисуется от расчищенного рукава; в картинку идёт только развёртка —
+    # рукав покоя не меняется
+    import flatband as FB
+    flog = {}
+    clean = FB.band_clean(rgba, s, g, a, nrm, cuff_raw, log=flog)
+    out, dom = U.paint(clean, uv, wtri, KR - 1, U.SHIFT_PX, exclude=cuff, light=light)
     assert not (busy & (cv2.dilate(dom.astype(np.uint8), np.ones((7, 7), np.uint8)) > 0)).any(), \
         'развёртка ластовицы легла на рисунок рукава'
-    Image.fromarray(np.clip(np.round(out * 255), 0, 255).astype(np.uint8), 'RGBA').save(fn)
+    domain = cv2.dilate(dom.astype(np.uint8), np.ones((5, 5), np.uint8)) > 0      # как в `underarm.paint`
+    res = rgba.copy()
+    res[domain] = out[domain]
+    _, d_edge, _ = FB.edge_frame(rgba, a, nrm)
+    yy_ = np.arange(H)[:, None] * np.ones((1, W))
+    front = (rgba[..., 3] > 0.94) & (yy_ >= FB.SOLID_Y) & (d_edge >= 25) & ~cuff
+    res, k_boost = FB.boost(res, dom, front)
+    flog['boost'] = round(k_boost, 3)
+    # накладка `sleeve_flat_<s>` (П2): треугольники переда ближе BAND_WU ед. к
+    # краю (кроме круга шапки), рисунок — копия расчищенной полосы в пустом
+    # месте той же картинки (сдвиг FLAT_SHIFT по x), прозрачность 0 в файле
+    ov = FB.overlay(clean, s, g, a, nrm, cuff_raw)
+    cen = vpx[tri].mean(1)
+    ci = np.clip(np.round(cen).astype(int), 0, [W - 1, H - 1])
+    A_px = (np.array(g['axis'][s], float) - TT) / rr.TEX_K
+    in_cap = np.hypot(*(cen - A_px).T) * rr.TEX_K < g['r_cap'][s] + FB.CAP_PAD
+    keep_t = (d_edge[ci[:, 1], ci[:, 0]] <= FB.BAND_WU) & ~in_cap & (cen[:, 1] >= FB.SOLID_Y)
+    band = np.zeros((H, W), np.uint8)
+    for t in tri[keep_t]:
+        cv2.fillPoly(band, [np.round(vpx[t] * 16).astype(np.int32)], 1, shift=4)
+    band = cv2.dilate(band, np.ones((9, 9), np.uint8)) > 0
+    dx = FLAT_SHIFT[s]
+    ys, xs = np.nonzero(band)
+    assert xs.min() + dx >= 0 and xs.max() + dx < W, 'накладка вне картинки'
+    dest = np.zeros((H, W), bool)
+    dest[ys, xs + dx] = True
+    assert not (cv2.dilate(dest.astype(np.uint8), np.ones((61, 61), np.uint8)).astype(bool) & (res[..., 3] > 0)).any(), \
+        'копия полосы легла на рисунок рукава'
+    res[ys, xs + dx] = ov[ys, xs]
+    Image.fromarray(np.clip(np.round(res * 255), 0, 255).astype(np.uint8), 'RGBA').save(fn)
+    flat = copy_subset(img, keep_t, f'sleeve_flat_{s}_img', nid)
+    for v in flat.find('Mesh'):
+        if v.tag in VERT_TAGS:
+            v.set('u', f'{float(v.get("u", 0)) + dx / W:.8g}')
+    flat.set('opacity', '0')
+    ST.setdefault('flat_layers', {})[s] = flat
+    flog.update(triangles=int(keep_t.sum()), texels=int(band.sum()))
+    ST['stats'][f'sleeve_flat_{s}'] = flog
     # точки: столбец i — в своей точке ряда 0 (покой), uv — развёртка
     last = max(i for i, c in enumerate(mesh) if c.tag in VERT_TAGS)
     base = len(verts)
@@ -898,10 +953,16 @@ def underarm_install(img, s, project, tex_file, W, H, nid, light=None):
                                        'y': f'{py - H / 2:.8g}', 'name': 'Component', 'id': nid()})
         ET.SubElement(el, 'Weight', {'indices': '1', 'name': 'Component', 'id': nid(), 'values': '255'})
         mesh.insert(last + 1 + n, el)
-    # ластовица — после переда: её край ложится на край рукава (кайма и
-    # зубцы у угла манжеты закрыты, перо — по той же ткани); в покое она
+    # ластовица — ПОД передом (доводка 01.12): на 5–30° сжатая ластовица
+    # уходит под перед (светлой нити вдоль края нет), кайму края переда на
+    # подъёме закрывает накладка `sleeve_flat_<s>`; в покое ластовица
     # нулевой площади, порядок не виден
-    tris = [int(i) for t in tri for i in t] + [int(i) for t in wtri + base for i in t]
+    # У угла манжеты (первые GUSSET_OVER столбцов) ластовица — по-прежнему
+    # поверх переда: там у края рукава нарисован тёмный излом подгибки, а
+    # накладка подгибку не трогает (иначе на подъёме у угла тёмный «нос»)
+    over = np.arange(len(wtri)) < GUSSET_OVER * U.ROWS * 2
+    tris = [int(i) for t in wtri[~over] + base for i in t] + [int(i) for t in tri for i in t] + \
+        [int(i) for t in wtri[over] + base for i in t]
     mesh.set('triangleIndexBytes', _write_indices(tris))
     return dict(base=base, N=int(N), C=int(N), rows=int(KR - 1), reach=round(float(reach), 2), tilt=U.TILT[s],
                 a=np.round(a, 5).tolist(), nrm=np.round(nrm, 6).tolist(), e0=[float(v) for v in e0],
@@ -918,6 +979,8 @@ def underarm_install(img, s, project, tex_file, W, H, nid, light=None):
 # до 3,4°), 1 с 4,5° (приложение, `_resolveArms`, этап А2); «хвост» угла
 # рукава `sleeve_tail_<s>` — наоборот.
 FILL_R = 16.0            # ед.
+GUSSET_OVER = 8          # столбцов ластовицы у угла манжеты — поверх переда (≈ 24 ед.)
+FLAT_SHIFT = {'l': 400, 'r': -400}   # px: копия полосы накладки — в пустом месте картинки рукава
 
 
 def shirt_fill_texture(shirt, W, H):
@@ -1357,6 +1420,10 @@ def hook(ctx):
                                       texels=meta[s]['texels'], light=np.round(light[s] * 255, 1).tolist())
     import underarm
     underarm.save_meta(project, meta)
+    for s in SIDES:                           # накладка полосы — сразу над рукавом
+        img = sleeves[s]
+        pa = parent[img]
+        pa.insert(list(pa).index(img), ST['flat_layers'][s])
     # кофта: добавка к прежней сетке
     shirt = byname['shirt_img']
     add = extend_mesh(shirt.find('Mesh'), tex_alpha('bear_shirt.png'), W, H, nid)

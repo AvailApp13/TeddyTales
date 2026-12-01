@@ -18,9 +18,14 @@
   и недолёта, решение 30.11);
 - `aop_<s>_rest` — ровно вершины сетки (те же строки x/y): после подъёма
   рукав в покое стоит как в файле;
+- прозрачности лестницы (`arm_clips.ladder_opacity`, доводка 01.12):
+  тень кромки капюшона над рукой и её копия под рукой, накладка полосы
+  у внутреннего края — по одному ключу 18 в каждом `aop_<s>_<k>`;
 - `resolve` ничего не делает в утверждённых клипах (каждый 6-й кадр
   каждого клипа поверх `idle_life`), а развёртка `arm_sweep_test` через
-  клипы `aop_*` совпадает с синтетикой проверок (`raise_pose_keys`).
+  клипы `aop_*` совпадает с синтетикой проверок (`raise_pose_keys`);
+- шапка: точки рукава за осью на позах лестницы лежат на прямой через
+  ось поперёк руки (`arm_keys.cap_flatten`).
 Код выхода 1, если что-то не прошло.
 """
 import json
@@ -159,25 +164,43 @@ def test_project(project):
               'длины клипов костей в файле: 168 и 360 кадров')
         rig, lk = A.ladder_keys(project)
         layers, keys = C.synthetic_keys(R.load(project))
-        ok_union, ok_types, ok_vals = True, True, True
+        ok_union, ok_types, ok_vals, ok_op = True, True, True, True
+        id_of = {nm: i for i, nm in name_of.items() if nm}
         for s in A.SIDES:
             want = set()
             for L in layers[s]:
                 m = rig.meshes[rig.find(L)]
                 for p in arm_keys.POSES:
                     want |= {m.vids[i] for i in keys.get((L, p), {})}
+            # прозрачности лестницы (доводка 01.12): {id картинки: (покой, позы)}
+            lop = {}
+            for grp in A.ladder_opacity(s):
+                if all(L in id_of for L in grp):
+                    lop.update({id_of[L]: v for L, v in grp.items()})
             for k in ('rest',) + tuple(str(p) for p in arm_keys.POSES):
                 an = anims[f'aop_{s}_{k}']
-                got = {ko.get('objectId') for ko in an.findall('KeyedObject')}
+                verts = [ko for ko in an.findall('KeyedObject') if tag.get(ko.get('objectId')) != 'Image']
+                ops = {ko.get('objectId'): ko for ko in an.findall('KeyedObject') if tag.get(ko.get('objectId')) == 'Image'}
+                got = {ko.get('objectId') for ko in verts}
                 ok_union &= got == want
-                for ko in an.findall('KeyedObject'):
+                ok_op &= set(ops) == set(lop)
+                for oid, ko in ops.items():
+                    kps = ko.findall('KeyedProperty')
+                    v_want = lop[oid][0] if k == 'rest' else lop[oid][1]
+                    ok_op &= [kp.get('propertyKey') for kp in kps] == ['18'] and len(kps[0]) == 1 and \
+                        kps[0][0].get('frame') == '0' and abs(float(kps[0][0].get('value')) - v_want) < 1e-9
+                for ko in verts:
                     props = sorted(kp.get('propertyKey') for kp in ko.findall('KeyedProperty'))
                     ok_types &= tag.get(ko.get('objectId')) in ('MeshVertex', 'ContourMeshVertex') and props == ['24', '25']
                     ok_vals &= all(len(kp) == 1 and kp[0].get('frame') == '0' for kp in ko.findall('KeyedProperty'))
         check(ok_union, 'каждый aop_<s>_<k> ключует объединение вершин keys_for своей стороны')
+        check(ok_op, 'прозрачности лестницы: тень кромки 1/0, копия под рукой 0/1, накладка полосы 0/1 '
+                     '(покой / позы), один ключ в кадре 0')
         exact, n_rest = True, 0
         for s in A.SIDES:
             for ko in anims[f'aop_{s}_rest'].findall('KeyedObject'):
+                if tag.get(ko.get('objectId')) == 'Image':
+                    continue
                 v = by_id[ko.get('objectId')]
                 for kp in ko.findall('KeyedProperty'):
                     want = v.get('x' if kp.get('propertyKey') == '24' else 'y', '0')
@@ -242,13 +265,34 @@ def test_project(project):
             a2, pose = A.resolve(rig, base)
             st = R.State(rig, a2, pose)
             ref = R.State(rig, [], C.raise_pose_keys(rig, 'lr', th))
-            for L in ('sleeve_left_img', 'sleeve_right_img', 'shirt_img'):
+            for L in ('sleeve_left_img', 'sleeve_right_img', 'shirt_img', 'sleeve_flat_l_img', 'sleeve_flat_r_img'):
+                if L not in rig.by_name:
+                    continue
                 worst = max(worst, float(np.abs(np.asarray(R.vertices(rig, L, st))
                                                 - np.asarray(R.vertices(rig, L, ref))).max()))
-            for n in ('hood_flap_l_img', 'hood_low_r_img', 'shirt_fill_l_img', 'sleeve_tail_r_img', 'shirt_flat_l_img'):
+            for n in ('hood_flap_l_img', 'hood_low_r_img', 'shirt_fill_l_img', 'sleeve_tail_r_img', 'shirt_flat_l_img',
+                      'hood_shade_l_img', 'hood_shade_low_r_img', 'sleeve_flat_l_img', 'sleeve_flat_r_img'):
                 if n in rig.by_name:
                     worst = max(worst, abs(st.opacity(rig.find(n)) - ref.opacity(rig.find(n))))
         check(worst < 1e-3, f'развёртка через aop_* = синтетика проверок (наибольшая разница {worst:.1e} ед.)')
+        # шапка (доводка 01.12): полудиск за осью на позах — на прямой через ось поперёк руки
+        g = C.GEOM['boy']
+        worst = 0.0
+        for s in A.SIDES:
+            L = f'sleeve_{C.NAME[s]}_img'
+            for th in arm_keys.POSES:
+                tgt, st, info = arm_keys.targets(rig, L, s, C.raise_pose(s, th, rig=rig))
+                W0 = R.bone_world(rig, f'b_arm_{s}1', R.State(rig))[0]
+                W1 = R.bone_world(rig, f'b_arm_{s}1', st)[0]
+                T = R.mmul(W1, R.minv(W0))
+                A1 = R.mapply(T, np.array([g['axis'][s]], float))[0]
+                u1 = np.array([T[0] * g['arm_dir'][s][0] + T[2] * g['arm_dir'][s][1],
+                               T[1] * g['arm_dir'][s][0] + T[3] * g['arm_dir'][s][1]])
+                back = info['cap']
+                worst = max(worst, float(np.abs((tgt[back] - A1) @ u1).max()) if len(back) else 0.0)
+        check(worst < 1e-3, f'шапка: точки за осью на позах лестницы — на прямой через ось ({worst:.1e} ед.)')
+        check(arm_keys.ladder_vertices(rig, keys, 'sleeve_left_img', arm_keys.DEAD - 1e-3) == {},
+              'ниже мёртвой зоны ключей формы нет (покой и утверждённые клипы прежние)')
     finally:
         shutil.rmtree(work, ignore_errors=True)
 

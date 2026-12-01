@@ -13,7 +13,9 @@
 плечевому ритму 0,12·(θ − 30°)₊ (предел 0,12 рад), `side_*` по `side_law`,
 `shirt_flat_*` — min(1, θ/0,6 рад), отворот / нижний слой капюшона — по
 θ_s (`FLAP_SWITCH`); ключи формы по лестнице (`arm_keys`): перед рукава —
-«жёсткая рука», ластовица подмышки — в кадре (решение 30.11, п. 1.8).
+«жёсткая рука», ластовица подмышки — в кадре (решение 30.11, п. 1.8);
+тень кромки, её копия под рукой и накладка полосы у внутреннего края —
+по силе P30 лестницы (`ladder_law`, доводка 01.12).
 
 Проверки:
 - `rest_identity` — поза покоя против 31e1897 на холсте слоёв:
@@ -212,10 +214,10 @@ def raise_pose(sides, theta_deg, pose=None, rig=None):
             # прозрачности, которые ключуют клипы лестницы (`arm_clips.ladder_opacity`)
             import arm_clips
             u = ladder_law(theta_deg)
-            lop = arm_clips.ladder_opacity(s)
-            if all(L in R.load(rig).by_name for L in lop):
-                for layer, (v_rest, v_pose) in lop.items():
-                    pose[layer] = {'opacity': v_rest * (1 - u) + v_pose * u}
+            for grp in arm_clips.ladder_opacity(s):
+                if all(L in R.load(rig).by_name for L in grp):
+                    for layer, (v_rest, v_pose) in grp.items():
+                        pose[layer] = {'opacity': v_rest * (1 - u) + v_pose * u}
     return pose
 
 
@@ -246,7 +248,9 @@ def synthetic_keys(rig):
     rig = R.load(rig)
     k = id(rig)
     if k not in _KEYS:
-        layers = {s: [f'sleeve_{NAME[s]}_img'] for s in SIDES}
+        # накладка полосы (доводка 01.12) — тот же перед рукава, те же ключи
+        layers = {s: [f'sleeve_{NAME[s]}_img'] + [n for n in (f'sleeve_flat_{s}_img',) if n in rig.by_name]
+                  for s in SIDES}
         init_side(rig)
         _KEYS[k] = (layers, arm_keys.keys_for(rig, layers, lambda s, th: raise_pose(s, th, rig=rig)))
     return _KEYS[k]
@@ -262,7 +266,7 @@ def raise_pose_keys(rig, sides, theta_deg):
         for layer in layers[s]:
             v = arm_keys.ladder_vertices(rig, keys, layer, theta_deg)
             if v:
-                pose[layer] = {'vertices': v}
+                pose.setdefault(layer, {})['vertices'] = v      # прозрачность накладки — та же поза
     return pose
 
 
@@ -646,7 +650,8 @@ def _region(rig, st, v, art=None):
     return m
 
 
-ARM_GROUP = {s: [f'sleeve_{NAME[s]}_img', f'paw_{NAME[s]}_img', f'sleeve_tail_{s}_img'] for s in SIDES}
+ARM_GROUP = {s: [f'sleeve_{NAME[s]}_img', f'paw_{NAME[s]}_img', f'sleeve_tail_{s}_img', f'sleeve_flat_{s}_img']
+             for s in SIDES}
 
 
 def _groups(rig):
@@ -1224,6 +1229,8 @@ def rigid_pose(rig, sides, theta_deg):
         v = arm_keys.ladder_vertices(rig, _KEYS[key], layer, theta_deg)
         if v:
             pose[layer] = {'vertices': v}
+        if f'sleeve_flat_{s}_img' in rig.by_name:      # у прежней руки накладки полосы нет
+            pose[f'sleeve_flat_{s}_img'] = {'opacity': 0.0}
     return pose
 
 
