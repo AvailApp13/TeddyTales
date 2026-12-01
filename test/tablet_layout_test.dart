@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:teddy_tales/bear/bear.dart';
 import 'package:teddy_tales/game/game_state.dart';
@@ -9,11 +10,15 @@ import 'package:teddy_tales/game/room_kind.dart';
 import 'package:teddy_tales/game/room_renders.dart';
 import 'package:teddy_tales/game/room_slots.dart';
 import 'package:teddy_tales/game/shop_items.dart';
+import 'package:teddy_tales/l10n/l10n.dart';
 import 'package:teddy_tales/widgets/bedroom_scene.dart';
+import 'package:teddy_tales/widgets/pet_header.dart';
 import 'package:teddy_tales/widgets/room_scene_backdrop.dart';
 import 'package:teddy_tales/widgets/room_slot_layer.dart';
+import 'package:teddy_tales/widgets/sign_out_dialog.dart';
 import 'package:teddy_tales/widgets/sleep_zzz.dart';
 import 'package:teddy_tales/widgets/tablet_scale.dart';
+import 'package:teddy_tales/widgets/top_toast.dart';
 
 /// Планшеты, 01.12: комнаты, мишка и всё, что прижато к краям.
 ///
@@ -37,14 +42,42 @@ void main() {
   /// Экран, на котором раскладывается приложение внутри [TabletScale].
   Size inside(Size screen) => screen / TabletScale.scaleFor(screen);
 
-  /// Низ шапки главного экрана во внутренних точках, с запасом: статус-бар
-  /// iPad (24) + отступ 8 + строка шапки 40 × 1,2.
+  /// Низ шапки главного экрана во внутренних точках: статус-бар (24 у iPad
+  /// и Android) + отступ 8 + строка шапки, увеличенная [TabletBoost].
+  double headerBottomOf(Size screen) {
+    final scene = inside(screen);
+    return 24 / TabletScale.scaleFor(screen) +
+        8 +
+        PetHeader.height *
+            TabletBoost.factor(
+              scene.width - 32,
+              minWidth: TabletBoost.headerMinWidth,
+            );
+  }
+
+  /// Кадр комнаты на планшете — так же, как его строит главный экран.
+  RoomFrame tabletFrame(Size screen, RoomKind room) => RoomFrame.of(
+    inside(screen),
+    room,
+    tablet: true,
+    topReserve: headerBottomOf(screen) + 6,
+  );
+
+  /// Низ шапки с запасом для любого из планшетов: статус-бар 24 без
+  /// уменьшения + отступ 8 + строка шапки 40 × 1,2.
   const headerBottom = 24 + 8 + 40 * 1.2;
 
   group('Телефоны — как были', () {
     test('кадр каждой комнаты прижат к низу, мишка — половина экрана', () {
-      for (final scene in phones) {
-        expect(RoomFrame.isWide(scene), isFalse, reason: '$scene');
+      // Второй осмотр 01.12: и в состояниях, где сцена шире обычного, — над
+      // комнатой открыта клавиатура (390 × 508), старый Android 320 × 533,
+      // разделённый экран. Планшет решает TabletScale, а не пропорция.
+      for (final scene in [
+        ...phones,
+        const Size(390, 508),
+        const Size(320, 533),
+        const Size(430, 500),
+      ]) {
         for (final room in RoomKind.values) {
           final camera = cameraOf(room);
           final frame = RoomFrame.of(scene, room);
@@ -69,11 +102,9 @@ void main() {
       // Заказчик: «при переключении очень заметно, что меняется размер,
       // этого не должно быть». Мишки кухни и спальни — доли своего кадра.
       for (final MapEntry(:key, :value) in tablets.entries) {
-        final scene = inside(value);
-        expect(RoomFrame.isWide(scene), isTrue, reason: key);
-        final nursery = RoomFrame.of(scene, RoomKind.nursery);
+        final nursery = tabletFrame(value, RoomKind.nursery);
         for (final room in [RoomKind.kitchen, RoomKind.bedroom]) {
-          final frame = RoomFrame.of(scene, room);
+          final frame = tabletFrame(value, room);
           expect(
             nursery.bearHeight,
             closeTo(frame.rect.height * bearScreenHeight, 1e-6),
@@ -92,7 +123,7 @@ void main() {
     test('картины и полка — ниже шапки, ноги мишки — на экране', () {
       for (final MapEntry(:key, :value) in tablets.entries) {
         final scene = inside(value);
-        final frame = RoomFrame.of(scene, RoomKind.nursery);
+        final frame = tabletFrame(value, RoomKind.nursery);
         for (final slot in slotsOf(RoomKind.nursery)) {
           if (slot.fit != ItemFit.wall) continue;
           // Верх самого высокого слоя вещи на этом месте.
@@ -112,19 +143,39 @@ void main() {
     });
 
     test('облако сна и буквы z — ниже шапки', () {
+      const bear = BedroomScene.bear;
+      final cloudTop = bear.top - 0.95 * bear.height;
+      // Пол спальни срезается до той линии, что ведёт облако и буквы.
+      final keep = cameraOf(RoomKind.bedroom).tabletTopKeep!;
+      expect(keep, lessThanOrEqualTo(cloudTop));
+      expect(keep, lessThanOrEqualTo(SleepZzz.to.dy));
       for (final MapEntry(:key, :value) in tablets.entries) {
-        final scene = inside(value);
-        final frame = RoomFrame.of(scene, RoomKind.bedroom).rect;
-        const bear = BedroomScene.bear;
-        final cloudTop = bear.top - 0.95 * bear.height;
+        final frame = tabletFrame(value, RoomKind.bedroom).rect;
+        final header = headerBottomOf(value);
         expect(
           frame.top + cloudTop * frame.height,
-          greaterThan(headerBottom),
+          greaterThan(header),
           reason: key,
         );
         expect(
           frame.top + SleepZzz.to.dy * frame.height,
-          greaterThan(headerBottom),
+          greaterThan(header),
+          reason: key,
+        );
+      }
+    });
+
+    test('спальня: «Уложить спать» стоит на круглом ковре', () {
+      // Заказчик 22.09 обвёл место кнопки на ковре; при срезе на весь предел
+      // от ковра оставалась полоска над краем экрана (второй осмотр 01.12).
+      // Кнопка — 44 над отступом 34; ковёр — ниже 0,88 кадра. Допуск 2 —
+      // как на 375 × 667, где верх кнопки и есть край ковра.
+      for (final MapEntry(:key, :value) in tablets.entries) {
+        final scene = inside(value);
+        final frame = tabletFrame(value, RoomKind.bedroom).rect;
+        expect(
+          scene.height - 34 - 44,
+          greaterThanOrEqualTo(frame.top + 0.88 * frame.height - 2),
           reason: key,
         );
       }
@@ -133,7 +184,7 @@ void main() {
     test('ванная: срезан сначала пол под ковриком', () {
       for (final MapEntry(:key, :value) in tablets.entries) {
         final scene = inside(value);
-        final frame = RoomFrame.of(scene, RoomKind.bath).rect;
+        final frame = tabletFrame(value, RoomKind.bath).rect;
         // Коврик (до 0,889 кадра) — на экране.
         expect(
           frame.top + 0.889 * frame.height,
@@ -147,7 +198,7 @@ void main() {
       for (final MapEntry(:key, :value) in tablets.entries) {
         final scene = inside(value);
         expect(
-          RoomFrame.of(scene, RoomKind.kitchen).rect.bottom,
+          tabletFrame(value, RoomKind.kitchen).rect.bottom,
           scene.height,
           reason: key,
         );
@@ -181,7 +232,7 @@ void main() {
       for (final MapEntry(:key, :value) in tablets.entries) {
         final scene = inside(value);
         const topInset = 20.0;
-        final frame = RoomFrame.of(scene, RoomKind.nursery).rect;
+        final frame = tabletFrame(value, RoomKind.nursery).rect;
         final slots = [
           for (final slot in slotsOf(RoomKind.nursery))
             if (slot.takes(held)) slot,
@@ -204,22 +255,25 @@ void main() {
       }
     });
 
-    test('места выше статус-бара — комната опускается, без полосы сверху', () {
-      // Кадр, срезанный сверху сильнее, чем любой нынешний: картины за краем.
+    test('комнату не опускают, даже если места выше статус-бара', () {
+      // Второй осмотр 01.12: сцена обрезана по своим границам, и сдвинутая
+      // вниз комната открыла бы над собой пустую полосу. Кадр здесь срезан
+      // сверху сильнее любого нынешнего: картины за краем.
       const scene = Size(800, 1000);
       final frame = Rect.fromLTWH(0, -400, 800, 800 * 1672 / 941);
-      final lift = furnishLift(
-        game: game,
-        slots: [
-          for (final slot in slotsOf(RoomKind.nursery))
-            if (slot.fit == ItemFit.wall) slot,
-        ],
-        frame: frame,
-        barTop: scene.height - 200,
-        topInset: 20,
-      );
-      expect(lift, lessThan(0));
-      expect(frame.top - lift, lessThanOrEqualTo(0));
+      for (final held in [null, ItemCatalog.byId('pic_bear')]) {
+        final lift = furnishLift(
+          game: game,
+          slots: [
+            for (final slot in slotsOf(RoomKind.nursery))
+              if (held == null || slot.takes(held)) slot,
+          ],
+          frame: frame,
+          barTop: scene.height - 200,
+          topInset: 20,
+        );
+        expect(lift, 0, reason: '$held');
+      }
     });
   });
 
@@ -279,6 +333,95 @@ void main() {
       expect(await liftOn(tester, const Size(820, 1180), 20), 0);
       // Телефон — ничего не меняется, даже с кнопками навигации.
       expect(await liftOn(tester, const Size(390, 844), 48), 0);
+    });
+  });
+
+  group('Уведомление и окна на планшете', () {
+    late BuildContext ctx;
+
+    Future<void> pumpApp(WidgetTester tester, Size screen) async {
+      tester.view.physicalSize = screen;
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: const Locale('ru'),
+          localizationsDelegates: const [
+            AppLocalizations.delegate,
+            GlobalMaterialLocalizations.delegate,
+            GlobalWidgetsLocalizations.delegate,
+            GlobalCupertinoLocalizations.delegate,
+          ],
+          supportedLocales: AppLocalizations.supportedLocales,
+          builder: (context, child) => TabletScale(child: child!),
+          home: Builder(
+            builder: (context) {
+              ctx = context;
+              return const Scaffold(body: SizedBox.expand());
+            },
+          ),
+        ),
+      );
+    }
+
+    testWidgets('плашка сверху закрывает крупную шапку целиком', (
+      tester,
+    ) async {
+      // Второй осмотр 01.12: узкая плашка обычного размера закрывала шапку,
+      // увеличенную в 1,2 раза, не целиком.
+      for (final screen in [...tablets.values, ...phones]) {
+        await pumpApp(tester, screen);
+        showTopToast(ctx, 'Горшок ещё в работе — скоро научим');
+        await tester.pumpAndSettle();
+        final plate = tester.getRect(
+          find
+              .ancestor(
+                of: find.text('Горшок ещё в работе — скоро научим'),
+                matching: find.byType(ClipRRect),
+              )
+              .first,
+        );
+        final k = TabletScale.scaleFor(screen);
+        final scene = inside(screen);
+        // Шапка — во всю ширину за вычетом отступов 16, строкой 40 × boost.
+        final headerWidth = (scene.width - 32) * k;
+        final boost = TabletBoost.factor(
+          scene.width - 32,
+          minWidth: TabletBoost.headerMinWidth,
+        );
+        expect(
+          plate.width,
+          greaterThanOrEqualTo(headerWidth),
+          reason: '$screen',
+        );
+        expect(plate.top, lessThanOrEqualTo(8 * k), reason: '$screen');
+        if (k > 1) {
+          expect(
+            plate.bottom,
+            greaterThanOrEqualTo((8 + PetHeader.height * boost) * k),
+            reason: '$screen',
+          );
+        }
+        await tester.pump(TopToasts.defaultDuration);
+        await tester.pumpAndSettle();
+      }
+    });
+
+    testWidgets('окно выхода гостя: «на этом планшете» и «на этом телефоне»', (
+      tester,
+    ) async {
+      for (final (screen, word) in [
+        (const Size(820, 1180), 'планшете'),
+        (const Size(390, 844), 'телефоне'),
+      ]) {
+        await pumpApp(tester, screen);
+        final done = confirmSignOut(ctx, () {}, guest: true);
+        await tester.pumpAndSettle();
+        expect(find.textContaining('на этом $word'), findsOneWidget);
+        await tester.tap(find.text('Отмена'));
+        await tester.pumpAndSettle();
+        await done;
+      }
     });
   });
 }

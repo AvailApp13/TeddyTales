@@ -792,6 +792,10 @@
   "@settingsSignOutGuestBody": {
     "description": "Подтверждение выхода для гостя: мишка пропадёт"
   },
+  "settingsSignOutGuestBodyTablet": "Вы вошли без почты и Apple, поэтому малыш сохранён только на этом планшете. После выхода вернуть его не получится. Чтобы не потерять его, сначала привяжите вход в настройках.",
+  "@settingsSignOutGuestBodyTablet": {
+    "description": "То же на планшете (второй осмотр 01.12: «на этом телефоне» на iPad неверно)"
+  },
   "settingsSignOutConfirmTitle": "Выйти из аккаунта?",
   "settingsSignOutHint": "Вернёт к выбору способа входа",
   "settingsTitle": "Настройки",

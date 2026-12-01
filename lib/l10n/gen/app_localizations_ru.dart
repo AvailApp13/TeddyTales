@@ -1320,6 +1320,10 @@ class AppLocalizationsRu extends AppLocalizations {
       'Вы вошли без почты и Apple, поэтому малыш сохранён только на этом телефоне. После выхода вернуть его не получится. Чтобы не потерять его, сначала привяжите вход в настройках.';
 
   @override
+  String get settingsSignOutGuestBodyTablet =>
+      'Вы вошли без почты и Apple, поэтому малыш сохранён только на этом планшете. После выхода вернуть его не получится. Чтобы не потерять его, сначала привяжите вход в настройках.';
+
+  @override
   String get settingsSignOutConfirmTitle => 'Выйти из аккаунта?';
 
   @override
