@@ -1,3 +1,6 @@
+import 'dart:math' as math;
+import 'dart:ui' show DisplayFeature;
+
 import 'package:flutter/material.dart';
 
 /// Крупнее на планшетах (заказчик 17.11: «на планшете всё чуть побольше…
@@ -53,6 +56,21 @@ class TabletScale extends StatelessWidget {
                 viewPadding: mq.viewPadding / k,
                 viewInsets: mq.viewInsets / k,
                 systemGestureInsets: mq.systemGestureInsets / k,
+                // Шарнир складного — в тех же уменьшенных координатах, что и
+                // всё остальное: по нему окна делят экран (01.12).
+                displayFeatures: [
+                  for (final f in mq.displayFeatures)
+                    DisplayFeature(
+                      bounds: Rect.fromLTRB(
+                        f.bounds.left / k,
+                        f.bounds.top / k,
+                        f.bounds.right / k,
+                        f.bounds.bottom / k,
+                      ),
+                      type: f.type,
+                      state: f.state,
+                    ),
+                ],
               ),
               child: scoped,
             ),
@@ -66,6 +84,17 @@ class TabletScale extends StatelessWidget {
   /// нужно ещё крупнее остального, — верхняя строка главного экрана.
   static bool isTablet(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<_TabletScope>() != null;
+
+  /// На сколько поднять то, что прижато к нижнему краю (лапа, кнопки комнат,
+  /// лента эмоций), чтобы его не закрывала панель навигации Android-планшета
+  /// с кнопками (01.12): приложение рисуется во весь экран, и панель в 48 dp
+  /// ложилась на низ лапы. Отступы под iPhone (34) уже есть; полоса «домой»
+  /// iPad (20) и жестовая панель Android в них умещаются — там ноль. На
+  /// телефоне — всегда ноль, как было.
+  static double bottomLift(BuildContext context) {
+    if (!isTablet(context)) return 0;
+    return math.max(0, MediaQuery.viewPaddingOf(context).bottom - 20);
+  }
 }
 
 class _TabletScope extends InheritedWidget {
@@ -82,9 +111,37 @@ class _TabletScope extends InheritedWidget {
 /// кнопки верхние тоже побольше»). Ребёнок раскладывается на ширину,
 /// меньшую в [boost] раз, и растягивается на всю. На телефоне — как есть.
 class TabletBoost extends StatelessWidget {
-  const TabletBoost({super.key, this.boost = 1.2, required this.child});
+  const TabletBoost({
+    super.key,
+    this.boost = standard,
+    this.minWidth = 0,
+    required this.child,
+  });
+
+  /// Насколько крупнее шапка главного экрана.
+  static const double standard = 1.2;
+
+  /// Уже какой ширины шапка главного экрана не раскладывается: тогда
+  /// строка «имя · возраст» помещается целиком.
+  static const double headerMinWidth = 460;
+
+  /// Во сколько раз на деле увеличен ребёнок шириной [maxWidth].
+  static double factor(
+    double maxWidth, {
+    double boost = standard,
+    double minWidth = 0,
+  }) {
+    final width = math.min(maxWidth, math.max(maxWidth / boost, minWidth));
+    return width <= 0 ? 1 : maxWidth / width;
+  }
 
   final double boost;
+
+  /// Уже этой ширины ребёнок не раскладывается: на планшете поуже
+  /// увеличение меньше (01.12: на Android 8" шапка раскладывалась, как на
+  /// телефоне, и возраст обрезался многоточием).
+  final double minWidth;
+
   final Widget child;
 
   @override
@@ -93,14 +150,18 @@ class TabletBoost extends StatelessWidget {
     return LayoutBuilder(
       // Свою ширину задаём сами: в колонке ограничения свободные, и без
       // этого FittedBox остался бы узким, ничего не увеличив.
-      builder: (context, c) => SizedBox(
-        width: c.maxWidth,
-        child: FittedBox(
-          fit: BoxFit.fitWidth,
-          alignment: Alignment.topCenter,
-          child: SizedBox(width: c.maxWidth / boost, child: child),
-        ),
-      ),
+      builder: (context, c) {
+        final width =
+            c.maxWidth / factor(c.maxWidth, boost: boost, minWidth: minWidth);
+        return SizedBox(
+          width: c.maxWidth,
+          child: FittedBox(
+            fit: BoxFit.fitWidth,
+            alignment: Alignment.topCenter,
+            child: SizedBox(width: width, child: child),
+          ),
+        );
+      },
     );
   }
 }

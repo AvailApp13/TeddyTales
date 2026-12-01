@@ -20,6 +20,15 @@
         <property
             android:name="android.window.PROPERTY_COMPAT_ALLOW_RESTRICTED_RESIZABILITY"
             android:value="true" />
+        <!-- И в настройках планшета (Android 14+, «Соотношение сторон»)
+             нельзя растянуть приложение на весь экран боком (01.12). На
+             телефонах этих настроек нет. -->
+        <property
+            android:name="android.window.PROPERTY_COMPAT_ALLOW_USER_ASPECT_RATIO_OVERRIDE"
+            android:value="false" />
+        <property
+            android:name="android.window.PROPERTY_COMPAT_ALLOW_USER_ASPECT_RATIO_FULLSCREEN_OVERRIDE"
+            android:value="false" />
         <activity
             android:name=".MainActivity"
             android:exported="true"

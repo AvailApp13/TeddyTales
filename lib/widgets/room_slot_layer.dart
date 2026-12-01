@@ -106,7 +106,12 @@ double furnishLift({
     room = math.min(room, y - margin - topInset);
   }
   if (room == double.infinity) return 0;
-  return need.clamp(0.0, math.max(0.0, room));
+  // Верхнее место уже выше статус-бара (планшет, 01.12: на iPad 13" кадр
+  // срезан сверху, и картины с полкой уходили за край) — комнату не
+  // поднимают, а опускают, но не ниже срезанного верха кадра: иначе над
+  // ним открылась бы пустая полоса. На телефоне [room] всегда больше нуля.
+  if (room < 0) return math.max(room, math.min(0.0, frame.top));
+  return need.clamp(0.0, room);
 }
 
 /// Комната по местам: что где стоит и куда можно поставить.

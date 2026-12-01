@@ -1164,6 +1164,7 @@ class _HomeScreenState extends State<HomeScreen>
                             ),
                             // На планшете шапка ещё крупнее (заказчик 17.11).
                             child: TabletBoost(
+                              minWidth: TabletBoost.headerMinWidth,
                               child: PetHeader(
                                 profile: profile,
                                 age: age,
@@ -1522,6 +1523,14 @@ class _RoomScene extends StatelessWidget {
 
   Widget _build(BuildContext context, RoomFrame frame) {
     final newborn = controller.state.stage == BearStage.newborn;
+    // Над панелью навигации Android-планшета с кнопками (01.12); на телефоне
+    // и iPad — ноль.
+    final navLift = TabletScale.bottomLift(context);
+    // Проверочная лента эмоций на планшете — в нижнем ряду, слева от лапы
+    // (01.12): кадр там срезан снизу, мишка крупнее, и над лапой лента
+    // закрывала ему ноги. На телефоне — над лапой, как была.
+    final tablet = TabletScale.isTablet(context);
+    final stripBottom = (tablet ? _stripBottomTablet : _stripBottom) + navLift;
     return Stack(
       children: [
         // Потолок — всё, что выше кадра комнаты. Рисуется кодом, пока нет
@@ -1813,7 +1822,7 @@ class _RoomScene extends StatelessWidget {
           Positioned(
             left: 16,
             right: _pawSpace,
-            bottom: 34 + 44 + 12,
+            bottom: 34 + 44 + 12 + navLift,
             child: IgnorePointer(
               child: AnimatedSwitcher(
                 duration: const Duration(milliseconds: 260),
@@ -1837,7 +1846,7 @@ class _RoomScene extends StatelessWidget {
           Positioned(
             left: 16,
             right: _pawSpace,
-            bottom: 34,
+            bottom: 34 + navLift,
             child: _KitchenMenu(
               onBottle: newborn ? onBottle : null,
               dishesShown: dishesShown,
@@ -1853,7 +1862,7 @@ class _RoomScene extends StatelessWidget {
           Positioned(
             left: 16,
             right: _pawSpace,
-            bottom: 34,
+            bottom: 34 + navLift,
             child: _BedroomMenu(
               asleep: asleep,
               onPutToBed: onPutToBed,
@@ -1864,14 +1873,14 @@ class _RoomScene extends StatelessWidget {
           Positioned(
             left: 16,
             right: _pawSpace,
-            bottom: 34 + 44 + 12,
+            bottom: 34 + 44 + 12 + navLift,
             child: _WakeMenu(alarm: alarm, onPickAlarm: onPickAlarm),
           ),
         if (room == RoomKind.bath && !asleep)
           Positioned(
             left: 16,
             right: _pawSpace,
-            bottom: 34,
+            bottom: 34 + navLift,
             child: _BathMenu(
               onWash: onWash,
               onToilet: onToilet,
@@ -1889,7 +1898,7 @@ class _RoomScene extends StatelessWidget {
           Positioned(
             left: 12,
             right: 12,
-            bottom: _stripBottom + EmotionTestStrip.height + 6,
+            bottom: stripBottom + EmotionTestStrip.height + 6,
             child: Center(child: StatsTestPanel(controller: controller)),
           ),
         // ⚠ Проверочная лента всех 33 эмоций под мишкой — снять перед
@@ -1898,8 +1907,8 @@ class _RoomScene extends StatelessWidget {
         if (room == RoomKind.nursery && !asleep && !furnishing)
           Positioned(
             left: 0,
-            right: 0,
-            bottom: _stripBottom,
+            right: tablet ? _pawSpace : 0,
+            bottom: stripBottom,
             child: EmotionTestStrip(cue: faceCue, skin: controller.state.skin),
           ),
         // Мишка спит, а мы в другой комнате (заказчик 26.09): посередине —
@@ -1967,6 +1976,9 @@ class _RoomScene extends StatelessWidget {
 
   /// Низ проверочной ленты эмоций: над лапой в правом нижнем углу.
   static const double _stripBottom = 102;
+
+  /// Он же на планшете: лента слева от лапы, вровень с ней.
+  static const double _stripBottomTablet = 16;
 
   /// Мишка на кухне. Был спрятан 30.09 («пока не отработаем игровую
   /// комнату»), вернулся 10.10 — тот же Rive-мишка, что в игровой

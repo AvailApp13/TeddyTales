@@ -32,6 +32,9 @@ Future<void> confirmSignOut(
   final ok = await showDialog<bool>(
     context: context,
     builder: (context) => AlertDialog(
+      // На планшете окно тянулось почти во всю ширину (01.12). На телефоне
+      // оно у́же предела (310–350), и ничего не меняется.
+      constraints: const BoxConstraints(minWidth: 280, maxWidth: 360),
       title: Text(l10n.settingsSignOutConfirmTitle),
       content: Text(guest ? l10n.settingsSignOutGuestBody : l10n.settingsSignOutConfirmBody),
       actions: [

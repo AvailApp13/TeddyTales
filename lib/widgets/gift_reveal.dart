@@ -6,6 +6,8 @@ import 'package:flutter/services.dart';
 
 import '../audio/sounds.dart';
 import '../l10n/l10n.dart';
+import '../theme/app_theme.dart';
+import 'tablet_scale.dart';
 
 /// Что оказалось в подарке дня: монеты (заказчик 25.09 — только монеты,
 /// никаких вещей и мишек).
@@ -13,6 +15,25 @@ class GiftOutcome {
   const GiftOutcome({this.coins = 0});
 
   final int coins;
+}
+
+/// Середина кошелька в шапке главного экрана: туда летят монеты.
+///
+/// На телефоне — (52, верх + 30). На планшете шапка крупнее
+/// ([TabletBoost], растёт от левого отступа и от верха), и монеты летели
+/// мимо кошелька (01.12).
+Offset walletSpot(BuildContext context) {
+  final topPad = MediaQuery.paddingOf(context).top;
+  const pad = AppDimens.pagePadding;
+  final k = TabletScale.isTablet(context)
+      ? TabletBoost.factor(
+          MediaQuery.sizeOf(context).width - 2 * pad,
+          minWidth: TabletBoost.headerMinWidth,
+        )
+      : 1.0;
+  // Кошелёк — в 36 точках от левого края шапки и в 22 от её верха; шапка
+  // стоит на 8 ниже статус-бара.
+  return Offset(pad + 36 * k, topPad + 8 + 22 * k);
 }
 
 /// Открытие подарка дня (заказчик 25.09: «конверты мы делаем»).
@@ -118,9 +139,8 @@ class _GiftRevealState extends State<GiftReveal> with TickerProviderStateMixin {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final size = MediaQuery.sizeOf(context);
-    final topPad = MediaQuery.paddingOf(context).top;
     // Кошелёк — слева в шапке: туда летят монеты.
-    final wallet = Offset(52, topPad + 30);
+    final wallet = walletSpot(context);
 
     return Material(
       type: MaterialType.transparency,
@@ -1062,8 +1082,7 @@ class _CoinRewardState extends State<CoinReward> with TickerProviderStateMixin {
   @override
   Widget build(BuildContext context) {
     final size = MediaQuery.sizeOf(context);
-    final topPad = MediaQuery.paddingOf(context).top;
-    final wallet = Offset(52, topPad + 30);
+    final wallet = walletSpot(context);
     final total = widget.total;
     return Material(
       type: MaterialType.transparency,

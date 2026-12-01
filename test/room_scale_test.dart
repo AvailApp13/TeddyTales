@@ -145,12 +145,32 @@ void main() {
       // Срезать можно потолок, но не пол: иначе мишка встанет ниже края
       // экрана, и под ним будет видна полоска фона приложения.
       for (final room in RoomKind.values) {
-        for (final scene in [phone, tall, short]) {
+        for (final scene in [phone, tall]) {
           expect(
             RoomFrame.of(scene, room).rect.bottom,
             scene.height,
             reason: '${room.name} $scene',
           );
+        }
+      }
+    });
+
+    test('на широком экране за нижний край уходит только пол', () {
+      // Планшеты, 01.12: избыток кадра срезается сначала снизу — не больше
+      // [RoomCamera.tabletFloorCrop], — и полоски фона под кадром нет.
+      for (final room in RoomKind.values) {
+        final camera = cameraOf(room);
+        final frame = RoomFrame.of(short, room);
+        expect(frame.rect.bottom, greaterThanOrEqualTo(short.height));
+        expect(
+          frame.rect.bottom - short.height,
+          lessThanOrEqualTo(camera.tabletFloorCrop * frame.rect.height + 1e-6),
+          reason: room.name,
+        );
+        expect(frame.rect.top, lessThanOrEqualTo(0), reason: room.name);
+        // Где мишка стоит на полу кадра, ноги остаются на экране.
+        if (!camera.bearInArt) {
+          expect(frame.standY, lessThan(short.height), reason: room.name);
         }
       }
     });

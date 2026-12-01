@@ -54,11 +54,20 @@ class RoomFrame {
         scene.height / camera.artHeight,
       );
       final size = Size(camera.artWidth * scale, camera.artHeight * scale);
+      // Планшет (01.12): лишняя высота уходит сначала вниз, за край — там
+      // пол, — и лишь остаток срезает верх ([RoomCamera.tabletFloorCrop]).
+      // На телефоне кадр вписан по высоте, и сдвига нет.
+      final drop = isWide(scene)
+          ? math.min(
+              math.max(0.0, size.height - scene.height),
+              camera.tabletFloorCrop * size.height,
+            )
+          : 0.0;
       return RoomFrame._(
         scene,
         Rect.fromLTWH(
           (scene.width - size.width) / 2,
-          scene.height - size.height,
+          scene.height - size.height + drop,
           size.width,
           size.height,
         ),
@@ -86,12 +95,26 @@ class RoomFrame {
   /// Линия пола, на которой стоит мишка.
   double get standY => rect.top + camera.standLine * rect.height;
 
+  /// Экран шире телефонного (планшет): кадр комнаты на нём вписан по
+  /// ширине. Все телефоны — не шире 0,5622 (375 × 667), планшеты — от 0,62.
+  static bool isWide(Size scene) => scene.width >= 0.6 * scene.height;
+
   /// Рост мишки в пикселях.
   ///
   /// Считается от высоты **экрана**, а не кадра: кадры у комнат разной
   /// формы, и одна и та же доля кадра давала на экране разный размер —
   /// заказчик замечал это при каждом переключении.
-  double get bearHeight => scene.height * bearScreenHeight;
+  ///
+  /// Планшеты, 01.12: экран там ниже кадра 9:16, вписанного по ширине, а
+  /// мишки кухни и спальни — доли этого кадра. От высоты экрана мишка
+  /// игровой выходил на 11–33 % мельче их и рос при переходе. Поэтому
+  /// «экран» здесь не ниже кадра 9:16 той же ширины — на телефоне это его
+  /// прежняя высота.
+  double get bearHeight =>
+      math.max(scene.height, scene.width * _tallArt) * bearScreenHeight;
+
+  /// Пропорция кадров игровой, кухни и спальни (941 × 1672).
+  static const double _tallArt = 1672 / 941;
 
   /// Какую долю кадра он при этом занимает. Нужно, чтобы посчитать, каким
   /// ростом он читается в метрах.
