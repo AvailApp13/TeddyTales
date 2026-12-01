@@ -4,6 +4,8 @@
 /// приложения»). Каждая заглушка выключается в одном месте — здесь.
 library;
 
+import 'package:flutter/foundation.dart' show kIsWeb;
+
 /// Сколько монет на счету как минимум — при заходе и после каждого ответа
 /// сервера.
 ///
@@ -79,3 +81,28 @@ const int kDemoGiftDay = int.fromEnvironment('DEMO_GIFT_DAY', defaultValue: 3);
 /// Демо-сборка открывает «Родился малыш!» при входе — для съёмки экрана
 /// (`--dart-define=DEMO_BIRTH=true`). В обычной сборке выключено.
 const bool kDemoBirth = bool.fromEnvironment('DEMO_BIRTH');
+
+/// Показывать ли малыша по стадии сервера (заказчик 01.12: «сначала
+/// показать Ирине вживую»). `false` — стадии 1–2 выглядят, как раньше
+/// («ребёнок» — риг целиком): у тестовых аккаунтов на стадии 1 вместо
+/// привычного мишки внезапно не появится малыш. Посмотреть малыша —
+/// плитка «Ребёнок → Новорождённый → Малыш» в проверочной ленте эмоций
+/// ([BearFaceCue.stage], `docs/baby-stage.md`).
+///
+/// ⚠ ждёт согласования: после «да» заказчика или Ирины — `true`, тогда
+/// стадии 1–2 сами показывают малыша (новорождённый лежит, малыш сидит).
+const bool kBabyByStage = false;
+
+/// Съёмка замеров малыша (только для проверки, снять перед публикацией):
+/// `head` — голова малыша на пурпурном фоне без тела (замер края капюшона
+/// и цвета ткани для `tool/cut_baby_body.py`), `check` — малыш на
+/// пурпурном фоне без комнаты (видно щели у воротника). Задаётся при
+/// сборке `--dart-define=BABY_PROBE=head` или в веб-версии адресом
+/// `?baby_probe=head`. Пусто — обычный вид.
+final String kBabyProbe = _babyProbe();
+
+String _babyProbe() {
+  const fixed = String.fromEnvironment('BABY_PROBE');
+  if (fixed.isNotEmpty || !kIsWeb) return fixed;
+  return Uri.base.queryParameters['baby_probe'] ?? '';
+}

@@ -106,6 +106,9 @@ class GameState extends ChangeNotifier {
   /// Приготовленный рецепт: награду начисляет сервер.
   void Function(String recipeId)? onRecipe;
 
+  /// Бутылочка новорождённого: на сервер уходит уход «покормить».
+  void Function()? onBottle;
+
   /// Пройденный уровень обучения.
   void Function(String categoryId, int level)? onLevelDone;
 
@@ -361,6 +364,22 @@ class GameState extends ChangeNotifier {
       if (!ok) earn(dish.price);
     });
     return true;
+  }
+
+  /// Сытость от бутылочки — та же, что у ухода «покормить» на сервере
+  /// (`game_config.care_gain.feed` = 35, миграция 0004).
+  static const double bottleFood = 35;
+
+  /// Бутылочка новорождённого (КП 5; ТЗ: «кормление из бутылочки»,
+  /// `act_eat` стадий 1–2; заказчик 01.12). Бесплатно: на телефоне «Еда»
+  /// растёт сразу, сервер считает тот же уход «покормить», что уже есть
+  /// (`record_care('feed')`: +35 сытости, монеты за уход в пределах
+  /// дневного потолка, засчитывается в задание дня) — новой серверной
+  /// функции не нужно. Стадию проверяет приложение: кнопка «Бутылочка» —
+  /// только у новорождённого.
+  void feedWithBottle() {
+    bear.feedBear(amount: bottleFood);
+    onBottle?.call();
   }
 
   /// Успешно приготовленное блюдо: награда монетами и кормление.

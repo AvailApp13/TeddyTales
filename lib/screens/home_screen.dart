@@ -11,6 +11,7 @@ import '../bear/bear.dart';
 import '../bear/rive_bear_trial.dart';
 import '../alarm/wake_alarm.dart';
 import '../game/app_section.dart';
+import '../game/baby_look.dart';
 import '../game/game_calendar.dart';
 import '../game/eaten_dishes.dart';
 import '../game/food.dart';
@@ -49,7 +50,10 @@ import '../widgets/paw_menu.dart';
 import '../widgets/pet_header.dart';
 import '../widgets/pet_speech_bubble.dart';
 import '../widgets/tablet_scale.dart';
+import '../widgets/baby_body.dart';
+import '../widgets/kitchen_baby.dart';
 import '../widgets/kitchen_bear.dart';
+import '../widgets/nursery_baby.dart';
 import '../widgets/stats_test_panel.dart';
 import '../bear/bear_life.dart';
 import '../widgets/room_item_sheet.dart';
@@ -210,6 +214,7 @@ class _HomeScreenState extends State<HomeScreen>
       _recipesShown = false;
       _cooking = null;
       _dropCookPending();
+      _dropBottle();
       _resetArc();
     });
   }
@@ -294,6 +299,8 @@ class _HomeScreenState extends State<HomeScreen>
     // открытия, мишка появляется по частям. Греем, пока человек на главной.
     BedroomScene.warmUp(context);
     KitchenBear.warmUp(context);
+    NurseryBaby.warmUp(context);
+    KitchenBaby.warmUp(context);
   }
 
   void _runAction(BearAction action, {bool fromBubble = false}) {
@@ -545,11 +552,78 @@ class _HomeScreenState extends State<HomeScreen>
   /// купания.
   void _wash() => _soon(context.l10n.bathWashSoon);
 
-  /// Бутылочка и подгузник новорождённого (КП 5, заказчик 26.09: «с
-  /// заглушками до анимации»). ⚠ Ждут клипов аниматора — пока честное
-  /// «скоро», как у душа и горшка.
-  void _bottle() => _soon(context.l10n.kitchenBottleSoon);
+  /// Бутылочка новорождённого (КП 5; заказчик 01.12: «бутылка с малышом
+  /// тоже нужна… анимировать»): малыш за столом пьёт из бутылочки
+  /// ([KitchenBaby]), «Еда» растёт, как после блюда, — локально сразу,
+  /// на сервер уходит уход «покормить» ([GameState.feedWithBottle]), пузырь
+  /// «+N» вылетает, когда бутылочка уходит от рта.
+  ///
+  /// Пока малыш по стадии не включён (`kBabyByStage`, ⚠ ждёт «да») и
+  /// плиткой не выбран, на экране «ребёнок» — подсказка, где посмотреть.
+  /// У девочки малыша нет (⚠ ждёт набора девочки) — прежнее «скоро».
+  void _bottle() {
+    final state = widget.controller.state;
+    final hero = _faceCue.heroOr(state.skin);
+    if (hero == BearSkin.girl) {
+      _soon(context.l10n.kitchenBottleSoon);
+      return;
+    }
+    final look = babyLook(
+      hero: hero,
+      server: state.stage,
+      picked: _faceCue.stage.value,
+    );
+    if (look != BabyLook.lying) {
+      _soon('Бутылочка — у малыша: плитка «Новорождённый» в ленте эмоций');
+      return;
+    }
+    if (_bottleBusy) return;
+    _bottleBusy = true;
+    _holdStats();
+    widget.game.feedWithBottle();
+    setState(() => _bottles++);
+  }
+
+  /// Подгузник (ванная). ⚠ Ждёт сцены — пока честное «скоро», как у душа
+  /// (задача «смена подгузника»).
   void _diaper() => _soon(context.l10n.bathDiaperSoon);
+
+  /// Сколько раз дали бутылочку и идёт ли кормление (до конца реакции).
+  int _bottles = 0;
+  bool _bottleBusy = false;
+
+  /// Бутылочка ушла от рта — пузырь «+N» из места у рта малыша в кружок
+  /// «Еда»; монеты за уход приходят только с сервера.
+  void _bottleAway() {
+    if (!_bottleBusy) return;
+    final tablet = TabletScale.isTablet(context);
+    _fx.launch(
+      FeedLaunch(
+        origin: (size) {
+          final frame = RoomFrame.of(size, RoomKind.kitchen, tablet: tablet);
+          return frame.rect.topLeft + KitchenBaby.mouthSpot(frame.rect.size);
+        },
+        gain: GameState.bottleFood.round(),
+        coins: 0,
+      ),
+    );
+    _bottleLaunched = true;
+  }
+
+  bool _bottleLaunched = false;
+
+  void _bottleDone() {
+    _bottleBusy = false;
+    _bottleLaunched = false;
+  }
+
+  /// Ушли с кухни посреди кормления: пузыря не будет, числа добегают до
+  /// настоящих (как у брошенной готовки).
+  void _dropBottle() {
+    if (!_bottleBusy) return;
+    if (!_bottleLaunched) _fx.settle();
+    _bottleDone();
+  }
 
   /// Сообщение «этого ещё нет». Нарочно одинаковое для всех недоделок:
   /// тестировщик по нему сразу понимает, что нажатие обработано, а работы
@@ -1073,7 +1147,12 @@ class _HomeScreenState extends State<HomeScreen>
   @override
   Widget build(BuildContext context) {
     return AnimatedBuilder(
-      animation: Listenable.merge([widget.controller, widget.game]),
+      animation: Listenable.merge([
+        widget.controller,
+        widget.game,
+        _faceCue.hero,
+        _faceCue.stage,
+      ]),
       builder: (context, _) {
         final state = widget.controller.state;
         final profile = widget.game.profile;
@@ -1151,6 +1230,9 @@ class _HomeScreenState extends State<HomeScreen>
                     onWash: _wash,
                     onToilet: _toilet,
                     onBottle: _bottle,
+                    bottles: _bottles,
+                    onBottleAway: _bottleAway,
+                    onBottleDone: _bottleDone,
                     onDiaper: _diaper,
                     faceCue: _faceCue,
                     onBearDone: _life.bearDone,
@@ -1393,6 +1475,9 @@ class _RoomScene extends StatelessWidget {
     required this.onWash,
     required this.onToilet,
     required this.onBottle,
+    this.bottles = 0,
+    this.onBottleAway,
+    this.onBottleDone,
     required this.onDiaper,
     required this.faceCue,
     this.onBearDone,
@@ -1500,6 +1585,12 @@ class _RoomScene extends StatelessWidget {
   final VoidCallback onBottle;
   final VoidCallback onDiaper;
 
+  /// Бутылочка малыша ([KitchenBaby]): счётчик нажатий, ушла от рта,
+  /// кормление кончилось.
+  final int bottles;
+  final VoidCallback? onBottleAway;
+  final VoidCallback? onBottleDone;
+
   /// Выражения лица мишки-проверки в игровой.
   final BearFaceCue faceCue;
 
@@ -1564,7 +1655,23 @@ class _RoomScene extends StatelessWidget {
           );
 
   Widget _build(BuildContext context, RoomFrame frame) {
-    final newborn = controller.state.stage == BearStage.newborn;
+    // Малыш стадий 1–2 (`docs/baby-stage.md`): по проверочной плитке, а
+    // по стадии сервера — только с `kBabyByStage` (⚠ ждёт «да»). Кнопки
+    // кухни и ванной — по той же стадии.
+    final hero = faceCue.heroOr(controller.state.skin);
+    final look = babyLook(
+      hero: hero,
+      server: controller.state.stage,
+      picked: faceCue.stage.value,
+    );
+    final newborn =
+        buttonStage(
+          hero: hero,
+          server: controller.state.stage,
+          picked: faceCue.stage.value,
+        ) ==
+        BearStage.newborn;
+    final probe = hero == BearSkin.boy ? kBabyProbe : '';
     // Над панелью навигации Android-планшета с кнопками (01.12); на телефоне
     // и iPad — ноль.
     final navLift = TabletScale.bottomLift(context);
@@ -1636,6 +1743,7 @@ class _RoomScene extends StatelessWidget {
               mood: mood,
               trait: controller.state.trait,
               skin: controller.state.skin,
+              headScale: look.isBaby ? BabyBody.headScale : 1,
             ),
           ),
           // Буквы z и облако мыслей ждут одного момента: мишку уложили и
@@ -1683,15 +1791,37 @@ class _RoomScene extends StatelessWidget {
                 // С 27.09 на кухне тот же анимированный мишка, что в
                 // игровой (заказчик: «переноси мишку на кухню»; ножки под
                 // столом убраны — наши скрыты скатертью).
-                child: KitchenBear(
-                  cue: faceCue,
-                  mood: mood,
-                  skin: controller.state.skin,
-                  trait: _kitchenTrait(controller.state.trait),
-                  meal: meal,
-                  pet: pets,
-                  refuse: refusals,
-                  onTap: controller.petBear,
+                // Малыш стадий 1–2 — за тем же столом, мельче; у
+                // новорождённого — бутылочка. Смена вида — затуханием.
+                child: AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 300),
+                  child: look.isBaby || probe.isNotEmpty
+                      ? KitchenBaby(
+                          key: const ValueKey('kitchen-baby'),
+                          cue: faceCue,
+                          mood: mood,
+                          trait: _kitchenTrait(controller.state.trait),
+                          newborn: newborn,
+                          meal: meal,
+                          pet: pets,
+                          refuse: refusals,
+                          bottle: bottles,
+                          onTap: controller.petBear,
+                          onBottleAway: onBottleAway,
+                          onBottleDone: onBottleDone,
+                          probe: probe == 'check' ? probe : '',
+                        )
+                      : KitchenBear(
+                          key: const ValueKey('kitchen-child'),
+                          cue: faceCue,
+                          mood: mood,
+                          skin: controller.state.skin,
+                          trait: _kitchenTrait(controller.state.trait),
+                          meal: meal,
+                          pet: pets,
+                          refuse: refusals,
+                          onTap: controller.petBear,
+                        ),
                 ),
               ),
             ),
@@ -1757,26 +1887,54 @@ class _RoomScene extends StatelessWidget {
         // выражения по кругу, «Игра» — смех.
         // Не финальный: действий ухода в файле нет.
         if (room == RoomKind.nursery && !asleep && !furnishing)
-          Positioned(
-            left: frame.bearCenterX - frame.bearHeight * 0.6,
-            top: frame.bearTop,
-            width: frame.bearHeight * 1.2,
-            height: frame.bearHeight,
-            // Без приветственной эмоции при входе (заказчик 26.09): мишка
-            // просто стоит и дышит.
-            child: RiveBearTrial(
-              cue: faceCue,
-              trait: controller.state.trait,
-              mood: mood,
-              skin: controller.state.skin,
-              onTap: controller.petBear,
-              onDone: onBearDone,
+          // Малыш стадий 1–2 ([NurseryBaby]) или «ребёнок»; смена вида —
+          // затуханием 300 мс (новая голова успевает загрузиться).
+          Positioned.fill(
+            child: AnimatedSwitcher(
+              duration: const Duration(milliseconds: 300),
+              child: look.isBaby || probe.isNotEmpty
+                  ? NurseryBaby(
+                      key: ValueKey('nursery-baby-${look.name}-$probe'),
+                      look: look.isBaby ? look : BabyLook.sitting,
+                      frame: frame,
+                      cue: faceCue,
+                      trait: controller.state.trait,
+                      mood: mood,
+                      onTap: controller.petBear,
+                      onDone: onBearDone,
+                      probe: probe,
+                    )
+                  : Stack(
+                      key: const ValueKey('nursery-child'),
+                      children: [
+                        Positioned(
+                          left: frame.bearCenterX - frame.bearHeight * 0.6,
+                          top: frame.bearTop,
+                          width: frame.bearHeight * 1.2,
+                          height: frame.bearHeight,
+                          // Без приветственной эмоции при входе (заказчик
+                          // 26.09): мишка просто стоит и дышит.
+                          child: RiveBearTrial(
+                            cue: faceCue,
+                            trait: controller.state.trait,
+                            mood: mood,
+                            skin: controller.state.skin,
+                            onTap: controller.petBear,
+                            onDone: onBearDone,
+                          ),
+                        ),
+                      ],
+                    ),
             ),
           ),
         // Облачко-реплика слева от мишки, у окна, на уровне головы
         // (заказчик 10.10): над головой оно закрывало картины на стене.
-        if (showBubble && room == RoomKind.nursery && !asleep && !furnishing)
-          _bubble(context, frame),
+        if (showBubble &&
+            room == RoomKind.nursery &&
+            !asleep &&
+            !furnishing &&
+            probe.isEmpty)
+          _bubble(context, frame, look),
         // Ближние места — поверх мишки. Слой занимает только площадь мест,
         // остальное прозрачно для касаний: погладить мишку по-прежнему
         // можно где угодно.
@@ -1974,10 +2132,15 @@ class _RoomScene extends StatelessWidget {
                       child: EmotionTestStrip(
                         cue: faceCue,
                         skin: controller.state.skin,
+                        serverStage: controller.state.stage,
                       ),
                     ),
                   )
-                : EmotionTestStrip(cue: faceCue, skin: controller.state.skin),
+                : EmotionTestStrip(
+                    cue: faceCue,
+                    skin: controller.state.skin,
+                    serverStage: controller.state.stage,
+                  ),
           ),
         // Мишка спит, а мы в другой комнате (заказчик 26.09): посередине —
         // «Мишка спит»: разбудить и позвать сюда или оставить спать.
@@ -2007,18 +2170,19 @@ class _RoomScene extends StatelessWidget {
   /// Поэтому на любом экране облачко встаёт на то же место относительно
   /// головы и не залезает ни на картины, ни на кресло, ни на кольца и
   /// кнопки.
-  Widget _bubble(BuildContext context, RoomFrame frame) {
+  Widget _bubble(BuildContext context, RoomFrame frame, BabyLook look) {
     final h = frame.bearHeight;
     final left = MediaQuery.paddingOf(context).left + 8;
     final right = frame.bearCenterX - 0.14 * h;
     final top = frame.bearTop + 0.035 * h;
     final width = math.max(96.0, right - left);
     // Хвостик — от правого верхнего угла облачка к левому боку капюшона,
-    // на уровне ушей.
-    final tail = Offset(
-      frame.bearCenterX - 0.195 * h - (left + width),
-      frame.bearTop + 0.24 * h - top,
-    );
+    // на уровне ушей. У малыша облачко на том же месте, хвостик — к его
+    // голове ([NurseryBaby.tailPoint]).
+    final to = look.isBaby
+        ? NurseryBaby.tailPoint(frame, look, frame.scene.width)
+        : Offset(frame.bearCenterX - 0.195 * h, frame.bearTop + 0.24 * h);
+    final tail = Offset(to.dx - (left + width), to.dy - top);
     return Positioned(
       left: left,
       top: top,

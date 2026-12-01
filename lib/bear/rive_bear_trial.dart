@@ -367,6 +367,15 @@ class BearFaceCue extends ChangeNotifier {
   /// Снять вместе с лентой перед публикацией.
   final ValueNotifier<BearSkin?> hero = ValueNotifier<BearSkin?>(null);
 
+  /// ⚠ Проверка малыша (заказчик 01.12: «сначала показать Ирине вживую»):
+  /// какую стадию показать вместо настоящей — плитка «Ребёнок →
+  /// Новорождённый → Малыш» в проверочной ленте эмоций; null — настоящая
+  /// (а пока `kBabyByStage` выключен — «ребёнок»). Вид во всех комнатах и
+  /// кнопки кухни и ванной этой стадии; держится до перезапуска, на сервер
+  /// не уходит. «Ребёнок» хранится как [BearStage.growing]. Снять вместе с
+  /// лентой перед публикацией (`docs/baby-stage.md`).
+  final ValueNotifier<BearStage?> stage = ValueNotifier<BearStage?>(null);
+
   void show(BearFace face) {
     _face = face;
     _serial++;
@@ -379,6 +388,7 @@ class BearFaceCue extends ChangeNotifier {
   @override
   void dispose() {
     hero.dispose();
+    stage.dispose();
     super.dispose();
   }
 }

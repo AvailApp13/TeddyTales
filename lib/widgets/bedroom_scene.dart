@@ -47,7 +47,15 @@ class BedroomScene extends StatefulWidget {
     this.mood = BearMood.normal,
     this.trait = BearTrait.active,
     this.skin = BearSkin.boy,
+    this.headScale = 1,
   });
+
+  /// Малыш (стадии 1–2, `docs/baby-stage.md`): голова мельче «ребёнка» в
+  /// той же доле, что в игровой и на кухне ([BabyBody.headScale]) — воротник,
+  /// голова и лапы у подбородка уменьшаются к середине воротника
+  /// [collarAt]; одеяло, его дыхание, ночник и облако мыслей прежние. При 1
+  /// («ребёнок») сцена та же, что всегда, — ни на пиксель.
+  final double headScale;
 
   /// Герой (КП 2.4). Девочка лежит, как мальчик (заказчик 14.10: «делай
   /// лапки девочки… у одеяла»): тело рига спрятано, под подбородком — ворот
@@ -281,30 +289,47 @@ class _BedroomSceneState extends State<BedroomScene>
           );
 
           final girl = widget.cue.heroOr(widget.skin) == BearSkin.girl;
-          return Stack(
-            children: [
-              // Воротник под головой: капюшон (у девочки — подбородок)
-              // ложится на него сверху.
-              _place(BedroomScene.bear, w, h, _collarLayer(h, girl: girl)),
-              Positioned.fromRect(
-                rect: box,
-                child: ColorFiltered(
-                  colorFilter: BedroomScene.night,
-                  child: RiveBearTrial(
-                    cue: widget.cue,
-                    trait: widget.trait,
-                    mood: widget.mood,
-                    skin: widget.skin,
-                    seated: true,
-                    headOnly: true,
-                    asleep: widget.asleep,
-                    breath: _breath,
-                  ),
+          final bear = [
+            // Воротник под головой: капюшон (у девочки — подбородок)
+            // ложится на него сверху.
+            _place(BedroomScene.bear, w, h, _collarLayer(h, girl: girl)),
+            Positioned.fromRect(
+              rect: box,
+              child: ColorFiltered(
+                colorFilter: BedroomScene.night,
+                child: RiveBearTrial(
+                  cue: widget.cue,
+                  trait: widget.trait,
+                  mood: widget.mood,
+                  skin: widget.skin,
+                  seated: true,
+                  headOnly: true,
+                  asleep: widget.asleep,
+                  breath: _breath,
                 ),
               ),
-              // Лапы держат край одеяла у подбородка: под одеялом, как у
-              // прежнего мишки, — край одеяла закрывает запястья.
-              _place(BedroomScene.bear, w, h, _pawsLayer(h, girl: girl)),
+            ),
+            // Лапы держат край одеяла у подбородка: под одеялом, как у
+            // прежнего мишки, — край одеяла закрывает запястья.
+            _place(BedroomScene.bear, w, h, _pawsLayer(h, girl: girl)),
+          ];
+          final scale = widget.headScale;
+          return Stack(
+            children: [
+              if (scale == 1)
+                ...bear
+              else
+                // малыш: мишка в кровати мельче, к середине воротника
+                Positioned.fill(
+                  child: Transform.scale(
+                    scale: scale,
+                    alignment: Alignment(
+                      BedroomScene.collarAt.dx * 2 - 1,
+                      BedroomScene.collarAt.dy * 2 - 1,
+                    ),
+                    child: Stack(children: bear),
+                  ),
+                ),
               _place(BedroomScene.blanket, w, h, _blanketLayer()),
               _place(BedroomScene.glow, w, h, _glowLayer()),
             ],
