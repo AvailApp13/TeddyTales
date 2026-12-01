@@ -9,6 +9,7 @@ import '../l10n/l10n.dart';
 import '../theme/app_colors.dart';
 import 'item_picture.dart';
 import 'scene_label.dart';
+import 'tablet_scale.dart';
 import 'top_toast.dart';
 
 /// Лента своих вещей внизу экрана: что можно поставить в эту комнату.
@@ -115,6 +116,11 @@ class _FurnishBarState extends State<FurnishBar> {
     final surfaces = surfaceKind == null
         ? const <ShopItem>[]
         : FurnishBar.surfaces(surfaceKind);
+    // На планшете короткий ряд карточек — по середине, как вкладки над ним
+    // (01.12: на iPad 13" правая треть ленты пустовала). Длинный ряд
+    // листается, как раньше; телефон не меняется.
+    final centered = TabletScale.isTablet(context);
+    Widget row(Widget list) => centered ? Center(child: list) : list;
 
     return Container(
       padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
@@ -211,39 +217,45 @@ class _FurnishBarState extends State<FurnishBar> {
             SizedBox(
               height: 104,
               child: surfaceKind != null
-                  ? ListView.separated(
-                      scrollDirection: Axis.horizontal,
-                      itemCount: surfaces.length,
-                      separatorBuilder: (context, _) =>
-                          const SizedBox(width: 10),
-                      itemBuilder: (context, index) {
-                        final item = surfaces[index];
-                        return _SurfaceCard(
-                          item: item,
-                          current: game.isPlaced(item.id),
-                          owned: game.isOwned(item.id),
-                          onTap: () => widget.onSurface?.call(item),
-                        );
-                      },
+                  ? row(
+                      ListView.separated(
+                        scrollDirection: Axis.horizontal,
+                        shrinkWrap: centered,
+                        itemCount: surfaces.length,
+                        separatorBuilder: (context, _) =>
+                            const SizedBox(width: 10),
+                        itemBuilder: (context, index) {
+                          final item = surfaces[index];
+                          return _SurfaceCard(
+                            item: item,
+                            current: game.isPlaced(item.id),
+                            owned: game.isOwned(item.id),
+                            onTap: () => widget.onSurface?.call(item),
+                          );
+                        },
+                      ),
                     )
-                  : ListView.separated(
-                      scrollDirection: Axis.horizontal,
-                      itemCount: mine.length + 1,
-                      separatorBuilder: (context, _) =>
-                          const SizedBox(width: 10),
-                      itemBuilder: (context, index) {
-                        if (index == mine.length) {
-                          return _ShopCard(onTap: widget.onShop);
-                        }
+                  : row(
+                      ListView.separated(
+                        scrollDirection: Axis.horizontal,
+                        shrinkWrap: centered,
+                        itemCount: mine.length + 1,
+                        separatorBuilder: (context, _) =>
+                            const SizedBox(width: 10),
+                        itemBuilder: (context, index) {
+                          if (index == mine.length) {
+                            return _ShopCard(onTap: widget.onShop);
+                          }
 
-                        final item = mine[index];
+                          final item = mine[index];
 
-                        return _ItemCard(
-                          item: item,
-                          chosen: item.id == picked?.id,
-                          onTap: () => widget.onPick(item),
-                        );
-                      },
+                          return _ItemCard(
+                            item: item,
+                            chosen: item.id == picked?.id,
+                            onTap: () => widget.onPick(item),
+                          );
+                        },
+                      ),
                     ),
             ),
           ],

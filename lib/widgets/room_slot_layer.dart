@@ -106,6 +106,10 @@ double furnishLift({
     room = math.min(room, y - margin - topInset);
   }
   if (room == double.infinity) return 0;
+  // Комнату только приподнимают, никогда не опускают: сцена обрезана по
+  // своим границам, и сдвинутая вниз открыла бы над собой пустую полосу
+  // (второй осмотр 01.12). Места на стене на планшете выводит из-под шапки
+  // сам кадр — он срезан сначала снизу ([RoomCamera.tabletFloorCrop]).
   return need.clamp(0.0, math.max(0.0, room));
 }
 

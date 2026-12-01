@@ -9,6 +9,7 @@ import '../l10n/l10n.dart';
 import '../l10n/sections_l10n.dart';
 import '../theme/app_colors.dart';
 import 'scene_label.dart';
+import 'tablet_scale.dart';
 import 'top_toast.dart';
 
 /// Кнопка-лапа и разлетающиеся из неё разделы.
@@ -166,7 +167,11 @@ class _PawMenuState extends State<PawMenu> with SingleTickerProviderStateMixin {
             if (t > 0)
               for (var i = widget.sections.length - 1; i >= 0; i--)
                 _petal(i, t),
-            Positioned(right: 16, bottom: 24, child: _paw(t)),
+            Positioned(
+              right: 16,
+              bottom: 24 + TabletScale.bottomLift(context),
+              child: _paw(t),
+            ),
           ],
         );
       },
@@ -191,10 +196,12 @@ class _PawMenuState extends State<PawMenu> with SingleTickerProviderStateMixin {
     final angle =
         (_fromDeg + (_toDeg - _fromDeg) * index / (count - 1)) * math.pi / 180;
     final distance = _radius * eased;
+    // Вместе с лапой — над панелью навигации Android-планшета.
+    final lift = TabletScale.bottomLift(context);
 
     return Positioned(
       right: 16 + 35 - 29 - math.cos(angle) * distance,
-      bottom: 24 + 35 - 29 + math.sin(angle) * -distance,
+      bottom: 24 + lift + 35 - 29 + math.sin(angle) * -distance,
       child: IgnorePointer(
         ignoring: local < 0.35,
         child: Opacity(

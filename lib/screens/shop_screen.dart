@@ -12,6 +12,7 @@ import '../l10n/catalog_l10n.dart';
 import '../l10n/l10n.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
+import '../widgets/glass_panel.dart';
 import '../widgets/item_picture.dart';
 import '../widgets/item_preview.dart';
 import '../widgets/purchase_confirm.dart';
@@ -40,6 +41,10 @@ Future<void> showShopSheet(
     // Тянет панель сама панель (шапка и витрина), а не лист вокруг неё.
     enableDrag: false,
     useSafeArea: true,
+    // Во всю ширину (планшеты, 01.12): лист шириной 640 оставлял по бокам
+    // обрезки ленты эмоций и половину лапы. Витрина внутри — прежней
+    // колонкой ([_GlassSheet]). Телефон у́же 640 — на нём ничего не меняется.
+    constraints: const BoxConstraints(),
     backgroundColor: Colors.transparent,
     // Комната за панелью почти не затемнена: в ней сейчас встанет покупка.
     barrierColor: AppColors.textPrimary.withValues(alpha: 0.08),
@@ -521,7 +526,17 @@ class _GlassSheet extends StatelessWidget {
                 ],
               ),
             ),
-            child: Material(type: MaterialType.transparency, child: child),
+            child: Material(
+              type: MaterialType.transparency,
+              // Стекло — во всю ширину, витрина — колонкой, как была: три
+              // плитки в ряд на любом планшете.
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: kWideColumn),
+                  child: SizedBox.expand(child: child),
+                ),
+              ),
+            ),
           ),
         ),
       ),

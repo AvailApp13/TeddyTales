@@ -31,7 +31,7 @@ import '../game/room_layout.dart';
 /// Как кадр ложится на экран, зависит от того, нарисован ли на нём потолок
 /// ([RoomCamera.hasCeiling]).
 class RoomFrame {
-  const RoomFrame._(this.scene, this.rect, this.camera);
+  const RoomFrame._(this.scene, this.rect, this.camera, this.tablet);
 
   /// Вся сцена — весь экран.
   final Size scene;
@@ -42,27 +42,56 @@ class RoomFrame {
   /// Чем снята эта комната.
   final RoomCamera camera;
 
-  factory RoomFrame.of(Size scene, RoomKind room) {
+  /// Планшет (`TabletScale.isTablet`): срез пола и рост мишки — свои.
+  final bool tablet;
+
+  /// Кадр комнаты [room] на сцене [scene].
+  ///
+  /// [tablet] — экран планшета (`TabletScale.isTablet`). Только тогда кадр
+  /// срезается сначала снизу ([RoomCamera.tabletFloorCrop]) и мишка растёт по
+  /// кадру ([bearHeight]); на телефоне всё прежнее в любом состоянии — и
+  /// когда над комнатой открыта клавиатура, и в разделённом экране (второй
+  /// осмотр 01.12: раньше это решала пропорция сцены). [topReserve] — низ
+  /// шапки на сцене: под него выводится [RoomCamera.tabletTopKeep].
+  factory RoomFrame.of(
+    Size scene,
+    RoomKind room, {
+    bool tablet = false,
+    double topReserve = 0,
+  }) {
     final camera = cameraOf(room);
 
     if (camera.hasCeiling) {
       // Потолок нарисован — кадр закрывает экран целиком, лишнее уходит за
       // края. Прижат к низу: срезать можно потолок, но не пол, иначе мишка
       // встанет ниже края экрана.
-      final scale = math.max(
-        scene.width / camera.artWidth,
-        scene.height / camera.artHeight,
-      );
-      final size = Size(camera.artWidth * scale, camera.artHeight * scale);
+      final size = _cover(scene, camera);
+      // Планшет (01.12): лишняя высота уходит сначала вниз, за край — там
+      // пол, — и лишь остаток срезает верх ([RoomCamera.tabletFloorCrop]).
+      // Где верху хватает и меньшего среза ([RoomCamera.tabletTopKeep]), пол
+      // срезается ровно на столько. На телефоне сдвига нет.
+      var drop = 0.0;
+      if (tablet) {
+        drop = math.min(
+          math.max(0.0, size.height - scene.height),
+          camera.tabletFloorCrop * size.height,
+        );
+        final keep = camera.tabletTopKeep;
+        if (keep != null) {
+          final top = scene.height - size.height + keep * size.height;
+          drop = math.min(drop, math.max(0.0, topReserve - top));
+        }
+      }
       return RoomFrame._(
         scene,
         Rect.fromLTWH(
           (scene.width - size.width) / 2,
-          scene.height - size.height,
+          scene.height - size.height + drop,
           size.width,
           size.height,
         ),
         camera,
+        tablet,
       );
     }
 
@@ -73,7 +102,17 @@ class RoomFrame {
       scene,
       Rect.fromLTWH(0, scene.height - height, scene.width, height),
       camera,
+      tablet,
     );
+  }
+
+  /// Кадр [camera], закрывающий сцену целиком: по большей из сторон.
+  static Size _cover(Size scene, RoomCamera camera) {
+    final scale = math.max(
+      scene.width / camera.artWidth,
+      scene.height / camera.artHeight,
+    );
+    return Size(camera.artWidth * scale, camera.artHeight * scale);
   }
 
   /// Полоса под нарисованный потолок. Ноль, если он есть на самой картинке.
@@ -91,7 +130,19 @@ class RoomFrame {
   /// Считается от высоты **экрана**, а не кадра: кадры у комнат разной
   /// формы, и одна и та же доля кадра давала на экране разный размер —
   /// заказчик замечал это при каждом переключении.
-  double get bearHeight => scene.height * bearScreenHeight;
+  ///
+  /// Планшеты, 01.12: экран там ниже кадра 9:16, вписанного по ширине, а
+  /// мишки кухни и спальни — доли своих кадров. От высоты экрана мишка
+  /// игровой выходил на 11–33 % мельче их и рос при переходе. Поэтому на
+  /// планшете «экран» здесь — кадр кухни на этой сцене: мишка везде того же
+  /// роста, что за столом. ⚠ ждёт согласования: мишка игровой на планшете
+  /// крупнее прежнего (0,56–0,67 высоты экрана вместо 0,5) — показать
+  /// заказчику. На телефоне — прежняя высота экрана.
+  double get bearHeight =>
+      (tablet
+          ? _cover(scene, cameraOf(RoomKind.kitchen)).height
+          : scene.height) *
+      bearScreenHeight;
 
   /// Какую долю кадра он при этом занимает. Нужно, чтобы посчитать, каким
   /// ростом он читается в метрах.

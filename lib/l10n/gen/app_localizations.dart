@@ -2314,6 +2314,12 @@ abstract class AppLocalizations {
   /// **'Вы вошли без почты и Apple, поэтому малыш сохранён только на этом телефоне. После выхода вернуть его не получится. Чтобы не потерять его, сначала привяжите вход в настройках.'**
   String get settingsSignOutGuestBody;
 
+  /// То же на планшете (второй осмотр 01.12: «на этом телефоне» на iPad неверно)
+  ///
+  /// In ru, this message translates to:
+  /// **'Вы вошли без почты и Apple, поэтому малыш сохранён только на этом планшете. После выхода вернуть его не получится. Чтобы не потерять его, сначала привяжите вход в настройках.'**
+  String get settingsSignOutGuestBodyTablet;
+
   /// No description provided for @settingsSignOutConfirmTitle.
   ///
   /// In ru, this message translates to:

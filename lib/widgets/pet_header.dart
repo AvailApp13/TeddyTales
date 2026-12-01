@@ -51,6 +51,10 @@ class PetHeader extends StatelessWidget {
   /// окне. `null` — кнопки нет.
   final VoidCallback? onShare;
 
+  /// Высота строки шапки — по кружку профиля (по нему на планшете
+  /// считается, где кончается шапка над комнатой).
+  static const double height = 40;
+
   @override
   Widget build(BuildContext context) {
     return Row(
@@ -123,8 +127,8 @@ class _ProfileButton extends StatelessWidget {
         child: InkWell(
           onTap: onTap,
           child: SizedBox(
-            width: 40,
-            height: 40,
+            width: PetHeader.height,
+            height: PetHeader.height,
             child: Center(
               child: Container(
                 width: 30,

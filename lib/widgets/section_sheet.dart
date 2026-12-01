@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../theme/app_colors.dart';
+import 'glass_panel.dart';
 
 /// Раздел открывается листом поверх комнаты, а не отдельным экраном.
 ///
@@ -21,6 +22,10 @@ Future<T?> showSectionSheet<T>({
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
+    // Во всю ширину (планшеты, 01.12): лист шириной 640 оставлял по бокам
+    // обрезки ленты эмоций и половину лапы. Раздел внутри — прежней
+    // колонкой. Телефон у́же 640 — на нём ничего не меняется.
+    constraints: const BoxConstraints(),
     backgroundColor: Colors.transparent,
     barrierColor: AppColors.textPrimary.withValues(alpha: 0.32),
     builder: (context) => FractionallySizedBox(
@@ -45,7 +50,14 @@ Future<T?> showSectionSheet<T>({
                   borderRadius: BorderRadius.circular(999),
                 ),
               ),
-              Expanded(child: Builder(builder: builder)),
+              Expanded(
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: kWideColumn),
+                    child: SizedBox.expand(child: Builder(builder: builder)),
+                  ),
+                ),
+              ),
             ],
           ),
         ),

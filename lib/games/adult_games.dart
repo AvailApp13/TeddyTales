@@ -15,6 +15,7 @@ import 'package:flutter/material.dart';
 import '../l10n/l10n.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
+import '../widgets/glass_panel.dart';
 import 'board_2048.dart';
 import 'pairs_board.dart';
 import 'sliding_board.dart';
@@ -432,81 +433,88 @@ class GameScaffold extends StatelessWidget {
 
     return Scaffold(
       body: SafeArea(
-        child: Column(
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                AppDimens.pagePadding,
-                8,
-                AppDimens.pagePadding,
-                10,
-              ),
-              child: Row(
-                children: [
-                  Material(
-                    color: AppColors.surface,
-                    shape: const CircleBorder(
-                      side: BorderSide(color: AppColors.outline),
-                    ),
-                    child: InkWell(
-                      onTap: () => Navigator.maybePop(context),
-                      customBorder: const CircleBorder(),
-                      child: const SizedBox(
-                        width: 36,
-                        height: 36,
-                        child: Icon(
-                          Icons.chevron_left,
-                          size: 22,
-                          color: AppColors.textPrimary,
+        // Планшет (01.12): колонкой, как экраны на стекле, — на iPad 13" поле
+        // игры было квадратом во всю ширину. Телефон у́же колонки.
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: kWideColumn),
+            child: Column(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    AppDimens.pagePadding,
+                    8,
+                    AppDimens.pagePadding,
+                    10,
+                  ),
+                  child: Row(
+                    children: [
+                      Material(
+                        color: AppColors.surface,
+                        shape: const CircleBorder(
+                          side: BorderSide(color: AppColors.outline),
+                        ),
+                        child: InkWell(
+                          onTap: () => Navigator.maybePop(context),
+                          customBorder: const CircleBorder(),
+                          child: const SizedBox(
+                            width: 36,
+                            height: 36,
+                            child: Icon(
+                              Icons.chevron_left,
+                              size: 22,
+                              color: AppColors.textPrimary,
+                            ),
+                          ),
                         ),
                       ),
-                    ),
-                  ),
-                  Expanded(
-                    child: Text(
-                      title,
-                      textAlign: TextAlign.center,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w700,
+                      Expanded(
+                        child: Text(
+                          title,
+                          textAlign: TextAlign.center,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.titleMedium?.copyWith(
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
                       ),
-                    ),
+                      const SizedBox(width: 36),
+                    ],
                   ),
-                  const SizedBox(width: 36),
-                ],
-              ),
-            ),
-            Expanded(
-              child: ListView(
-                padding: const EdgeInsets.fromLTRB(
-                  AppDimens.pagePadding,
-                  0,
-                  AppDimens.pagePadding,
-                  AppDimens.pagePadding,
                 ),
-                children: [
-                  child,
-                  const SizedBox(height: 10),
-                  Text(
-                    hint,
-                    textAlign: TextAlign.center,
-                    style: theme.textTheme.labelSmall?.copyWith(
-                      color: AppColors.textSecondary,
-                      height: 1.5,
+                Expanded(
+                  child: ListView(
+                    padding: const EdgeInsets.fromLTRB(
+                      AppDimens.pagePadding,
+                      0,
+                      AppDimens.pagePadding,
+                      AppDimens.pagePadding,
                     ),
+                    children: [
+                      child,
+                      const SizedBox(height: 10),
+                      Text(
+                        hint,
+                        textAlign: TextAlign.center,
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: AppColors.textSecondary,
+                          height: 1.5,
+                        ),
+                      ),
+                      if (onRestart != null) ...[
+                        const SizedBox(height: 8),
+                        OutlinedButton(
+                          onPressed: onRestart,
+                          child: Text(context.l10n.gameRestart),
+                        ),
+                      ],
+                    ],
                   ),
-                  if (onRestart != null) ...[
-                    const SizedBox(height: 8),
-                    OutlinedButton(
-                      onPressed: onRestart,
-                      child: Text(context.l10n.gameRestart),
-                    ),
-                  ],
-                ],
-              ),
+                ),
+              ],
             ),
-          ],
+          ),
         ),
       ),
     );

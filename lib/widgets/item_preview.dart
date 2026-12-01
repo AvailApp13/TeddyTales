@@ -7,6 +7,7 @@ import '../game/shop_items.dart';
 import '../l10n/catalog_l10n.dart';
 import '../l10n/l10n.dart';
 import '../theme/app_colors.dart';
+import 'glass_panel.dart';
 import 'item_picture.dart';
 import 'purchase_confirm.dart';
 import 'scene_label.dart';
@@ -119,82 +120,90 @@ class _ItemPreviewState extends State<_ItemPreview> {
                 ),
               ),
               SafeArea(
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 12, 20, 18),
-                  child: Column(
-                    children: [
-                      Align(
-                        alignment: Alignment.topRight,
-                        child: _CloseButton(
-                          onTap: () => Navigator.of(context).maybePop(),
-                        ),
-                      ),
-                      Expanded(
-                        child: Stack(
-                          alignment: Alignment.center,
-                          children: [
-                            PageView.builder(
-                              controller: _pages,
-                              itemCount: widget.items.length,
-                              onPageChanged: (page) =>
-                                  setState(() => _current = page),
-                              itemBuilder: (context, page) {
-                                final shown = widget.items[page];
+                // Планшет (01.12): колонкой, как экраны на стекле, — на iPad 13"
+                // кнопка «Купить» тянулась во всю ширину, стрелки уходили к
+                // краям. Телефон у́же колонки — на нём ничего не меняется.
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: kWideColumn),
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 12, 20, 18),
+                      child: Column(
+                        children: [
+                          Align(
+                            alignment: Alignment.topRight,
+                            child: _CloseButton(
+                              onTap: () => Navigator.of(context).maybePop(),
+                            ),
+                          ),
+                          Expanded(
+                            child: Stack(
+                              alignment: Alignment.center,
+                              children: [
+                                PageView.builder(
+                                  controller: _pages,
+                                  itemCount: widget.items.length,
+                                  onPageChanged: (page) =>
+                                      setState(() => _current = page),
+                                  itemBuilder: (context, page) {
+                                    final shown = widget.items[page];
 
-                                return Hero(
-                                  tag: 'shop.item.${shown.id}',
-                                  child: ItemPicture(item: shown),
-                                );
-                              },
+                                    return Hero(
+                                      tag: 'shop.item.${shown.id}',
+                                      child: ItemPicture(item: shown),
+                                    );
+                                  },
+                                ),
+                                // Стрелки — для тех, кто не догадается смахнуть,
+                                // и для крайних вещей: по ним сразу видно, что
+                                // раздел кончился.
+                                Align(
+                                  alignment: Alignment.centerLeft,
+                                  child: _ArrowButton(
+                                    icon: Icons.chevron_left_rounded,
+                                    enabled: _current > 0,
+                                    onTap: () => _step(-1),
+                                  ),
+                                ),
+                                Align(
+                                  alignment: Alignment.centerRight,
+                                  child: _ArrowButton(
+                                    icon: Icons.chevron_right_rounded,
+                                    enabled: _current < widget.items.length - 1,
+                                    onTap: () => _step(1),
+                                  ),
+                                ),
+                              ],
                             ),
-                            // Стрелки — для тех, кто не догадается смахнуть,
-                            // и для крайних вещей: по ним сразу видно, что
-                            // раздел кончился.
-                            Align(
-                              alignment: Alignment.centerLeft,
-                              child: _ArrowButton(
-                                icon: Icons.chevron_left_rounded,
-                                enabled: _current > 0,
-                                onTap: () => _step(-1),
-                              ),
+                          ),
+                          const SizedBox(height: 10),
+                          SceneLabel(
+                            text: shopItemName(l10n, item.id),
+                            size: 17,
+                            weight: 800,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 16,
+                              vertical: 7,
                             ),
-                            Align(
-                              alignment: Alignment.centerRight,
-                              child: _ArrowButton(
-                                icon: Icons.chevron_right_rounded,
-                                enabled: _current < widget.items.length - 1,
-                                onTap: () => _step(1),
-                              ),
-                            ),
-                          ],
-                        ),
+                          ),
+                          const SizedBox(height: 16),
+                          // Кнопка остаётся на месте, меняются только картинка,
+                          // название и цена. Покупка — с подтверждением, по
+                          // одной вещи (корзины нет, заказчик 24.09).
+                          _PreviewAction(
+                            item: item,
+                            owned: owned,
+                            onTap: () =>
+                                widget.onBuy?.call(item) ??
+                                buyItemConfirmed(
+                                  context: context,
+                                  game: widget.game,
+                                  item: item,
+                                ),
+                          ),
+                        ],
                       ),
-                      const SizedBox(height: 10),
-                      SceneLabel(
-                        text: shopItemName(l10n, item.id),
-                        size: 17,
-                        weight: 800,
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 16,
-                          vertical: 7,
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-                      // Кнопка остаётся на месте, меняются только картинка,
-                      // название и цена. Покупка — с подтверждением, по
-                      // одной вещи (корзины нет, заказчик 24.09).
-                      _PreviewAction(
-                        item: item,
-                        owned: owned,
-                        onTap: () =>
-                            widget.onBuy?.call(item) ??
-                            buyItemConfirmed(
-                              context: context,
-                              game: widget.game,
-                              item: item,
-                            ),
-                      ),
-                    ],
+                    ),
                   ),
                 ),
               ),

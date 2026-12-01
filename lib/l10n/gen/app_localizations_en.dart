@@ -1310,6 +1310,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'You signed in without email or Apple, so your little one is saved only on this phone. After signing out it cannot be restored. Link a sign-in method in Settings first to keep it.';
 
   @override
+  String get settingsSignOutGuestBodyTablet =>
+      'You signed in without email or Apple, so your little one is saved only on this tablet. After signing out it cannot be restored. Link a sign-in method in Settings first to keep it.';
+
+  @override
   String get settingsSignOutConfirmTitle => 'Sign out?';
 
   @override

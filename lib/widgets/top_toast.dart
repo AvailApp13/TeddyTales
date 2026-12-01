@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 
 import '../theme/app_colors.dart';
 import 'glass_panel.dart' show glassText;
+import 'tablet_scale.dart';
 
 /// Уведомление внутри приложения — сверху, из матового стекла.
 ///
@@ -195,58 +196,67 @@ class _TopToastState extends State<_TopToast>
     final top = MediaQuery.paddingOf(context).top;
     final data = widget.data;
 
+    final plate = AnimatedBuilder(
+      animation: _slide,
+      builder: (context, child) {
+        final t = _leaving
+            ? Curves.easeInCubic.transform(_slide.value)
+            : Curves.easeOutCubic.transform(_slide.value);
+        return Opacity(
+          opacity: _slide.value.clamp(0.0, 1.0),
+          child: Transform.translate(
+            offset: Offset(0, -(1 - t) * 90 + _drag.clamp(-200, 0)),
+            child: child,
+          ),
+        );
+      },
+      // Свайп вверх — убрать раньше времени.
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onVerticalDragUpdate: (d) => setState(() => _drag += d.delta.dy),
+        onVerticalDragEnd: (d) {
+          final fling = (d.primaryVelocity ?? 0) < -200;
+          if (fling || _drag < -16) {
+            _leave();
+          } else {
+            setState(() => _drag = 0);
+          }
+        },
+        child: Semantics(
+          liveRegion: true,
+          child: _GlassToast(
+            message: data.message,
+            icon: data.icon,
+            actionLabel: data.actionLabel,
+            onAction: data.onAction == null
+                ? null
+                : () {
+                    data.onAction!();
+                    _leave();
+                  },
+          ),
+        ),
+      ),
+    );
+
     return Positioned(
       left: 12,
       right: 12,
       top: top + 6,
-      child: Align(
-        alignment: Alignment.topCenter,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 440),
-          child: AnimatedBuilder(
-            animation: _slide,
-            builder: (context, child) {
-              final t = _leaving
-                  ? Curves.easeInCubic.transform(_slide.value)
-                  : Curves.easeOutCubic.transform(_slide.value);
-              return Opacity(
-                opacity: _slide.value.clamp(0.0, 1.0),
-                child: Transform.translate(
-                  offset: Offset(0, -(1 - t) * 90 + _drag.clamp(-200, 0)),
-                  child: child,
-                ),
-              );
-            },
-            // Свайп вверх — убрать раньше времени.
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onVerticalDragUpdate: (d) => setState(() => _drag += d.delta.dy),
-              onVerticalDragEnd: (d) {
-                final fling = (d.primaryVelocity ?? 0) < -200;
-                if (fling || _drag < -16) {
-                  _leave();
-                } else {
-                  setState(() => _drag = 0);
-                }
-              },
-              child: Semantics(
-                liveRegion: true,
-                child: _GlassToast(
-                  message: data.message,
-                  icon: data.icon,
-                  actionLabel: data.actionLabel,
-                  onAction: data.onAction == null
-                      ? null
-                      : () {
-                          data.onAction!();
-                          _leave();
-                        },
-                ),
+      // На планшете — как шапка, которую плашка закрывает (второй осмотр
+      // 01.12): во всю ширину и крупнее в том же [TabletBoost]. Узкая
+      // плашка обычного размера закрывала крупную шапку не целиком — из-под
+      // неё торчали монеты, половины кнопок и край капсулы с именем. На
+      // телефоне — как было.
+      child: TabletScale.isTablet(context)
+          ? TabletBoost(minWidth: TabletBoost.headerMinWidth, child: plate)
+          : Align(
+              alignment: Alignment.topCenter,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 440),
+                child: plate,
               ),
             ),
-          ),
-        ),
-      ),
     );
   }
 }

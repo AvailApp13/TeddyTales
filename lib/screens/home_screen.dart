@@ -607,15 +607,20 @@ class _HomeScreenState extends State<HomeScreen>
   Recipe? _cookPending;
 
   /// Где на экране тарелка перед мишкой — оттуда рождается пузырь.
-  static Offset Function(Size) _plateSpot(String plateId) => (size) {
-    final frame = RoomFrame.of(size, RoomKind.kitchen).rect;
+  Offset Function(Size) _plateSpot(String plateId) {
+    final tablet = TabletScale.isTablet(context);
+    return (size) => _plateAt(plateId, size, tablet);
+  }
+
+  static Offset _plateAt(String plateId, Size size, bool tablet) {
+    final frame = RoomFrame.of(size, RoomKind.kitchen, tablet: tablet).rect;
     final plate = DishArcGeometry.plate(
       plateId,
       0,
       frame.size,
     ).shift(frame.topLeft);
     return Offset(plate.center.dx, plate.bottom - plate.width * 0.3);
-  };
+  }
 
   /// Запомнить числа до еды: на экране они сменятся, когда пузырь ударит.
   void _holdStats() => _fx.hold(
@@ -1164,6 +1169,7 @@ class _HomeScreenState extends State<HomeScreen>
                             ),
                             // На планшете шапка ещё крупнее (заказчик 17.11).
                             child: TabletBoost(
+                              minWidth: TabletBoost.headerMinWidth,
                               child: PetHeader(
                                 profile: profile,
                                 age: age,
@@ -1492,7 +1498,13 @@ class _RoomScene extends StatelessWidget {
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, c) {
-        final frame = RoomFrame.of(Size(c.maxWidth, c.maxHeight), room);
+        final tablet = TabletScale.isTablet(context);
+        final frame = RoomFrame.of(
+          Size(c.maxWidth, c.maxHeight),
+          room,
+          tablet: tablet,
+          topReserve: tablet ? _headerBottom(context, c.maxWidth) + 6 : 0,
+        );
         final held = picked;
         final lift = furnishBarHeight <= 0
             ? 0.0
@@ -1520,8 +1532,43 @@ class _RoomScene extends StatelessWidget {
     );
   }
 
+  /// Низ шапки главного экрана (имя, монеты, кнопки) на сцене шириной
+  /// [width]: под ним на планшете встаёт облако сна
+  /// (`RoomCamera.tabletTopKeep`). Отступы — те же, что у самой шапки в
+  /// [_HomeScreenState.build].
+  static double _headerBottom(BuildContext context, double width) =>
+      MediaQuery.paddingOf(context).top +
+      8 +
+      PetHeader.height *
+          TabletBoost.factor(
+            width - 2 * AppDimens.pagePadding,
+            minWidth: TabletBoost.headerMinWidth,
+          );
+
   Widget _build(BuildContext context, RoomFrame frame) {
     final newborn = controller.state.stage == BearStage.newborn;
+    // Над панелью навигации Android-планшета с кнопками (01.12); на телефоне
+    // и iPad — ноль.
+    final navLift = TabletScale.bottomLift(context);
+    // ⚠ ждёт согласования. Проверочная лента эмоций на планшете — в нижнем
+    // ряду, слева от лапы (01.12), а не над лапой, как записано для
+    // телефона: кадр там срезан снизу, мишка крупнее, и ноги у него на
+    // 92–121 точки от низа экрана — лента над лапой (102–188) закрывала бы
+    // их на всех шести планшетах. Низ ленты — над панелью навигации и
+    // полосой «домой» с тем же зазором 4, что у лапы. На телефоне — над
+    // лапой, как была.
+    final tablet = frame.tablet;
+    final stripBottom = tablet
+        ? math.max(
+            _stripBottomTablet,
+            MediaQuery.viewPaddingOf(context).bottom + 4,
+          )
+        : _stripBottom + navLift;
+    // На планшете лента в нижнем ряду, и окна профиля, настроек и диалоги
+    // ложились бы стеклом прямо на неё: «Выйти» внизу профиля стояло на
+    // плитках (второй осмотр 01.12). Пока поверх главного экрана открыто
+    // что-то ещё, лента на планшете тает.
+    final stripShown = !tablet || ModalRoute.isCurrentOf(context) != false;
     return Stack(
       children: [
         // Потолок — всё, что выше кадра комнаты. Рисуется кодом, пока нет
@@ -1813,7 +1860,7 @@ class _RoomScene extends StatelessWidget {
           Positioned(
             left: 16,
             right: _pawSpace,
-            bottom: 34 + 44 + 12,
+            bottom: 34 + 44 + 12 + navLift,
             child: IgnorePointer(
               child: AnimatedSwitcher(
                 duration: const Duration(milliseconds: 260),
@@ -1837,7 +1884,7 @@ class _RoomScene extends StatelessWidget {
           Positioned(
             left: 16,
             right: _pawSpace,
-            bottom: 34,
+            bottom: 34 + navLift,
             child: _KitchenMenu(
               onBottle: newborn ? onBottle : null,
               dishesShown: dishesShown,
@@ -1853,7 +1900,7 @@ class _RoomScene extends StatelessWidget {
           Positioned(
             left: 16,
             right: _pawSpace,
-            bottom: 34,
+            bottom: 34 + navLift,
             child: _BedroomMenu(
               asleep: asleep,
               onPutToBed: onPutToBed,
@@ -1864,14 +1911,14 @@ class _RoomScene extends StatelessWidget {
           Positioned(
             left: 16,
             right: _pawSpace,
-            bottom: 34 + 44 + 12,
+            bottom: 34 + 44 + 12 + navLift,
             child: _WakeMenu(alarm: alarm, onPickAlarm: onPickAlarm),
           ),
         if (room == RoomKind.bath && !asleep)
           Positioned(
             left: 16,
             right: _pawSpace,
-            bottom: 34,
+            bottom: 34 + navLift,
             child: _BathMenu(
               onWash: onWash,
               onToilet: onToilet,
@@ -1889,7 +1936,7 @@ class _RoomScene extends StatelessWidget {
           Positioned(
             left: 12,
             right: 12,
-            bottom: _stripBottom + EmotionTestStrip.height + 6,
+            bottom: stripBottom + EmotionTestStrip.height + 6,
             child: Center(child: StatsTestPanel(controller: controller)),
           ),
         // ⚠ Проверочная лента всех 33 эмоций под мишкой — снять перед
@@ -1898,9 +1945,21 @@ class _RoomScene extends StatelessWidget {
         if (room == RoomKind.nursery && !asleep && !furnishing)
           Positioned(
             left: 0,
-            right: 0,
-            bottom: _stripBottom,
-            child: EmotionTestStrip(cue: faceCue, skin: controller.state.skin),
+            right: tablet ? _pawSpace : 0,
+            bottom: stripBottom,
+            child: tablet
+                ? IgnorePointer(
+                    ignoring: !stripShown,
+                    child: AnimatedOpacity(
+                      opacity: stripShown ? 1 : 0,
+                      duration: const Duration(milliseconds: 250),
+                      child: EmotionTestStrip(
+                        cue: faceCue,
+                        skin: controller.state.skin,
+                      ),
+                    ),
+                  )
+                : EmotionTestStrip(cue: faceCue, skin: controller.state.skin),
           ),
         // Мишка спит, а мы в другой комнате (заказчик 26.09): посередине —
         // «Мишка спит»: разбудить и позвать сюда или оставить спать.
@@ -1967,6 +2026,10 @@ class _RoomScene extends StatelessWidget {
 
   /// Низ проверочной ленты эмоций: над лапой в правом нижнем углу.
   static const double _stripBottom = 102;
+
+  /// Он же на планшете: лента слева от лапы, вровень с ней (⚠ ждёт
+  /// согласования, см. [_build]).
+  static const double _stripBottomTablet = 16;
 
   /// Мишка на кухне. Был спрятан 30.09 («пока не отработаем игровую
   /// комнату»), вернулся 10.10 — тот же Rive-мишка, что в игровой

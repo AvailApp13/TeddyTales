@@ -155,6 +155,39 @@ void main() {
       }
     });
 
+    test('на планшете за нижний край уходит только пол', () {
+      // Планшеты, 01.12: избыток кадра срезается сначала снизу — не больше
+      // [RoomCamera.tabletFloorCrop], — и полоски фона под кадром нет.
+      // iPad 10,9" внутри увеличения и iPad 13" — с шапкой и без.
+      for (final scene in const [Size(680, 978.5), Size(793.8, 1058.5)]) {
+        for (final reserve in [0.0, 80.0]) {
+          for (final room in RoomKind.values) {
+            final camera = cameraOf(room);
+            final frame = RoomFrame.of(
+              scene,
+              room,
+              tablet: true,
+              topReserve: reserve,
+            );
+            final why = '${room.name} $scene $reserve';
+            expect(frame.rect.bottom, greaterThanOrEqualTo(scene.height));
+            expect(
+              frame.rect.bottom - scene.height,
+              lessThanOrEqualTo(
+                camera.tabletFloorCrop * frame.rect.height + 1e-6,
+              ),
+              reason: why,
+            );
+            expect(frame.rect.top, lessThanOrEqualTo(0), reason: why);
+            // Где мишка стоит на полу кадра, ноги остаются на экране.
+            if (!camera.bearInArt) {
+              expect(frame.standY, lessThan(scene.height), reason: why);
+            }
+          }
+        }
+      }
+    });
+
     test('кадр всегда сохраняет пропорции картинки', () {
       for (final room in RoomKind.values) {
         final camera = cameraOf(room);

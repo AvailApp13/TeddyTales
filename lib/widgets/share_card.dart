@@ -96,9 +96,15 @@ class _ShareDialogState extends State<_ShareDialog> {
   Future<void> _share() async {
     final l10n = context.l10n;
     final box = context.findRenderObject() as RenderBox?;
+    // Через полное преобразование, а не угол + размер: на планшете окно
+    // увеличено (TabletScale), и размер в своих точках был в k раз меньше —
+    // стрелка окна «Поделиться» на iPad смотрела мимо середины (01.12).
     final origin = box == null
         ? null
-        : box.localToGlobal(Offset.zero) & box.size;
+        : MatrixUtils.transformRect(
+            box.getTransformTo(null),
+            Offset.zero & box.size,
+          );
     setState(() => _busy = true);
     try {
       final boundary =
