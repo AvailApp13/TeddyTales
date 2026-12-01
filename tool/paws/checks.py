@@ -208,7 +208,25 @@ def raise_pose(sides, theta_deg, pose=None, rig=None):
             up = theta_deg >= FLAP_SWITCH
             pose[f'hood_flap_{s}_img'] = {'opacity': 0.0 if up else 1.0}
             pose[f'hood_low_{s}_img'] = {'opacity': 1.0 if up else 0.0}
+        if rig is not None:
+            # прозрачности, которые ключуют клипы лестницы (`arm_clips.ladder_opacity`)
+            import arm_clips
+            u = ladder_law(theta_deg)
+            lop = arm_clips.ladder_opacity(s)
+            if all(L in R.load(rig).by_name for L in lop):
+                for layer, (v_rest, v_pose) in lop.items():
+                    pose[layer] = {'opacity': v_rest * (1 - u) + v_pose * u}
     return pose
+
+
+def ladder_law(theta_deg):
+    """Сила P30 на лестнице (`arm_keys.ladder`): 0 до мёртвой зоны, к 30°
+    линейно, дальше 1 — закон прозрачностей, которые ключуют клипы
+    `aop_<s>_<k>` (тень кромки капюшона, доводка 01.12)."""
+    import arm_keys
+    if theta_deg < arm_keys.DEAD:
+        return 0.0
+    return min(1.0, (theta_deg - arm_keys.DEAD) / (arm_keys.POSES[0] - arm_keys.DEAD))
 
 
 def init_side(rig):

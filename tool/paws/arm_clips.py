@@ -96,6 +96,14 @@ def flap_up(theta_deg):
     return theta_deg >= _checks().FLAP_SWITCH
 
 
+def ladder_opacity(s):
+    """Слои, чью прозрачность ключуют клипы лестницы `aop_<s>_<k>`:
+    {слой: (покой, позы P30…P110)}. Смесь клипов даёт покой·(1 − u) +
+    поза·u, u — сила P30 (`checks.ladder_law`). Тень кромки капюшона
+    (доводка 01.12): над рукой гаснет, копия под рукой проявляется."""
+    return {f'hood_shade_{s}_img': (1.0, 0.0), f'hood_shade_low_{s}_img': (0.0, 1.0)}
+
+
 # --- кадр как в приложении ---------------------------------------------------------------
 def has_arms(rig):
     rig = R.load(rig)
@@ -424,6 +432,13 @@ def write_aop(sc, project):
                         ET.SubElement(kp, 'KeyFrameDouble', {'value': v, 'frame': '0',
                                                              'interpolationType': 'hold'})
                     n += 1
+            # прозрачности лестницы (доводка 01.12): у покоя — как в файле, у
+            # поз — 0 / 1; приложение смешивает их как вершины, сила P30 —
+            # закон перехода (`checks.ladder_law`)
+            lop = ladder_opacity(s)
+            for layer, (v_rest, v_pose) in sorted(lop.items()):
+                if all(L in sc.by_name for L in lop):
+                    _track(an, sc.id(layer), OP, [(0, v_rest if k == 'rest' else v_pose, None)])
             stats[f'aop_{s}_{k}'] = n
         for name, values in ((f'aop_{s}_flap', {f'hood_flap_{s}_img': 1.0, f'hood_low_{s}_img': 0.0}),
                              (f'aop_{s}_low', {f'hood_flap_{s}_img': 0.0, f'hood_low_{s}_img': 1.0}),

@@ -228,7 +228,7 @@ def split_order(rig):
     отворот. → [(имя, слои)]."""
     names = [rig.comps[c].name for c in rig.draw_order]           # снизу вверх
     arm_all = set(sum(ARM_LAYERS.values(), []))
-    shade = [n for n in names if n.startswith('hood_shade_')]
+    shade = [n for n in names if n.startswith('hood_shade_') and not n.startswith('hood_shade_low_')]
     flap = [n for n in names if n.startswith('hood_flap_')]
     first = min(names.index(n) for n in arm_all if n in names)
     below = [n for n in names[:first] if n not in arm_all and n not in shade + flap]

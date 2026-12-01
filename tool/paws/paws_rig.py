@@ -185,6 +185,7 @@ def install(bear='boy'):
     # кухня и кровать: тени и угол кофты гаснут с телом (отворот и нижний
     # слой — это капюшон)
     rr.BODY_IMAGES = rr.BODY_IMAGES + tuple(f'hood_shade_{s}_img' for s in SIDES) + \
+        tuple(f'hood_shade_low_{s}_img' for s in SIDES) + \
         tuple(f'shirt_fill_{s}_img' for s in SIDES) + tuple(f'sleeve_tail_{s}_img' for s in SIDES)
     # слои — свои картинки; дорисовка под капюшоном уже внутри. Кофта без
     # тени руки (`shirt_flat_*`) — заново от кофты сборки (`rest_pass`
@@ -203,6 +204,8 @@ def install(bear='boy'):
         if hit and hit[0] == key:
             return hit[1]
         out = knit.flatten(rgba, {s: [tuple(z) for z in zones[s]] for s in SIDES})
+        for s in SIDES:
+            out[s] = cap_crack_fill(out[s], rgba[..., 3], s)
         ST['flat_cache'] = (key, out)
         return out
     crease.flatten = flatten
@@ -215,6 +218,47 @@ def install(bear='boy'):
     rr.main = main
     import arm_clips                          # этап А2: клипы лапок — после сборки рига
     arm_clips.install()
+
+
+CRACK_UP_PX = 12        # заливка щели у шапки: не выше стольких px над тканью
+
+
+def cap_crack_fill(flat, shirt_a, s):
+    """Щель кофты у верха шапки (доводка 01.12). У кофты сборки над осью
+    плеча прозрачная щель и вырез (справа: px y 1066–1070, x 915–950), в
+    покое их закрывает шапка рукава. На подъёме полудиск шапки сплющивается
+    (`arm_keys.cap_flatten`), и щель открылась бы — заливаем её в
+    расправленной кофте `shirt_flat_<s>` (на подъёме она поверх кофты, в
+    покое и утверждённых клипах её прозрачность 0 / ≤ 0,1 под отворотом)
+    своей тканью: отражением столбца от ткани под щелью (вязка и свет —
+    те же), α = 1. Сама кофта не меняется (покой). flat — RGBA 0..1."""
+    g = ST['g']
+    H, W = shirt_a.shape
+    A = np.array(g['axis'][s], float)
+    u = np.array(g['arm_dir'][s], float)
+    yy, xx = np.mgrid[0:H, 0:W]
+    wx, wy = xx * rr.TEX_K + rr.TEX_T[0], yy * rr.TEX_K + rr.TEX_T[1]
+    zone = (np.hypot(wx - A[0], wy - A[1]) <= g['r_cap'][s] + 4.0) & \
+        ((wx - A[0]) * u[0] + (wy - A[1]) * u[1] <= 2.0) & (wy <= A[1])
+    solid = flat[..., 3] >= 250 / 255
+    gap = zone & (flat[..., 3] < 13 / 255) & (shirt_a < 250 / 255)
+    out = flat.copy()
+    n = 0
+    for x in np.unique(np.nonzero(gap)[1]):
+        col = np.flatnonzero(gap[:, x])
+        for y in col:
+            below = np.flatnonzero(solid[y:y + CRACK_UP_PX + 1, x])
+            if not len(below):
+                continue
+            yb = y + int(below[0])                     # первая ткань под щелью
+            if not solid[yb:yb + 2 * CRACK_UP_PX, x].all():
+                continue
+            src = 2 * yb - y - 1
+            out[y, x, :3] = flat[src, x, :3]
+            out[y, x, 3] = 1.0
+            n += 1
+    ST.setdefault('stats', {})[f'cap_crack_{s}'] = n
+    return out
 
 
 # --- веса -----------------------------------------------------------------------------------
@@ -1369,6 +1413,21 @@ def hook(ctx):
         contour[:len(verts)] = True
         set_mesh(img.find('Mesh'), Vt, Tt, contour, W, H, nid)
         shades[s] = img
+    # копия тени под руками (доводка 01.12, план п. 2.5 «На подъёме»): та же
+    # картинка, сетка и веса капюшона; в файле прозрачность 0. На подъёме
+    # тень переходит из слоя над рукой в копию под ней по силе P30 лестницы
+    # (ключи прозрачности в `aop_<s>_<k>`, `arm_clips.write_aop`): на шапке
+    # поднятого рукава тёмной «коробки» нет, а полоса кофты у кромки темнеет,
+    # как в покое
+    shade_lows = {}
+    for s in SIDES:
+        low = copy.deepcopy(shades[s])
+        for el in low.iter():
+            if 'id' in el.attrib:
+                el.set('id', nid())
+        low.set('name', f'hood_shade_low_{s}_img')
+        low.set('opacity', '0')
+        shade_lows[s] = low
 
     # отворот (п. 2.6, решение 30.11): треугольники капюшона ближе FLAP_REACH
     # ед. к рукаву покоя (по прозрачности капюшона и области рисования
@@ -1426,4 +1485,8 @@ def hook(ctx):
     body.insert(at, top)
     body.insert(at + 1, arm['l'])
     body.insert(at + 2, arm['r'])
+    under = node('paws_under')                # копии теней: под руками, над головой и кофтой
+    for s in SIDES:
+        under.append(shade_lows[s])
+    body.insert(at + 3, under)
     print('лапки:', json.dumps(stats, ensure_ascii=False))

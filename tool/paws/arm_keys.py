@@ -84,6 +84,35 @@ def _side_of(layer):
     return 'l' if 'left' in layer or layer.endswith('_l_img') else 'r'
 
 
+# Шапка плеча (доводка 01.12, план п. 2.2). Край рукава за осью A —
+# полуокружность шапки r_cap вокруг A (`parts.arm_field`): у жёсткой руки
+# круг поворачивается на месте, а труба руки уходит за θ, и позади прямой
+# через A поперёк руки торчит полудиск-«шишка» (551–622 ед.², у кромки
+# капюшона и на груди, с тёмным серпом складки реглана). На позах лестницы
+# точки рукава за осью (d < 0 вдоль руки в покое) сплющиваются к этой прямой:
+# d' = CAP_KEEP·d, дальше — жёстко с рукой. Ниже мёртвой зоны ключей нет
+# (покой и утверждённые клипы прежние), к P30 — линейно по лестнице.
+CAP_KEEP = 0.0
+MAIN_SLEEVES = ('sleeve_left_img', 'sleeve_right_img')
+
+
+def cap_flatten(rig, layer, side, pw, T, target):
+    """Сплющить полудиск шапки в целях `target` (на месте): точки слоя с
+    d = (p − A)·u < 0 в покое (кроме ластовицы) → на прямую через ось A
+    поперёк руки, затем жёстко с рукой T. → номера точек."""
+    import checks
+    g = checks.GEOM['boy']
+    A0 = np.array(g['axis'][side], float)
+    u0 = np.array(g['arm_dir'][side], float)
+    meta = _meta(rig) if layer in MAIN_SLEEVES else None
+    base = meta[side]['base'] if meta and side in meta else len(pw)
+    d = (pw - A0) @ u0
+    back = np.flatnonzero((d < 0) & (np.arange(len(pw)) < base))
+    q = pw[back] - np.outer(d[back] * (1.0 - CAP_KEEP), u0)
+    target[back] = R.mapply(T, q)
+    return back
+
+
 def _meta(rig):
     import underarm
     key = '_underarm_meta'
@@ -108,7 +137,10 @@ def targets(rig, layer, side, pose, underarm=True):
     pw = R.mapply(m.skin, m.xy)                  # мир в позе привязки
     target = R.mapply(T, pw)
     info = dict(P=None, web=None)
-    meta = _meta(rig) if underarm and layer.startswith('sleeve_') else None
+    if layer.startswith('sleeve_'):
+        # шапка (доводка 01.12): полудиск за осью — к прямой через ось поперёк руки
+        info['cap'] = cap_flatten(rig, layer, side, pw, T, target)
+    meta = _meta(rig) if underarm and layer in MAIN_SLEEVES else None
     if meta and side in meta:
         ms = meta[side]
         n = ms['N'] * (ms['rows'] + 1)
