@@ -76,7 +76,12 @@ void main() {
     final first = tester.getRect(
       find.byKey(const ValueKey('emotion-test-love')),
     );
-    expect(first.left - hero.right, closeTo(EmotionTestStrip.gap, 0.01));
+    // между героем и «1 Улыбка» — плитка стадии (малыш, 01.12), без номера
+    final stage = tester.getRect(
+      find.byKey(const ValueKey('emotion-test-stage')),
+    );
+    expect(stage.left - hero.right, closeTo(EmotionTestStrip.gap, 0.01));
+    expect(first.left - stage.right, closeTo(EmotionTestStrip.gap, 0.01));
 
     await tester.tap(find.byKey(const ValueKey('emotion-test-hero')));
     await tester.pump();

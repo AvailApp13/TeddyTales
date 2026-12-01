@@ -68,6 +68,7 @@ class ProgressSync {
     }
     game.onPlace = (itemId, {required placed, slot}) =>
         unawaited(place(itemId, placed: placed, slot: slot));
+    game.onBottle = () => unawaited(bottle());
   }
 
   /// Куда уходят действия. Запуск без сети начинается с хранилища в памяти;
@@ -128,6 +129,13 @@ class ProgressSync {
   /// экране, и вернуть их можно только по отказу сервера.
   Future<bool> dish(String dishId) =>
       _enqueue(_Job((store) => store.feedDish(dishId)));
+
+  /// Бутылочка новорождённого — уход «покормить» (КП 6.4): сервер
+  /// прибавляет сытость и монеты за уход своей функцией `record_care`. Через
+  /// общий путь `feed` не идёт (там он отсечён, чтобы блюда не считались
+  /// дважды), поэтому — отдельно, в той же очереди.
+  Future<bool> bottle() =>
+      _enqueue(_Job((store) => store.recordCare(BearAction.feed)));
 
   /// Приготовленный рецепт (КП 8.4): награду начисляет сервер.
   Future<bool> recipe(String recipeId) =>
@@ -302,7 +310,8 @@ class ProgressSync {
       store = online;
       _apply(snapshot);
       for (final action in [...offline.pending]) {
-        if (_careActions.contains(action)) {
+        // `feed` в очереди без сети — только бутылочка ([bottle])
+        if (_careActions.contains(action) || action == BearAction.feed) {
           unawaited(_enqueue(_Job((store) => store.recordCare(action))));
         }
       }
@@ -367,6 +376,7 @@ class ProgressSync {
     game.onRestoreStreak = null;
     game.onReferral = null;
     game.onRedeemReferral = null;
+    game.onBottle = null;
     _queue.clear();
   }
 }

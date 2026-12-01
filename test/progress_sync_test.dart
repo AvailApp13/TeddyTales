@@ -505,6 +505,29 @@ void main() {
     expect(game.profile.coins, 100, reason: 'монеты — с сервера');
   });
 
+  test('запуск без сети: бутылочка уходит на сервер при подключении', () async {
+    final bear = BearController();
+    final game = GameState(
+      bear: bear,
+      profile: PetProfile(name: 'Тишка', birthAt: DateTime.utc(2026, 12, 1)),
+      walletFloor: 0,
+    );
+    final memory = MemoryStore();
+    final sync = ProgressSync(store: memory, bear: bear, game: game);
+    game.feedWithBottle();
+    // блюдо без сети — своим путём, в уход «покормить» не попадает
+    bear.feedBear();
+    await Future<void>.delayed(const Duration(milliseconds: 10));
+    expect(memory.pending, [BearAction.feed]);
+
+    final server = _FakeStore(failing: false);
+    expect(await sync.reconnect(server), isTrue);
+    await Future<void>.delayed(const Duration(milliseconds: 10));
+
+    expect(server.care, [BearAction.feed], reason: 'бутылочка не теряется');
+    expect(memory.pending, isEmpty);
+  });
+
   test('запуск без сети: сервер всё ещё молчит — остаёмся в памяти', () async {
     final bear = BearController();
     final game = GameState(

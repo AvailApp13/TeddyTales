@@ -398,6 +398,15 @@ class BearFaceCue extends ChangeNotifier {
   /// Снять вместе с лентой перед публикацией.
   final ValueNotifier<BearSkin?> hero = ValueNotifier<BearSkin?>(null);
 
+  /// ⚠ Проверка малыша (заказчик 01.12: «сначала показать Ирине вживую»):
+  /// какую стадию показать вместо настоящей — плитка «Ребёнок →
+  /// Новорождённый → Малыш» в проверочной ленте эмоций; null — настоящая
+  /// (а пока `kBabyByStage` выключен — «ребёнок»). Вид во всех комнатах и
+  /// кнопки кухни и ванной этой стадии; держится до перезапуска, на сервер
+  /// не уходит. «Ребёнок» хранится как [BearStage.growing]. Снять вместе с
+  /// лентой перед публикацией (`docs/baby-stage.md`).
+  final ValueNotifier<BearStage?> stage = ValueNotifier<BearStage?>(null);
+
   void show(BearFace face) {
     _face = face;
     _serial++;
@@ -410,6 +419,7 @@ class BearFaceCue extends ChangeNotifier {
   @override
   void dispose() {
     hero.dispose();
+    stage.dispose();
     super.dispose();
   }
 }
@@ -424,6 +434,9 @@ class RiveBearTrial extends StatefulWidget {
     this.tuckArms,
     this.asleep = false,
     this.headOnly = false,
+    this.holdStill = false,
+    this.keepSkin = false,
+    this.mouthSpot,
     this.breath,
     this.reachBottom,
     this.onTap,
@@ -456,6 +469,32 @@ class RiveBearTrial extends StatefulWidget {
   /// мишку, его одежду… наложи»): тело рига гаснет (поза `pose_body_off`),
   /// под голову кладётся кофта с рукавами и лапами прежнего мишка.
   final bool headOnly;
+
+  /// Своих движений не начинать — ни разбивок покоя, ни эмоций «сам по
+  /// себе», ни зевка сонной петли: малыш пьёт из бутылочки (`KitchenBaby`,
+  /// 01.12), соска стоит у рта, а «Потянулся», «Встряхнулся» или зевок
+  /// посреди питья увели бы голову от неё и раскрыли рот за бутылочкой.
+  /// Своё движение, которое уже шло, возвращается в покой — как перед
+  /// любой новой эмоцией; сонная петля плавно переходит на свой тихий
+  /// отрезок. Эмоции по кнопке и по событию идут как всегда — на время
+  /// кормления их не пускает сам экран (`BearLife.muted`).
+  final bool holdStill;
+
+  /// Герой — всегда [skin]: плитка «Мальчик / Девочка» ([BearFaceCue.hero])
+  /// файл не меняет. Для малыша (`NurseryBaby`, `KitchenBaby`): его тело —
+  /// только мальчика, и пока малыш гаснет после смены героя, голова не
+  /// должна успеть стать девочкой (проверка 01.12).
+  final bool keepSkin;
+
+  /// Где сейчас рот мишка — артборд 1024, каждый кадр: начало кости
+  /// `mouth` (в покое (514; 504), [mouthRest]). Для того, что держится у
+  /// рта: соска бутылочки малыша (`KitchenBaby`) идёт за ртом, когда голова
+  /// дышит, покачивается и оглядывается, — иначе рот выезжал из-под крышки
+  /// бутылочки (кадры 01.12: оглянулся — рот правее на 25 ед.).
+  final ValueNotifier<Offset>? mouthSpot;
+
+  /// Рот в покое — начало кости `mouth` (`tool/rive/rebuild_rig.py`).
+  static const Offset mouthRest = Offset(514, 504);
 
   /// Дыхание мишка для слоёв вокруг него (одеяло спальни, кофта за
   /// кухонным столом): каждый кадр — насколько он сейчас вдохнул, от −1
@@ -515,6 +554,8 @@ class _RiveBearTrialState extends State<RiveBearTrial>
     ..tuckArms = widget.tuckArms ?? widget.seated
     ..headOnly = widget.headOnly
     ..breath = widget.breath
+    ..holdStill = widget.holdStill
+    ..mouthSpot = widget.mouthSpot
     ..setAsleep(widget.asleep, instant: true)
     ..onDone = (() => widget.onDone?.call());
 
@@ -650,7 +691,7 @@ class _RiveBearTrialState extends State<RiveBearTrial>
   /// Файл героя на экране; сменился герой — грузится его файл, прежний
   /// показывается, пока новый не готов.
   void _load() {
-    final skin = widget.cue.heroOr(widget.skin);
+    final skin = widget.keepSkin ? widget.skin : widget.cue.heroOr(widget.skin);
     final asset = bearAsset(skin);
     if (asset == _loading || (asset == _fileAsset && _loading == null)) return;
     _loading = asset;
@@ -697,6 +738,9 @@ class _RiveBearTrialState extends State<RiveBearTrial>
     }
     if (oldWidget.mood != widget.mood) {
       _painter.setMood('mood_${widget.mood.name}', real: true);
+    }
+    if (oldWidget.holdStill != widget.holdStill) {
+      _painter.holdStill = widget.holdStill;
     }
     if (oldWidget.asleep != widget.asleep) {
       _painter.setAsleep(widget.asleep);
@@ -893,8 +937,30 @@ final class _TrialPainter extends BasicArtboardPainter {
   /// Только голова: тело рига гаснет ([_bodyOff]).
   bool headOnly = false;
 
+  /// Своих движений не начинать ([RiveBearTrial.holdStill]): отсчёты
+  /// тишины стоят ([_advanceQuiet]); своё движение, которое уже шло, —
+  /// в покой, как перед новой эмоцией ([play]); сонная петля идёт своим
+  /// тихим отрезком — без зевка и клевка ([_applyStill]).
+  bool get holdStill => _holdStill;
+  bool _holdStill = false;
+  set holdStill(bool value) {
+    if (value == _holdStill) return;
+    _holdStill = value;
+    final clip = _clip;
+    if (value && clip != null && identical(clip, _ownClip)) {
+      _interrupt(clip);
+      _clip = null;
+      _ownClip = null;
+      scheduleRepaint();
+    }
+  }
+
   /// Куда писать вдох для слоёв вокруг мишка ([RiveBearTrial.breath]).
   ValueNotifier<double>? breath;
+
+  /// Куда писать, где сейчас рот ([RiveBearTrial.mouthSpot]).
+  ValueNotifier<Offset>? mouthSpot;
+  Component? _bMouth;
 
   /// Спокойный покой (`idle_calm`): тот же `idle_life`, но вдох-выдох 6 с
   /// и мельче — за столом и в кровати.
@@ -1468,6 +1534,60 @@ final class _TrialPainter extends BasicArtboardPainter {
         ..time = _moodT % cur.duration
         ..apply(mix: 1);
     }
+    _applyStill(dt);
+  }
+
+  // --- Тихий отрезок петли ([holdStill]) ------------------------------------
+  // В сонной петле (12 с) есть клевок носом (3,8–6,2 с) и зевок во весь
+  // рот (7,8–10,2 с) — `mood_sleepy` в `tool/rive/rebuild_rig.py`. Малыш
+  // пьёт из бутылочки с сонными глазами 4,5 с: зевок приходился бы на
+  // каждое второе кормление и раскрывал рот за бутылочкой (съёмка 01.12).
+  // Пока голова «не отвлекается», поверх петли ложится она же со своего
+  // тихого отрезка — с 10,2 с: 3,7 с без клевка и зевка, потом медленное
+  // моргание; сила 0 → 1 за 0,6 с (начатый зевок за это время гаснет), после
+  // — так же обратно. Часы самой петли идут как шли.
+  //
+  // Тихий отрезок — 5,6 с (с 10,2 с до клевка на 3,83 с следующего круга),
+  // а голову держат дольше: бутылочка — 6,3 с и ещё 0,6 с затухания. Поэтому
+  // часы тихой копии дальше конца отрезка не идут — она замирает на кадре
+  // перед клевком (дыхание и докачка идут своим чередом); иначе клевок
+  // носом начинался ровно тогда, когда бутылочка опускается (проверка
+  // 01.12).
+  static const Map<String, (double, double)> _quietSpan = {
+    'mood_sleepy': (10.2, 5.5),
+  };
+  static const double _stillFade = 0.6;
+  double _stillW = 0;
+  double _stillT = 0;
+  double _stillEnd = 0;
+  String? _stillFor;
+
+  void _applyStill(double dt) {
+    // на какой петле держаться; начинаем с её тихого отрезка
+    final want = _holdStill && _quietSpan.containsKey(_mood) ? _mood : null;
+    if (want != null && _stillFor != want && _stillW <= 0) {
+      final (from, length) = _quietSpan[want]!;
+      _stillFor = want;
+      _stillT = from;
+      _stillEnd = from + length;
+    }
+    final loop = _moods[_stillFor];
+    if (loop == null) {
+      _stillW = 0;
+      _stillFor = null;
+      return;
+    }
+    // настроение сменилось или голову отпустили — тихая копия гаснет
+    final on = want != null && want == _stillFor;
+    _stillW = (_stillW + (on ? dt : -dt) / _stillFade).clamp(0.0, 1.0);
+    if (_stillW <= 0) {
+      _stillFor = null;
+      return;
+    }
+    _stillT = math.min(_stillT + dt, _stillEnd);
+    loop
+      ..time = _stillT % loop.duration
+      ..apply(mix: Curves.easeInOut.transform(_stillW));
   }
 
   // --- Разнообразие покоя (ТЗ idle_bonus_1…6; заказчик 27.09) --------------
@@ -1488,6 +1608,7 @@ final class _TrialPainter extends BasicArtboardPainter {
   void _advanceQuiet(double dt) {
     final clip = _clip;
     final busy =
+        _holdStill ||
         clip != null ||
         _face != null ||
         _petting ||
@@ -2061,6 +2182,7 @@ final class _TrialPainter extends BasicArtboardPainter {
     _eSideL = paws ? artboard.component('e_side_l') : null;
     _eSideR = paws ? artboard.component('e_side_r') : null;
     _bHead = artboard.component('b_head');
+    _bMouth = artboard.component('b_mouth');
     _eEarL3 = artboard.component('e_ear_l3');
     _eEarR3 = artboard.component('e_ear_r3');
     _eHood3 = artboard.component('e_hood3');
@@ -2193,6 +2315,8 @@ final class _TrialPainter extends BasicArtboardPainter {
           (b.scaleY - _breathMid) / _breathHalf +
           (e == null ? 0 : (e.scaleY - 1) / _breathHalf);
     }
+    final mouth = _bMouth?.worldTransform;
+    if (mouth != null) mouthSpot?.value = Offset(mouth[4], mouth[5]);
     return true;
   }
 

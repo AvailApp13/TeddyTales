@@ -41,7 +41,10 @@ CLIPS = json.load(_fopen(os.path.join(HERE, 'clips.json'), encoding='utf-8'))
 # Лента: отступ слева 16, плитка 84, зазор 8, справа 56 (emotion_test_strip.dart:33–35, 191)
 TILE_W, TILE_GAP, STRIP_LEFT, STRIP_RIGHT = 84, 8, 16, 56
 TILE_STEP = TILE_W + TILE_GAP
-TILE_COUNT = len(FACES) + 1   # плитка героя и эмоции 1–49 (плитка лица убрана 01.12)
+# плитка героя, плитка стадии «Ребёнок / Новорождённый / Малыш» (01.12, без
+# номера) и эмоции 1–49; номер плитки n — на месте n + 1
+TILE_COUNT = len(FACES) + 2
+STAGE_TITLES = ('Ребёнок', 'Новорождённый', 'Малыш')
 
 # Области артборда 1024×1024 (приблизительно, по снимку мальчика): вся голова
 # с капюшоном и лицо. Точные рамки можно передать clip=('artboard', x0, y0, x1, y1).
@@ -236,6 +239,27 @@ class Stand:
     def _hero_tile(self, nodes):
         return self._find(nodes, lambda t: t.startswith(('Мальчик', 'Девочка')) and 'показать' in t)
 
+    def _stage_tile(self, nodes):
+        return self._find(nodes, lambda t: t.startswith(STAGE_TITLES) and ('показать' in t or 'позже' in t))
+
+    def pick_stage(self, want):
+        """Плитка стадии — до «Ребёнок» / «Новорождённый» / «Малыш» (лента не
+        прокручена: плитка вторая слева). Время идёт, пока грузится голова."""
+        for _ in range(4):
+            tile = self._stage_tile(self.nodes())
+            if tile is None:
+                raise StandError('нет плитки стадии в ленте')
+            if tile['text'].startswith(want):
+                break
+            self._click(tile['x'] + tile['w'] / 2, tile['y'] + tile['h'] / 2)
+            for _ in range(60):
+                self._step_raw(self.dt, self._BOOT)
+        else:
+            raise StandError('стадия не выбралась: ' + want)
+        for _ in range(120):
+            self._step_raw(self.dt, self._BOOT)
+        self._say('стадия: %s (t=%.0f мс)' % (want, self.t))
+
     def _click(self, x, y):
         self.page.mouse.click(x, y)
 
@@ -391,11 +415,13 @@ class Stand:
             t = n['text']
             if t.startswith(('Мальчик', 'Девочка')) and 'показать' in t:
                 idx = 0
+            elif t.startswith(STAGE_TITLES) and ('показать' in t or 'позже' in t):
+                idx = 1
             else:
                 head = t.split('\n', 1)[0]
                 if not head.isdigit() or not (1 <= int(head) <= len(FACES)):
                     continue
-                idx = int(head)
+                idx = int(head) + 1
             if 0 <= n['x'] <= self.viewport[0] - TILE_W:
                 best = (idx, n)
                 break
@@ -446,7 +472,7 @@ class Stand:
         """Прокрутить ленту так, чтобы плитка n встала посередине экрана."""
         w = self.viewport[0]
         content = STRIP_LEFT + TILE_COUNT * TILE_W + (TILE_COUNT - 1) * TILE_GAP + STRIP_RIGHT
-        want = STRIP_LEFT + n * TILE_STEP + TILE_W / 2 - w / 2
+        want = STRIP_LEFT + (n + 1) * TILE_STEP + TILE_W / 2 - w / 2
         want = max(0.0, min(want, max(0.0, content - w)))
         reach = max(60.0, w - 110.0)             # за один раз — не дальше ширины экрана
         st = None

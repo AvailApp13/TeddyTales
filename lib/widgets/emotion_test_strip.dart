@@ -3,7 +3,9 @@ import 'package:flutter/material.dart';
 
 import '../bear/bear_rig_spec.dart';
 import '../bear/rive_bear_trial.dart';
+import '../game/baby_look.dart';
 import '../theme/app_colors.dart';
+import 'top_toast.dart';
 
 /// ⚠ ПРОВЕРОЧНАЯ ЛЕНТА ЭМОЦИЙ — снять перед публикацией.
 ///
@@ -18,6 +20,7 @@ class EmotionTestStrip extends StatefulWidget {
     super.key,
     required this.cue,
     this.skin = BearSkin.boy,
+    this.serverStage = BearStage.growing,
   });
 
   final BearFaceCue cue;
@@ -27,6 +30,12 @@ class EmotionTestStrip extends StatefulWidget {
   /// ([BearFaceCue.hero]). Плитка «Мимика v2 / Прежняя» убрана: новое лицо
   /// утверждено заказчиком 01.12; номера эмоций 1–49 прежние.
   final BearSkin skin;
+
+  /// Настоящая стадия (с сервера). Вторая плитка ленты — «Ребёнок →
+  /// Новорождённый → Малыш» (заказчик 01.12, показ Ирине): малыш выбранной
+  /// стадии во всех комнатах до перезапуска ([BearFaceCue.stage]), без
+  /// номера — номера эмоций 1–49 прежние.
+  final BearStage serverStage;
 
   /// Размер плитки и зазор между плитками, пт.
   static const double tileWidth = 84;
@@ -65,6 +74,7 @@ class _EmotionTestStripState extends State<EmotionTestStrip> {
     super.initState();
     widget.cue.addListener(_changed);
     widget.cue.hero.addListener(_changed);
+    widget.cue.stage.addListener(_changed);
     _scroll.addListener(_scrolled);
   }
 
@@ -76,6 +86,8 @@ class _EmotionTestStripState extends State<EmotionTestStrip> {
       widget.cue.addListener(_changed);
       oldWidget.cue.hero.removeListener(_changed);
       widget.cue.hero.addListener(_changed);
+      oldWidget.cue.stage.removeListener(_changed);
+      widget.cue.stage.addListener(_changed);
     }
   }
 
@@ -83,6 +95,7 @@ class _EmotionTestStripState extends State<EmotionTestStrip> {
   void dispose() {
     widget.cue.removeListener(_changed);
     widget.cue.hero.removeListener(_changed);
+    widget.cue.stage.removeListener(_changed);
     _scroll.dispose();
     super.dispose();
   }
@@ -91,7 +104,8 @@ class _EmotionTestStripState extends State<EmotionTestStrip> {
 
   /// Подпись группы — по первой плитке, которая видна слева больше чем
   /// наполовину; долистали до конца — последняя группа (иначе «Реакции
-  /// 32–33» не показались бы никогда).
+  /// 32–33» не показались бы никогда). Перед плиткой 1 — две плитки без
+  /// номера (герой и стадия).
   void _scrolled() {
     const step = EmotionTestStrip.tileWidth + EmotionTestStrip.gap;
     final atEnd =
@@ -99,7 +113,7 @@ class _EmotionTestStripState extends State<EmotionTestStrip> {
         _scroll.offset >= _scroll.position.maxScrollExtent - step * 0.5;
     final first = atEnd
         ? BearFace.values.length
-        : ((_scroll.offset + step * 0.5) / step).floor();
+        : ((_scroll.offset + step * 0.5) / step).floor() - 1;
     final clamped = first.clamp(1, BearFace.values.length);
     if (clamped != _first) setState(() => _first = clamped);
   }
@@ -182,7 +196,7 @@ class _EmotionTestStripState extends State<EmotionTestStrip> {
                   scrollDirection: Axis.horizontal,
                   // справа запас: последняя плитка выходит из-под затухания
                   padding: const EdgeInsets.only(left: 16, right: 56),
-                  itemCount: BearFace.values.length + 1,
+                  itemCount: BearFace.values.length + 2,
                   separatorBuilder: (_, _) =>
                       const SizedBox(width: EmotionTestStrip.gap),
                   itemBuilder: (context, index) {
@@ -196,9 +210,10 @@ class _EmotionTestStripState extends State<EmotionTestStrip> {
                             : BearSkin.girl,
                       );
                     }
+                    if (index == 1) return _stageTile(context);
                     // номер плитки — по [BearFace], не по месту в ленте:
                     // по номерам пишут правки
-                    final i = index - 1;
+                    final i = index - 2;
                     final face = BearFace.values[i];
                     return _EmotionTile(
                       number: i + 1,
@@ -214,6 +229,127 @@ class _EmotionTestStripState extends State<EmotionTestStrip> {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+extension on _EmotionTestStripState {
+  /// Вторая плитка: кто на экране — ребёнок, новорождённый или малыш; тап —
+  /// следующий по кругу. У девочки малыша нет (⚠ ждёт набора девочки):
+  /// плитка ничего не меняет, вверху — уведомление.
+  Widget _stageTile(BuildContext context) {
+    final hero = widget.cue.heroOr(widget.skin);
+    final shown = babyLook(
+      hero: hero,
+      server: widget.serverStage,
+      picked: widget.cue.stage.value,
+    );
+    final girl = hero == BearSkin.girl;
+    return _StageTile(
+      shown: shown,
+      girl: girl,
+      onTap: () {
+        if (girl) {
+          showTopToast(context, kGirlBabyToast);
+          return;
+        }
+        widget.cue.stage.value = nextPickedStage(shown);
+      },
+    );
+  }
+}
+
+/// Плитка стадии: сверху крупно — кто на экране, снизу — кого покажет тап.
+class _StageTile extends StatelessWidget {
+  const _StageTile({
+    required this.shown,
+    required this.girl,
+    required this.onTap,
+  });
+
+  final BabyLook shown;
+  final bool girl;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    const ink = Color(0xFF4A3528);
+    const color = Color(0xFFB98A4A);
+    // кого покажет тап — в винительном падеже
+    final next = switch (nextPickedStage(shown)) {
+      BearStage.newborn => 'новорождённого',
+      BearStage.crawling => 'малыша',
+      _ => 'ребёнка',
+    };
+    return GestureDetector(
+      key: const ValueKey('emotion-test-stage'),
+      behavior: HitTestBehavior.opaque,
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 180),
+        width: EmotionTestStrip.tileWidth,
+        padding: const EdgeInsets.fromLTRB(4, 6, 4, 6),
+        decoration: BoxDecoration(
+          color: AppColors.surface.withValues(alpha: 0.94),
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(
+            color: color.withValues(alpha: girl ? 0.4 : 1),
+            width: 1.5,
+          ),
+          boxShadow: const [
+            BoxShadow(
+              color: Color(0x1F000000),
+              blurRadius: 6,
+              offset: Offset(0, 2),
+            ),
+          ],
+        ),
+        // крупный шрифт не выталкивает подпись за плитку
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          // Колонка — во всю внутреннюю ширину плитки (поля 4 + 4, рамка
+          // 1,5 + 1,5): длинный заголовок «Новорождённый» и длинная
+          // подпись «показать новорождённого» ужимаются каждый сам по себе
+          // (прежде ужималась вся плитка, и подпись «показать малыша» под
+          // длинным заголовком выходила на телефоне в 5 pt — проверка
+          // 01.12).
+          child: SizedBox(
+            width: EmotionTestStrip.tileWidth - 11,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    babyLookTitle(shown),
+                    maxLines: 1,
+                    style: const TextStyle(
+                      color: color,
+                      fontSize: 13.5,
+                      height: 1.1,
+                      fontWeight: FontWeight.w900,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 4),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    girl ? 'малыш —\nпозже' : 'показать\n$next',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: ink.withValues(alpha: 0.75),
+                      fontSize: 10.5,
+                      height: 1.1,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }
