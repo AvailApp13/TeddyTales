@@ -253,6 +253,16 @@ def test_project(project):
                     changed.append((name, fr))
                     break
         check(not changed, f'утверждённые клипы: resolve ничего не делает ({n_frames} кадров; {changed[:3]})')
+        # заливка щели у шапки (доводка 01.12, замечание проверки): свой слой,
+        # в файле прозрачность 0, из утверждённых клипов его ключует только
+        # `pose_body_off` (кухня: 0) — в покое и в утверждённых клипах её нет
+        # (в `shirt_flat_<s>` она просвечивала при прозрачности 0,01–0,05)
+        crack = [n for n in rig.by_name if n.startswith('shirt_crack_')]
+        keyed = sorted({an.get('name') for an in anims.values() for ko in an.findall('KeyedObject')
+                        if name_of.get(ko.get('objectId'), '').startswith('shirt_crack_')})
+        check(crack and all(R.State(rig).opacity(rig.find(n)) == 0 for n in crack) and
+              all(k.startswith('aop_') or k == 'pose_body_off' for k in keyed),
+              f'заливка щели: слои {crack}, в файле прозрачность 0, ключуют только {keyed}')
         # развёртка через aop_* = синтетика проверок
         import numpy as np
         C.init_side(rig)
@@ -271,7 +281,8 @@ def test_project(project):
                 worst = max(worst, float(np.abs(np.asarray(R.vertices(rig, L, st))
                                                 - np.asarray(R.vertices(rig, L, ref))).max()))
             for n in ('hood_flap_l_img', 'hood_low_r_img', 'shirt_fill_l_img', 'sleeve_tail_r_img', 'shirt_flat_l_img',
-                      'hood_shade_l_img', 'hood_shade_low_r_img', 'sleeve_flat_l_img', 'sleeve_flat_r_img'):
+                      'hood_shade_l_img', 'hood_shade_low_r_img', 'sleeve_flat_l_img', 'sleeve_flat_r_img',
+                      'shirt_crack_l_img', 'shirt_crack_r_img'):
                 if n in rig.by_name:
                     worst = max(worst, abs(st.opacity(rig.find(n)) - ref.opacity(rig.find(n))))
         check(worst < 1e-3, f'развёртка через aop_* = синтетика проверок (наибольшая разница {worst:.1e} ед.)')

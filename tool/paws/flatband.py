@@ -11,13 +11,17 @@
 
 - `band_clean` — та же текстура рукава с «расправленной» полосой: низкие
   частоты цвета у края — к цвету «на виду» той же станции края (полоса
-  28–36 ед.), мягкий спад 0,45/255 на ед. к низу руки; тонкие тёмные линии
-  складки — лоскутами своей ткани (`knit.quilt`) со светом без линии.
-  Кайма силуэта, круг шапки, подгибка манжеты — как были;
+  28–36 ед.), мягкий спад 0,45/255 на ед. к низу руки; тёмные линии
+  складки — лоскутами своей ткани (`knit.quilt`) со светом без линии, в
+  три прохода (`_mend_lines`): тонкие линии, мягкие следы дуги «диска»,
+  тёмные пятна у самого края. Кайма силуэта, круг шапки — как были;
+  полоса манжеты у внутреннего края расправляется вместе с полосой выше, а
+  низ подгибки защищён плавно (`hem_guard`, правка по проверке 01.12: у
+  угла манжеты оставалась тёмная плашка излома с прямыми краями);
 - `overlay` — рисунок накладки `sleeve_flat_<s>_img` (копия полосы в
   пустом месте той же картинки, треугольники переда у края): у края —
-  отражение по нормали (кайма края не видна), сплошная (α = 1), у подгибки
-  — прежняя прозрачность. Прозрачность накладки ставят клипы лестницы:
+  отражение по нормали (кайма края не видна), сплошная (α = 1), у низа
+  подгибки — плавно прежняя. Прозрачность накладки ставят клипы лестницы:
   0 в покое, 1 с P30 (`arm_clips.ladder_opacity`);
 - ластовица рисуется от расчищенного рукава, мелкая вязка — с силой
   переда (`boost`), и лежит ПОД передом (`paws_rig.underarm_install`).
@@ -36,18 +40,24 @@ sys.path.insert(0, os.path.join(os.path.dirname(HERE), 'rive'))
 D_REF = (28.0, 36.0)     # ед.: свет «на виду» — полоса за тенью у края
 D_FLAT = 32.0            # ед.: ближе к краю — расправляем
 GRAD = 0.45 / 255        # на ед.: мягкий спад к низу руки (как у правой)
-DL_MAX, DL_MIN = 60 / 255, -8 / 255      # поправка по яркости: светлее / темнее не больше
+DL_MAX, DL_MIN = 90 / 255, -8 / 255      # поправка по яркости: светлее / темнее не больше
 LINE_T = 6.0             # L: порог тонкой тёмной линии (закрытие 13×13 минус L, σ 1,6 px)
 LINE_SIGMA, LINE_KER = 1.6, 13
 LINE_LEN, LINE_AREA = 25, 40     # px: линия складки — длинная (рубчик короче)
 BAND_LINE = (6.0, 24.0)  # ед.: где ищем линии складки
+SOFT_SIGMA, SOFT_KER, SOFT_T = 2.5, 21, 5.0     # мягкие следы дуги «диска» (второй проход)
+SOFT_LEN, SOFT_AREA = 20, 60
+BAND_SOFT = (4.0, 30.0)
+SPOT_T, SPOT_AREA = 12.0, 30                    # тёмные пятна у самого края (третий проход, и у манжеты)
+BAND_SPOT = (3.0, 14.0)
 RIM_PX = 7               # px: кайма силуэта не трогается
 CAP_PAD = 4.0            # ед.: круг шапки r_cap + CAP_PAD не трогается
-HEM_PX = 9               # px: подгибка манжеты у силуэта не трогается
+HEM_PX = 9               # px: подгибка у нижнего края манжеты не трогается
+HEM_RAMP = 6.0           # px: дальше — плавно на нет (без прямых краёв)
+HEM_EDGE = 4.0           # ед.: силуэт манжеты дальше от внутреннего края — низ подгибки
 SOLID_Y = 900            # px: выше — ластовица (развёртка), не перед
 BAND_WU = 40.0           # ед.: накладка — треугольники переда ближе к краю
 MIRROR_WU = 6.0          # ед.: у края — отражение по нормали (кайма не видна)
-MIRROR_SKIP = 3          # станций от угла манжеты — без отражения (подгибка)
 OUT_PX = 3               # px: за силуэтом вдоль края накладка сплошная
 BOOST_MAX = 1.6
 
@@ -67,16 +77,15 @@ def lum(rgb):
     return 0.2126 * rgb[..., 0] + 0.7152 * rgb[..., 1] + 0.0722 * rgb[..., 2]
 
 
-def edge_frame(rgba, a_wu, nrm):
-    """Расстояние до внутреннего края (ед.), номер ближайшей станции края и
-    знак (внутри ткани / снаружи) для каждого текселя."""
+def edge_frame(rgba, a_wu):
+    """Станции внутреннего края (px), расстояние до него (ед.) и номер
+    ближайшей станции для каждого текселя (−1 — дальше 60 ед.)."""
     K, TT = _tex()
     H, W = rgba.shape[:2]
     e = (np.asarray(a_wu, float) - TT) / K
     line = np.zeros((H, W), np.uint8)
     cv2.polylines(line, [np.round(e).astype(np.int32)], False, 1, 1)
     d = ndimage.distance_transform_edt(line == 0) * K
-    yy, xx = np.mgrid[0:H, 0:W]
     near = d < 60
     lab = np.full((H, W), -1, int)
     ys, xs = np.nonzero(near)
@@ -84,29 +93,46 @@ def edge_frame(rgba, a_wu, nrm):
     return e, d, lab
 
 
+def hem_guard(rgba, cuff, d):
+    """Защита подгибки (0…1): у нижнего края манжеты (силуэт подгибки дальше
+    HEM_EDGE ед. от внутреннего края) — 1 до HEM_PX px, к HEM_PX + HEM_RAMP
+    px плавно 0. Полоса манжеты у внутреннего края не защищена: её тень
+    висящего рукава расправляется вместе с полосой выше (замечание проверки
+    01.12: тёмная плашка излома подгибки с прямыми краями у угла манжеты)."""
+    inside = rgba[..., 3] > 0.5
+    sil = inside & ~ndimage.binary_erosion(inside)
+    near_cuff = cv2.dilate(cuff.astype(np.uint8), np.ones((2 * HEM_PX + 1,) * 2, np.uint8)).astype(bool)
+    bottom = sil & near_cuff & (d > HEM_EDGE)
+    if not bottom.any():
+        return np.zeros(inside.shape)
+    t = np.clip((ndimage.distance_transform_edt(~bottom) - HEM_PX) / HEM_RAMP, 0, 1)
+    return 1 - t * t * (3 - 2 * t)
+
+
 def zones(rgba, s, g, cuff, d, lab):
-    """Где поправка запрещена: кайма силуэта (кроме самого края), круг шапки,
-    подгибка у силуэта, всё вне ткани."""
+    """Где поправка запрещена: кайма силуэта (кроме самого края и манжеты),
+    круг шапки, всё вне ткани; и плавная защита подгибки (`hem_guard`)."""
     K, TT = _tex()
     al = rgba[..., 3]
     H, W = al.shape
     solid = al > 0.9
     solid[:SOLID_Y] = False
     rim = ndimage.distance_transform_edt(al > 0.5) < RIM_PX
+    near_cuff = cv2.dilate(cuff.astype(np.uint8), np.ones((2 * HEM_PX + 1,) * 2, np.uint8)).astype(bool)
     ax = (np.array(g['axis'][s], float) - TT) / K
     yy, xx = np.mgrid[0:H, 0:W]
     cap = np.hypot(xx - ax[0], yy - ax[1]) * K < g['r_cap'][s] + CAP_PAD
-    hem = cuff & (ndimage.distance_transform_edt(al > 0.5) < HEM_PX)
-    keep = (rim & (d >= 3.0)) | cap | ~solid | (lab < 0) | hem
-    return solid, keep, cap, hem
+    guard = hem_guard(rgba, cuff, d)
+    keep = (rim & (d >= 3.0) & ~near_cuff) | cap | ~solid | (lab < 0)
+    return solid, keep, cap, guard
 
 
-def band_clean(rgba, s, g, a_wu, nrm, cuff, seed=5, log=None):
+def band_clean(rgba, s, g, a_wu, cuff, seed=5, log=None):
     """Рукав (RGBA 0..1) с расправленной полосой у внутреннего края. → RGBA."""
     rgb, al = rgba[..., :3], rgba[..., 3]
     H, W = al.shape
-    e, d, lab = edge_frame(rgba, a_wu, nrm)
-    solid, keep, cap, hem = zones(rgba, s, g, cuff, d, lab)
+    e, d, lab = edge_frame(rgba, a_wu)
+    solid, keep, cap, guard = zones(rgba, s, g, cuff, d, lab)
     w = solid.astype(float)
     low = lowpass(rgb, w, 5.0)
     ref = np.full((len(e), 3), np.nan)
@@ -127,20 +153,42 @@ def band_clean(rgba, s, g, a_wu, nrm, cuff, seed=5, log=None):
     dlt = dlt * sc[..., None]
     t = np.clip((d - D_REF[0]) / (D_REF[1] - D_REF[0]), 0, 1)
     fade = 1 - t * t * (3 - 2 * t)
-    wgt = ndimage.gaussian_filter(fade * (~keep), 2.0) * (~keep)
+    wgt = ndimage.gaussian_filter(fade * (~keep), 2.0) * (~keep) * (1 - guard)
     out = rgba.copy()
     out[..., :3] = np.clip(rgb + dlt * wgt[..., None], 0, 1)
     # тонкие тёмные линии складки (2–4 px) — лоскутами своей ткани
     # (на размытой σ 1,6 px яркости: рубчик вязки — период 4–5 px — линией не
-    # считается, иначе лоскуты заменяли бы весь рубчик полосы)
-    L2 = cv2.GaussianBlur((lum(out[..., :3]) * 255).astype(np.float32), (0, 0), LINE_SIGMA)
-    ker = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (LINE_KER, LINE_KER))
-    bth = cv2.morphologyEx(L2, cv2.MORPH_CLOSE, ker) - L2
-    cand = (bth > LINE_T) & solid & (d >= BAND_LINE[0]) & (d <= BAND_LINE[1]) & ~keep
+    # считается, иначе лоскуты заменяли бы весь рубчик полосы); вторым
+    # проходом — мягкие следы дуги «диска» (σ 2,5 px, слабее и шире; у
+    # манжеты не ищем — там шов подгибки), третьим — сильные тёмные пятна у
+    # самого края (остаток тени висящего рукава над манжетой), любой формы
+    near_cuff = cv2.dilate(cuff.astype(np.uint8), np.ones((2 * HEM_PX + 1,) * 2, np.uint8)).astype(bool)
+    n_line = 0
+    for k, (sig, ker, thr, ln, ar, band, excl) in enumerate((
+            (LINE_SIGMA, LINE_KER, LINE_T, LINE_LEN, LINE_AREA, BAND_LINE, None),
+            (SOFT_SIGMA, SOFT_KER, SOFT_T, SOFT_LEN, SOFT_AREA, BAND_SOFT, near_cuff),
+            (SOFT_SIGMA, SOFT_KER, SPOT_T, 0, SPOT_AREA, BAND_SPOT, None))):
+        n_line += _mend_lines(out, w, solid, keep, cap, cuff, guard, d, sig, ker, thr, ln, ar, band, excl, seed + k)
+    if log is not None:
+        log.update(px=int((wgt > 0.02).sum()), line_px=n_line, dl_max=round(float(dl.max() * 255), 1))
+    return out
+
+
+def _mend_lines(out, w, solid, keep, cap, cuff, guard, d, sig, ker, thr, ln, ar, band, excl, seed):
+    """Тёмные линии полосы (black-hat на размытой σ яркости выше thr,
+    компонента длиной от ln px и площадью от ar px, в полосе band ед.) —
+    лоскутами своей ткани (`knit.quilt`) со светом без линии. Меняет out на
+    месте. → число заменённых px."""
+    L2 = cv2.GaussianBlur((lum(out[..., :3]) * 255).astype(np.float32), (0, 0), sig)
+    kk = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (ker, ker))
+    bth = cv2.morphologyEx(L2, cv2.MORPH_CLOSE, kk) - L2
+    cand = (bth > thr) & solid & (d >= band[0]) & (d <= band[1]) & ~keep & (guard < 0.5)
+    if excl is not None:
+        cand &= ~excl
     n_, lb, stt, _ = cv2.connectedComponentsWithStats(cand.astype(np.uint8), connectivity=8)
     lm = np.zeros_like(cand)
     for i in range(1, n_):
-        if max(stt[i, 2], stt[i, 3]) >= LINE_LEN and stt[i, 4] >= LINE_AREA:
+        if max(stt[i, 2], stt[i, 3]) >= ln and stt[i, 4] >= ar:
             lm |= lb == i
     lm = cv2.dilate(lm.astype(np.uint8), np.ones((5, 5), np.uint8)).astype(bool)
     n_line = int(lm.sum())
@@ -155,35 +203,34 @@ def band_clean(rgba, s, g, a_wu, nrm, cuff, seed=5, log=None):
         q, _ = knit.quilt(hf, dom, src, seed=seed, valid=solid & ~dom)
         q = knit.match_amplitude(q, hf, solid & ~dom, dom)
         rep = np.clip(light + q, 0, 1)
-        wl = ndimage.gaussian_filter(dom.astype(float), 1.0) * (~keep)
+        wl = ndimage.gaussian_filter(dom.astype(float), 1.0) * (~keep) * (1 - guard)
         out[..., :3] = out[..., :3] * (1 - wl[..., None]) + rep * wl[..., None]
-    if log is not None:
-        log.update(px=int((wgt > 0.02).sum()), line_px=n_line, dl_max=round(float(dl.max() * 255), 1))
-    return out
+    return n_line
 
 
 def overlay(clean, s, g, a_wu, nrm, cuff):
     """Рисунок накладки (RGBA 0..1, тот же холст): расчищенная полоса, у края
     отражение по нормали, сплошная; за силуэтом вдоль края — OUT_PX px
-    отражения через силуэт. Вне полосы — пусто."""
+    отражения через силуэт. У нижнего края подгибки — плавно как было
+    (`hem_guard`). Вне полосы — пусто."""
     K, TT = _tex()
     al = clean[..., 3]
     H, W = al.shape
-    e, d, lab = edge_frame(clean, a_wu, nrm)
+    e, d, lab = edge_frame(clean, a_wu)
     nn = np.asarray(nrm, float)
     yy, xx = np.mgrid[0:H, 0:W]
     inside = al > 0.5
     out = clean.copy()
-    hem = cuff & (ndimage.distance_transform_edt(inside) < HEM_PX)
+    guard = hem_guard(clean, cuff, d)
     ax = (np.array(g['axis'][s], float) - TT) / K
     cap = np.hypot(xx - ax[0], yy - ax[1]) * K < g['r_cap'][s] + CAP_PAD
     # у края: тексель(d) ← тексель(2·MIRROR − d) — вдоль направления от
     # ближайшей точки края (непрерывно, без ступенек между станциями),
-    # билинейно
+    # билинейно; у подгибки — с весом (1 − защита) в точке и в источнике
     line = np.zeros((H, W), np.uint8)
     cv2.polylines(line, [np.round(e).astype(np.int32)], False, 1, 1)
     dpx, (ly, lx) = ndimage.distance_transform_edt(line == 0, return_indices=True)
-    mir = inside & (d < MIRROR_WU) & (lab > MIRROR_SKIP) & ~hem & ~cap
+    mir = inside & (d < MIRROR_WU) & (lab >= 0) & (guard < 1) & ~cap
     mir[:SOLID_Y] = False
     ys, xs = np.nonzero(mir)
     vx, vy = xs - lx[ys, xs], ys - ly[ys, xs]
@@ -197,21 +244,23 @@ def overlay(clean, s, g, a_wu, nrm, cuff):
     sd = np.where(small, 0.0, sg * dd)
     sx = lx[ys, xs] + ux * (2 * m_px - sd)
     sy = ly[ys, xs] + uy * (2 * m_px - sd)
-    out[ys, xs, :3] = _sample(clean[..., :3], sx, sy)
+    wm = ((1 - guard[ys, xs]) * (1 - _sample(guard[..., None], sx, sy)[:, 0]))[:, None]
+    out[ys, xs, :3] = clean[ys, xs, :3] * (1 - wm) + _sample(clean[..., :3], sx, sy) * wm
     # сплошная в полосе (ткань сама пропускает 1,2–2,4 %), к краю полосы — как была
     t = np.clip((d - (BAND_WU - 10)) / 8.0, 0, 1)
-    f = (1 - t * t * (3 - 2 * t)) * (lab >= 0)
+    f = (1 - t * t * (3 - 2 * t)) * (lab >= 0) * (1 - guard)
     f[:SOLID_Y] = 0
-    f = np.where(hem | cap, 0.0, f)
+    f = np.where(cap, 0.0, f)
     a_new = np.where(al > 0.9, al + (1 - al) * f, al)
-    # за силуэтом вдоль края (кроме подгибки и шапки) — сплошная полоса OUT_PX
-    dout = ndimage.distance_transform_edt(~inside)
-    ext = (~inside) & (dout <= OUT_PX) & (d < 2.5) & (lab > MIRROR_SKIP) & ~cap & \
-        ~cv2.dilate(cuff.astype(np.uint8), np.ones((2 * HEM_PX + 1,) * 2, np.uint8)).astype(bool)
+    # за силуэтом вдоль края (кроме манжеты и шапки) — сплошная полоса OUT_PX.
+    # У манжеты её нет: угол манжеты — это угол подмышки, и полоса при
+    # неполной прозрачности накладки (7–20°) давала там «зубы» силуэта
+    dout, (iy, ix) = ndimage.distance_transform_edt(~inside, return_indices=True)
+    near_cuff = cv2.dilate(cuff.astype(np.uint8), np.ones((2 * HEM_PX + 1,) * 2, np.uint8)).astype(bool)
+    ext = (~inside) & (dout <= OUT_PX) & (d < 2.5) & (lab >= 0) & ~cap & ~near_cuff
     ext[:SOLID_Y] = False
     # цвет за силуэтом — отражение через край силуэта (вязка продолжается;
     # ближайший цвет давал штрихи поперёк края)
-    _, (iy, ix) = ndimage.distance_transform_edt(~inside, return_indices=True)
     ys, xs = np.nonzero(ext)
     out[ys, xs, :3] = _sample(out[..., :3], 2.0 * ix[ys, xs] - xs, 2.0 * iy[ys, xs] - ys)
     a_new = np.where(ext, 1.0, a_new)

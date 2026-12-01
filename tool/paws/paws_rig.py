@@ -40,12 +40,13 @@ PAWS_REF или кэш сборки 31e1897, собирается сам); PAWS_
   полосы, рукав и лапа слева > справа > копии теней (`paws_under`) >
   голова и капюшон (с `hood_low_*`) > сердце > кофта.
 - **Доводка 01.12 (без рисунков).** Шапка не торчит на подъёме
-  (`arm_keys.cap_flatten`, щель кофты — `cap_crack_fill`); тень кромки на
+  (`arm_keys.cap_flatten`, щель кофты — свой слой `shirt_crack_<s>`,
+  `crack_install`, с силой P30 лестницы); тень кромки на
   подъёме переходит в копию под руками; складка у внутреннего края —
   накладкой `sleeve_flat_<s>` с расчищенной полосой (`flatband.py`),
   ластовица — от расчищенного рукава и под передом.
-- **Кухня и кровать.** `BODY_IMAGES` пополнены тенями, копиями теней и
-  накладками — `pose_body_off` прячет их вместе с телом; отворот не
+- **Кухня и кровать.** `BODY_IMAGES` пополнены тенями, копиями теней,
+  накладками и заливкой щели — `pose_body_off` прячет их вместе с телом; отворот не
   прячется (это капюшон).
 - **Проверки (Р8)** — `tool/paws/checks.py`, после сборки; сборка падает,
   если не прошла любая.
@@ -174,6 +175,8 @@ def install(bear='boy'):
             return wf0('hood_img', x, y, B)             # тот же капюшон в той же точке
         if layer.startswith('shirt_fill_'):
             return wf0('shirt_img', x, y, B)            # та же кофта в той же точке
+        if layer.startswith('shirt_crack_'):           # заливка щели у шапки — расправленная кофта
+            return weights_for(f'shirt_flat_{layer[12]}_img', x, y, B)
         if layer.startswith('sleeve_tail_'):
             w = old_sleeve_weights(layer[12], x, y)     # «хвост» угла — как прежний рукав
             return w if w is not None else wf0(f'sleeve_{NAME[layer[12]]}_img', x, y, B)
@@ -186,6 +189,8 @@ def install(bear='boy'):
     def _weights_for(layer, x, y, B):
         if layer.startswith('sleeve_flat_'):
             layer = f'sleeve_{NAME[layer[12]]}_img'
+        if layer.startswith('shirt_crack_'):
+            layer = f'shirt_flat_{layer[12]}_img'
         if layer in SHIRTS:
             return shirt_weights(x, y, B)
         if layer in SLEEVES:
@@ -215,11 +220,16 @@ def install(bear='boy'):
         if hit and hit[0] == key:
             return hit[1]
         out = knit.flatten(rgba, {s: [tuple(z) for z in zones[s]] for s in SIDES})
-        for s in SIDES:
-            out[s] = cap_crack_fill(out[s], rgba[..., 3], s)
         ST['flat_cache'] = (key, out)
         return out
     crease.flatten = flatten
+    build0 = crease.build
+
+    def crease_build(project, rive_root, ab, byname, next_id):
+        ids = build0(project, rive_root, ab, byname, next_id)
+        crack_install(project, rive_root, ab, byname, next_id)
+        return ids
+    crease.build = crease_build
     rr.HOOKS.append(hook)
     main0 = rr.main
 
@@ -232,17 +242,18 @@ def install(bear='boy'):
 
 
 CRACK_UP_PX = 12        # заливка щели у шапки: не выше стольких px над тканью
+CRACK_RING = 2          # px: кольцо своей ткани вокруг заливки (стык без полупрозрачной нити)
 
 
 def cap_crack_fill(flat, shirt_a, s):
     """Щель кофты у верха шапки (доводка 01.12). У кофты сборки над осью
     плеча прозрачная щель и вырез (справа: px y 1066–1070, x 915–950), в
     покое их закрывает шапка рукава. На подъёме полудиск шапки сплющивается
-    (`arm_keys.cap_flatten`), и щель открылась бы — заливаем её в
-    расправленной кофте `shirt_flat_<s>` (на подъёме она поверх кофты, в
-    покое и утверждённых клипах её прозрачность 0 / ≤ 0,1 под отворотом)
-    своей тканью: отражением столбца от ткани под щелью (вязка и свет —
-    те же), α = 1. Сама кофта не меняется (покой). flat — RGBA 0..1."""
+    (`arm_keys.cap_flatten`), и щель открылась бы — её закрывает слой
+    `shirt_crack_<s>` (`crack_install`): своя ткань, отражение столбца от
+    ткани под щелью (вязка и свет — те же), α = 1, и кольцо CRACK_RING px
+    расправленной кофты вокруг. flat — RGBA 0..1 расправленной кофты
+    `shirt_flat_<s>`. → (RGBA 0..1 только заливки, число px щели)."""
     g = ST['g']
     H, W = shirt_a.shape
     A = np.array(g['axis'][s], float)
@@ -253,8 +264,8 @@ def cap_crack_fill(flat, shirt_a, s):
         ((wx - A[0]) * u[0] + (wy - A[1]) * u[1] <= 2.0) & (wy <= A[1])
     solid = flat[..., 3] >= 250 / 255
     gap = zone & (flat[..., 3] < 13 / 255) & (shirt_a < 250 / 255)
-    out = flat.copy()
-    n = 0
+    out = np.zeros_like(flat)
+    filled = np.zeros((H, W), bool)
     for x in np.unique(np.nonzero(gap)[1]):
         col = np.flatnonzero(gap[:, x])
         for y in col:
@@ -267,9 +278,54 @@ def cap_crack_fill(flat, shirt_a, s):
             src = 2 * yb - y - 1
             out[y, x, :3] = flat[src, x, :3]
             out[y, x, 3] = 1.0
-            n += 1
-    ST.setdefault('stats', {})[f'cap_crack_{s}'] = n
-    return out
+            filled[y, x] = True
+    n = int(filled.sum())
+    ring = cv2.dilate(filled.astype(np.uint8), np.ones((2 * CRACK_RING + 1,) * 2, np.uint8)).astype(bool) & \
+        ~filled & solid
+    out[ring] = flat[ring]
+    out[ring, 3] = 1.0
+    return out, n
+
+
+def crack_install(project, rive_root, ab, byname, next_id):
+    """Слой `shirt_crack_<s>_img` (доводка 01.12, замечание проверки: заливка
+    щели прямо в `shirt_flat_<s>` просвечивала в утверждённых клипах, где у
+    расправленной кофты прозрачность 0,01–0,05): треугольники
+    `shirt_flat_<s>` у щели, своя картинка — только заливка с кольцом, в
+    файле прозрачность 0. Проявляется с силой P30 лестницы
+    (`arm_clips.ladder_opacity`) — так же, как сплющивается шапка; в покое и
+    в утверждённых клипах её нет. Сразу над `shirt_flat_<s>`."""
+    W, H = 1333, 2000
+    assets = {a.get('id'): a for a in rive_root.iter('ImageAsset')}
+    parent = {c: p for p in ab.iter() for c in p}
+    images = {e.get('name'): e for e in ab.iter('Image')}
+    shirt_a = np.asarray(Image.open(os.path.join(project, assets[byname['shirt_img'].get('assetId')].get('file')))
+                         .convert('RGBA'), np.float64)[..., 3] / 255
+    for i, s in enumerate(SIDES):
+        flat_img = images[f'shirt_flat_{s}_img']
+        flat = np.asarray(Image.open(os.path.join(project, assets[flat_img.get('assetId')].get('file')))
+                          .convert('RGBA'), np.float64) / 255
+        tex, n = cap_crack_fill(flat, shirt_a, s)
+        ST['stats'][f'cap_crack_{s}'] = n
+        if not n:
+            continue
+        fn = f'paws_shirt_crack_{s}.png'
+        Image.fromarray(np.clip(np.round(tex * 255), 0, 255).astype(np.uint8), 'RGBA').save(os.path.join(project, fn))
+        asset = ET.SubElement(rive_root, 'ImageAsset', {'file': fn, 'height': str(H), 'width': str(W),
+                                                        'assetId': str(9900420 + i), 'name': fn[:-4], 'id': next_id()})
+        _, vxy, vtri = mesh_px(flat_img.find('Mesh'), W, H)
+        near = cv2.dilate((tex[..., 3] > 0).astype(np.uint8), np.ones((9, 9), np.uint8)) > 0
+        Q = np.concatenate([vxy[vtri], vxy[vtri].mean(1, keepdims=True)], 1)
+        keep = near[np.clip(np.round(Q[..., 1]).astype(int), 0, H - 1),
+                    np.clip(np.round(Q[..., 0]).astype(int), 0, W - 1)].any(1)
+        crack = copy_subset(flat_img, keep, f'shirt_crack_{s}_img', next_id)
+        crack.set('assetId', asset.get('id'))
+        crack.set('opacity', '0')
+        pa = parent[flat_img]
+        pa.insert(list(pa).index(flat_img), crack)            # сразу над расправленной кофтой
+        if crack.get('name') not in rr.BODY_IMAGES:           # кухня и кровать: гаснет с телом
+            rr.BODY_IMAGES = rr.BODY_IMAGES + (crack.get('name'),)
+        ST['stats'][f'shirt_crack_{s}'] = dict(triangles=int(keep.sum()), texels=int((tex[..., 3] > 0).sum()))
 
 
 # --- веса -----------------------------------------------------------------------------------
@@ -902,14 +958,14 @@ def underarm_install(img, s, project, tex_file, W, H, nid, light=None):
     # рукав покоя не меняется
     import flatband as FB
     flog = {}
-    clean = FB.band_clean(rgba, s, g, a, nrm, cuff_raw, log=flog)
+    clean = FB.band_clean(rgba, s, g, a, cuff_raw, log=flog)
     out, dom = U.paint(clean, uv, wtri, KR - 1, U.SHIFT_PX, exclude=cuff, light=light)
     assert not (busy & (cv2.dilate(dom.astype(np.uint8), np.ones((7, 7), np.uint8)) > 0)).any(), \
         'развёртка ластовицы легла на рисунок рукава'
     domain = cv2.dilate(dom.astype(np.uint8), np.ones((5, 5), np.uint8)) > 0      # как в `underarm.paint`
     res = rgba.copy()
     res[domain] = out[domain]
-    _, d_edge, _ = FB.edge_frame(rgba, a, nrm)
+    _, d_edge, _ = FB.edge_frame(rgba, a)
     yy_ = np.arange(H)[:, None] * np.ones((1, W))
     front = (rgba[..., 3] > 0.94) & (yy_ >= FB.SOLID_Y) & (d_edge >= 25) & ~cuff
     res, k_boost = FB.boost(res, dom, front)

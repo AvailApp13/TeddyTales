@@ -805,11 +805,13 @@ def hint_plate(rig, size=SIZE):
         pose[f'shirt_flat_{s}_img'] = {'opacity': 1.0}
         if f'shirt_fill_{s}_img' in rig.by_name:
             pose[f'shirt_fill_{s}_img'] = {'opacity': 1.0}
+        if f'shirt_crack_{s}_img' in rig.by_name:   # щель у шапки без руки закрыта (доводка 01.12)
+            pose[f'shirt_crack_{s}_img'] = {'opacity': 1.0}
     st, face = plate_state(rig, pose)
     st_rest, _ = plate_state(rig)                   # покой как в файле: где лежат руки
     names = [rig.comps[c].name for c in rig.draw_order]
     arms = [n for s in C.SIDES for n in ARM_LAYERS[s] if n in names]
-    shirt = [n for n in names if n.startswith(('shirt_img', 'shirt_flat_', 'shirt_fill_'))]
+    shirt = [n for n in names if n.startswith(('shirt_img', 'shirt_flat_', 'shirt_fill_', 'shirt_crack_'))]
     i1 = max(names.index(n) for n in shirt)
     below = [n for n in names[:names.index('shirt_img')] if n not in arms]
     above = [n for n in names[i1 + 1:] if n not in arms and n not in HOOD_SHADE]
