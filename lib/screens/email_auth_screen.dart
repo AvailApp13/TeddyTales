@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import '../backend/email_auth.dart';
 import '../l10n/l10n.dart';
 import '../theme/app_colors.dart';
+import '../widgets/tablet_scale.dart';
 import '../widgets/top_toast.dart';
 
 /// Регистрация и вход по почте (КП 1.3).
@@ -255,6 +256,8 @@ class _EmailAuthScreenState extends State<EmailAuthScreen> {
     final serverError = _serverError;
     final signIn = _signIn && !_linking;
     final linkPending = _linkPending;
+    // На планшете — «планшета», не «телефона» (заказчик 01.12).
+    final tablet = TabletScale.isTablet(context);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -278,9 +281,9 @@ class _EmailAuthScreenState extends State<EmailAuthScreen> {
         ],
         Text(
           _linking
-              ? l10n.emailLeadLink
+              ? (tablet ? l10n.emailLeadLinkTablet : l10n.emailLeadLink)
               : signIn
-              ? l10n.emailLeadSignIn
+              ? (tablet ? l10n.emailLeadSignInTablet : l10n.emailLeadSignIn)
               : l10n.emailLeadSignUp,
           style: const TextStyle(color: AppColors.textSecondary, height: 1.4),
         ),

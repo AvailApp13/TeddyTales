@@ -1690,6 +1690,11 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String wakeAlarmClockTablet(String time) {
+    return 'Alarm set for $time in your tablet\'s Clock';
+  }
+
+  @override
   String wakeAlarmClockOld(String time) {
     return 'The previous one, at $time, is still in Clock — turn it off there';
   }
@@ -1713,8 +1718,17 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String wakeAlarmPreviewTablet(String time) {
+    return 'On a tablet, the $time alarm goes into the Android Clock or rings as a system alarm on iPad. This preview version doesn\'t ring';
+  }
+
+  @override
   String get wakeAlarmDenied =>
       'The alarm needs permission. Turn on notifications for Teddy Tales in your phone settings';
+
+  @override
+  String get wakeAlarmDeniedTablet =>
+      'The alarm needs permission. Turn on notifications for Teddy Tales in your tablet settings';
 
   @override
   String get wakeAlarmFailed => 'Couldn\'t set the alarm. Please try again';
@@ -1755,6 +1769,10 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get emailLeadSignIn =>
       'Sign in to get your bear, coins and purchases back on any phone.';
+
+  @override
+  String get emailLeadSignInTablet =>
+      'Sign in to get your bear, coins and purchases back on any tablet.';
 
   @override
   String get emailErrorInvalid => 'Check the e-mail address';
@@ -2157,6 +2175,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'Your phone blocked notifications. Turn them on in phone Settings → TeddyTales.';
 
   @override
+  String get notifyDeniedTablet =>
+      'Your tablet blocked notifications. Turn them on in tablet Settings → TeddyTales.';
+
+  @override
   String get notifyAskTitle => 'Remind you about your cub?';
 
   @override
@@ -2210,6 +2232,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get linkAppleHint => 'Sign in on any iPhone, your bear stays safe';
 
   @override
+  String get linkAppleHintTablet => 'Sign in on any iPad, your bear stays safe';
+
+  @override
   String get linkAppleDone => 'Done: your bear is saved to your Apple ID.';
 
   @override
@@ -2220,11 +2245,19 @@ class AppLocalizationsEn extends AppLocalizations {
       'Keep your bear, coins and items — and sign in on another phone too';
 
   @override
+  String get linkEmailHintTablet =>
+      'Keep your bear, coins and items — and sign in on another tablet too';
+
+  @override
   String get linkEmailDone => 'Done: e-mail linked, your bear is saved.';
 
   @override
   String get emailLeadLink =>
       'Enter your e-mail and choose a password. Your bear stays the same — with its coins, items and everything you\'ve achieved. Later you can sign in with this e-mail on another phone.';
+
+  @override
+  String get emailLeadLinkTablet =>
+      'Enter your e-mail and choose a password. Your bear stays the same — with its coins, items and everything you\'ve achieved. Later you can sign in with this e-mail on another tablet.';
 
   @override
   String get emailErrorLinkExists =>

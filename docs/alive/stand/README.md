@@ -35,7 +35,7 @@ import sys
 sys.path.insert(0, '/tmp/claude-0/-home-user-TeddyTales/80e45046-6c08-58de-a596-b9d2149c09f8/scratchpad/storyboard/stand')
 import stand
 
-s = stand.open(viewport=(393, 852), hero='boy', face='v2', dpr=2)   # hero: boy | girl, face: v2 | old
+s = stand.open(viewport=(393, 852), hero='boy', face='v2', dpr=2)   # hero: boy | girl, face: только v2 (прежнее лицо убрано 01.12)
 s.record_idle(2.0, fps=30, out='/…/моя_папка/idle')                # покой без касаний
 s.record_face(2, pre=0.5, post=1.5, fps=30, out='/…/моя_папка/laugh')   # плитка «2 Смех»
 s.close()
@@ -79,7 +79,7 @@ python3 stand.py face 2 --fps 30 --pre 0.5 --post 1.5 --out /…/laugh
 python3 stand.py face Зевок --fps 60 --hero girl --dpr 3 --clip head --out /…/yawn_girl
 ```
 
-Ключи: `--hero boy|girl`, `--face v2|old`, `--viewport 393x852`, `--dpr 2`,
+Ключи: `--hero boy|girl`, `--face v2` (прежнего лица нет с 01.12), `--viewport 393x852`, `--dpr 2`,
 `--clip bear|full|head|face|x,y,w,h`, `--skip СЕК` (перемотать перед съёмкой),
 `--dur СЕК`, `--seed N`.
 

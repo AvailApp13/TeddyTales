@@ -71,6 +71,41 @@ import 'settings_screen.dart';
 import 'shop_screen.dart';
 import '../widgets/top_toast.dart';
 
+/// Что стало с будильником, на [time] (прежний — [previous]) — текст
+/// уведомления сверху. На планшете — «планшета», не «телефона» (заказчик
+/// 01.12: «Да, на планшете «планшета»»); на телефоне — как было.
+String wakeAlarmText(
+  BuildContext context,
+  WakeAlarmOutcome outcome,
+  TimeOfDay time,
+  TimeOfDay? previous,
+) {
+  final l10n = context.l10n;
+  final format = MaterialLocalizations.of(context);
+  String show(TimeOfDay t) =>
+      format.formatTimeOfDay(t, alwaysUse24HourFormat: true);
+  final at = show(time);
+  final tablet = TabletScale.isTablet(context);
+  final clock = tablet
+      ? l10n.wakeAlarmClockTablet(at)
+      : l10n.wakeAlarmClock(at);
+  return switch (outcome) {
+    WakeAlarmOutcome.clock =>
+      previous != null && previous != time
+          // Из чужих «Часов» старый будильник не убрать — честно
+          // говорим, где он остался.
+          ? '$clock. ${l10n.wakeAlarmClockOld(show(previous))}'
+          : clock,
+    WakeAlarmOutcome.alarmKit => l10n.wakeAlarmSystem(at),
+    WakeAlarmOutcome.notification => l10n.wakeAlarmNotification(at),
+    WakeAlarmOutcome.preview =>
+      tablet ? l10n.wakeAlarmPreviewTablet(at) : l10n.wakeAlarmPreview(at),
+    WakeAlarmOutcome.denied =>
+      tablet ? l10n.wakeAlarmDeniedTablet : l10n.wakeAlarmDenied,
+    WakeAlarmOutcome.failed => l10n.wakeAlarmFailed,
+  };
+}
+
 /// Главный экран — комната с питомцем (КП 3).
 ///
 /// Собран по макету, но без механик, которых нет в КП: полосы уровня, счётчика
@@ -142,7 +177,7 @@ class _HomeScreenState extends State<HomeScreen>
   bool get _asleep => widget.game.asleep;
 
   /// ⚠ Проверка файла аниматора в игровой (заказчик 26.09): выражения
-  /// лица мишки из `bear_boy_v2.riv`.
+  /// лица мишки (`bearAsset`: `bear_boy_v3.riv`, `bear_girl_v2.riv`).
   final BearFaceCue _faceCue = BearFaceCue();
 
   /// Облачко-реплика мишки над кольцами (КП 3.4, 13.3). Заказчик 26.09:
@@ -236,28 +271,11 @@ class _HomeScreenState extends State<HomeScreen>
     WakeAlarm alarm,
   ) {
     final l10n = context.l10n;
-    final format = MaterialLocalizations.of(context);
-    String show(TimeOfDay t) =>
-        format.formatTimeOfDay(t, alwaysUse24HourFormat: true);
-    final at = show(time);
-    final text = switch (outcome) {
-      WakeAlarmOutcome.clock =>
-        previous != null && previous != time
-            // Из чужих «Часов» старый будильник не убрать — честно
-            // говорим, где он остался.
-            ? '${l10n.wakeAlarmClock(at)}. ${l10n.wakeAlarmClockOld(show(previous))}'
-            : l10n.wakeAlarmClock(at),
-      WakeAlarmOutcome.alarmKit => l10n.wakeAlarmSystem(at),
-      WakeAlarmOutcome.notification => l10n.wakeAlarmNotification(at),
-      WakeAlarmOutcome.preview => l10n.wakeAlarmPreview(at),
-      WakeAlarmOutcome.denied => l10n.wakeAlarmDenied,
-      WakeAlarmOutcome.failed => l10n.wakeAlarmFailed,
-    };
     // Сверху, а не над кнопками на ковре: «Разбудить» и будильник
     // остаются под рукой, пока строка висит. Текст длинный — держится дольше.
     showTopToast(
       context,
-      text,
+      wakeAlarmText(context, outcome, time, previous),
       icon: Icons.alarm_rounded,
       duration: const Duration(seconds: 5),
       actionLabel: outcome == WakeAlarmOutcome.clock
@@ -1550,8 +1568,8 @@ class _RoomScene extends StatelessWidget {
     // Над панелью навигации Android-планшета с кнопками (01.12); на телефоне
     // и iPad — ноль.
     final navLift = TabletScale.bottomLift(context);
-    // ⚠ ждёт согласования. Проверочная лента эмоций на планшете — в нижнем
-    // ряду, слева от лапы (01.12), а не над лапой, как записано для
+    // Согласовано заказчиком 01.12. Проверочная лента эмоций на планшете — в
+    // нижнем ряду, слева от лапы (01.12), а не над лапой, как записано для
     // телефона: кадр там срезан снизу, мишка крупнее, и ноги у него на
     // 92–121 точки от низа экрана — лента над лапой (102–188) закрывала бы
     // их на всех шести планшетах. Низ ленты — над панелью навигации и
@@ -1735,7 +1753,7 @@ class _RoomScene extends StatelessWidget {
               ),
             ),
         // ⚠ Проверка файла аниматора (заказчик 26.09: «ставь в игровую на
-        // проверку»): мишка из bear_boy_v2.riv — живой покой, касания —
+        // проверку»): Rive-мишка (`bearAsset`) — живой покой, касания —
         // выражения по кругу, «Игра» — смех.
         // Не финальный: действий ухода в файле нет.
         if (room == RoomKind.nursery && !asleep && !furnishing)
@@ -2027,8 +2045,8 @@ class _RoomScene extends StatelessWidget {
   /// Низ проверочной ленты эмоций: над лапой в правом нижнем углу.
   static const double _stripBottom = 102;
 
-  /// Он же на планшете: лента слева от лапы, вровень с ней (⚠ ждёт
-  /// согласования, см. [_build]).
+  /// Он же на планшете: лента слева от лапы, вровень с ней (согласовано
+  /// заказчиком 01.12, см. [_build]).
   static const double _stripBottomTablet = 16;
 
   /// Мишка на кухне. Был спрятан 30.09 («пока не отработаем игровую

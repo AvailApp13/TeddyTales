@@ -6,6 +6,7 @@ import '../l10n/l10n.dart';
 import '../l10n/sections_l10n.dart';
 import '../theme/app_colors.dart';
 import 'glass_panel.dart';
+import 'tablet_scale.dart';
 import 'top_toast.dart';
 
 /// «Напоминать о малыше?» — мягкий вопрос перед системным (КП 13.1;
@@ -46,10 +47,11 @@ Future<void> maybeAskNotifications(
   final l10n = context.l10n;
   final granted = yes == true && await game.enableCareReminders();
   if (granted || !context.mounted) return;
-  showTopToast(
-    context,
-    yes == true ? l10n.notifyDenied : l10n.notifyAskLaterHint,
-  );
+  // На планшете — «планшета», не «телефона» (заказчик 01.12).
+  final denied = TabletScale.isTablet(context)
+      ? l10n.notifyDeniedTablet
+      : l10n.notifyDenied;
+  showTopToast(context, yes == true ? denied : l10n.notifyAskLaterHint);
 }
 
 /// Через сколько после рождения спрашивать.

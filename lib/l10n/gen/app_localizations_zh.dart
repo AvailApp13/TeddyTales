@@ -1596,6 +1596,11 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String wakeAlarmClockTablet(String time) {
+    return '已在平板「时钟」中设置$time的闹钟';
+  }
+
+  @override
   String wakeAlarmClockOld(String time) {
     return '之前$time的闹钟仍在「时钟」里，请在那里关闭';
   }
@@ -1619,7 +1624,15 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String wakeAlarmPreviewTablet(String time) {
+    return '在平板上，$time的闹钟会加入安卓「时钟」，或在iPad上作为系统闹钟响起。此预览版不会响铃';
+  }
+
+  @override
   String get wakeAlarmDenied => '需要权限才能设置闹钟。请在手机设置中为Teddy Tales开启通知';
+
+  @override
+  String get wakeAlarmDeniedTablet => '需要权限才能设置闹钟。请在平板设置中为Teddy Tales开启通知';
 
   @override
   String get wakeAlarmFailed => '无法设置闹钟，请重试';
@@ -1658,6 +1671,9 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get emailLeadSignIn => '登录后，小熊、金币和购买记录会在任何手机上恢复。';
+
+  @override
+  String get emailLeadSignInTablet => '登录后，小熊、金币和购买记录会在任何平板上恢复。';
 
   @override
   String get emailErrorInvalid => '请检查邮箱地址';
@@ -2049,6 +2065,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get notifyDenied => '手机未允许通知。请在手机设置 → TeddyTales 中开启。';
 
   @override
+  String get notifyDeniedTablet => '平板未允许通知。请在平板设置 → TeddyTales 中开启。';
+
+  @override
   String get notifyAskTitle => '要提醒你照顾宝宝吗？';
 
   @override
@@ -2098,6 +2117,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get linkAppleHint => '在任何 iPhone 上登录，小熊不会丢失';
 
   @override
+  String get linkAppleHintTablet => '在任何 iPad 上登录，小熊不会丢失';
+
+  @override
   String get linkAppleDone => '完成：小熊已保存到你的 Apple ID。';
 
   @override
@@ -2107,11 +2129,18 @@ class AppLocalizationsZh extends AppLocalizations {
   String get linkEmailHint => '保留小熊、金币和物品，还能在其他手机上登录';
 
   @override
+  String get linkEmailHintTablet => '保留小熊、金币和物品，还能在其他平板上登录';
+
+  @override
   String get linkEmailDone => '完成：邮箱已绑定，小熊已保存。';
 
   @override
   String get emailLeadLink =>
       '请输入邮箱并设置密码。小熊不会改变——金币、物品和你取得的一切都会保留。之后可以用这个邮箱在其他手机上登录。';
+
+  @override
+  String get emailLeadLinkTablet =>
+      '请输入邮箱并设置密码。小熊不会改变——金币、物品和你取得的一切都会保留。之后可以用这个邮箱在其他平板上登录。';
 
   @override
   String get emailErrorLinkExists => '该邮箱已被其他账号使用。要保留这只小熊，请换一个邮箱。';

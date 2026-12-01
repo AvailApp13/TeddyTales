@@ -1,6 +1,10 @@
 """Сборка девочки (JOY): риг мальчика с её слоями и мордочкой.
 
-    python3 tool/rive/build_girl.py        # → assets/rive/bear_girl.riv
+    python3 tool/rive/build_girl.py        # → bear_girl.riv во временной папке
+
+Прежнее лицо убрано из приложения 01.12 — в `assets/rive/` его не класть:
+всё оттуда попадает в сборку. `face_v2_girl.py` передаёт свой путь
+(`bear_girl_v2.riv`) сам.
 
 Заказчик 14.10: «второго героя нужно тоже так же анимировать». Исходник
 Rive, скелет, веса и все движения — те же, что у мальчика (`build_bear.py`,
@@ -44,7 +48,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 ROOT = os.path.dirname(os.path.dirname(HERE))
 GIRL = os.path.join(ROOT, 'assets_src/rive/girl')
-OUT = os.path.join(ROOT, 'assets/rive/bear_girl.riv')
+# прежнее лицо (до 01.12) — только во временную папку, не в assets/rive/
+OUT = os.path.join(tempfile.gettempdir(), 'bear_girl.riv')
 
 import faces  # noqa: E402
 import mouth  # noqa: E402

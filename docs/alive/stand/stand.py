@@ -41,7 +41,7 @@ CLIPS = json.load(_fopen(os.path.join(HERE, 'clips.json'), encoding='utf-8'))
 # Лента: отступ слева 16, плитка 84, зазор 8, справа 56 (emotion_test_strip.dart:33–35, 191)
 TILE_W, TILE_GAP, STRIP_LEFT, STRIP_RIGHT = 84, 8, 16, 56
 TILE_STEP = TILE_W + TILE_GAP
-TILE_COUNT = len(FACES) + 2
+TILE_COUNT = len(FACES) + 1   # плитка героя и эмоции 1–49 (плитка лица убрана 01.12)
 
 # Области артборда 1024×1024 (приблизительно, по снимку мальчика): вся голова
 # с капюшоном и лицо. Точные рамки можно передать clip=('artboard', x0, y0, x1, y1).
@@ -236,9 +236,6 @@ class Stand:
     def _hero_tile(self, nodes):
         return self._find(nodes, lambda t: t.startswith(('Мальчик', 'Девочка')) and 'показать' in t)
 
-    def _face_tile(self, nodes):
-        return self._find(nodes, lambda t: t.startswith(('Мимика v2', 'Прежняя')) and 'показать' in t)
-
     def _click(self, x, y):
         self.page.mouse.click(x, y)
 
@@ -301,9 +298,11 @@ class Stand:
                          % ([n['text'][:30] for n in self.nodes()][:12], self.console[-5:]))
 
     def _choose_hero_face(self):
+        # лицо одно — мимика v2 (утверждено 01.12, прежнее убрано из сборки)
+        if self.face != 'v2':
+            raise StandError('прежнего лица в приложении нет с 01.12 — только face=\'v2\'')
         want_hero = 'Девочка' if self.hero == 'girl' else 'Мальчик'
-        want_face = 'Прежняя' if self.face == 'old' else 'Мимика v2'
-        for getter, want, what in ((self._hero_tile, want_hero, 'герой'), (self._face_tile, want_face, 'лицо')):
+        for getter, want, what in ((self._hero_tile, want_hero, 'герой'),):
             tile = getter(self.nodes())
             if tile is None:
                 raise StandError('нет плитки «%s» в ленте' % what)
@@ -392,13 +391,11 @@ class Stand:
             t = n['text']
             if t.startswith(('Мальчик', 'Девочка')) and 'показать' in t:
                 idx = 0
-            elif t.startswith(('Мимика v2', 'Прежняя')) and 'показать' in t:
-                idx = 1
             else:
                 head = t.split('\n', 1)[0]
                 if not head.isdigit() or not (1 <= int(head) <= len(FACES)):
                     continue
-                idx = int(head) + 1
+                idx = int(head)
             if 0 <= n['x'] <= self.viewport[0] - TILE_W:
                 best = (idx, n)
                 break
@@ -449,7 +446,7 @@ class Stand:
         """Прокрутить ленту так, чтобы плитка n встала посередине экрана."""
         w = self.viewport[0]
         content = STRIP_LEFT + TILE_COUNT * TILE_W + (TILE_COUNT - 1) * TILE_GAP + STRIP_RIGHT
-        want = STRIP_LEFT + (n + 1) * TILE_STEP + TILE_W / 2 - w / 2
+        want = STRIP_LEFT + n * TILE_STEP + TILE_W / 2 - w / 2
         want = max(0.0, min(want, max(0.0, content - w)))
         reach = max(60.0, w - 110.0)             # за один раз — не дальше ширины экрана
         st = None
@@ -629,7 +626,7 @@ def _main():
     ap.add_argument('--out', required=True, help='папка для кадров и meta.json')
     ap.add_argument('--fps', type=int, default=30)
     ap.add_argument('--hero', default='boy', choices=['boy', 'girl'])
-    ap.add_argument('--face', default='v2', choices=['v2', 'old'])
+    ap.add_argument('--face', default='v2', choices=['v2'])   # прежнее лицо убрано 01.12
     ap.add_argument('--viewport', default='393x852')
     ap.add_argument('--dpr', type=float, default=2)
     ap.add_argument('--clip', default='bear', help='bear | full | head | face | x,y,w,h (CSS px)')

@@ -9,7 +9,10 @@
 3. `rebuild_rig.py`: новый скелет вместо старого, веса сеток заново,
    `idle_life` — дыхание всем телом (заказчик 26.09). Ключи старых костей
    из эмоций при этом убираются — остаётся лицо.
-4. `rive <dir> --once` собирает `.riv` → `assets/rive/bear_boy_v2.riv`.
+4. `rive <dir> --once` собирает `.riv` → `bear_boy_v2.riv` во временной
+   папке (`OUT`). Прежнее лицо убрано из приложения 01.12 — в
+   `assets/rive/` его не класть: всё оттуда попадает в сборку.
+   `face_v2.py` передаёт свой путь (`bear_boy_v3.riv`) сам.
 
 Нужен Rive CLI 1.1.1 (`docs/rive-bear.md`). Вход в аккаунт Rive для этого
 не нужен.
@@ -26,7 +29,8 @@ import rebuild_rig  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 SRC = os.path.join(ROOT, 'assets_src/rive/bear_boy_v2.rev')
-OUT = os.path.join(ROOT, 'assets/rive/bear_boy_v2.riv')
+# прежнее лицо (до 01.12) — только во временную папку, не в assets/rive/
+OUT = os.path.join(tempfile.gettempdir(), 'bear_boy_v2.riv')
 
 # Кривые: CSS cubic-bezier.
 EI = '0.42 0 0.58 1'   # ease-in-out
