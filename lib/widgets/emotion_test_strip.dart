@@ -24,8 +24,8 @@ class EmotionTestStrip extends StatefulWidget {
 
   /// Настоящий герой (КП 2.4). Первая плитка ленты — «Мальчик /
   /// Девочка»: проверить второго героя (заказчик 14.10), до перезапуска
-  /// ([BearFaceCue.hero]); вторая — «Мимика v2 / Прежняя»: новое лицо
-  /// мальчика или прежнее ([BearFaceCue.faceV2]).
+  /// ([BearFaceCue.hero]). Плитка «Мимика v2 / Прежняя» убрана: новое лицо
+  /// утверждено заказчиком 01.12; номера эмоций 1–49 прежние.
   final BearSkin skin;
 
   /// Размер плитки и зазор между плитками, пт.
@@ -65,7 +65,6 @@ class _EmotionTestStripState extends State<EmotionTestStrip> {
     super.initState();
     widget.cue.addListener(_changed);
     widget.cue.hero.addListener(_changed);
-    widget.cue.faceV2.addListener(_changed);
     _scroll.addListener(_scrolled);
   }
 
@@ -77,8 +76,6 @@ class _EmotionTestStripState extends State<EmotionTestStrip> {
       widget.cue.addListener(_changed);
       oldWidget.cue.hero.removeListener(_changed);
       widget.cue.hero.addListener(_changed);
-      oldWidget.cue.faceV2.removeListener(_changed);
-      widget.cue.faceV2.addListener(_changed);
     }
   }
 
@@ -86,7 +83,6 @@ class _EmotionTestStripState extends State<EmotionTestStrip> {
   void dispose() {
     widget.cue.removeListener(_changed);
     widget.cue.hero.removeListener(_changed);
-    widget.cue.faceV2.removeListener(_changed);
     _scroll.dispose();
     super.dispose();
   }
@@ -186,7 +182,7 @@ class _EmotionTestStripState extends State<EmotionTestStrip> {
                   scrollDirection: Axis.horizontal,
                   // справа запас: последняя плитка выходит из-под затухания
                   padding: const EdgeInsets.only(left: 16, right: 56),
-                  itemCount: BearFace.values.length + 2,
+                  itemCount: BearFace.values.length + 1,
                   separatorBuilder: (_, _) =>
                       const SizedBox(width: EmotionTestStrip.gap),
                   itemBuilder: (context, index) {
@@ -200,14 +196,9 @@ class _EmotionTestStripState extends State<EmotionTestStrip> {
                             : BearSkin.girl,
                       );
                     }
-                    if (index == 1) {
-                      final v2 = widget.cue.faceV2.value;
-                      return _FaceV2Tile(
-                        on: v2,
-                        onTap: () => widget.cue.faceV2.value = !v2,
-                      );
-                    }
-                    final i = index - 2;
+                    // номер плитки — по [BearFace], не по месту в ленте:
+                    // по номерам пишут правки
+                    final i = index - 1;
                     final face = BearFace.values[i];
                     return _EmotionTile(
                       number: i + 1,
@@ -279,71 +270,6 @@ class _HeroTile extends StatelessWidget {
               const SizedBox(height: 4),
               Text(
                 girl ? 'показать\nмальчика' : 'показать\nдевочку',
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  color: ink.withValues(alpha: 0.75),
-                  fontSize: 10.5,
-                  height: 1.1,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Вторая плитка: мимика v2 — новое лицо по видео Ирины или прежнее, для
-/// сравнения (заказчик 26.10, `docs/mimika-v2.md`), у обоих героев.
-class _FaceV2Tile extends StatelessWidget {
-  const _FaceV2Tile({required this.on, required this.onTap});
-
-  final bool on;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    const ink = Color(0xFF4A3528);
-    final color = on ? const Color(0xFF6FA173) : const Color(0xFF9A8576);
-    return GestureDetector(
-      key: const ValueKey('emotion-test-face-v2'),
-      behavior: HitTestBehavior.opaque,
-      onTap: onTap,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 180),
-        width: EmotionTestStrip.tileWidth,
-        padding: const EdgeInsets.fromLTRB(4, 6, 4, 6),
-        decoration: BoxDecoration(
-          color: AppColors.surface.withValues(alpha: 0.94),
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: color, width: 1.5),
-          boxShadow: const [
-            BoxShadow(
-              color: Color(0x1F000000),
-              blurRadius: 6,
-              offset: Offset(0, 2),
-            ),
-          ],
-        ),
-        child: FittedBox(
-          fit: BoxFit.scaleDown,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                on ? 'Мимика v2' : 'Прежняя',
-                style: TextStyle(
-                  color: color,
-                  fontSize: 13.5,
-                  height: 1.1,
-                  fontWeight: FontWeight.w900,
-                ),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                on ? 'показать\nпрежнюю' : 'показать\nv2',
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   color: ink.withValues(alpha: 0.75),

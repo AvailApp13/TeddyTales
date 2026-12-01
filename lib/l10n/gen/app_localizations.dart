@@ -3004,6 +3004,12 @@ abstract class AppLocalizations {
   /// **'Будильник на {time} стоит в «Часах» телефона'**
   String wakeAlarmClock(String time);
 
+  /// То же на планшете (заказчик 01.12: «Да, на планшете «планшета»»)
+  ///
+  /// In ru, this message translates to:
+  /// **'Будильник на {time} стоит в «Часах» планшета'**
+  String wakeAlarmClockTablet(String time);
+
   /// No description provided for @wakeAlarmClockOld.
   ///
   /// In ru, this message translates to:
@@ -3034,11 +3040,23 @@ abstract class AppLocalizations {
   /// **'На телефоне будильник на {time} встанет в «Часы» Android или зазвонит как системный на iPhone. В этой версии для просмотра он не звонит'**
   String wakeAlarmPreview(String time);
 
+  /// То же на планшете (заказчик 01.12: «Да, на планшете «планшета»»)
+  ///
+  /// In ru, this message translates to:
+  /// **'На планшете будильник на {time} встанет в «Часы» Android или зазвонит как системный на iPad. В этой версии для просмотра он не звонит'**
+  String wakeAlarmPreviewTablet(String time);
+
   /// No description provided for @wakeAlarmDenied.
   ///
   /// In ru, this message translates to:
   /// **'Без разрешения будильник не поставить. Включите уведомления для Teddy Tales в настройках телефона'**
   String get wakeAlarmDenied;
+
+  /// То же на планшете (заказчик 01.12: «Да, на планшете «планшета»»)
+  ///
+  /// In ru, this message translates to:
+  /// **'Без разрешения будильник не поставить. Включите уведомления для Teddy Tales в настройках планшета'**
+  String get wakeAlarmDeniedTablet;
 
   /// No description provided for @wakeAlarmFailed.
   ///
@@ -3111,6 +3129,12 @@ abstract class AppLocalizations {
   /// In ru, this message translates to:
   /// **'Войдите — мишка, кошелёк и покупки вернутся на любом телефоне.'**
   String get emailLeadSignIn;
+
+  /// То же на планшете (заказчик 01.12: «Да, на планшете «планшета»»)
+  ///
+  /// In ru, this message translates to:
+  /// **'Войдите — мишка, кошелёк и покупки вернутся на любом планшете.'**
+  String get emailLeadSignInTablet;
 
   /// No description provided for @emailErrorInvalid.
   ///
@@ -3790,6 +3814,12 @@ abstract class AppLocalizations {
   /// **'Телефон не разрешил уведомления. Включите их в настройках телефона → TeddyTales.'**
   String get notifyDenied;
 
+  /// То же на планшете (заказчик 01.12: «Да, на планшете «планшета»»)
+  ///
+  /// In ru, this message translates to:
+  /// **'Планшет не разрешил уведомления. Включите их в настройках планшета → TeddyTales.'**
+  String get notifyDeniedTablet;
+
   /// No description provided for @notifyAskTitle.
   ///
   /// In ru, this message translates to:
@@ -3880,6 +3910,12 @@ abstract class AppLocalizations {
   /// **'Вход с любого iPhone, мишка не потеряется'**
   String get linkAppleHint;
 
+  /// То же на планшете (заказчик 01.12: «Да, на планшете «планшета»»)
+  ///
+  /// In ru, this message translates to:
+  /// **'Вход с любого iPad, мишка не потеряется'**
+  String get linkAppleHintTablet;
+
   /// No description provided for @linkAppleDone.
   ///
   /// In ru, this message translates to:
@@ -3898,6 +3934,12 @@ abstract class AppLocalizations {
   /// **'Мишка, монеты и вещи останутся, а войти можно будет и с другого телефона'**
   String get linkEmailHint;
 
+  /// То же на планшете (заказчик 01.12: «Да, на планшете «планшета»»)
+  ///
+  /// In ru, this message translates to:
+  /// **'Мишка, монеты и вещи останутся, а войти можно будет и с другого планшета'**
+  String get linkEmailHintTablet;
+
   /// No description provided for @linkEmailDone.
   ///
   /// In ru, this message translates to:
@@ -3909,6 +3951,12 @@ abstract class AppLocalizations {
   /// In ru, this message translates to:
   /// **'Укажите почту и придумайте пароль. Мишка останется тем же — с ним монеты, вещи и всё, чего вы добились. Потом по этой почте можно войти и с другого телефона.'**
   String get emailLeadLink;
+
+  /// То же на планшете (заказчик 01.12: «Да, на планшете «планшета»»)
+  ///
+  /// In ru, this message translates to:
+  /// **'Укажите почту и придумайте пароль. Мишка останется тем же — с ним монеты, вещи и всё, чего вы добились. Потом по этой почте можно войти и с другого планшета.'**
+  String get emailLeadLinkTablet;
 
   /// No description provided for @emailErrorLinkExists.
   ///

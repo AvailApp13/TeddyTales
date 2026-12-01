@@ -10,18 +10,13 @@ import 'bear_rig_spec.dart';
 /// ⚠ ПРОВЕРКА ФАЙЛА АНИМАТОРА — не финальный мишка (заказчик 26.09:
 /// «ставь в игровую на проверку»).
 ///
-/// Файл `bear_boy_v2.riv`, присланный заказчиком 26.09. Внутри три
-/// анимации: `idle_life` (живой покой: дыхание, моргание, уши),
-/// `face_demo` (показ выражений лица подряд) и `demo_moves` (пробные
-/// движения). Действий ухода (еда, сон, мытьё, игра) в файле пока нет —
-/// их делает аниматор в редакторе Rive.
-///
-/// Копия в `assets/rive/` собрана Rive CLI из исходника `.rev` заказчика
-/// (26.09): фон прозрачный, скелет пересобран заново (26 костей), покой
-/// `idle_life` — дыхание всем телом и мягкое моргание, у каждого
-/// выражения своя анимация всем телом (`emo_smile`, `emo_laugh`,
+/// Риг собран Rive CLI из исходника `.rev` заказчика (26.09,
+/// `assets_src/rive/bear_boy_v2.rev`): фон прозрачный, скелет пересобран
+/// заново, покой `idle_life` — дыхание всем телом и мягкое моргание, у
+/// каждого выражения своя анимация всем телом (`emo_smile`, `emo_laugh`,
 /// `emo_surprised`, `emo_sad`, `emo_chew`, `emo_lick`, `emo_yawn`,
-/// `emo_sleepy`, `emo_upset`, `emo_love`). Исходник и сборка — `docs/rive-bear.md`.
+/// `emo_sleepy`, `emo_upset`, `emo_love`). Действий ухода (еда, сон, мытьё,
+/// игра) в файле пока нет. Исходник и сборка — `docs/rive-bear.md`.
 ///
 /// Здесь: покой крутится всегда, а выражение лица накладывается поверх на
 /// пару секунд — одним застывшим кадром из `face_demo` ([BearFace]).
@@ -29,26 +24,22 @@ import 'bear_rig_spec.dart';
 /// ходят ±3–4 % ширины 2,5 раза в секунду) — в комнате это читалось как
 /// «бьёт током» (заказчик 26.09). Кадры подобраны там, где лицо полное, а
 /// голова ближе всего к покою; вход и выход плавные.
-const String kTrialBearAsset = 'assets/rive/bear_boy_v2.riv';
+///
+/// Лицо — мимика v2 по видео Ирины (заказчик 26.10: «ровно как в видео… и
+/// у мальчика, и у девочки», `docs/mimika-v2.md`): глаза с бликом, нос,
+/// рот-шов, бровки, дужки, все эмоции видео (`tool/rive/face_v2.py`,
+/// `clips_v2.py`). Утверждено заказчиком 01.12 («Да, только новое»):
+/// прежнее лицо (`bear_boy_v2.riv`, `bear_girl.riv`) убрано из сборки.
+const String kBoyFaceV2Asset = 'assets/rive/bear_boy_v3.riv';
 
 /// Девочка JOY (КП 2.4, заказчик 14.10: «второго героя тоже так же
-/// анимировать»): тот же риг и те же клипы, её слои, бант и юбка
-/// (`tool/rive/build_girl.py`, `docs/rive-girl.md`).
-const String kGirlBearAsset = 'assets/rive/bear_girl.riv';
-
-/// ⚠ Мимика v2 (заказчик 26.10: «ровно как в видео… и у мальчика, и у
-/// девочки», `docs/mimika-v2.md`): тот же риг и те же клипы, новое лицо —
-/// глаза с бликом, нос, рот-шов, бровки, дужки, все эмоции видео
-/// (`tool/rive/face_v2.py`, `face_v2_girl.py`, `clips_v2.py`).
-/// Показывается плиткой «Мимика v2» проверочной ленты
-/// ([BearFaceCue.faceV2]); заменит прежние файлы после «да» заказчика.
-const String kBoyFaceV2Asset = 'assets/rive/bear_boy_v3.riv';
+/// анимировать»): тот же риг и те же клипы, её слои, бант и юбка, лицо —
+/// мимика v2 (`tool/rive/face_v2_girl.py`, `docs/rive-girl.md`).
 const String kGirlFaceV2Asset = 'assets/rive/bear_girl_v2.riv';
 
-/// Файл мишка нужного героя; v2 — новое лицо.
-String bearAsset(BearSkin skin, {bool v2 = false}) => skin == BearSkin.girl
-    ? (v2 ? kGirlFaceV2Asset : kGirlBearAsset)
-    : (v2 ? kBoyFaceV2Asset : kTrialBearAsset);
+/// Файл мишка нужного героя.
+String bearAsset(BearSkin skin) =>
+    skin == BearSkin.girl ? kGirlFaceV2Asset : kBoyFaceV2Asset;
 
 /// Артборд в файле героя.
 String bearArtboard(BearSkin skin) =>
@@ -117,8 +108,8 @@ enum BearFace {
   treat(0, 0),
 
   /// Мимика v2 (заказчик 26.10: «все эмоции, ровно как в видео»): эмоции
-  /// видео Ирины, которых не было среди плиток, — свои клипы в файлах v2
-  /// (`tool/rive/clips_v2.py`). В прежних файлах их нет — покой.
+  /// видео Ирины, которых не было среди плиток, — свои клипы
+  /// (`tool/rive/clips_v2.py`).
   joy(0, 2.5),
   delight(0, 2.5),
   tender(0, 2.5),
@@ -135,8 +126,8 @@ enum BearFace {
   /// Поднятые лапки (`docs/paws/plan.md`, Р6; этап А2): плитки 46–49.
   /// Подписи — по экрану (решение 29.11, п. 1.6.7): «лапка слева» — та, что
   /// слева на экране (правая лапа самого мишки, кости `arm_l*`). Клипы —
-  /// только в новом файле мальчика (`bear_boy_v3.riv`); у девочки и у
-  /// прежнего лица их нет — плитки ничего не делают ([_TrialPainter.play]).
+  /// только в файле мальчика (`bear_boy_v3.riv`); у девочки их пока нет —
+  /// плитки ничего не делают ([_TrialPainter.play]).
   /// Перед публикацией плитки уходят вместе с лентой; клипы 46–48 остаются
   /// для жестов, `arm_sweep_test` удаляется.
   pawUpLeft(0, 2.8),
@@ -376,11 +367,6 @@ class BearFaceCue extends ChangeNotifier {
   /// Снять вместе с лентой перед публикацией.
   final ValueNotifier<BearSkin?> hero = ValueNotifier<BearSkin?>(null);
 
-  /// ⚠ Проверка мимики v2 (заказчик 26.10): новое лицо мальчика
-  /// ([kBoyFaceV2Asset]) или прежнее — плитка «Мимика v2» в проверочной
-  /// ленте, до перезапуска. Снять, когда новое лицо утвердят.
-  final ValueNotifier<bool> faceV2 = ValueNotifier<bool>(true);
-
   void show(BearFace face) {
     _face = face;
     _serial++;
@@ -393,7 +379,6 @@ class BearFaceCue extends ChangeNotifier {
   @override
   void dispose() {
     hero.dispose();
-    faceV2.dispose();
     super.dispose();
   }
 }
@@ -610,15 +595,14 @@ class _RiveBearTrialState extends State<RiveBearTrial>
     _painter.setTrait(widget.trait, real: true);
     _painter.setMood('mood_${widget.mood.name}', real: true);
     widget.cue.hero.addListener(_load);
-    widget.cue.faceV2.addListener(_load);
     _load();
   }
 
-  /// Файл героя на экране; сменился герой (или лицо v2) — грузится его
-  /// файл, прежний показывается, пока новый не готов.
+  /// Файл героя на экране; сменился герой — грузится его файл, прежний
+  /// показывается, пока новый не готов.
   void _load() {
     final skin = widget.cue.heroOr(widget.skin);
-    final asset = bearAsset(skin, v2: widget.cue.faceV2.value);
+    final asset = bearAsset(skin);
     if (asset == _loading || (asset == _fileAsset && _loading == null)) return;
     _loading = asset;
     File.asset(asset, riveFactory: Factory.rive)
@@ -657,8 +641,6 @@ class _RiveBearTrialState extends State<RiveBearTrial>
       widget.cue.addListener(_onCue);
       oldWidget.cue.hero.removeListener(_load);
       widget.cue.hero.addListener(_load);
-      oldWidget.cue.faceV2.removeListener(_load);
-      widget.cue.faceV2.addListener(_load);
     }
     if (oldWidget.skin != widget.skin || oldWidget.cue != widget.cue) _load();
     if (oldWidget.trait != widget.trait) {
@@ -676,7 +658,6 @@ class _RiveBearTrialState extends State<RiveBearTrial>
   void dispose() {
     widget.cue.removeListener(_onCue);
     widget.cue.hero.removeListener(_load);
-    widget.cue.faceV2.removeListener(_load);
     _body.dispose();
     _painter.dispose();
     _file?.dispose();
@@ -1507,8 +1488,7 @@ final class _TrialPainter extends BasicArtboardPainter {
     'content',
     // мимика v2: свои рты (`face_v2.VMOUTHS`) — «о» удивления, губки «ε»,
     // «D» радости, смеха и восторга, хмурость ⌒, всхлип, щёлочка жевания и
-    // большое «U» зевка; в прежних файлах их нет — рты решаются по тем, что
-    // есть
+    // большое «U» зевка; какого рта в файле нет — решается по тем, что есть
     'o',
     'kiss',
     'd',
@@ -1576,14 +1556,7 @@ final class _TrialPainter extends BasicArtboardPainter {
   void _resolveMouths() {
     final zero = _mouthZero;
     if (zero == null || _mouthSignal.isEmpty) return;
-    // «Удивление» прежних файлов — фото-лицо со своим ртом, у него свои
-    // прозрачности; в мимике v2 у него свой рот «о» (`mh_o`).
-    final clip = _clip;
-    if (clip != null &&
-        clip == _clips['emo_surprised'] &&
-        !_mouthSignal.containsKey('o')) {
-      return;
-    }
+    // «Удивление» — свой рот «о» (`mh_o`), решается, как все.
     zero
       ..time = 0
       ..apply(mix: 1);
@@ -1615,8 +1588,8 @@ final class _TrialPainter extends BasicArtboardPainter {
   // зоны, отворот капюшона и угол кофты — клипами-переключателями (у
   // `Component` нет прозрачности). Законы — [ArmResolver]
   // (`bear_arms.dart`). Утверждённые клипы руку выше 3,5° не поднимают —
-  // для них ничего не пишется. Нет клипов `aop_*` (девочка, прежнее лицо) —
-  // ничего не делает.
+  // для них ничего не пишется. Нет клипов `aop_*` (девочка) — ничего не
+  // делает.
   final Map<String, Animation> _aop = {};
   final List<_Arm> _arms = [];
 
@@ -1865,9 +1838,9 @@ final class _TrialPainter extends BasicArtboardPainter {
       _pending != null;
 
   void play(BearFace face) {
-    // ⚠ лапки девочки — в работе (`docs/paws/plan.md`, разд. 10): у её рига,
-    // как и у прежнего лица мальчика, клипов лапок нет — плитки 46–49 ничего
-    // не делают и идущую эмоцию не прерывают.
+    // ⚠ лапки девочки — в работе (`docs/paws/plan.md`, разд. 10): у её рига
+    // клипов лапок нет — плитки 46–49 ничего не делают и идущую эмоцию не
+    // прерывают.
     if (face.paw && (artboard == null || !_clips.containsKey(face.clip))) {
       return;
     }

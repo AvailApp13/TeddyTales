@@ -1701,6 +1701,11 @@ class AppLocalizationsRu extends AppLocalizations {
   }
 
   @override
+  String wakeAlarmClockTablet(String time) {
+    return 'Будильник на $time стоит в «Часах» планшета';
+  }
+
+  @override
   String wakeAlarmClockOld(String time) {
     return 'Прежний, на $time, остался в «Часах» — выключите его там';
   }
@@ -1724,8 +1729,17 @@ class AppLocalizationsRu extends AppLocalizations {
   }
 
   @override
+  String wakeAlarmPreviewTablet(String time) {
+    return 'На планшете будильник на $time встанет в «Часы» Android или зазвонит как системный на iPad. В этой версии для просмотра он не звонит';
+  }
+
+  @override
   String get wakeAlarmDenied =>
       'Без разрешения будильник не поставить. Включите уведомления для Teddy Tales в настройках телефона';
+
+  @override
+  String get wakeAlarmDeniedTablet =>
+      'Без разрешения будильник не поставить. Включите уведомления для Teddy Tales в настройках планшета';
 
   @override
   String get wakeAlarmFailed =>
@@ -1767,6 +1781,10 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get emailLeadSignIn =>
       'Войдите — мишка, кошелёк и покупки вернутся на любом телефоне.';
+
+  @override
+  String get emailLeadSignInTablet =>
+      'Войдите — мишка, кошелёк и покупки вернутся на любом планшете.';
 
   @override
   String get emailErrorInvalid => 'Проверьте адрес почты';
@@ -2169,6 +2187,10 @@ class AppLocalizationsRu extends AppLocalizations {
       'Телефон не разрешил уведомления. Включите их в настройках телефона → TeddyTales.';
 
   @override
+  String get notifyDeniedTablet =>
+      'Планшет не разрешил уведомления. Включите их в настройках планшета → TeddyTales.';
+
+  @override
   String get notifyAskTitle => 'Напоминать о малыше?';
 
   @override
@@ -2220,6 +2242,9 @@ class AppLocalizationsRu extends AppLocalizations {
   String get linkAppleHint => 'Вход с любого iPhone, мишка не потеряется';
 
   @override
+  String get linkAppleHintTablet => 'Вход с любого iPad, мишка не потеряется';
+
+  @override
   String get linkAppleDone => 'Готово: мишка сохранён в вашем Apple ID.';
 
   @override
@@ -2230,11 +2255,19 @@ class AppLocalizationsRu extends AppLocalizations {
       'Мишка, монеты и вещи останутся, а войти можно будет и с другого телефона';
 
   @override
+  String get linkEmailHintTablet =>
+      'Мишка, монеты и вещи останутся, а войти можно будет и с другого планшета';
+
+  @override
   String get linkEmailDone => 'Готово: почта привязана, мишка сохранён.';
 
   @override
   String get emailLeadLink =>
       'Укажите почту и придумайте пароль. Мишка останется тем же — с ним монеты, вещи и всё, чего вы добились. Потом по этой почте можно войти и с другого телефона.';
+
+  @override
+  String get emailLeadLinkTablet =>
+      'Укажите почту и придумайте пароль. Мишка останется тем же — с ним монеты, вещи и всё, чего вы добились. Потом по этой почте можно войти и с другого планшета.';
 
   @override
   String get emailErrorLinkExists =>

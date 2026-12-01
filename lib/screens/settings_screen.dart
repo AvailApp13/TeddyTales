@@ -11,6 +11,7 @@ import '../theme/app_colors.dart';
 import '../widgets/glass_panel.dart';
 import '../theme/app_theme.dart';
 import '../widgets/sign_out_dialog.dart';
+import '../widgets/tablet_scale.dart';
 import '../widgets/top_toast.dart';
 
 /// Настройки (КП 14.2): язык интерфейса и уведомления.
@@ -104,6 +105,8 @@ class SettingsScreen extends StatelessWidget {
           animation: game,
           builder: (context, _) {
             final l10n = context.l10n;
+            // На планшете — «планшета», не «телефона» (заказчик 01.12).
+            final tablet = TabletScale.isTablet(context);
             return Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -141,7 +144,12 @@ class SettingsScreen extends StatelessWidget {
                                   if (ok || !context.mounted) return;
                                   // Телефон не разрешил — без подсказки
                                   // переключатель просто «не включается».
-                                  showTopToast(context, l10n.notifyDenied);
+                                  showTopToast(
+                                    context,
+                                    tablet
+                                        ? l10n.notifyDeniedTablet
+                                        : l10n.notifyDenied,
+                                  );
                                 },
                               ),
                             // Тихие часы (КП 13.2) стоят в той же карточке, а не
@@ -271,7 +279,11 @@ class SettingsScreen extends StatelessWidget {
                                         fontWeight: FontWeight.w600,
                                       ),
                                     ),
-                                    subtitle: Text(l10n.linkEmailHint),
+                                    subtitle: Text(
+                                      tablet
+                                          ? l10n.linkEmailHintTablet
+                                          : l10n.linkEmailHint,
+                                    ),
                                     trailing: const Icon(
                                       Icons.alternate_email_rounded,
                                       size: 22,
@@ -289,7 +301,11 @@ class SettingsScreen extends StatelessWidget {
                                         fontWeight: FontWeight.w600,
                                       ),
                                     ),
-                                    subtitle: Text(l10n.linkAppleHint),
+                                    subtitle: Text(
+                                      tablet
+                                          ? l10n.linkAppleHintTablet
+                                          : l10n.linkAppleHint,
+                                    ),
                                     trailing: const Icon(
                                       Icons.apple_rounded,
                                       size: 22,
