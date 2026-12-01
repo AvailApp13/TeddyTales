@@ -49,7 +49,6 @@ BAND_WU = 40.0           # ед.: накладка — треугольники 
 MIRROR_WU = 6.0          # ед.: у края — отражение по нормали (кайма не видна)
 MIRROR_SKIP = 3          # станций от угла манжеты — без отражения (подгибка)
 OUT_PX = 3               # px: за силуэтом вдоль края накладка сплошная
-CORNER_ST = 8            # станций от угла манжеты: там поверх переда — первые столбцы ластовицы
 BOOST_MAX = 1.6
 
 
@@ -207,7 +206,7 @@ def overlay(clean, s, g, a_wu, nrm, cuff):
     a_new = np.where(al > 0.9, al + (1 - al) * f, al)
     # за силуэтом вдоль края (кроме подгибки и шапки) — сплошная полоса OUT_PX
     dout = ndimage.distance_transform_edt(~inside)
-    ext = (~inside) & (dout <= OUT_PX) & (d < 2.5) & (lab > CORNER_ST) & ~cap & \
+    ext = (~inside) & (dout <= OUT_PX) & (d < 2.5) & (lab > MIRROR_SKIP) & ~cap & \
         ~cv2.dilate(cuff.astype(np.uint8), np.ones((2 * HEM_PX + 1,) * 2, np.uint8)).astype(bool)
     ext[:SOLID_Y] = False
     # цвет за силуэтом — отражение через край силуэта (вязка продолжается;
@@ -216,13 +215,6 @@ def overlay(clean, s, g, a_wu, nrm, cuff):
     ys, xs = np.nonzero(ext)
     out[ys, xs, :3] = _sample(out[..., :3], 2.0 * ix[ys, xs] - xs, 2.0 * iy[ys, xs] - ys)
     a_new = np.where(ext, 1.0, a_new)
-    # у угла манжеты и у подгибки мягкий край накладка не повторяет: поверх
-    # того же края рукава полупрозрачная бахрома в два слоя гуще — на 8–19°
-    # у подмышки рос «зуб» (`checks.armpit_defects`); край там закрывают
-    # первые столбцы ластовицы (`paws_rig.GUSSET_OVER`)
-    near_cuff = cv2.dilate(cuff.astype(np.uint8), np.ones((2 * HEM_PX + 1,) * 2, np.uint8)).astype(bool)
-    soft = (al < 0.9) & ~ext & (((lab >= 0) & (lab <= CORNER_ST)) | near_cuff)
-    a_new = np.where(soft, 0.0, a_new)
     out[..., 3] = a_new
     return out
 
