@@ -31,6 +31,11 @@ void main() {
     expect(CradleScene.canopy.top, closeTo(k[1], 1e-5));
     expect(CradleScene.canopy.width, closeTo(k[2], 1e-5));
     expect(CradleScene.canopy.height, closeTo(k[3], 1e-5));
+    final toy = nums('toy');
+    expect(CradleScene.toy.left, closeTo(toy[0], 1e-5));
+    expect(CradleScene.toy.top, closeTo(toy[1], 1e-5));
+    expect(CradleScene.toy.width, closeTo(toy[2], 1e-5));
+    expect(CradleScene.toy.height, closeTo(toy[3], 1e-5));
     final h = nums('head_box');
     expect(CradleScene.headAt.dx, closeTo(h[0], 1e-5));
     expect(CradleScene.headAt.dy, closeTo(h[1], 1e-5));
@@ -81,11 +86,11 @@ void main() {
         child: SizedBox(width: 400, height: 711, child: CradleScene.wall()),
       ),
     );
-    CradleScene.rockNow.value = (angle: 0.04, sway: 0.005);
+    CradleScene.rockNow.value = (angle: 0.04, time: 1.0, fade: 1.0);
     await tester.pump();
     final m = tester.widget<Transform>(find.byType(Transform).first).transform;
     expect(math.atan2(m.entry(1, 0), m.entry(0, 0)), closeTo(0.04, 1e-9));
-    CradleScene.rockNow.value = (angle: 0.0, sway: 0.0);
+    CradleScene.rockNow.value = CradleScene.still;
     await tester.pump();
     final rest = tester
         .widget<Transform>(find.byType(Transform).first)

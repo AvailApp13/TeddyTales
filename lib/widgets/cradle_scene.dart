@@ -10,6 +10,11 @@ import '../bear/rive_bear_trial.dart';
 import 'bedroom_scene.dart';
 import 'cradle_canopy_follow.dart';
 
+/// Качание колыбели: наклон (рад, по часовой; уже с затуханием, если
+/// разбудили), секунды с «Уложить спать» (меньше нуля — покой) и сила
+/// колыхания ткани.
+typedef CradleRock = ({double angle, double time, double fade});
+
 /// Спальня новорождённого: колыбель с балдахином вместо большой кровати.
 ///
 /// Заказчик 02.12: у новорождённого спальня своя — колыбель (со стадии
@@ -18,9 +23,10 @@ import 'cradle_canopy_follow.dart';
 /// одеялом видно тельце. По «Уложить спать» колыбель качается — «небольшие
 /// пошатывания влево, вправо, чтобы естественно смотрелось», — а малыш
 /// засыпает так же, как «ребёнок» в кровати: глаза медленно закрываются
-/// ([RiveBearTrial.asleep]). Балдахин висит на стене и стоит, его ткань
-/// колышется вслед за колыбелью с запаздыванием (заказчик 02.12: «если
-/// кроватка качается… он как-то должен шевелиться, естественно»).
+/// ([RiveBearTrial.asleep]). Корона балдахина висит на стене, а ткань
+/// качается вся, как штора, которую задела колыбель (заказчик 02.12), а
+/// полотнище у изголовья идёт вместе с колыбелью. Вязаный мишка на полу
+/// лежит перед колыбелью: полоз уходит за него.
 ///
 /// Картинка — правка нынешней спальни в ElevenLabs (02.12); слои режет
 /// `tool/rooms/cut_cradle_room.py`, все числа ниже — из его вывода, в долях
@@ -30,7 +36,8 @@ import 'cradle_canopy_follow.dart';
 ///
 /// Слои снизу вверх: комната без колыбели ([backdrop], рисует
 /// `RoomSceneBackdrop`) → ткань балдахина (колышется) → колыбель, голова
-/// малыша и одеяльце — одним целым, качаются вокруг опоры полозьев.
+/// малыша и одеяльце — одним целым, качаются вокруг опоры полозьев →
+/// вязаный мишка на полу ([toy]).
 class CradleScene extends StatefulWidget {
   const CradleScene({
     super.key,
@@ -51,12 +58,14 @@ class CradleScene extends StatefulWidget {
   static const String _cradleAsset = 'assets/rooms/bedroom/cradle.png';
   static const String _blanketAsset = 'assets/rooms/bedroom/cradle_blanket.png';
   static const String _canopyAsset = 'assets/rooms/bedroom/canopy.png';
+  static const String _toyAsset = 'assets/rooms/bedroom/cradle_toy.png';
 
   static const List<String> assets = [
     backdrop,
     _cradleAsset,
     _blanketAsset,
     _canopyAsset,
+    _toyAsset,
   ];
 
   /// Рамка колыбели и одеяльца (одна на оба слоя).
@@ -66,6 +75,9 @@ class CradleScene extends StatefulWidget {
     0.848307,
     0.345887,
   );
+
+  /// Вязаный мишка на полу у правого полоза — поверх колыбели.
+  static const Rect toy = Rect.fromLTWH(0.771484, 0.80536, 0.229818, 0.062655);
 
   /// Рамка балдахина и низ короны: выше ткань не качается.
   static const Rect canopy = Rect.fromLTWH(
@@ -112,10 +124,16 @@ class CradleScene extends StatefulWidget {
   static const double rockHold = 5.6;
   static const double rockOut = 2.6;
 
-  /// Ткань балдахина: запаздывание за колыбелью и размах низа (доля ширины
-  /// кадра при полном наклоне).
-  static const double swayLag = 0.35;
-  static const double swaySpan = 8 / 941;
+  /// Ткань балдахина — как штора, которую задела колыбель (заказчик 02.12:
+  /// «как в реальности… его задевает, а он как штора тянется, и он чуть-чуть
+  /// подшатывается весь»): вся ткань от короны качается в ту же сторону,
+  /// куда её толкнули, чуть позже колыбели ([swayLag]); толчок идёт по ней
+  /// слева направо — дальний край отзывается ещё на [swaySpread] позже.
+  /// Размах низа ткани — доля ширины кадра при полном наклоне; у пола ткань
+  /// лежит и почти не двигается.
+  static const double swayLag = 0.18;
+  static const double swaySpread = 0.30;
+  static const double swaySpan = 22 / 941;
 
   /// Горб одеяльца над грудкой (доли слоя одеяльца) и подъём на вдохе.
   static const Offset chest = Offset(0.455, 0.27);
@@ -129,34 +147,36 @@ class CradleScene extends StatefulWidget {
     for (final asset in assets) precacheImage(AssetImage(asset), context),
   ]);
 
-  /// Наклон колыбели (рад) и сдвиг низа ткани (доля ширины кадра) через
-  /// [t] секунд после «Уложить спать». После [rockHold] + [rockOut] — ноль.
-  static ({double angle, double sway}) rockAt(double t) {
-    double envelope(double s) {
-      if (s <= 0) return 0;
-      if (s < rockIn) return Curves.easeOutSine.transform(s / rockIn);
-      if (s < rockHold) return 1;
-      if (s < rockHold + rockOut) {
-        return 1 - Curves.easeInOutSine.transform((s - rockHold) / rockOut);
-      }
-      return 0;
+  static double _envelope(double s) {
+    if (s <= 0) return 0;
+    if (s < rockIn) return Curves.easeOutSine.transform(s / rockIn);
+    if (s < rockHold) return 1;
+    if (s < rockHold + rockOut) {
+      return 1 - Curves.easeInOutSine.transform((s - rockHold) / rockOut);
     }
-
-    double wave(double s) => math.sin(2 * math.pi * s / rockPeriod);
-    final angle = rockAngle * envelope(t) * wave(t);
-    final lagged = t - swayLag;
-    final sway = -swaySpan * envelope(lagged) * wave(lagged);
-    return (angle: angle, sway: sway);
+    return 0;
   }
 
-  /// Сколько длится качание целиком, секунд.
-  static double get rockTotal => rockHold + rockOut + swayLag;
+  static double _wave(double s) => math.sin(2 * math.pi * s / rockPeriod);
 
-  /// Где сейчас колыбель и ткань (наклон, сдвиг низа ткани в долях ширины
-  /// кадра) — для [wall]. Пишет только сцена на экране (она одна), в покое —
-  /// нули.
-  static final ValueNotifier<({double angle, double sway})> rockNow =
-      ValueNotifier((angle: 0.0, sway: 0.0));
+  /// Сдвиг низа ткани (доля ширины кадра) в ход колыбели [t] секунд назад —
+  /// в ту же сторону, что и наклон.
+  static double swayAt(double t) => swaySpan * _envelope(t) * _wave(t);
+
+  /// Наклон колыбели (рад) и сдвиг низа ткани у её левого края (доля ширины
+  /// кадра) через [t] секунд после «Уложить спать». В конце — ноль.
+  static ({double angle, double sway}) rockAt(double t) =>
+      (angle: rockAngle * _envelope(t) * _wave(t), sway: swayAt(t - swayLag));
+
+  /// Сколько длится качание целиком, секунд.
+  static double get rockTotal => rockHold + rockOut + swayLag + swaySpread;
+
+  /// Покой: колыбель стоит, ткань висит.
+  static const CradleRock still = (angle: 0.0, time: -1.0, fade: 0.0);
+
+  /// Где сейчас колыбель и ткань — для [wall]. Пишет только сцена на экране
+  /// (она одна), в покое — [still].
+  static final ValueNotifier<CradleRock> rockNow = ValueNotifier(still);
 
   /// Сцена без малыша и одеяльца — комната, балдахин и колыбель в том же
   /// положении качания, что на экране, во весь кадр. Ею облако сна
@@ -219,7 +239,9 @@ class _CradleSceneState extends State<CradleScene>
     final t = (_rockTime.value ?? 0) + dt;
     final woke = _wokeAt;
     if (t >= CradleScene.rockTotal ||
-        (woke != null && t - woke >= _wakeFade + CradleScene.swayLag)) {
+        (woke != null &&
+            t - woke >=
+                _wakeFade + CradleScene.swayLag + CradleScene.swaySpread)) {
       _ticker.stop();
       _last = null;
       _wokeAt = null;
@@ -231,18 +253,19 @@ class _CradleSceneState extends State<CradleScene>
     CradleScene.rockNow.value = _rockFor(t);
   }
 
-  /// Наклон и сдвиг ткани через [t] секунд качания (`null` — покой); если
-  /// разбудили — тает за полсекунды, ткань чуть позже.
-  ({double angle, double sway}) _rockFor(double? t) {
-    if (t == null) return (angle: 0.0, sway: 0.0);
-    final rock = CradleScene.rockAt(t);
+  /// Качание через [t] секунд (`null` — покой); если разбудили — колыбель
+  /// тает за полсекунды, ткань чуть позже.
+  CradleRock _rockFor(double? t) {
+    if (t == null) return CradleScene.still;
+    final angle = CradleScene.rockAt(t).angle;
     final woke = _wokeAt;
-    if (woke == null) return rock;
+    if (woke == null) return (angle: angle, time: t, fade: 1.0);
     double fade(double s) =>
         1 - Curves.easeOutSine.transform((s / _wakeFade).clamp(0.0, 1.0));
     return (
-      angle: rock.angle * fade(t - woke),
-      sway: rock.sway * fade(t - woke - CradleScene.swayLag),
+      angle: angle * fade(t - woke),
+      time: t,
+      fade: fade(t - woke - CradleScene.swayLag),
     );
   }
 
@@ -263,7 +286,7 @@ class _CradleSceneState extends State<CradleScene>
     _ticker.dispose();
     _breath.dispose();
     _rockTime.dispose();
-    CradleScene.rockNow.value = (angle: 0.0, sway: 0.0);
+    CradleScene.rockNow.value = CradleScene.still;
     super.dispose();
   }
 
@@ -349,6 +372,16 @@ class _CradleSceneState extends State<CradleScene>
                     _canopyLayer(_canopy, rock, w, h),
                   ),
                   Positioned.fill(child: _rocked(pivot, rock.angle, child!)),
+                  _place(
+                    CradleScene.toy,
+                    w,
+                    h,
+                    Image.asset(
+                      CradleScene._toyAsset,
+                      fit: BoxFit.fill,
+                      filterQuality: FilterQuality.medium,
+                    ),
+                  ),
                 ],
               );
             },
@@ -396,12 +429,7 @@ Widget _rocked(Offset pivot, double angle, Widget child) => Transform(
 
 /// Ткань балдахина: верх у короны на месте, к низу сдвиг растёт; левое
 /// полотнище у изголовья идёт вместе с колыбелью. Кадр [w] × [h].
-Widget _canopyLayer(
-  ui.Image? image,
-  ({double angle, double sway}) rock,
-  double w,
-  double h,
-) {
+Widget _canopyLayer(ui.Image? image, CradleRock rock, double w, double h) {
   if (image == null) {
     return Image.asset(CradleScene._canopyAsset, fit: BoxFit.fill);
   }
@@ -409,7 +437,9 @@ Widget _canopyLayer(
   return CustomPaint(
     painter: _SwayingCanopy(
       image: image,
-      sway: rock.sway * w,
+      time: rock.time,
+      fade: rock.fade,
+      frameWidth: w,
       angle: rock.angle,
       pivot: Offset(
         (CradleScene.pivot.dx - k.left) * w,
@@ -460,7 +490,7 @@ class _CradleWallState extends State<_CradleWall> {
           CradleScene.pivot.dx * w,
           CradleScene.pivot.dy * h,
         );
-        return ValueListenableBuilder<({double angle, double sway})>(
+        return ValueListenableBuilder<CradleRock>(
           valueListenable: CradleScene.rockNow,
           builder: (context, rock, _) => Stack(
             children: [
@@ -514,7 +544,9 @@ class _CradleWallState extends State<_CradleWall> {
 class _SwayingCanopy extends CustomPainter {
   const _SwayingCanopy({
     required this.image,
-    required this.sway,
+    required this.time,
+    required this.fade,
+    required this.frameWidth,
     required this.angle,
     required this.pivot,
     required this.crown,
@@ -522,8 +554,11 @@ class _SwayingCanopy extends CustomPainter {
 
   final ui.Image image;
 
-  /// Сдвиг низа ткани, px.
-  final double sway;
+  /// Секунды качания (меньше нуля — покой), сила колыхания ткани (после
+  /// пробуждения тает) и ширина кадра, px.
+  final double time;
+  final double fade;
+  final double frameWidth;
 
   /// Наклон колыбели, рад (по часовой), и опора её полозьев — в координатах
   /// слоя.
@@ -539,7 +574,7 @@ class _SwayingCanopy extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final paint = Paint()..filterQuality = FilterQuality.medium;
-    if (sway.abs() < 0.05 && angle.abs() < 1e-5) {
+    if ((time < 0 || fade <= 0) && angle.abs() < 1e-5) {
       canvas.drawImageRect(
         image,
         Rect.fromLTWH(0, 0, image.width.toDouble(), image.height.toDouble()),
@@ -557,10 +592,19 @@ class _SwayingCanopy extends CustomPainter {
       final below = v <= crown ? 0.0 : (v - crown) / (1 - crown);
       // У пола ткань лежит и почти не двигается.
       final rest = ((below - 0.85) / 0.15).clamp(0.0, 1.0);
-      final dx = sway * math.pow(below, 1.4) * (1 - 0.8 * rest * rest);
+      final hang = below * (1 - 0.8 * rest * rest);
       for (var c = 0; c <= cols; c++) {
         final u = c / cols;
         final p = Offset(u * size.width, v * size.height);
+        // Толчок идёт по ткани слева направо: правее — позже.
+        final dx = time < 0 || fade <= 0
+            ? 0.0
+            : fade *
+                  CradleScene.swayAt(
+                    time - CradleScene.swayLag - CradleScene.swaySpread * u,
+                  ) *
+                  frameWidth *
+                  hang;
         final follow = kCanopyFollow[r * (cols + 1) + c];
         var at = p.translate(dx, 0);
         if (follow > 0) {
@@ -608,7 +652,9 @@ class _SwayingCanopy extends CustomPainter {
 
   @override
   bool shouldRepaint(_SwayingCanopy old) =>
-      old.sway != sway ||
+      old.time != time ||
+      old.fade != fade ||
+      old.frameWidth != frameWidth ||
       old.angle != angle ||
       old.pivot != pivot ||
       old.image != image ||

@@ -51,6 +51,9 @@ LEGS = [
     [(650, 1190), (701, 1184), (703, 1250), (698, 1343), (655, 1346), (650, 1300)],  # правая передняя
     [(839, 1150), (872, 1150), (872, 1250), (841, 1253)],          # правая задняя
     [(700, 1164), (842, 1158), (844, 1186), (704, 1214)],          # нижняя планка под изножьем
+    # дальняя ножка в просвете справа: её низ у пола (заказчик 02.12: без
+    # неё в колыбели белый кусок оставался на полу и «отрывался» при качании)
+    [(705, 1217), (742, 1214), (745, 1240), (736, 1253), (718, 1257), (705, 1255)],
 ]
 ROCKERS = [
     # левый (у изголовья, частью за тюлем)
@@ -80,6 +83,19 @@ CUFF_BOTTOM = [(676, 1215), (296, 1215)]
 # качается в плоскости кадра — полозья видны дугами почти анфас.
 PIVOT = (450.0, 1300.0)
 
+# Доски пола сходятся к этой точке (кадр; по ориентации досок вокруг
+# колыбели, ошибка ~2°). Пол под колыбелью заполняется вдоль лучей из неё —
+# доски продолжаются, а не размываются в светлые пятна (заказчик 02.12:
+# «белые пробелы» под колыбелью при качании).
+PLANKS_VP = (484.0, 872.0)
+RAY_REACH = 60.0
+
+# Вязаный мишка на полу у правого полоза лежит перед колыбелью: при
+# качании полоз уходит за него, а не наезжает (заказчик 02.12).
+TOY = [(733, 1396), (742, 1377), (768, 1362), (800, 1353), (832, 1358), (862, 1352),
+       (897, 1360), (918, 1383), (938, 1398), (938, 1428), (906, 1436), (862, 1434),
+       (820, 1444), (778, 1444), (742, 1428)]
+
 
 # Балдахин (корона и тюль с огоньками и звёздочками) — по разности с той же
 # спальней без кровати (room_empty.png, правка того же исходника): стены у
@@ -100,7 +116,7 @@ CROWN_BOTTOM = 470          # низ короны: выше ткань не ка
 # полу плавно переходит в своё колыхание: вес в узлах сетки балдахина
 # пишется в lib/widgets/cradle_canopy_follow.dart.
 FOLLOW_LEFT_X = 260          # левая часть колыбели — левее этого x (кадр)
-FOLLOW_REACH = 110           # спад веса от неё, px кадра
+FOLLOW_REACH = 170           # спад веса от неё, px кадра (шире — ткань не тянется резиной)
 FOLLOW_FLOOR = (1195, 1240)  # у пола ткань лежит на месте: вес гаснет
 FOLLOW_GRID = (24, 48)       # сетка ткани в приложении: столбцы, строки
 
@@ -245,7 +261,66 @@ def empty_matched(src, empty, cradle):
     return np.clip(B * ratio, 0, 255)
 
 
-def fill_hole(room, wall_src, hole, scale):
+def toy_mask(img, scale):
+    """Вязаный мишка на полу: разметка TOY → GrabCut уточняет края."""
+    h, w = img.shape[:2]
+    poly = poly_mask((w, h), [TOY], scale)
+    k = lambda r: cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * r + 1, 2 * r + 1))  # noqa: E731
+    gc = np.full((h, w), cv2.GC_BGD, np.uint8)
+    gc[cv2.dilate(poly.astype(np.uint8), k(int(10 * scale))) > 0] = cv2.GC_PR_BGD
+    gc[poly] = cv2.GC_PR_FGD
+    gc[cv2.erode(poly.astype(np.uint8), k(int(9 * scale))) > 0] = cv2.GC_FGD
+    bgd = np.zeros((1, 65), np.float64)
+    fgd = np.zeros((1, 65), np.float64)
+    cv2.grabCut(cv2.cvtColor(img, cv2.COLOR_RGB2BGR), gc, None, bgd, fgd, 6, cv2.GC_INIT_WITH_MASK)
+    fg = ((gc == cv2.GC_FGD) | (gc == cv2.GC_PR_FGD)) & (cv2.dilate(poly.astype(np.uint8), k(int(4 * scale))) > 0)
+    fg = cv2.morphologyEx(fg.astype(np.uint8), cv2.MORPH_CLOSE, k(int(2 * scale))) > 0
+    n, lab, stats, _ = cv2.connectedComponentsWithStats(fg.astype(np.uint8))
+    if n > 1:
+        fg = lab == (1 + int(np.argmax(stats[1:, cv2.CC_STAT_AREA])))
+    return fg
+
+
+def fill_floor_rays(img, hole, source, scale):
+    """Пол в дыре — вдоль лучей из точки схода досок: на каждом луче цвет
+    берётся с ближайшего пола по обе стороны дыры (линейно), с одной — как
+    есть. Возвращает (картинка, где заполнено)."""
+    h, w = hole.shape
+    vp = (PLANKS_VP[0] * scale, PLANKS_VP[1] * scale)
+    rmax = float(math.hypot(max(vp[0], w - vp[0]), max(vp[1], h - vp[1])))
+    nr, na = int(rmax), 7200
+    flags = cv2.WARP_POLAR_LINEAR | cv2.INTER_LINEAR
+    pol = cv2.warpPolar(img.astype(np.float32), (nr, na), vp, rmax, flags)
+    ph = cv2.warpPolar(hole.astype(np.uint8) * 255, (nr, na), vp, rmax,
+                       cv2.WARP_POLAR_LINEAR | cv2.INTER_NEAREST) > 127
+    ps = cv2.warpPolar(source.astype(np.uint8) * 255, (nr, na), vp, rmax,
+                       cv2.WARP_POLAR_LINEAR | cv2.INTER_NEAREST) > 127
+    idx = np.arange(nr)[None, :].repeat(na, 0)
+    left = np.where(ps, idx, -1)
+    left = np.maximum.accumulate(left, axis=1)
+    right = np.where(ps, idx, nr)
+    right = np.minimum.accumulate(right[:, ::-1], axis=1)[:, ::-1]
+    rows = np.arange(na)[:, None].repeat(nr, 1)
+    # Пол берём не дальше RAY_REACH px кадра по лучу: дальше — уже другие
+    # доски и свет (сквозь мишку на полу лучи доставали светлый пол за ним).
+    reach = RAY_REACH * scale * nr / rmax
+    has_l = (left >= 0) & (idx - left <= reach)
+    has_r = (right < nr) & (right - idx <= reach)
+    lv = pol[rows, np.clip(left, 0, nr - 1)]
+    rv = pol[rows, np.clip(right, 0, nr - 1)]
+    t = ((idx - left) / np.maximum(right - left, 1)).astype(np.float32)[..., None]
+    both = (has_l & has_r)[..., None]
+    fill = np.where(both, lv * (1 - t) + rv * t, np.where(has_l[..., None], lv, rv))
+    done_p = ph & (has_l | has_r)
+    out_p = np.where(done_p[..., None], fill, pol).astype(np.float32)
+    inv = cv2.WARP_POLAR_LINEAR | cv2.WARP_INVERSE_MAP | cv2.INTER_LINEAR
+    back = cv2.warpPolar(out_p, (w, h), vp, rmax, inv)
+    done = cv2.warpPolar(done_p.astype(np.uint8) * 255, (w, h), vp, rmax,
+                         cv2.WARP_POLAR_LINEAR | cv2.WARP_INVERSE_MAP | cv2.INTER_NEAREST) > 127
+    return back, done & hole
+
+
+def fill_hole(room, wall_src, hole, scale, keep_out=None):
     """Стена — из пустой комнаты, пол — нормированное размытие соседнего пола."""
     h, w = hole.shape
     img = room.astype(np.float64)
@@ -263,6 +338,13 @@ def fill_hole(room, wall_src, hole, scale):
     wall = hole & (yy < floor_y - int(4 * scale))
     img[wall] = B[wall]
     floor = hole & ~wall
+    # Доски — вдоль лучей из точки схода; что не дотянулось — размытием.
+    source = ~hole & (yy >= floor_y + int(6 * scale))
+    if keep_out is not None:
+        source &= ~keep_out
+    rays, done = fill_floor_rays(img, floor, source, scale)
+    img[done] = rays[done]
+    floor &= ~done
     valid = (~floor).astype(np.float64)
     out = img.copy()
     todo = floor.copy()
@@ -401,7 +483,8 @@ def main():
     # Стена в дыре — из пустой комнаты, пол — плавная заливка соседним полом
     # (без полос и швов, которые даёт обычная дорисовка).
     hole = cv2.dilate(mask.astype(np.uint8), np.ones((int(14 * scale),) * 2, np.uint8)) > 0
-    room = fill_hole(room0, bm, hole, scale)
+    toy = toy_mask(src, scale)
+    room = fill_hole(room0, bm, hole, scale, keep_out=cv2.dilate(toy.astype(np.uint8), np.ones((9, 9), np.uint8)) > 0)
     Image.fromarray(room).resize((FW, FH), Image.LANCZOS).save(
         ROOT / 'assets/rooms/bedroom_cradle.jpg', quality=90, optimize=True, progressive=True)
 
@@ -424,6 +507,15 @@ def main():
     Image.fromarray(blanket).crop((bx0, by0, bx1, by1)).save(
         ROOT / 'assets/rooms/bedroom/cradle_blanket.png', optimize=True)
 
+    # Мишка на полу — поверх колыбели: полоз при качании уходит за него.
+    ta = cv2.GaussianBlur(toy.astype(np.float32), (0, 0), 0.7 * scale)
+    tys, txs = np.nonzero(ta > 0.01)
+    tx0, ty0, tx1, ty1 = txs.min() - 2, tys.min() - 2, txs.max() + 3, tys.max() + 3
+    toy_img = np.dstack([src, (ta * 255).astype(np.uint8)])
+    toy_img[ta <= 0.002, :3] = 0
+    Image.fromarray(toy_img).crop((tx0, ty0, tx1, ty1)).save(
+        ROOT / 'assets/rooms/bedroom/cradle_toy.png', optimize=True)
+
     box = (bx0 / scale / FW, by0 / scale / FH, (bx1 - bx0) / scale / FW, (by1 - by0) / scale / FH)
     side = hg['side']
     head_left = NECK[0] - hg['neck_box'][0]
@@ -437,6 +529,8 @@ def main():
         'canopy': [round(kx0 / scale / FW, 6), round(ky0 / scale / FH, 6),
                    round((kx1 - kx0) / scale / FW, 6), round((ky1 - ky0) / scale / FH, 6)],
         'crown_bottom': round(CROWN_BOTTOM / FH, 6),
+        'toy': [round(tx0 / scale / FW, 6), round(ty0 / scale / FH, 6),
+                round((tx1 - tx0) / scale / FW, 6), round((ty1 - ty0) / scale / FH, 6)],
         'face': [round(face[0] / scale / FW, 6), round(face[1] / scale / FH, 6)],
         'hump_chest': [round((NECK[0] + 0.2 * (FEET[0] - NECK[0])) / FW, 6),
                        round((NECK[1] + 0.2 * (FEET[1] - NECK[1]) - 0.6 * HUMP) / FH, 6)],
