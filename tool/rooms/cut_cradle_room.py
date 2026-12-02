@@ -69,6 +69,14 @@ ROCKERS = [
 HEAD_ANGLE = 40.0
 HEAD_WIDTH = 172.0
 NECK = (446.0, 994.0)
+# Сама голова — на 16 px выше и 92 % размера (заказчик 02.12: «рта не видно,
+# как он зевает… поднять и немного уменьшить голову»): при зевке рот
+# открывается вниз-вправо под отворот, и при 172 px на (446, 994) виден был
+# на 5 %; так — целиком (сверка — scratch head_fit.py, зевок со съёмки
+# головы). Тельце под одеялом (NECK, FEET, горбик) — прежнее, утверждённое.
+HEAD_LIFT = 16.0
+HEAD_SCALE = 0.92
+HEAD_NECK = (NECK[0], NECK[1] - HEAD_LIFT)
 FEET = (668.0, 1040.0)
 HUMP = 54.0
 HUMP_ACROSS = 70.0
@@ -82,6 +90,32 @@ CUFF_BOTTOM = [(676, 1215), (296, 1215)]
 # Ось качания: середина между точками опоры полозьев (кадр). Колыбель
 # качается в плоскости кадра — полозья видны дугами почти анфас.
 PIVOT = (450.0, 1300.0)
+
+# Где светлое дерево полозьев лежит на светлом полу, GrabCut и матирование
+# брали пол вместе с полозом (при качании он ездил бы с колыбелью). Здесь —
+# точно пол (обведено по увеличению ×7 с сеткой 5 px, 02.12).
+FLOOR_POCKETS = [
+    [(598, 1232), (649, 1232), (649, 1346), (598, 1350)],     # слева от передней правой ножки
+    [(877, 1195), (926, 1195), (926, 1227), (908, 1229), (900, 1225), (890, 1225),
+     (880, 1226), (877, 1226)],                                # над правым концом правого полоза
+    [(118, 1172), (187, 1172), (187, 1203), (160, 1203), (145, 1204), (135, 1207),
+     (128, 1212), (118, 1215)],                                # над левым концом левого полоза
+]
+
+# А здесь — точно колыбель: нижняя грань правого полоза у передней ножки
+# уходит до линии касания (1394–1399 px), тень там мягкая — ни поиск тёмной
+# линии, ни матирование её не брали (при подъёме полоза оставалась полоска).
+CRADLE_EXTRA = [
+    [(645, 1378), (706, 1378), (706, 1391), (695, 1393), (680, 1396), (665, 1398),
+     (650, 1399), (645, 1398)],
+]
+
+# Верх правого полоза в просвете между правыми ножками: светлое дерево на
+# светлом полу, маска давала «полочку» на 5–8 px выше кромки (кусочек пола
+# ездил с полозом «ступенькой»). Здесь кромка — плавная кривая через точки,
+# надёжно видные на увеличении ×5 (кадр), отклонение ≤ 3 px.
+ROCKER_TOP_POINTS = [(720, 1304), (735, 1303), (750, 1297), (760, 1292), (815, 1276),
+                     (825, 1270), (835, 1259), (842, 1248)]
 
 # Доски пола сходятся к этой точке (кадр; по ориентации досок вокруг
 # колыбели, ошибка ~2°). Пол под колыбелью заполняется вдоль лучей из неё —
@@ -126,7 +160,12 @@ def canopy_layer(src, empty, scale, cradle):
     h, w = src.shape[:2]
     region = poly_mask((w, h), [CANOPY], scale)
     O = src.astype(np.float64)
-    B = empty                                  # уже подогнана: empty_matched()
+    # Фон под тканью — пустая комната (подогнанная, empty_matched) внутри
+    # CANOPY с мягким краем, снаружи — картинка как есть. Ткань вырезается
+    # против именно этого фона: тогда слой поверх него даёт ровно исходник
+    # и на мягком краю (раньше там проступала бледная рамка на полу).
+    soft = cv2.GaussianBlur(region.astype(np.float32), (0, 0), 6 * scale)
+    B = O * (1 - soft[..., None]) + empty * soft[..., None]
     # Тюль — белая ткань поверх стены: цвет лежит на отрезке «стена → белый»,
     # прозрачность — доля пути по нему. Что с отрезка сходит (дерево короны,
     # тёплые огоньки), — непрозрачное: прозрачность 1, цвет как на картинке.
@@ -152,8 +191,7 @@ def canopy_layer(src, empty, scale, cradle):
     a = np.where(noise, 0, a)
     a = cv2.GaussianBlur(a.astype(np.float32), (0, 0), 0.8 * scale)
     a = np.maximum(a, a_fit)                     # размытие не опускает ниже
-    soft = cv2.GaussianBlur(region.astype(np.float32), (0, 0), 6 * scale)
-    a = a * soft
+    a = np.where(soft > 0.01, a, 0)
     T = B + (O - B) / np.maximum(a, 1e-3)[..., None]
     T = np.clip(T, 0, 255)
     # Под колыбелью ткани не видно — дорисовываем её продолжение, чтобы при
@@ -168,9 +206,7 @@ def canopy_layer(src, empty, scale, cradle):
     rgb = filled[..., :3] / np.maximum(a2, 1e-3)[..., None]
     layer = np.dstack([np.clip(rgb, 0, 255), a2 * 255 * (soft > 0.01)]).astype(np.uint8)
     layer[layer[..., 3] == 0, :3] = 0
-    # Фон: в области балдахина — пустая комната (подогнанная), вне — как есть.
-    room = O * (1 - soft[..., None]) + B * soft[..., None]
-    return layer, room.astype(np.uint8)
+    return layer, np.clip(B, 0, 255).astype(np.uint8)
 
 
 def follow_weights(cradle, scale, box):
@@ -261,24 +297,122 @@ def empty_matched(src, empty, cradle):
     return np.clip(B * ratio, 0, 255)
 
 
-def toy_mask(img, scale):
-    """Вязаный мишка на полу: разметка TOY → GrabCut уточняет края."""
+def refine_mask(img, mask, scale):
+    """Край колыбели — по самой картинке: матирование (pymatting, closed-form)
+    в полосе ±8/12 px вокруг маски, «точно пол» — FLOOR_POCKETS. Потом без
+    крапинок: мелкие дырки внутри закрыты, соринки снаружи убраны.
+
+    Заказчик 02.12: «перед ножкой полоска», «нестыковка» — фон под колыбелью
+    теперь меняется лишь на 2 px вокруг неё, и любой недобор или перебор
+    края виден при качании."""
+    from pymatting import estimate_alpha_cf          # python3 -m pip install pymatting
+    h, w = mask.shape
+    ell = lambda r: cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * r + 1, 2 * r + 1))  # noqa: E731
+    pockets = poly_mask((w, h), FLOOR_POCKETS, scale)
+    extra = poly_mask((w, h), CRADLE_EXTRA, scale)
+    m = (mask | extra) & ~pockets
+    m = cv2.morphologyEx(m.astype(np.uint8), cv2.MORPH_OPEN, ell(3)) > 0
+    fg = cv2.erode(m.astype(np.uint8), ell(int(8 * scale))) > 0
+    bg = ~(cv2.dilate(m.astype(np.uint8), ell(int(12 * scale))) > 0) | pockets
+    tri = np.full((h, w), 0.5)
+    tri[fg | extra] = 1
+    tri[bg & ~extra] = 0
+    ys, xs = np.nonzero(~bg)
+    y0, y1 = max(ys.min() - 8, 0), min(ys.max() + 8, h)
+    x0, x1 = max(xs.min() - 8, 0), min(xs.max() + 8, w)
+    alpha = np.zeros((h, w))
+    alpha[y0:y1, x0:x1] = estimate_alpha_cf(img[y0:y1, x0:x1].astype(np.float64) / 255, tri[y0:y1, x0:x1])
+    out = (alpha > 0.5).astype(np.uint8)
+    out = cv2.morphologyEx(out, cv2.MORPH_OPEN, ell(2))
+    out = cv2.morphologyEx(out, cv2.MORPH_CLOSE, ell(5))
+    n, lab, st, _ = cv2.connectedComponentsWithStats((1 - out).astype(np.uint8), connectivity=4)
+    for i in range(1, n):
+        if st[i, cv2.CC_STAT_AREA] < 1500:
+            out[lab == i] = 1
+    n, lab, st, _ = cv2.connectedComponentsWithStats(out, connectivity=8)
+    keep = np.zeros(out.shape, bool)
+    for i in range(1, n):
+        if st[i, cv2.CC_STAT_AREA] >= 1500:
+            keep |= lab == i
+    return (keep | extra) & ~pockets
+
+
+def smooth_rocker_top(mask, scale):
+    """Верх полоза в просвете — по ROCKER_TOP_POINTS: выше кривой (до 12 px)
+    — пол, от кривой вниз до тела полоза — полоз."""
+    xs = np.array([p[0] for p in ROCKER_TOP_POINTS], float)
+    ys = np.array([p[1] for p in ROCKER_TOP_POINTS], float)
+    c = np.polyfit(xs, ys, 3)
+    out = mask.copy()
+    for xf in np.arange(xs.min(), xs.max(), 1 / scale):
+        x = int(round(xf * scale))
+        top = int(round(np.polyval(c, xf) * scale))
+        out[top - int(12 * scale):top, x] = False
+        out[top:top + int(6 * scale), x] = True
+    return out
+
+
+def snap_rocker_bottoms(mask, img, scale):
+    """Низ полозьев — до тёмной линии касания с полом включительно.
+
+    GrabCut оставлял затенённую нижнюю кромку полоза (4–12 px) и тёмную
+    линию под ней на полу; при качании они лежали на месте полоской
+    (заказчик 02.12: «перед ножкой какая-то полоска»). По каждому столбцу
+    полоза ищем под краем маски (до 18 px кадра) первую тёмную линию и
+    доводим маску до неё."""
+    h, w = mask.shape
+    lum = img.astype(np.float32).mean(axis=2)
+    rockers = poly_mask((w, h), ROCKERS, scale)
+    reach = int(18 * scale)
+    grow = np.zeros(w, np.int32)
+    bottoms = np.full(w, -1, np.int32)
+    for x in range(w):
+        ys = np.nonzero(mask[:, x] & rockers[:, x])[0]
+        if not len(ys):
+            continue
+        yb = ys.max()
+        ref = np.median(lum[max(0, yb - int(6 * scale)):yb + 1, x])
+        seg = lum[yb + 1:min(h, yb + 1 + reach), x]
+        dark = np.nonzero(seg < 0.6 * ref)[0]
+        if len(dark):
+            bottoms[x] = yb
+            grow[x] = dark[0] + 2                  # линия касания — тоже полоз
+    # Без зубцов: длина добавки — медиана по соседним столбцам.
+    ok = bottoms >= 0
+    g = grow.astype(np.float32)
+    k = max(3, int(5 * scale)) | 1
+    med = np.array([np.median(g[max(0, x - k):x + k + 1][ok[max(0, x - k):x + k + 1]])
+                    if ok[x] else 0 for x in range(w)])
+    out = mask.copy()
+    for x in np.nonzero(ok)[0]:
+        out[bottoms[x] + 1:bottoms[x] + 1 + int(round(med[x])), x] = True
+    return out
+
+
+def toy_mask(img, scale, cradle):
+    """Вязаный мишка на полу — по фактуре: петли вязки дают мелкую рябь,
+    гладкое дерево — нет (по цвету мишка и пол похожи, GrabCut брал пол).
+    Всё тонкое (тень у полоза, швы досок) срезается, у колыбели (ближе
+    10 px источника) — тоже: слой мишки лежит поверх колыбели, и кусок пола
+    в нём закрыл бы полоз тёмной полоской (заказчик 02.12)."""
     h, w = img.shape[:2]
     poly = poly_mask((w, h), [TOY], scale)
-    k = lambda r: cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * r + 1, 2 * r + 1))  # noqa: E731
-    gc = np.full((h, w), cv2.GC_BGD, np.uint8)
-    gc[cv2.dilate(poly.astype(np.uint8), k(int(10 * scale))) > 0] = cv2.GC_PR_BGD
-    gc[poly] = cv2.GC_PR_FGD
-    gc[cv2.erode(poly.astype(np.uint8), k(int(9 * scale))) > 0] = cv2.GC_FGD
-    bgd = np.zeros((1, 65), np.float64)
-    fgd = np.zeros((1, 65), np.float64)
-    cv2.grabCut(cv2.cvtColor(img, cv2.COLOR_RGB2BGR), gc, None, bgd, fgd, 6, cv2.GC_INIT_WITH_MASK)
-    fg = ((gc == cv2.GC_FGD) | (gc == cv2.GC_PR_FGD)) & (cv2.dilate(poly.astype(np.uint8), k(int(4 * scale))) > 0)
-    fg = cv2.morphologyEx(fg.astype(np.uint8), cv2.MORPH_CLOSE, k(int(2 * scale))) > 0
-    n, lab, stats, _ = cv2.connectedComponentsWithStats(fg.astype(np.uint8))
+    g = cv2.cvtColor(img, cv2.COLOR_RGB2GRAY).astype(np.float32)
+    energy = cv2.GaussianBlur(np.abs(g - cv2.GaussianBlur(g, (0, 0), 1.5)), (0, 0), 2.5)
+    ell = lambda r: cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * r + 1, 2 * r + 1))  # noqa: E731
+    near = cv2.dilate(poly.astype(np.uint8), ell(12)) > 0
+    core = cv2.erode(poly.astype(np.uint8), ell(20)) > 0
+    ring = near & ~(cv2.dilate(poly.astype(np.uint8), ell(4)) > 0)
+    thr = (np.percentile(energy[core], 10) + np.percentile(energy[ring], 90)) / 2
+    m = (energy > thr) & near & ~(cv2.dilate(cradle.astype(np.uint8), ell(10)) > 0)
+    m = cv2.morphologyEx(m.astype(np.uint8), cv2.MORPH_OPEN, ell(6)) > 0
+    n, lab, stats, _ = cv2.connectedComponentsWithStats(m.astype(np.uint8))
     if n > 1:
-        fg = lab == (1 + int(np.argmax(stats[1:, cv2.CC_STAT_AREA])))
-    return fg
+        m = lab == (1 + int(np.argmax(stats[1:, cv2.CC_STAT_AREA])))
+    flood = m.astype(np.uint8).copy()
+    cv2.floodFill(flood, np.zeros((h + 2, w + 2), np.uint8), (0, 0), 2)
+    m = m | (flood == 0)                                     # без дырок внутри
+    return cv2.morphologyEx(m.astype(np.uint8), cv2.MORPH_CLOSE, ell(4)) > 0
 
 
 def fill_floor_rays(img, hole, source, scale):
@@ -416,7 +550,7 @@ def lifted_blanket(img, scale, face_center, face_r):
     return np.dstack([np.clip(lifted, 0, 255), m * 255]).astype(np.uint8)
 
 
-def head_geometry():
+def head_geometry(width=HEAD_WIDTH):
     """Коробка артборда рига (1024) и шея — из съёмки головы малыша.
 
     Съёмка `?baby_probe=head` (телефон 393 × 852, dpr 3): артборд рисуется
@@ -431,7 +565,7 @@ def head_geometry():
     x0, y0 = xs.min(), ys.min() + 300
     wcrop = xs.max() - xs.min() + 1
     hcrop = ys.max() - ys.min() + 1
-    s = HEAD_WIDTH / wcrop                    # px кадра на px съёмки
+    s = width / wcrop                         # px кадра на px съёмки
     am = a[ys.min():ys.max() + 1, xs.min():xs.max() + 1] > 0.5
     rows = np.nonzero(am.any(axis=1))[0]
     bottom = rows.max()
@@ -460,13 +594,18 @@ def main():
     src = np.asarray(Image.open(SRC / 'cradle_canopy.png').convert('RGB'))
     H, W = src.shape[:2]
     scale = W / FW                              # px источника на px кадра
-    hg = head_geometry()
-    # Центр мордочки в кадре (после поворота вокруг шеи).
-    fv = rot((hg['face_box'][0] - hg['neck_box'][0], hg['face_box'][1] - hg['neck_box'][1]), HEAD_ANGLE)
+    hg = head_geometry(HEAD_WIDTH * HEAD_SCALE)
+    # Центр мордочки для горбика одеяла — от прежней головы: одеяло и
+    # тельце под ним не меняются.
+    hb = head_geometry(HEAD_WIDTH)
+    fv = rot((hb['face_box'][0] - hb['neck_box'][0], hb['face_box'][1] - hb['neck_box'][1]), HEAD_ANGLE)
     face = ((NECK[0] + fv[0]) * scale, (NECK[1] + fv[1]) * scale)
 
-    mask = cradle_mask(src, scale)
-    alpha = cv2.GaussianBlur(mask.astype(np.float32), (0, 0), 0.9 * scale)
+    mask = smooth_rocker_top(refine_mask(src, snap_rocker_bottoms(cradle_mask(src, scale), src, scale), scale), scale)
+    # Край колыбели — чёткий: в покое слой даёт ровно исходник (смешанные
+    # пиксели края — уже в нём), при повороте приложение само сглаживает край
+    # на пиксель. Размытый край смешивался с заливкой под ним — тонкий контур.
+    alpha = mask.astype(np.float32)
 
     # Балдахин — свой слой; фон за ним — пустая комната.
     empty = np.asarray(Image.open(SRC / 'room_empty.png').convert('RGB'))
@@ -478,14 +617,20 @@ def main():
         ROOT / 'assets/rooms/bedroom/canopy.png', optimize=True)
     write_follow_dart(follow_weights(mask, scale, (kx0, ky0, kx1, ky1)))
     # Комната без колыбели (видна только узкой полосой у края при качании).
-    # Дыра шире колыбели на 14 px: края планок и тень по их кромке тоже
-    # уходят, иначе при качании под планкой оставалась бы её «тень-призрак».
-    # Стена в дыре — из пустой комнаты, пол — плавная заливка соседним полом
-    # (без полос и швов, которые даёт обычная дорисовка).
-    hole = cv2.dilate(mask.astype(np.uint8), np.ones((int(14 * scale),) * 2, np.uint8)) > 0
-    toy = toy_mask(src, scale)
+    # Дыра — колыбель и 2 px вокруг: в покое всё вокруг —
+    # исходная картинка, с настоящими досками и тенями (заказчик 02.12:
+    # «за ножкой нестыковка плитки» — полоса 14 px вокруг колыбели была
+    # заливкой и видна даже в покое). Стена в дыре — из пустой комнаты, пол —
+    # вдоль досок.
+    hole = cv2.dilate(mask.astype(np.uint8), np.ones((5, 5), np.uint8)) > 0
+    toy = toy_mask(src, scale, mask)
     room = fill_hole(room0, bm, hole, scale, keep_out=cv2.dilate(toy.astype(np.uint8), np.ones((9, 9), np.uint8)) > 0)
-    Image.fromarray(room).resize((FW, FH), Image.LANCZOS).save(
+    # Картинка ElevenLabs чуть выше кадра 9:16 (1536 × 2752): фон в том же
+    # масштабе, что и слои (px источника / scale), лишнее снизу (14 px кадра
+    # ковра) отрезается. Раньше фон сжимался по высоте отдельно и у пола
+    # съезжал от колыбели и мишки на ~11 px — край полоза и тень на фоне
+    # лежали не под ними (заказчик 02.12: «полоска», «нестыковка»).
+    Image.fromarray(room).resize((FW, round(H / scale)), Image.LANCZOS).crop((0, 0, FW, FH)).save(
         ROOT / 'assets/rooms/bedroom_cradle.jpg', quality=90, optimize=True, progressive=True)
 
     # Слои колыбели — одна рамка (кадр): колыбель и одеяльце.
@@ -501,7 +646,7 @@ def main():
     cradle_img = Image.fromarray(cradle)
     cradle_img = Image.alpha_composite(cradle_img, shadow)
     cradle_img.crop((bx0, by0, bx1, by1)).save(ROOT / 'assets/rooms/bedroom/cradle.png', optimize=True)
-    blanket = lifted_blanket(src, scale, face, hg['face_r'] * scale)
+    blanket = lifted_blanket(src, scale, face, hb['face_r'] * scale)
     blanket[..., 3] = (blanket[..., 3].astype(np.float32) * np.clip(alpha * 1.0, 0, 1)).astype(np.uint8)
     blanket[blanket[..., 3] == 0, :3] = 0
     Image.fromarray(blanket).crop((bx0, by0, bx1, by1)).save(
@@ -518,8 +663,8 @@ def main():
 
     box = (bx0 / scale / FW, by0 / scale / FH, (bx1 - bx0) / scale / FW, (by1 - by0) / scale / FH)
     side = hg['side']
-    head_left = NECK[0] - hg['neck_box'][0]
-    head_top = NECK[1] - hg['neck_box'][1]
+    head_left = HEAD_NECK[0] - hg['neck_box'][0]
+    head_top = HEAD_NECK[1] - hg['neck_box'][1]
     out = {
         'cradle': [round(v, 6) for v in box],
         'head_box': [round(head_left / FW, 6), round(head_top / FH, 6), round(side / FW, 6)],
@@ -563,10 +708,10 @@ def head_shadow(shape, scale, hg):
     # Поворот вокруг шеи: как у головы в приложении.
     nb = (hg['neck_box'][0] * scale, hg['neck_box'][1] * scale)
     big = Image.new('L', (W, H), 0)
-    left = NECK[0] * scale - nb[0]
-    top = NECK[1] * scale - nb[1]
+    left = HEAD_NECK[0] * scale - nb[0]
+    top = HEAD_NECK[1] * scale - nb[1]
     big.paste(sil, (int(round(left)), int(round(top))))
-    big = big.rotate(HEAD_ANGLE, resample=Image.BICUBIC, center=(NECK[0] * scale, NECK[1] * scale))
+    big = big.rotate(HEAD_ANGLE, resample=Image.BICUBIC, center=(HEAD_NECK[0] * scale, HEAD_NECK[1] * scale))
     big = ImageChops_offset(big, int(7 * scale), int(9 * scale))
     big = big.filter(ImageFilter.GaussianBlur(9 * scale)).point(lambda v: int(v * 0.32))
     sh = Image.new('RGBA', (W, H), (40, 45, 70, 0))

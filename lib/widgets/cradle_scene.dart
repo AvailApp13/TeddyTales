@@ -70,21 +70,21 @@ class CradleScene extends StatefulWidget {
 
   /// Рамка колыбели и одеяльца (одна на оба слоя).
   static const Rect cradle = Rect.fromLTWH(
-    0.133464,
-    0.489884,
-    0.848307,
-    0.345887,
+    0.142578,
+    0.487319,
+    0.828125,
+    0.352116,
   );
 
   /// Вязаный мишка на полу у правого полоза — поверх колыбели.
-  static const Rect toy = Rect.fromLTWH(0.771484, 0.80536, 0.229818, 0.062655);
+  static const Rect toy = Rect.fromLTWH(0.787109, 0.804627, 0.211589, 0.057892);
 
   /// Рамка балдахина и низ короны: выше ткань не качается.
   static const Rect canopy = Rect.fromLTWH(
-    0.076172,
-    0.215813,
-    0.708984,
-    0.544112,
+    0.080729,
+    0.222042,
+    0.704427,
+    0.536418,
   );
   static const double crownBottom = 0.2811;
 
@@ -92,16 +92,19 @@ class CradleScene extends StatefulWidget {
   /// сторона — в долях ширины кадра. Шея — в долях коробки: вокруг неё
   /// голова повёрнута на [headAngle] (против часовой — макушкой к
   /// изголовью).
-  static const Offset headAt = Offset(0.266879, 0.473403);
-  static const double headSide = 0.415227;
+  /// Голова на 16 px кадра выше и 92 % прежнего размера (заказчик 02.12:
+  /// «рта не видно, как он зевает»): при зевке рот открывается вниз-вправо
+  /// и уходил под отворот простынки; теперь виден целиком.
+  static const Offset headAt = Offset(0.283446, 0.473522);
+  static const double headSide = 0.382009;
   static const Offset neck = Offset(0.49873, 0.51818);
   static const double headAngle = -40 * math.pi / 180;
 
   /// Где голова — для облака мыслей и букв z (как [BedroomScene.bear]).
-  static const Rect bear = Rect.fromLTWH(0.345, 0.52, 0.19, 0.105);
+  static const Rect bear = Rect.fromLTWH(0.35, 0.51, 0.175, 0.097);
 
   /// Буквы z: от макушки вправо-вверх, в просвет стены у балдахина.
-  static const Offset zzzFrom = Offset(0.47, 0.53);
+  static const Offset zzzFrom = Offset(0.47, 0.52);
   static const Offset zzzTo = Offset(0.60, 0.37);
 
   /// Секунды до сна — на одеяльце.
