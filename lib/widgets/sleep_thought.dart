@@ -23,11 +23,17 @@ class SleepThought extends StatefulWidget {
     required this.shown,
     this.dream = 'assets/rooms/bedroom/dreams/dream1.mp4',
     this.bear,
+    this.wall,
   });
 
   /// Где голова (доли кадра): облако привязано к ней. `null` — мишка в
   /// кровати ([BedroomScene.bear]); у колыбели — `CradleScene.bear`.
   final Rect? bear;
+
+  /// Что за облаком — во весь кадр: этим закрываются углы ролика.
+  /// `null` — картинка спальни; у колыбели — `CradleScene.wall()`
+  /// (комната, балдахин и колыбель в том же положении качания).
+  final Widget? wall;
 
   /// Показывать ли: облако появляется, когда мишку уложили, и уходит,
   /// когда он проснулся.
@@ -199,7 +205,10 @@ class _SleepThoughtState extends State<SleepThought>
   /// окно ролика — прямоугольник по границам контура, а углы, торчащие за
   /// горбы, закрыты сверху куском стены комнаты, вырезанным по обратной
   /// маске. Стена та же картинка, что и фон, в тех же координатах, — шва
-  /// не видно. Под облаком только стена: окно левее, мишка ниже.
+  /// не видно. Под облаком только стена: окно левее, мишка ниже. У колыбели
+  /// под облаком ещё ткань балдахина и край колыбели — они качаются, и
+  /// углы закрывает сама сцена ([SleepThought.wall]), иначе вокруг облака
+  /// была бы «заплатка» стены без тюля (проверка 02.12).
   Widget _dreamLayer(Size frame, Rect cloud, double grown) {
     final size = _dream.value.size;
     final window = cloudPath(cloud).getBounds();
@@ -234,11 +243,17 @@ class _SleepThoughtState extends State<SleepThought>
           ),
           ClipPath(
             clipper: _OutsideCloud(cloud: cloud, window: window, scale: scale),
-            child: Image.asset(
-              RoomKind.bedroom.asset,
+            // Без сглаживания: полупрозрачный край слоя над роликом браузер
+            // темнит, и вокруг облака проступала тонкая рамка (проверка
+            // 02.12). Заплатка совпадает с фоном — жёсткий край не виден,
+            // а край по контуру облака закрыт кромкой ([_RimPainter]).
+            clipBehavior: Clip.hardEdge,
+            child: SizedBox(
               width: frame.width,
               height: frame.height,
-              fit: BoxFit.fill,
+              child:
+                  widget.wall ??
+                  Image.asset(RoomKind.bedroom.asset, fit: BoxFit.fill),
             ),
           ),
         ],

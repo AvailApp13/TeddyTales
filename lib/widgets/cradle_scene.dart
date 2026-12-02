@@ -68,10 +68,10 @@ class CradleScene extends StatefulWidget {
 
   /// Рамка балдахина и низ короны: выше ткань не качается.
   static const Rect canopy = Rect.fromLTWH(
-    0.078125,
+    0.076172,
     0.22424,
-    0.70638,
-    0.534586,
+    0.708333,
+    0.534952,
   );
   static const double crownBottom = 0.2811;
 
@@ -151,6 +151,18 @@ class CradleScene extends StatefulWidget {
   /// Сколько длится качание целиком, секунд.
   static double get rockTotal => rockHold + rockOut + swayLag;
 
+  /// Где сейчас колыбель и ткань (наклон, сдвиг низа ткани в долях ширины
+  /// кадра) — для [wall]. Пишет только сцена на экране (она одна), в покое —
+  /// нули.
+  static final ValueNotifier<({double angle, double sway})> rockNow =
+      ValueNotifier((angle: 0.0, sway: 0.0));
+
+  /// Сцена без малыша и одеяльца — комната, балдахин и колыбель в том же
+  /// положении качания, что на экране, во весь кадр. Ею облако сна
+  /// закрывает углы своего ролика ([SleepThought.wall]): облако висит над
+  /// тканью балдахина и краем колыбели, кусок голой стены там был бы виден.
+  static Widget wall() => const _CradleWall();
+
   @override
   State<CradleScene> createState() => _CradleSceneState();
 }
@@ -211,9 +223,26 @@ class _CradleSceneState extends State<CradleScene>
       _last = null;
       _wokeAt = null;
       _rockTime.value = null;
+      CradleScene.rockNow.value = _rockFor(null);
       return;
     }
     _rockTime.value = t;
+    CradleScene.rockNow.value = _rockFor(t);
+  }
+
+  /// Наклон и сдвиг ткани через [t] секунд качания (`null` — покой); если
+  /// разбудили — тает за полсекунды, ткань чуть позже.
+  ({double angle, double sway}) _rockFor(double? t) {
+    if (t == null) return (angle: 0.0, sway: 0.0);
+    final rock = CradleScene.rockAt(t);
+    final woke = _wokeAt;
+    if (woke == null) return rock;
+    double fade(double s) =>
+        1 - Curves.easeOutSine.transform((s / _wakeFade).clamp(0.0, 1.0));
+    return (
+      angle: rock.angle * fade(t - woke),
+      sway: rock.sway * fade(t - woke - CradleScene.swayLag),
+    );
   }
 
   void _load(String asset, void Function(ui.Image) done) {
@@ -233,6 +262,7 @@ class _CradleSceneState extends State<CradleScene>
     _ticker.dispose();
     _breath.dispose();
     _rockTime.dispose();
+    CradleScene.rockNow.value = (angle: 0.0, sway: 0.0);
     super.dispose();
   }
 
@@ -308,57 +338,22 @@ class _CradleSceneState extends State<CradleScene>
           return ValueListenableBuilder<double?>(
             valueListenable: _rockTime,
             builder: (context, t, child) {
-              var rock = t == null
-                  ? (angle: 0.0, sway: 0.0)
-                  : CradleScene.rockAt(t);
-              final woke = _wokeAt;
-              if (t != null && woke != null) {
-                // Разбудили: тает за полсекунды, ткань — чуть позже.
-                double fade(double s) =>
-                    1 -
-                    Curves.easeOutSine.transform(
-                      (s / _wakeFade).clamp(0.0, 1.0),
-                    );
-                rock = (
-                  angle: rock.angle * fade(t - woke),
-                  sway: rock.sway * fade(t - woke - CradleScene.swayLag),
-                );
-              }
+              final rock = _rockFor(t);
               return Stack(
                 children: [
-                  _place(CradleScene.canopy, w, h, _canopyLayer(rock.sway * w)),
-                  Positioned.fill(
-                    child: Transform(
-                      transform: Matrix4.identity()
-                        ..translateByDouble(pivot.dx, pivot.dy, 0, 1)
-                        ..rotateZ(rock.angle)
-                        ..translateByDouble(-pivot.dx, -pivot.dy, 0, 1),
-                      child: child,
-                    ),
+                  _place(
+                    CradleScene.canopy,
+                    w,
+                    h,
+                    _canopyLayer(_canopy, rock.sway * w),
                   ),
+                  Positioned.fill(child: _rocked(pivot, rock.angle, child!)),
                 ],
               );
             },
             child: Stack(children: [rocking]),
           );
         },
-      ),
-    );
-  }
-
-  /// Ткань балдахина: верх у короны на месте, к низу сдвиг растёт.
-  Widget _canopyLayer(double swayPx) {
-    final image = _canopy;
-    if (image == null) {
-      return Image.asset(CradleScene._canopyAsset, fit: BoxFit.fill);
-    }
-    return CustomPaint(
-      painter: _SwayingCanopy(
-        image: image,
-        sway: swayPx,
-        crown:
-            (CradleScene.crownBottom - CradleScene.canopy.top) /
-            CradleScene.canopy.height,
       ),
     );
   }
@@ -379,14 +374,120 @@ class _CradleSceneState extends State<CradleScene>
       ),
     );
   }
+}
 
-  Widget _place(Rect box, double w, double h, Widget child) => Positioned(
-    left: box.left * w,
-    top: box.top * h,
-    width: box.width * w,
-    height: box.height * h,
-    child: child,
+Widget _place(Rect box, double w, double h, Widget child) => Positioned(
+  left: box.left * w,
+  top: box.top * h,
+  width: box.width * w,
+  height: box.height * h,
+  child: child,
+);
+
+/// Поворот на [angle] вокруг опоры полозьев [pivot].
+Widget _rocked(Offset pivot, double angle, Widget child) => Transform(
+  transform: Matrix4.identity()
+    ..translateByDouble(pivot.dx, pivot.dy, 0, 1)
+    ..rotateZ(angle)
+    ..translateByDouble(-pivot.dx, -pivot.dy, 0, 1),
+  child: child,
+);
+
+/// Ткань балдахина: верх у короны на месте, к низу сдвиг растёт.
+Widget _canopyLayer(ui.Image? image, double swayPx) {
+  if (image == null) {
+    return Image.asset(CradleScene._canopyAsset, fit: BoxFit.fill);
+  }
+  return CustomPaint(
+    painter: _SwayingCanopy(
+      image: image,
+      sway: swayPx,
+      crown:
+          (CradleScene.crownBottom - CradleScene.canopy.top) /
+          CradleScene.canopy.height,
+    ),
   );
+}
+
+/// [CradleScene.wall]: комната, ткань и колыбель — как на экране сейчас.
+class _CradleWall extends StatefulWidget {
+  const _CradleWall();
+
+  @override
+  State<_CradleWall> createState() => _CradleWallState();
+}
+
+class _CradleWallState extends State<_CradleWall> {
+  ui.Image? _canopy;
+  ImageStream? _stream;
+  late final ImageStreamListener _listener = ImageStreamListener((info, _) {
+    if (mounted) setState(() => _canopy = info.image);
+  });
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_stream != null) return;
+    _stream = const AssetImage(
+      CradleScene._canopyAsset,
+    ).resolve(ImageConfiguration.empty)..addListener(_listener);
+  }
+
+  @override
+  void dispose() {
+    _stream?.removeListener(_listener);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final w = constraints.maxWidth;
+        final h = constraints.maxHeight;
+        final pivot = Offset(
+          CradleScene.pivot.dx * w,
+          CradleScene.pivot.dy * h,
+        );
+        return ValueListenableBuilder<({double angle, double sway})>(
+          valueListenable: CradleScene.rockNow,
+          builder: (context, rock, _) => Stack(
+            children: [
+              Positioned.fill(
+                child: Image.asset(CradleScene.backdrop, fit: BoxFit.fill),
+              ),
+              _place(
+                CradleScene.canopy,
+                w,
+                h,
+                _canopyLayer(_canopy, rock.sway * w),
+              ),
+              Positioned.fill(
+                child: _rocked(
+                  pivot,
+                  rock.angle,
+                  Stack(
+                    children: [
+                      _place(
+                        CradleScene.cradle,
+                        w,
+                        h,
+                        Image.asset(
+                          CradleScene._cradleAsset,
+                          fit: BoxFit.fill,
+                          filterQuality: FilterQuality.medium,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
 }
 
 /// Ткань балдахина на сетке: узлы ниже короны сдвигаются вбок тем больше,

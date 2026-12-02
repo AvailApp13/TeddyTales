@@ -91,7 +91,6 @@ CANOPY = [(328, 366), (538, 366), (566, 470), (640, 640), (700, 780), (726, 900)
           (345, 1175), (350, 1245), (84, 1262), (88, 1150), (126, 1000), (190, 870),
           (252, 700), (316, 520)]
 CROWN_BOTTOM = 470          # низ короны: выше ткань не качается
-TULLE_WHITE = np.array([238.0, 240.0, 248.0])
 
 
 def canopy_layer(src, empty, scale, cradle):
@@ -100,10 +99,19 @@ def canopy_layer(src, empty, scale, cradle):
     region = poly_mask((w, h), [CANOPY], scale)
     O = src.astype(np.float64)
     B = empty                                  # уже подогнана: empty_matched()
-    d = np.linalg.norm(O - B, axis=2)
-    span = np.maximum(np.linalg.norm(TULLE_WHITE - B, axis=2), 40)
-    a = np.clip(d / span, 0, 1)
-    a = np.clip((a - 0.05) / 0.95, 0, 1)
+    # Тюль — белая ткань поверх стены: цвет лежит на отрезке «стена → белый»,
+    # прозрачность — доля пути по нему. Что с отрезка сходит (дерево короны,
+    # тёплые огоньки), — непрозрачное: прозрачность 1, цвет как на картинке.
+    # Так слой поверх стены даёт ровно исходную картинку (корона не розовеет,
+    # тюль не сереет — проверка 02.12).
+    W = np.full_like(B, 255.0)
+    dv = O - B
+    span = W - B
+    span2 = np.maximum((span * span).sum(axis=2), 1.0)
+    a_line = np.clip((dv * span).sum(axis=2) / span2, 0, 1)
+    resid = np.linalg.norm(dv - a_line[..., None] * span, axis=2)
+    a = np.maximum(a_line, np.clip((resid - 15) / 30, 0, 1))
+    a = np.where(np.linalg.norm(dv, axis=2) < 6, 0, a)       # шум стены — не ткань
     a = cv2.GaussianBlur(a.astype(np.float32), (0, 0), 0.8 * scale)
     soft = cv2.GaussianBlur(region.astype(np.float32), (0, 0), 6 * scale)
     a = a * soft
@@ -370,6 +378,8 @@ def main():
                        round((NECK[1] + 0.2 * (FEET[1] - NECK[1]) - 0.6 * HUMP) / FH, 6)],
     }
     print(json.dumps(out, ensure_ascii=False, indent=1))
+    # Числа для Dart — рядом с источником: тест сверяет их с CradleScene.
+    json.dump(out, open(SRC / 'geometry.json', 'w'), ensure_ascii=False, indent=1)
     if a.check:
         chk = pathlib.Path(a.check)
         chk.mkdir(parents=True, exist_ok=True)

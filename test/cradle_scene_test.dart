@@ -1,0 +1,94 @@
+import 'dart:convert';
+import 'dart:io';
+import 'dart:math' as math;
+
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:teddy_tales/widgets/cradle_scene.dart';
+
+/// Спальня новорождённого (02.12): числа сцены — из вывода
+/// `tool/rooms/cut_cradle_room.py`; перерезали слои — числа должны совпасть.
+void main() {
+  final geo =
+      jsonDecode(
+            File(
+              'assets_src/rooms/bedroom_cradle/geometry.json',
+            ).readAsStringSync(),
+          )
+          as Map<String, dynamic>;
+  List<double> nums(String key) =>
+      (geo[key] as List).map((v) => (v as num).toDouble()).toList();
+
+  test('рамки слоёв и голова — как нарезал инструмент', () {
+    final c = nums('cradle');
+    expect(CradleScene.cradle.left, closeTo(c[0], 1e-5));
+    expect(CradleScene.cradle.top, closeTo(c[1], 1e-5));
+    expect(CradleScene.cradle.width, closeTo(c[2], 1e-5));
+    expect(CradleScene.cradle.height, closeTo(c[3], 1e-5));
+    final k = nums('canopy');
+    expect(CradleScene.canopy.left, closeTo(k[0], 1e-5));
+    expect(CradleScene.canopy.top, closeTo(k[1], 1e-5));
+    expect(CradleScene.canopy.width, closeTo(k[2], 1e-5));
+    expect(CradleScene.canopy.height, closeTo(k[3], 1e-5));
+    final h = nums('head_box');
+    expect(CradleScene.headAt.dx, closeTo(h[0], 1e-5));
+    expect(CradleScene.headAt.dy, closeTo(h[1], 1e-5));
+    expect(CradleScene.headSide, closeTo(h[2], 1e-5));
+    final n = nums('neck_in_box');
+    expect(CradleScene.neck.dx, closeTo(n[0], 1e-5));
+    expect(CradleScene.neck.dy, closeTo(n[1], 1e-5));
+    final p = nums('pivot');
+    expect(CradleScene.pivot.dx, closeTo(p[0], 1e-5));
+    expect(CradleScene.pivot.dy, closeTo(p[1], 1e-5));
+    expect(CradleScene.crownBottom, closeTo(geo['crown_bottom'] as num, 1e-5));
+    expect(
+      -CradleScene.headAngle * 180 / 3.141592653589793,
+      closeTo(geo['head_angle_deg'] as num, 1e-6),
+    );
+  });
+
+  test('качание: с места, не больше 2,5°, тихо затухает', () {
+    expect(CradleScene.rockAt(0).angle, 0);
+    var peak = 0.0;
+    for (var t = 0.0; t < CradleScene.rockTotal; t += 0.01) {
+      final r = CradleScene.rockAt(t);
+      peak = r.angle.abs() > peak ? r.angle.abs() : peak;
+      expect(r.angle.abs(), lessThanOrEqualTo(CradleScene.rockAngle + 1e-9));
+      expect(r.sway.abs(), lessThanOrEqualTo(CradleScene.swaySpan + 1e-9));
+    }
+    expect(peak, greaterThan(CradleScene.rockAngle * 0.95));
+    final end = CradleScene.rockAt(CradleScene.rockTotal + 0.01);
+    expect(end.angle, 0);
+    expect(end.sway, 0);
+    // Без рывков: за кадр 1/60 с наклон меняется плавно.
+    for (var t = 0.0; t < CradleScene.rockTotal; t += 1 / 60) {
+      final d =
+          (CradleScene.rockAt(t + 1 / 60).angle - CradleScene.rockAt(t).angle)
+              .abs();
+      expect(d, lessThan(0.003));
+    }
+  });
+
+  // Облако сна закрывает углы ролика самой сценой: колыбель там наклонена
+  // так же, как на экране (проверка 02.12 — была «заплатка» голой стены).
+  testWidgets('заплатка облака сна качается вместе с колыбелью', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      Directionality(
+        textDirection: TextDirection.ltr,
+        child: SizedBox(width: 400, height: 711, child: CradleScene.wall()),
+      ),
+    );
+    CradleScene.rockNow.value = (angle: 0.04, sway: 0.005);
+    await tester.pump();
+    final m = tester.widget<Transform>(find.byType(Transform).first).transform;
+    expect(math.atan2(m.entry(1, 0), m.entry(0, 0)), closeTo(0.04, 1e-9));
+    CradleScene.rockNow.value = (angle: 0.0, sway: 0.0);
+    await tester.pump();
+    final rest = tester
+        .widget<Transform>(find.byType(Transform).first)
+        .transform;
+    expect(rest.entry(1, 0), closeTo(0, 1e-12));
+  });
+}

@@ -1994,6 +1994,7 @@ class _RoomScene extends StatelessWidget {
             child: SleepThought(
               shown: asleep,
               bear: _cradle ? CradleScene.bear : null,
+              wall: _cradle ? CradleScene.wall() : null,
             ),
           ),
           // Секунды до сна — на одеяле, пока мишка засыпает (заказчик 25.09).
