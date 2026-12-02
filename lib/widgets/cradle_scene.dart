@@ -7,6 +7,7 @@ import 'package:flutter/scheduler.dart';
 
 import '../bear/bear_rig_spec.dart';
 import '../bear/rive_bear_trial.dart';
+import '../game/test_stubs.dart';
 import 'bedroom_scene.dart';
 import 'cradle_canopy_follow.dart';
 
@@ -92,19 +93,16 @@ class CradleScene extends StatefulWidget {
   /// сторона — в долях ширины кадра. Шея — в долях коробки: вокруг неё
   /// голова повёрнута на [headAngle] (против часовой — макушкой к
   /// изголовью).
-  /// Голова на 16 px кадра выше и 92 % прежнего размера (заказчик 02.12:
-  /// «рта не видно, как он зевает»): при зевке рот открывается вниз-вправо
-  /// и уходил под отворот простынки; теперь виден целиком.
-  static const Offset headAt = Offset(0.283446, 0.473522);
-  static const double headSide = 0.382009;
+  static const Offset headAt = Offset(0.266879, 0.473403);
+  static const double headSide = 0.415227;
   static const Offset neck = Offset(0.49873, 0.51818);
   static const double headAngle = -40 * math.pi / 180;
 
   /// Где голова — для облака мыслей и букв z (как [BedroomScene.bear]).
-  static const Rect bear = Rect.fromLTWH(0.35, 0.51, 0.175, 0.097);
+  static const Rect bear = Rect.fromLTWH(0.345, 0.52, 0.19, 0.105);
 
   /// Буквы z: от макушки вправо-вверх, в просвет стены у балдахина.
-  static const Offset zzzFrom = Offset(0.47, 0.52);
+  static const Offset zzzFrom = Offset(0.47, 0.53);
   static const Offset zzzTo = Offset(0.60, 0.37);
 
   /// Секунды до сна — на одеяльце.
@@ -142,6 +140,27 @@ class CradleScene extends StatefulWidget {
   static const Offset chest = Offset(0.455, 0.27);
   static const Size chestSpread = Size(0.13, 0.16);
   static const double chestRise = 0.010;
+
+  /// Рот (доли слоя одеяльца, `mouth_in_cradle`): отворот под ним опущен
+  /// складкой, чтобы при зевке рот был виден целиком (заказчик 02.12,
+  /// IMG_3338). Подбородок не дышит — у рта одеяльце на вдохе не поднимается
+  /// (иначе край на ~5 px наползал на открытый рот); грудка дышит как была.
+  static const Offset mouth = Offset(0.40016, 0.29759);
+  static const Size mouthCalm = Size(0.035, 0.05);
+
+  /// Подъём на вдохе в точке слоя (доли): горб грудки, у рта — тише.
+  static double breathBump(double u, double v) {
+    const chest = CradleScene.chest;
+    const spread = CradleScene.chestSpread;
+    final dx = (u - chest.dx) / spread.width;
+    final dy = (v - chest.dy) / spread.height;
+    const m = CradleScene.mouth;
+    const calm = CradleScene.mouthCalm;
+    final mx = (u - m.dx) / calm.width;
+    final my = (v - m.dy) / calm.height;
+    return math.exp(-(dx * dx + dy * dy)) *
+        (1 - 0.95 * math.exp(-(mx * mx + my * my)));
+  }
 
   /// Свет спальни на голове — как у мишки в кровати.
   static const ColorFilter night = BedroomScene.night;
@@ -359,7 +378,10 @@ class _CradleSceneState extends State<CradleScene>
                   ),
                 ),
               ),
-              _place(CradleScene.cradle, w, h, _blanketLayer()),
+              // Съёмка замеров (`?baby_probe=cradle_bare`): без одеяльца —
+              // видно, куда уходит рот при зевке (складка MOUTH_TUCK).
+              if (kBabyProbe != 'cradle_bare')
+                _place(CradleScene.cradle, w, h, _blanketLayer()),
             ],
           );
           return ValueListenableBuilder<double?>(
@@ -671,8 +693,9 @@ class _BreathingCradleBlanket extends CustomPainter {
   final ui.Image image;
   final double rise;
 
-  static const int cols = 24;
-  static const int rows = 16;
+  // Сетка мельче прежней (24 × 16): тихое место у рта — в несколько клеток.
+  static const int cols = 48;
+  static const int rows = 32;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -688,15 +711,11 @@ class _BreathingCradleBlanket extends CustomPainter {
     }
     final positions = <Offset>[];
     final texture = <Offset>[];
-    const chest = CradleScene.chest;
-    const spread = CradleScene.chestSpread;
     for (var r = 0; r <= rows; r++) {
       final v = r / rows;
       for (var c = 0; c <= cols; c++) {
         final u = c / cols;
-        final dx = (u - chest.dx) / spread.width;
-        final dy = (v - chest.dy) / spread.height;
-        final bump = math.exp(-(dx * dx + dy * dy));
+        final bump = CradleScene.breathBump(u, v);
         positions.add(
           Offset(u * size.width, v * size.height - rise * bump * size.height),
         );

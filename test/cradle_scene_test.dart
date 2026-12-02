@@ -43,6 +43,9 @@ void main() {
     final n = nums('neck_in_box');
     expect(CradleScene.neck.dx, closeTo(n[0], 1e-5));
     expect(CradleScene.neck.dy, closeTo(n[1], 1e-5));
+    final m = nums('mouth_in_cradle');
+    expect(CradleScene.mouth.dx, closeTo(m[0], 1e-5));
+    expect(CradleScene.mouth.dy, closeTo(m[1], 1e-5));
     final p = nums('pivot');
     expect(CradleScene.pivot.dx, closeTo(p[0], 1e-5));
     expect(CradleScene.pivot.dy, closeTo(p[1], 1e-5));
@@ -51,6 +54,23 @@ void main() {
       -CradleScene.headAngle * 180 / 3.141592653589793,
       closeTo(geo['head_angle_deg'] as num, 1e-6),
     );
+  });
+
+  // Заказчик 02.12 (IMG_3338): при зевке рот виден целиком. Отворот под
+  // ртом опущен складкой; на вдохе край у рта не поднимается (подбородок не
+  // дышит), грудка — как была.
+  test('у рта одеяльце не дышит, грудка дышит', () {
+    final atMouth = CradleScene.breathBump(
+      CradleScene.mouth.dx,
+      CradleScene.mouth.dy,
+    );
+    final atChest = CradleScene.breathBump(
+      CradleScene.chest.dx,
+      CradleScene.chest.dy,
+    );
+    final px = CradleScene.chestRise * CradleScene.cradle.height * 1672;
+    expect(atMouth * px * 1.5, lessThan(0.5)); // меньше полпикселя кадра
+    expect(atChest, greaterThan(0.9));
   });
 
   test('качание: с места, не больше 2,5°, тихо затухает', () {

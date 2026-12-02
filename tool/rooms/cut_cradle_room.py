@@ -69,18 +69,46 @@ ROCKERS = [
 HEAD_ANGLE = 40.0
 HEAD_WIDTH = 172.0
 NECK = (446.0, 994.0)
-# Сама голова — на 16 px выше и 92 % размера (заказчик 02.12: «рта не видно,
-# как он зевает… поднять и немного уменьшить голову»): при зевке рот
-# открывается вниз-вправо под отворот, и при 172 px на (446, 994) виден был
-# на 5 %; так — целиком (сверка — scratch head_fit.py, зевок со съёмки
-# головы). Тельце под одеялом (NECK, FEET, горбик) — прежнее, утверждённое.
-HEAD_LIFT = 16.0
-HEAD_SCALE = 0.92
+# Голова — на прежнем месте и в прежнем размере (172 px, шея (446, 994)):
+# капюшон уходит под одеяло. Подъём на 16 px и 92 % (02.12) отменён —
+# вылез срез капюшона и кусок подушки слева (заказчик 02.12, IMG_3338–3339).
+# Рот при зевке открывает складка отворота (MOUTH_TUCK).
+HEAD_LIFT = 0.0
+HEAD_SCALE = 1.0
 HEAD_NECK = (NECK[0], NECK[1] - HEAD_LIFT)
 FEET = (668.0, 1040.0)
 HUMP = 54.0
 HUMP_ACROSS = 70.0
 SHOULDER_SHIFT = 8.0
+
+# Складка под ртом (кадр): при зевке рот уходил под отворот наполовину
+# (заказчик 02.12, IMG_3338). Отворот под ртом плавно опускается — будто
+# подбородок прижал ткань; скрутка края сохраняется, ниже по простынке
+# складка сходит на нет за MOUTH_TUCK_SPAN. Рот при зевке (съёмка
+# `?baby_probe=cradle_bare`, телефон и планшет) — x 432–460, y 977–1001;
+# срез капюшона (y 1013+) остаётся под одеялом.
+MOUTH_TUCK = (446.0, 990.0)
+# Подушка под головой (кадр). В картинке ElevenLabs она меньше головы:
+# голова закрывала её почти всю, слева у ушка торчал серый пушистый кусок
+# (заказчик 02.12, IMG_3339: «кусок подушки что ли? Не понятно»). Подушка
+# вырезана матированием и увеличена от левого края (у бортика край на месте):
+# уголок виден слева над ушком, край — справа у капюшона. Спереди остаются
+# боковой бортик (левее PILLOW_FRONT_X) и отворот (CUFF).
+PILLOW = [(298, 930), (330, 918), (420, 914), (440, 930), (452, 984), (420, 998),
+          (380, 1012), (330, 1024), (300, 1024)]
+PILLOW_ROI = (285, 895, 470, 1040)
+PILLOW_SCALE = (1.45, 1.36)         # по x, по y
+PILLOW_ANCHOR = (300.0, 985.0)
+PILLOW_FRONT_X = 298
+# Тень головы на подушке: свет слева сверху, как у самой подушки в картинке.
+# Мягче и правее прежней (было 7/9 px, размытие 9, 0,32): левый уголок
+# подушки остаётся белым.
+SHADOW_OFFSET = (11, 10)
+SHADOW_BLUR = 6
+SHADOW_STRENGTH = 0.30
+MOUTH_TUCK_DEPTH = 17.0
+MOUTH_TUCK_SIGMA = 16.0
+MOUTH_TUCK_SPAN = 50.0
 
 # Верхняя кромка отворота простынки и одеяла.
 CUFF = [(296, 1012), (330, 1003), (370, 995), (410, 990), (450, 985), (500, 979),
@@ -337,6 +365,53 @@ def refine_mask(img, mask, scale):
     return (keep | extra) & ~pockets
 
 
+def bigger_pillow(img, scale):
+    """Картинка с подушкой крупнее (PILLOW_SCALE от PILLOW_ANCHOR).
+
+    Подушка тёплая и пушистая, бортики голубые, простынка сиреневая —
+    тримап по b − r, край — матирование (pymatting), цвет без фона
+    (estimate_foreground_ml). Увеличенная подушка закрывает прежнюю целиком
+    (масштаб от точки внутри неё), бортик слева и отворот — поверх."""
+    from pymatting import estimate_alpha_cf, estimate_foreground_ml
+    h, w = img.shape[:2]
+    x0, y0, x1, y1 = [int(v * scale) for v in PILLOW_ROI]
+    c = img[y0:y1, x0:x1].astype(np.float64) / 255
+    sat = (c[..., 2] - c[..., 0]) * 255
+    inside = np.asarray(_poly_img((x1 - x0, y1 - y0), [PILLOW], scale, (PILLOW_ROI[0], PILLOW_ROI[1]))) > 0
+    fg = (sat < -16) & inside
+    fg = cv2.morphologyEx(fg.astype(np.uint8), cv2.MORPH_OPEN, np.ones((5, 5), np.uint8))
+    fg = cv2.erode(fg, np.ones((7, 7), np.uint8)) > 0
+    near = cv2.dilate(inside.astype(np.uint8), np.ones((15, 15), np.uint8)) > 0
+    bg = cv2.erode(((sat > -4) | ~near).astype(np.uint8), np.ones((5, 5), np.uint8)) > 0
+    tri = np.full(c.shape[:2], 0.5)
+    tri[fg] = 1
+    tri[bg & ~fg] = 0
+    alpha = estimate_alpha_cf(c, tri)
+    # без соринок: слабое — ноль, только сама подушка (крупнейший кусок)
+    alpha[alpha < 0.06] = 0
+    n, lab, st, _ = cv2.connectedComponentsWithStats((alpha > 0).astype(np.uint8), connectivity=8)
+    if n > 1:
+        alpha[lab != 1 + int(np.argmax(st[1:, cv2.CC_STAT_AREA]))] = 0
+    F = estimate_foreground_ml(c, alpha)
+    sx, sy = PILLOW_SCALE
+    ax, ay = PILLOW_ANCHOR[0] * scale - x0, PILLOW_ANCHOR[1] * scale - y0
+    M = np.float32([[sx, 0, ax - sx * ax + x0], [0, sy, ay - sy * ay + y0]])
+    pm = np.dstack([F * alpha[..., None], alpha]).astype(np.float32)
+    big = np.clip(cv2.warpAffine(pm, M, (w, h), flags=cv2.INTER_CUBIC), 0, 1)
+    front = np.asarray(_poly_img((w, h), [CUFF + CUFF_BOTTOM], scale), np.float64) / 255
+    front[:, :int(PILLOW_FRONT_X * scale)] = 1
+    a = big[..., 3] * (1 - front)
+    out = img.astype(np.float64) / 255 * (1 - a[..., None]) + big[..., :3] * (1 - front)[..., None]
+    return np.clip(out * 255 + 0.5, 0, 255).astype(np.uint8)
+
+
+def _poly_img(size, polys, scale, origin=(0, 0)):
+    im = Image.new('L', size, 0)
+    for p in polys:
+        ImageDraw.Draw(im).polygon([((x - origin[0]) * scale, (y - origin[1]) * scale) for x, y in p], fill=255)
+    return im
+
+
 def smooth_rocker_top(mask, scale):
     """Верх полоза в просвете — по ROCKER_TOP_POINTS: выше кривой (до 12 px)
     — пол, от кривой вниз до тела полоза — полоз."""
@@ -527,6 +602,14 @@ def hump_field(h, w, scale, face_center, face_r):
     return D * (1 - np.clip(1.6 - r, 0, 1))
 
 
+def tuck_field(h, w, scale):
+    """Насколько опущена ткань у рта (px источника): MOUTH_TUCK."""
+    yy, xx = np.mgrid[0:h, 0:w].astype(np.float64)
+    gx = np.exp(-((xx - MOUTH_TUCK[0] * scale) / (MOUTH_TUCK_SIGMA * scale)) ** 2)
+    wy = np.clip(1 - (yy - MOUTH_TUCK[1] * scale) / (MOUTH_TUCK_SPAN * scale), 0, 1)
+    return MOUTH_TUCK_DEPTH * scale * gx * wy
+
+
 def lifted_blanket(img, scale, face_center, face_r):
     """Одеяло с отворотом, приподнятое горбиком тельца (RGBA)."""
     h, w = img.shape[:2]
@@ -535,12 +618,13 @@ def lifted_blanket(img, scale, face_center, face_r):
     ImageDraw.Draw(m0).polygon([(x * scale, y * scale) for x, y in CUFF + CUFF_BOTTOM], fill=255)
     m0 = np.asarray(m0.filter(ImageFilter.GaussianBlur(1.0 * scale)), dtype=np.float64) / 255
     yy, xx = np.mgrid[0:h, 0:w]
-    sy = np.clip(yy + D, 0, h - 1.001)
+    # Горбик тельца поднимает ткань, складка у рта опускает отворот.
+    sy = np.clip(yy + D - tuck_field(h, w, scale), 0, h - 1.001)
     y0 = np.floor(sy).astype(int)
     f = (sy - y0)[..., None]
     a = img.astype(np.float64)
     lifted = a[y0, xx] * (1 - f) + a[y0 + 1, xx] * f
-    m = m0[np.clip(sy, 0, h - 1).astype(int), xx]
+    m = m0[y0, xx] * (1 - f[..., 0]) + m0[y0 + 1, xx] * f[..., 0]
     gy = np.gradient(D, axis=0)
     gx = np.gradient(D, axis=1)
     top = np.clip(D / (HUMP * scale), 0, 1)
@@ -637,7 +721,9 @@ def main():
     ys, xs = np.nonzero(alpha > 0.01)
     bx0, by0 = max(xs.min() - 4, 0), max(ys.min() - 4, 0)
     bx1, by1 = min(xs.max() + 5, W), min(ys.max() + 5, H)
-    cradle = np.dstack([src, (alpha * 255).astype(np.uint8)])
+    # Слой колыбели и одеяльце — с подушкой крупнее (фон и балдахин — по исходнику).
+    csrc = bigger_pillow(src, scale)
+    cradle = np.dstack([csrc, (alpha * 255).astype(np.uint8)])
     cradle[alpha <= 0.002, :3] = 0              # прозрачное — без цвета: файл меньше
     # Тень головы на подушке — в слое колыбели (голова от колыбели не отходит).
     shadow = head_shadow(src.shape, scale, hg)
@@ -646,7 +732,7 @@ def main():
     cradle_img = Image.fromarray(cradle)
     cradle_img = Image.alpha_composite(cradle_img, shadow)
     cradle_img.crop((bx0, by0, bx1, by1)).save(ROOT / 'assets/rooms/bedroom/cradle.png', optimize=True)
-    blanket = lifted_blanket(src, scale, face, hb['face_r'] * scale)
+    blanket = lifted_blanket(csrc, scale, face, hb['face_r'] * scale)
     blanket[..., 3] = (blanket[..., 3].astype(np.float32) * np.clip(alpha * 1.0, 0, 1)).astype(np.uint8)
     blanket[blanket[..., 3] == 0, :3] = 0
     Image.fromarray(blanket).crop((bx0, by0, bx1, by1)).save(
@@ -677,6 +763,9 @@ def main():
         'toy': [round(tx0 / scale / FW, 6), round(ty0 / scale / FH, 6),
                 round((tx1 - tx0) / scale / FW, 6), round((ty1 - ty0) / scale / FH, 6)],
         'face': [round(face[0] / scale / FW, 6), round(face[1] / scale / FH, 6)],
+        # Рот (складка у рта) — в долях слоя одеяльца: здесь одеяльце не дышит.
+        'mouth_in_cradle': [round((MOUTH_TUCK[0] * scale - bx0) / (bx1 - bx0), 5),
+                            round((MOUTH_TUCK[1] * scale - by0) / (by1 - by0), 5)],
         'hump_chest': [round((NECK[0] + 0.2 * (FEET[0] - NECK[0])) / FW, 6),
                        round((NECK[1] + 0.2 * (FEET[1] - NECK[1]) - 0.6 * HUMP) / FH, 6)],
     }
@@ -712,8 +801,8 @@ def head_shadow(shape, scale, hg):
     top = HEAD_NECK[1] * scale - nb[1]
     big.paste(sil, (int(round(left)), int(round(top))))
     big = big.rotate(HEAD_ANGLE, resample=Image.BICUBIC, center=(HEAD_NECK[0] * scale, HEAD_NECK[1] * scale))
-    big = ImageChops_offset(big, int(7 * scale), int(9 * scale))
-    big = big.filter(ImageFilter.GaussianBlur(9 * scale)).point(lambda v: int(v * 0.32))
+    big = ImageChops_offset(big, int(SHADOW_OFFSET[0] * scale), int(SHADOW_OFFSET[1] * scale))
+    big = big.filter(ImageFilter.GaussianBlur(SHADOW_BLUR * scale)).point(lambda v: int(v * SHADOW_STRENGTH))
     sh = Image.new('RGBA', (W, H), (40, 45, 70, 0))
     sh.putalpha(big)
     return sh
