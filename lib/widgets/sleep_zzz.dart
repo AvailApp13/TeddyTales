@@ -22,10 +22,15 @@ import 'scene_label.dart';
 /// из игры совсем (20.09), и на тёмной стене спальни оно выглядело бы
 /// наклейкой из другого приложения.
 class SleepZzz extends StatefulWidget {
-  const SleepZzz({super.key, required this.shown});
+  const SleepZzz({super.key, required this.shown, this.fromAt, this.toAt});
 
   /// Спит ли мишка: буквы идут только во сне.
   final bool shown;
+
+  /// Свой путь букв (доли кадра) — у колыбели новорождённого голова в другом
+  /// месте (`CradleScene.zzzFrom/zzzTo`). `null` — путь спальни [from]/[to].
+  final Offset? fromAt;
+  final Offset? toAt;
 
   /// Откуда буквы начинают путь и где тают — в долях кадра комнаты.
   ///
@@ -156,8 +161,8 @@ class _SleepZzzState extends State<SleepZzz>
     final rise = Curves.easeOutSine.transform(t);
     final fade = t < 0.18 ? t / 0.18 : (1 - (t - 0.18) / 0.82).clamp(0.0, 1.0);
 
-    final from = SleepZzz.from;
-    final to = SleepZzz.to;
+    final from = widget.fromAt ?? SleepZzz.from;
+    final to = widget.toAt ?? SleepZzz.to;
     final x = (from.dx + (to.dx - from.dx) * rise) * width;
     final y = (from.dy + (to.dy - from.dy) * rise) * height;
 

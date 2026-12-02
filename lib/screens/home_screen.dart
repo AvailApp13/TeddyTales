@@ -32,6 +32,7 @@ import '../widgets/alarm_sheet.dart';
 import '../widgets/bath_baby.dart';
 import '../widgets/bath_scene.dart';
 import '../widgets/bedroom_scene.dart';
+import '../widgets/cradle_scene.dart';
 import '../widgets/kitchen_cooking.dart';
 import '../widgets/kitchen_scene.dart';
 import '../widgets/night_window.dart';
@@ -312,6 +313,7 @@ class _HomeScreenState extends State<HomeScreen>
     // Сцена сна собрана из десятка картинок; если грузить их в момент
     // открытия, мишка появляется по частям. Греем, пока человек на главной.
     BedroomScene.warmUp(context);
+    CradleScene.warmUp(context);
     KitchenBear.warmUp(context);
     BathScene.warmUp(context);
     BathBaby.warmUp(context);
@@ -1820,6 +1822,8 @@ class _RoomScene extends StatelessWidget {
           room,
           tablet: tablet,
           topReserve: tablet ? _headerBottom(context, c.maxWidth) + 6 : 0,
+          // Спальня новорождённого: колыбель не срезается справа (02.12).
+          focusX: _cradle ? CradleScene.focusX : null,
         );
         final held = picked;
         final lift = furnishBarHeight <= 0
@@ -1860,6 +1864,17 @@ class _RoomScene extends StatelessWidget {
             width - 2 * AppDimens.pagePadding,
             minWidth: TabletBoost.headerMinWidth,
           );
+
+  /// Спальня новорождённого — колыбель вместо кровати (заказчик 02.12): у
+  /// лежащего малыша (стадия 1). Со стадии «малыш» — кровать, как всегда.
+  bool get _cradle =>
+      room == RoomKind.bedroom &&
+      babyLook(
+            hero: faceCue.heroOr(controller.state.skin),
+            server: controller.state.stage,
+            picked: faceCue.stage.value,
+          ) ==
+          BabyLook.lying;
 
   Widget _build(BuildContext context, RoomFrame frame) {
     // Малыш стадий 1–2 (`docs/baby-stage.md`): по проверочной плитке, а
@@ -1921,7 +1936,10 @@ class _RoomScene extends StatelessWidget {
         // экрана.
         Positioned.fromRect(
           rect: frame.rect,
-          child: RoomSceneBackdrop(room: room),
+          child: RoomSceneBackdrop(
+            room: room,
+            asset: _cradle ? CradleScene.backdrop : null,
+          ),
         ),
         // Игровая: выбранные стены и пол — слои поверх картинки (09.10).
         if (room == RoomKind.nursery)
@@ -1944,29 +1962,47 @@ class _RoomScene extends StatelessWidget {
           // «во сне поменять мишку на того, что в главной комнате»).
           Positioned.fromRect(
             rect: frame.rect,
-            child: BedroomScene(
-              asleep: asleep,
-              cue: faceCue,
-              mood: mood,
-              trait: controller.state.trait,
-              skin: controller.state.skin,
-              headScale: look.isBaby ? BabyBody.headScale : 1,
-            ),
+            child: _cradle
+                // Новорождённый — в колыбели: качается, пока он засыпает.
+                ? CradleScene(
+                    asleep: asleep,
+                    cue: faceCue,
+                    mood: mood,
+                    trait: controller.state.trait,
+                  )
+                : BedroomScene(
+                    asleep: asleep,
+                    cue: faceCue,
+                    mood: mood,
+                    trait: controller.state.trait,
+                    skin: controller.state.skin,
+                    headScale: look.isBaby ? BabyBody.headScale : 1,
+                  ),
           ),
           // Буквы z и облако мыслей ждут одного момента: мишку уложили и
           // он закрыл глаза.
           Positioned.fromRect(
             rect: frame.rect,
-            child: SleepZzz(shown: asleep),
+            child: SleepZzz(
+              shown: asleep,
+              fromAt: _cradle ? CradleScene.zzzFrom : null,
+              toAt: _cradle ? CradleScene.zzzTo : null,
+            ),
           ),
           Positioned.fromRect(
             rect: frame.rect,
-            child: SleepThought(shown: asleep),
+            child: SleepThought(
+              shown: asleep,
+              bear: _cradle ? CradleScene.bear : null,
+            ),
           ),
           // Секунды до сна — на одеяле, пока мишка засыпает (заказчик 25.09).
           Positioned.fromRect(
             rect: frame.rect,
-            child: SleepCountdown(shown: asleep),
+            child: SleepCountdown(
+              shown: asleep,
+              spotAt: _cradle ? CradleScene.countdownSpot : null,
+            ),
           ),
         ],
         // Погладить (КП 7.6) ловится самым нижним слоем, а не самим

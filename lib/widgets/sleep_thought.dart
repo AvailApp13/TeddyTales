@@ -22,7 +22,12 @@ class SleepThought extends StatefulWidget {
     super.key,
     required this.shown,
     this.dream = 'assets/rooms/bedroom/dreams/dream1.mp4',
+    this.bear,
   });
+
+  /// Где голова (доли кадра): облако привязано к ней. `null` — мишка в
+  /// кровати ([BedroomScene.bear]); у колыбели — `CradleScene.bear`.
+  final Rect? bear;
 
   /// Показывать ли: облако появляется, когда мишку уложили, и уходит,
   /// когда он проснулся.
@@ -130,7 +135,7 @@ class _SleepThoughtState extends State<SleepThought>
         builder: (context, constraints) {
           final w = constraints.maxWidth;
           final h = constraints.maxHeight;
-          final bear = BedroomScene.bear;
+          final bear = widget.bear ?? BedroomScene.bear;
 
           // Всё привязано к рамке мишки, а не к кадру: сдвинется мишка —
           // облако уйдёт за ним.

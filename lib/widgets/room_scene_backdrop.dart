@@ -53,11 +53,17 @@ class RoomFrame {
   /// когда над комнатой открыта клавиатура, и в разделённом экране (второй
   /// осмотр 01.12: раньше это решала пропорция сцены). [topReserve] — низ
   /// шапки на сцене: под него выводится [RoomCamera.tabletTopKeep].
+  ///
+  /// [focusX] — доля ширины кадра, которую поставить посередине экрана, когда
+  /// кадр шире экрана (телефон): спальня новорождённого сдвигает кадр, чтобы
+  /// колыбель не срезалась справа (02.12). Кадр по-прежнему закрывает экран
+  /// целиком; `null` — посередине, как всегда.
   factory RoomFrame.of(
     Size scene,
     RoomKind room, {
     bool tablet = false,
     double topReserve = 0,
+    double? focusX,
   }) {
     final camera = cameraOf(room);
 
@@ -82,10 +88,16 @@ class RoomFrame {
           drop = math.min(drop, math.max(0.0, topReserve - top));
         }
       }
+      final left = focusX == null
+          ? (scene.width - size.width) / 2
+          : (scene.width / 2 - focusX * size.width).clamp(
+              scene.width - size.width,
+              0.0,
+            );
       return RoomFrame._(
         scene,
         Rect.fromLTWH(
-          (scene.width - size.width) / 2,
+          left,
           scene.height - size.height + drop,
           size.width,
           size.height,
@@ -195,10 +207,18 @@ class RoomFrame {
 }
 
 class RoomSceneBackdrop extends StatelessWidget {
-  const RoomSceneBackdrop({super.key, this.room = RoomKind.nursery});
+  const RoomSceneBackdrop({
+    super.key,
+    this.room = RoomKind.nursery,
+    this.asset,
+  });
 
   /// Какая комната показана.
   final RoomKind room;
+
+  /// Своя картинка вместо [RoomKind.asset] того же кадра — спальня
+  /// новорождённого с колыбелью (`CradleScene.backdrop`, 02.12).
+  final String? asset;
 
   /// Рост мишки в долях высоты сцены — модуль, в котором меряются места.
   static const double defaultBearModule = 0.45;
@@ -220,7 +240,7 @@ class RoomSceneBackdrop extends StatelessWidget {
     // высоты экрана.
     return ClipRect(
       child: Image.asset(
-        room.asset,
+        asset ?? room.asset,
         fit: BoxFit.fill,
         errorBuilder: (context, _, _) =>
             CustomPaint(painter: _RoomPainter(const {})),

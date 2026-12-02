@@ -1,0 +1,550 @@
+import 'dart:math' as math;
+import 'dart:typed_data';
+import 'dart:ui' as ui;
+
+import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
+
+import '../bear/bear_rig_spec.dart';
+import '../bear/rive_bear_trial.dart';
+import 'bedroom_scene.dart';
+
+/// Спальня новорождённого: колыбель с балдахином вместо большой кровати.
+///
+/// Заказчик 02.12: у новорождённого спальня своя — колыбель (со стадии
+/// «малыш» снова кровать, [BedroomScene]); малыш лежит в ней под одеяльцем,
+/// голова щекой на подушке (поворот 40° — из трёх проб 32/40/50°), под
+/// одеялом видно тельце. По «Уложить спать» колыбель качается — «небольшие
+/// пошатывания влево, вправо, чтобы естественно смотрелось», — а малыш
+/// засыпает так же, как «ребёнок» в кровати: глаза медленно закрываются
+/// ([RiveBearTrial.asleep]). Балдахин висит на стене и стоит, его ткань
+/// колышется вслед за колыбелью с запаздыванием (заказчик 02.12: «если
+/// кроватка качается… он как-то должен шевелиться, естественно»).
+///
+/// Картинка — правка нынешней спальни в ElevenLabs (02.12); слои режет
+/// `tool/rooms/cut_cradle_room.py`, все числа ниже — из его вывода, в долях
+/// кадра комнаты 941 × 1672. ⚠ Колыбель стоит вполоборота: заказчик просил
+/// изножьем к нам, «как кровать», — эту картинку он одобрил как есть
+/// («симпатично смотрится»), прямой вид — следующей генерацией, если решит.
+///
+/// Слои снизу вверх: комната без колыбели ([backdrop], рисует
+/// `RoomSceneBackdrop`) → ткань балдахина (колышется) → колыбель, голова
+/// малыша и одеяльце — одним целым, качаются вокруг опоры полозьев.
+class CradleScene extends StatefulWidget {
+  const CradleScene({
+    super.key,
+    this.asleep = false,
+    required this.cue,
+    this.mood = BearMood.normal,
+    this.trait = BearTrait.active,
+  });
+
+  /// Уложили спать: колыбель качается, малыш засыпает.
+  final bool asleep;
+  final BearFaceCue cue;
+  final BearMood mood;
+  final BearTrait trait;
+
+  /// Комната без колыбели — фон кадра.
+  static const String backdrop = 'assets/rooms/bedroom_cradle.jpg';
+  static const String _cradleAsset = 'assets/rooms/bedroom/cradle.png';
+  static const String _blanketAsset = 'assets/rooms/bedroom/cradle_blanket.png';
+  static const String _canopyAsset = 'assets/rooms/bedroom/canopy.png';
+
+  static const List<String> assets = [
+    backdrop,
+    _cradleAsset,
+    _blanketAsset,
+    _canopyAsset,
+  ];
+
+  /// Рамка колыбели и одеяльца (одна на оба слоя).
+  static const Rect cradle = Rect.fromLTWH(
+    0.133464,
+    0.489884,
+    0.848307,
+    0.345887,
+  );
+
+  /// Рамка балдахина и низ короны: выше ткань не качается.
+  static const Rect canopy = Rect.fromLTWH(
+    0.078125,
+    0.22424,
+    0.70638,
+    0.534586,
+  );
+  static const double crownBottom = 0.2811;
+
+  /// Коробка артборда головы рига (1024 × 1024): левый верх в долях кадра,
+  /// сторона — в долях ширины кадра. Шея — в долях коробки: вокруг неё
+  /// голова повёрнута на [headAngle] (против часовой — макушкой к
+  /// изголовью).
+  static const Offset headAt = Offset(0.266879, 0.473403);
+  static const double headSide = 0.415227;
+  static const Offset neck = Offset(0.49873, 0.51818);
+  static const double headAngle = -40 * math.pi / 180;
+
+  /// Где голова — для облака мыслей и букв z (как [BedroomScene.bear]).
+  static const Rect bear = Rect.fromLTWH(0.345, 0.52, 0.19, 0.105);
+
+  /// Буквы z: от макушки вправо-вверх, в просвет стены у балдахина.
+  static const Offset zzzFrom = Offset(0.47, 0.53);
+  static const Offset zzzTo = Offset(0.60, 0.37);
+
+  /// Секунды до сна — на одеяльце.
+  static const Offset countdownSpot = Offset(0.58, 0.665);
+
+  /// Опора полозьев: вокруг неё колыбель качается в плоскости кадра.
+  static const Offset pivot = Offset(0.478215, 0.777512);
+
+  /// На телефоне кадр сдвинут так, чтобы колыбель не срезалась справа:
+  /// эта доля ширины кадра — посередине экрана (на планшете кадр виден
+  /// целиком, сдвига нет).
+  static const double focusX = 0.569;
+
+  /// Качание: наклон в одну сторону, полный взмах туда-обратно, разгон и
+  /// затухание. Качает, пока малыш засыпает ([BedroomScene.fallAsleep]), и
+  /// ещё немного после — потом тихо останавливается.
+  static const double rockAngle = 2.5 * math.pi / 180;
+  static const double rockPeriod = 2.8;
+  static const double rockIn = 0.9;
+  static const double rockHold = 5.6;
+  static const double rockOut = 2.6;
+
+  /// Ткань балдахина: запаздывание за колыбелью и размах низа (доля ширины
+  /// кадра при полном наклоне).
+  static const double swayLag = 0.35;
+  static const double swaySpan = 8 / 941;
+
+  /// Горб одеяльца над грудкой (доли слоя одеяльца) и подъём на вдохе.
+  static const Offset chest = Offset(0.455, 0.27);
+  static const Size chestSpread = Size(0.13, 0.16);
+  static const double chestRise = 0.010;
+
+  /// Свет спальни на голове — как у мишки в кровати.
+  static const ColorFilter night = BedroomScene.night;
+
+  static Future<void> warmUp(BuildContext context) => Future.wait([
+    for (final asset in assets) precacheImage(AssetImage(asset), context),
+  ]);
+
+  /// Наклон колыбели (рад) и сдвиг низа ткани (доля ширины кадра) через
+  /// [t] секунд после «Уложить спать». После [rockHold] + [rockOut] — ноль.
+  static ({double angle, double sway}) rockAt(double t) {
+    double envelope(double s) {
+      if (s <= 0) return 0;
+      if (s < rockIn) return Curves.easeOutSine.transform(s / rockIn);
+      if (s < rockHold) return 1;
+      if (s < rockHold + rockOut) {
+        return 1 - Curves.easeInOutSine.transform((s - rockHold) / rockOut);
+      }
+      return 0;
+    }
+
+    double wave(double s) => math.sin(2 * math.pi * s / rockPeriod);
+    final angle = rockAngle * envelope(t) * wave(t);
+    final lagged = t - swayLag;
+    final sway = -swaySpan * envelope(lagged) * wave(lagged);
+    return (angle: angle, sway: sway);
+  }
+
+  /// Сколько длится качание целиком, секунд.
+  static double get rockTotal => rockHold + rockOut + swayLag;
+
+  @override
+  State<CradleScene> createState() => _CradleSceneState();
+}
+
+class _CradleSceneState extends State<CradleScene>
+    with SingleTickerProviderStateMixin {
+  final ValueNotifier<double> _breath = ValueNotifier(0);
+
+  /// Секунды качания с «Уложить спать»; пока не качают — `null`.
+  final ValueNotifier<double?> _rockTime = ValueNotifier(null);
+  late final Ticker _ticker = createTicker(_tick);
+
+  /// Разбудили посреди качания: качание тает за [_wakeFade] секунд с этого
+  /// места — без скачка фазы.
+  double? _wokeAt;
+  static const double _wakeFade = 0.6;
+
+  ui.Image? _blanket;
+  ui.Image? _canopy;
+  final List<(ImageStream, ImageStreamListener)> _streams = [];
+  bool _still = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_streams.isEmpty) {
+      _load(CradleScene._blanketAsset, (i) => _blanket = i);
+      _load(CradleScene._canopyAsset, (i) => _canopy = i);
+    }
+    _still = MediaQuery.disableAnimationsOf(context);
+  }
+
+  @override
+  void didUpdateWidget(CradleScene old) {
+    super.didUpdateWidget(old);
+    if (old.asleep == widget.asleep) return;
+    if (widget.asleep && !_still) {
+      _wokeAt = null;
+      _rockTime.value = 0;
+      if (!_ticker.isActive) _ticker.start();
+    } else if (!widget.asleep && _ticker.isActive) {
+      _wokeAt = _rockTime.value;
+    }
+  }
+
+  Duration? _last;
+
+  void _tick(Duration elapsed) {
+    final last = _last;
+    _last = elapsed;
+    if (last == null) return;
+    final dt = (elapsed - last).inMicroseconds / 1e6;
+    final t = (_rockTime.value ?? 0) + dt;
+    final woke = _wokeAt;
+    if (t >= CradleScene.rockTotal ||
+        (woke != null && t - woke >= _wakeFade + CradleScene.swayLag)) {
+      _ticker.stop();
+      _last = null;
+      _wokeAt = null;
+      _rockTime.value = null;
+      return;
+    }
+    _rockTime.value = t;
+  }
+
+  void _load(String asset, void Function(ui.Image) done) {
+    final stream = AssetImage(asset).resolve(ImageConfiguration.empty);
+    final listener = ImageStreamListener((info, _) {
+      if (mounted) setState(() => done(info.image));
+    });
+    stream.addListener(listener);
+    _streams.add((stream, listener));
+  }
+
+  @override
+  void dispose() {
+    for (final (stream, listener) in _streams) {
+      stream.removeListener(listener);
+    }
+    _ticker.dispose();
+    _breath.dispose();
+    _rockTime.dispose();
+    super.dispose();
+  }
+
+  /// Новорождённый «глаза чаще закрыты» (ТЗ) — как в игровой
+  /// (`NurseryBaby`): в обычном и радостном настроении — сонный покой.
+  BearMood get _mood =>
+      widget.mood == BearMood.normal || widget.mood == BearMood.happy
+      ? BearMood.sleepy
+      : widget.mood;
+
+  double get _rise {
+    if (_still) return 0;
+    return ((_breath.value + 1) / 2).clamp(0.0, 1.5);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return IgnorePointer(
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final w = constraints.maxWidth;
+          final h = constraints.maxHeight;
+          final side = CradleScene.headSide * w;
+          final head = Rect.fromLTWH(
+            CradleScene.headAt.dx * w,
+            CradleScene.headAt.dy * h,
+            side,
+            side,
+          );
+          final pivot = Offset(
+            CradleScene.pivot.dx * w,
+            CradleScene.pivot.dy * h,
+          );
+          final rocking = Stack(
+            children: [
+              _place(
+                CradleScene.cradle,
+                w,
+                h,
+                Image.asset(
+                  CradleScene._cradleAsset,
+                  fit: BoxFit.fill,
+                  filterQuality: FilterQuality.medium,
+                ),
+              ),
+              Positioned.fromRect(
+                rect: head,
+                child: Transform.rotate(
+                  angle: CradleScene.headAngle,
+                  origin: Offset(
+                    (CradleScene.neck.dx - 0.5) * side,
+                    (CradleScene.neck.dy - 0.5) * side,
+                  ),
+                  child: ColorFiltered(
+                    colorFilter: CradleScene.night,
+                    child: RiveBearTrial(
+                      cue: widget.cue,
+                      trait: widget.trait,
+                      mood: _mood,
+                      skin: BearSkin.boy,
+                      keepSkin: true,
+                      seated: true,
+                      headOnly: true,
+                      asleep: widget.asleep,
+                      breath: _breath,
+                    ),
+                  ),
+                ),
+              ),
+              _place(CradleScene.cradle, w, h, _blanketLayer()),
+            ],
+          );
+          return ValueListenableBuilder<double?>(
+            valueListenable: _rockTime,
+            builder: (context, t, child) {
+              var rock = t == null
+                  ? (angle: 0.0, sway: 0.0)
+                  : CradleScene.rockAt(t);
+              final woke = _wokeAt;
+              if (t != null && woke != null) {
+                // Разбудили: тает за полсекунды, ткань — чуть позже.
+                double fade(double s) =>
+                    1 -
+                    Curves.easeOutSine.transform(
+                      (s / _wakeFade).clamp(0.0, 1.0),
+                    );
+                rock = (
+                  angle: rock.angle * fade(t - woke),
+                  sway: rock.sway * fade(t - woke - CradleScene.swayLag),
+                );
+              }
+              return Stack(
+                children: [
+                  _place(CradleScene.canopy, w, h, _canopyLayer(rock.sway * w)),
+                  Positioned.fill(
+                    child: Transform(
+                      transform: Matrix4.identity()
+                        ..translateByDouble(pivot.dx, pivot.dy, 0, 1)
+                        ..rotateZ(rock.angle)
+                        ..translateByDouble(-pivot.dx, -pivot.dy, 0, 1),
+                      child: child,
+                    ),
+                  ),
+                ],
+              );
+            },
+            child: Stack(children: [rocking]),
+          );
+        },
+      ),
+    );
+  }
+
+  /// Ткань балдахина: верх у короны на месте, к низу сдвиг растёт.
+  Widget _canopyLayer(double swayPx) {
+    final image = _canopy;
+    if (image == null) {
+      return Image.asset(CradleScene._canopyAsset, fit: BoxFit.fill);
+    }
+    return CustomPaint(
+      painter: _SwayingCanopy(
+        image: image,
+        sway: swayPx,
+        crown:
+            (CradleScene.crownBottom - CradleScene.canopy.top) /
+            CradleScene.canopy.height,
+      ),
+    );
+  }
+
+  /// Одеяльце: горб над грудкой поднимается на вдохе.
+  Widget _blanketLayer() {
+    final image = _blanket;
+    if (image == null) {
+      return Image.asset(CradleScene._blanketAsset, fit: BoxFit.fill);
+    }
+    return AnimatedBuilder(
+      animation: _breath,
+      builder: (context, _) => CustomPaint(
+        painter: _BreathingCradleBlanket(
+          image: image,
+          rise: CradleScene.chestRise * _rise,
+        ),
+      ),
+    );
+  }
+
+  Widget _place(Rect box, double w, double h, Widget child) => Positioned(
+    left: box.left * w,
+    top: box.top * h,
+    width: box.width * w,
+    height: box.height * h,
+    child: child,
+  );
+}
+
+/// Ткань балдахина на сетке: узлы ниже короны сдвигаются вбок тем больше,
+/// чем ниже (v^1.4), — ткань висит на короне и колышется низом; край,
+/// лежащий на полу, почти не двигается.
+class _SwayingCanopy extends CustomPainter {
+  const _SwayingCanopy({
+    required this.image,
+    required this.sway,
+    required this.crown,
+  });
+
+  final ui.Image image;
+
+  /// Сдвиг низа ткани, px.
+  final double sway;
+
+  /// Низ короны — доля высоты слоя.
+  final double crown;
+
+  static const int cols = 12;
+  static const int rows = 24;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()..filterQuality = FilterQuality.medium;
+    if (sway.abs() < 0.05) {
+      canvas.drawImageRect(
+        image,
+        Rect.fromLTWH(0, 0, image.width.toDouble(), image.height.toDouble()),
+        Offset.zero & size,
+        paint,
+      );
+      return;
+    }
+    final positions = <Offset>[];
+    final texture = <Offset>[];
+    for (var r = 0; r <= rows; r++) {
+      final v = r / rows;
+      final below = v <= crown ? 0.0 : (v - crown) / (1 - crown);
+      // У пола ткань лежит и почти не двигается.
+      final rest = ((below - 0.85) / 0.15).clamp(0.0, 1.0);
+      final dx = sway * math.pow(below, 1.4) * (1 - 0.8 * rest * rest);
+      for (var c = 0; c <= cols; c++) {
+        final u = c / cols;
+        positions.add(Offset(u * size.width + dx, v * size.height));
+        texture.add(Offset(u * image.width, v * image.height));
+      }
+    }
+    final indices = <int>[];
+    for (var r = 0; r < rows; r++) {
+      for (var c = 0; c < cols; c++) {
+        final a = r * (cols + 1) + c;
+        indices.addAll([
+          a,
+          a + 1,
+          a + cols + 1,
+          a + 1,
+          a + cols + 2,
+          a + cols + 1,
+        ]);
+      }
+    }
+    paint.shader = ui.ImageShader(
+      image,
+      ui.TileMode.clamp,
+      ui.TileMode.clamp,
+      Matrix4.identity().storage,
+    );
+    canvas.drawVertices(
+      ui.Vertices(
+        ui.VertexMode.triangles,
+        positions,
+        textureCoordinates: texture,
+        indices: Uint16List.fromList(indices),
+      ),
+      ui.BlendMode.srcOver,
+      paint,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_SwayingCanopy old) =>
+      old.sway != sway || old.image != image || old.crown != crown;
+}
+
+/// Одеяльце на сетке: над грудкой узлы приподняты на вдохе.
+class _BreathingCradleBlanket extends CustomPainter {
+  const _BreathingCradleBlanket({required this.image, required this.rise});
+
+  final ui.Image image;
+  final double rise;
+
+  static const int cols = 24;
+  static const int rows = 16;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()..filterQuality = FilterQuality.medium;
+    if (rise.abs() < 1e-4) {
+      canvas.drawImageRect(
+        image,
+        Rect.fromLTWH(0, 0, image.width.toDouble(), image.height.toDouble()),
+        Offset.zero & size,
+        paint,
+      );
+      return;
+    }
+    final positions = <Offset>[];
+    final texture = <Offset>[];
+    const chest = CradleScene.chest;
+    const spread = CradleScene.chestSpread;
+    for (var r = 0; r <= rows; r++) {
+      final v = r / rows;
+      for (var c = 0; c <= cols; c++) {
+        final u = c / cols;
+        final dx = (u - chest.dx) / spread.width;
+        final dy = (v - chest.dy) / spread.height;
+        final bump = math.exp(-(dx * dx + dy * dy));
+        positions.add(
+          Offset(u * size.width, v * size.height - rise * bump * size.height),
+        );
+        texture.add(Offset(u * image.width, v * image.height));
+      }
+    }
+    final indices = <int>[];
+    for (var r = 0; r < rows; r++) {
+      for (var c = 0; c < cols; c++) {
+        final a = r * (cols + 1) + c;
+        indices.addAll([
+          a,
+          a + 1,
+          a + cols + 1,
+          a + 1,
+          a + cols + 2,
+          a + cols + 1,
+        ]);
+      }
+    }
+    paint.shader = ui.ImageShader(
+      image,
+      ui.TileMode.clamp,
+      ui.TileMode.clamp,
+      Matrix4.identity().storage,
+    );
+    canvas.drawVertices(
+      ui.Vertices(
+        ui.VertexMode.triangles,
+        positions,
+        textureCoordinates: texture,
+        indices: Uint16List.fromList(indices),
+      ),
+      ui.BlendMode.srcOver,
+      paint,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_BreathingCradleBlanket old) =>
+      old.rise != rise || old.image != image;
+}

@@ -14,10 +14,14 @@ import 'scene_label.dart';
 ///
 /// Уложили уже спящего (зашли, а мишка спит с прошлого раза) — отсчёта нет.
 class SleepCountdown extends StatefulWidget {
-  const SleepCountdown({super.key, required this.shown});
+  const SleepCountdown({super.key, required this.shown, this.spotAt});
 
   /// Мишку уложили. Стало `true` — отсчёт с начала.
   final bool shown;
+
+  /// Своя точка кружка (доли кадра) — у колыбели новорождённого
+  /// (`CradleScene.countdownSpot`). `null` — [spot].
+  final Offset? spotAt;
 
   /// Где кружок в кадре спальни: на одеяле под мишкой, на складке пледа.
   static const Offset spot = Offset(0.5, 0.63);
@@ -89,10 +93,11 @@ class _SleepCountdownState extends State<SleepCountdown>
                 children: [
                   Positioned(
                     left:
-                        size.width * SleepCountdown.spot.dx -
+                        size.width * (widget.spotAt ?? SleepCountdown.spot).dx -
                         SleepCountdown.size,
                     top:
-                        size.height * SleepCountdown.spot.dy -
+                        size.height *
+                            (widget.spotAt ?? SleepCountdown.spot).dy -
                         SleepCountdown.size / 2,
                     width: SleepCountdown.size * 2,
                     child: Opacity(

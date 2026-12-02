@@ -1,0 +1,416 @@
+"""Спальня новорождённого: колыбель с балдахином — слои для качания.
+
+Заказчик 02.12: у новорождённого спальня с колыбелью вместо кровати (со
+стадии «малыш» — снова кровать); по «Уложить спать» колыбель качается, малыш
+засыпает, как «ребёнок». Картинка — правка нынешней спальни в ElevenLabs
+(Gemini 3 Pro Image, flow nTk8Dz0mvPfPGLKm8Zuf, generation
+5iDSpfkPTPQ838TmH4r5), источник — `assets_src/rooms/bedroom_cradle/`.
+
+    python3 tool/rooms/cut_cradle_room.py [--check <папка>]
+
+Выход (кадр комнаты 941 × 1672, как у всех комнат):
+  assets/rooms/bedroom_cradle.jpg       комната без колыбели: место за ней
+                                        заполнено соседними пикселями — при
+                                        качании видна лишь узкая полоса у края
+  assets/rooms/bedroom/cradle.png       колыбель с подушкой, бортиками и
+                                        игрушками (RGBA, масштаб источника) и
+                                        тенью головы на подушке
+  assets/rooms/bedroom/cradle_blanket.png  одеяльце с отворотом простынки —
+                                        поверх головы, с горбиком тельца
+Печатает доли кадра для `lib/widgets/cradle_scene.dart`.
+
+Голова малыша — риг (как в игровой), лежит щекой к подушке: поворот 40°
+против часовой вокруг шеи (заказчик 02.12, из трёх проб 32/40/50°).
+"""
+import argparse
+import json
+import math
+import pathlib
+
+import cv2
+import numpy as np
+from PIL import Image, ImageDraw, ImageFilter
+
+ROOT = pathlib.Path(__file__).resolve().parents[2]
+SRC = ROOT / 'assets_src/rooms/bedroom_cradle'
+FW, FH = 941, 1672
+
+# --- контур колыбели (кадр 941 × 1672) ---------------------------------------
+# Корпус: изголовье слева (за тюлем), бортик сзади, изножье справа, передняя
+# планка. Ниже — ножки и полозья отдельными полосами; пол между ними —
+# фон (GrabCut уточняет края).
+BODY = [(186, 880), (200, 848), (240, 834), (279, 829), (336, 829), (375, 836),
+        (400, 848), (418, 862), (425, 878), (428, 887), (500, 891), (600, 897),
+        (680, 903), (700, 905), (721, 901), (755, 895), (786, 894), (815, 897),
+        (843, 905), (862, 917), (875, 934), (884, 955), (887, 1000), (886, 1080),
+        (883, 1140), (878, 1160), (871, 1168), (840, 1166), (700, 1166),
+        (650, 1221), (560, 1200), (450, 1172), (330, 1143), (221, 1114),
+        (200, 1110), (188, 1095), (185, 1000)]
+LEGS = [
+    [(200, 1098), (227, 1100), (227, 1196), (200, 1196)],          # левая передняя
+    [(650, 1190), (701, 1184), (703, 1250), (698, 1343), (655, 1346), (650, 1300)],  # правая передняя
+    [(839, 1150), (872, 1150), (872, 1250), (841, 1253)],          # правая задняя
+    [(700, 1164), (842, 1158), (844, 1186), (704, 1214)],          # нижняя планка под изножьем
+]
+ROCKERS = [
+    # левый (у изголовья, частью за тюлем)
+    [(136, 1200), (150, 1194), (279, 1184), (400, 1173), (418, 1178), (414, 1184),
+     (350, 1204), (243, 1219), (150, 1226), (138, 1218)],
+    # правый (у изножья): от нижнего кончика слева дугой вверх вправо
+    [(604, 1352), (614, 1342), (700, 1324), (814, 1278), (880, 1240), (905, 1218),
+     (914, 1226), (911, 1247), (850, 1308), (743, 1365), (621, 1388), (606, 1378)],
+]
+
+# Голова: проба 02.12 «a_lie40» (scratch canopy_try2.py) — поворот 40°,
+# ширина головы 172 px кадра, шея на (446, 994), горбик тела к изножью.
+HEAD_ANGLE = 40.0
+HEAD_WIDTH = 172.0
+NECK = (446.0, 994.0)
+FEET = (668.0, 1040.0)
+HUMP = 54.0
+HUMP_ACROSS = 70.0
+SHOULDER_SHIFT = 8.0
+
+# Верхняя кромка отворота простынки и одеяла.
+CUFF = [(296, 1012), (330, 1003), (370, 995), (410, 990), (450, 985), (500, 979),
+        (550, 974), (600, 972), (650, 973), (676, 976)]
+CUFF_BOTTOM = [(676, 1215), (296, 1215)]
+
+# Ось качания: середина между точками опоры полозьев (кадр). Колыбель
+# качается в плоскости кадра — полозья видны дугами почти анфас.
+PIVOT = (450.0, 1300.0)
+
+
+# Балдахин (корона и тюль с огоньками и звёздочками) — по разности с той же
+# спальней без кровати (room_empty.png, правка того же исходника): стены у
+# двух картинок совпадают (разница 1–3 из 255), значит, всё, что отличается
+# в этой области, — ткань. Заказчик 02.12: «балдахин… если кроватка
+# качается, он как-то должен шевелиться, естественно».
+CANOPY = [(328, 366), (538, 366), (566, 470), (640, 640), (700, 780), (726, 900),
+          (712, 1010), (600, 1010), (430, 900), (260, 905), (240, 1000), (300, 1120),
+          (345, 1175), (350, 1245), (84, 1262), (88, 1150), (126, 1000), (190, 870),
+          (252, 700), (316, 520)]
+CROWN_BOTTOM = 470          # низ короны: выше ткань не качается
+TULLE_WHITE = np.array([238.0, 240.0, 248.0])
+
+
+def canopy_layer(src, empty, scale, cradle):
+    """Слой балдахина (RGBA) и фон без него: O = a·T + (1 − a)·B."""
+    h, w = src.shape[:2]
+    region = poly_mask((w, h), [CANOPY], scale)
+    O = src.astype(np.float64)
+    B = empty                                  # уже подогнана: empty_matched()
+    d = np.linalg.norm(O - B, axis=2)
+    span = np.maximum(np.linalg.norm(TULLE_WHITE - B, axis=2), 40)
+    a = np.clip(d / span, 0, 1)
+    a = np.clip((a - 0.05) / 0.95, 0, 1)
+    a = cv2.GaussianBlur(a.astype(np.float32), (0, 0), 0.8 * scale)
+    soft = cv2.GaussianBlur(region.astype(np.float32), (0, 0), 6 * scale)
+    a = a * soft
+    T = B + (O - B) / np.maximum(a, 1e-3)[..., None]
+    T = np.clip(T, 0, 255)
+    # Под колыбелью ткани не видно — дорисовываем её продолжение, чтобы при
+    # качании у верхнего края колыбели не открывалась голая стена.
+    under = cradle.astype(np.uint8)
+    pre = np.dstack([T * a[..., None], a * 255]).astype(np.float32)
+    pre8 = np.clip(pre, 0, 255).astype(np.uint8)
+    filled = np.dstack([cv2.inpaint(pre8[..., :3], under, int(8 * scale), cv2.INPAINT_TELEA),
+                        cv2.inpaint(pre8[..., 3], under, int(8 * scale), cv2.INPAINT_TELEA)])
+    filled = filled.astype(np.float64)
+    a2 = filled[..., 3] / 255
+    rgb = filled[..., :3] / np.maximum(a2, 1e-3)[..., None]
+    layer = np.dstack([np.clip(rgb, 0, 255), a2 * 255 * (soft > 0.01)]).astype(np.uint8)
+    layer[layer[..., 3] == 0, :3] = 0
+    # Фон: в области балдахина — пустая комната (подогнанная), вне — как есть.
+    room = O * (1 - soft[..., None]) + B * soft[..., None]
+    return layer, room.astype(np.uint8)
+
+
+def poly_mask(size, polys, scale):
+    m = Image.new('L', size, 0)
+    d = ImageDraw.Draw(m)
+    for p in polys:
+        d.polygon([(x * scale, y * scale) for x, y in p], fill=255)
+    return np.asarray(m) > 0
+
+
+def cradle_mask(img, scale):
+    """Маска колыбели: многоугольники → GrabCut уточняет края."""
+    h, w = img.shape[:2]
+    body = poly_mask((w, h), [BODY], scale)
+    parts = poly_mask((w, h), LEGS + ROCKERS, scale)
+    k = lambda r: cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * r + 1, 2 * r + 1))  # noqa: E731
+    r = max(2, int(6 * scale))
+    gc = np.full((h, w), cv2.GC_BGD, np.uint8)
+    near = cv2.dilate((body | parts).astype(np.uint8), k(int(26 * scale))) > 0
+    gc[near] = cv2.GC_PR_BGD
+    gc[cv2.dilate((body | parts).astype(np.uint8), k(r)) > 0] = cv2.GC_PR_FGD
+    gc[cv2.erode(body.astype(np.uint8), k(r * 2)) > 0] = cv2.GC_FGD
+    gc[cv2.erode(parts.astype(np.uint8), k(max(1, r // 2))) > 0] = cv2.GC_FGD
+    bgd = np.zeros((1, 65), np.float64)
+    fgd = np.zeros((1, 65), np.float64)
+    cv2.grabCut(cv2.cvtColor(img, cv2.COLOR_RGB2BGR), gc, None, bgd, fgd, 6, cv2.GC_INIT_WITH_MASK)
+    fg = (gc == cv2.GC_FGD) | (gc == cv2.GC_PR_FGD)
+    # Не дальше чем на полоску от разметки: тюль и стена — не колыбель.
+    fg &= cv2.dilate((body | parts).astype(np.uint8), k(r)) > 0
+    # Без дырочек внутри и без крошек снаружи.
+    fg = cv2.morphologyEx(fg.astype(np.uint8), cv2.MORPH_CLOSE, k(r)) > 0
+    n, lab, stats, _ = cv2.connectedComponentsWithStats(fg.astype(np.uint8))
+    keep = np.zeros_like(fg)
+    for i in range(1, n):
+        if stats[i, cv2.CC_STAT_AREA] > 400 * scale * scale:
+            keep |= lab == i
+    return keep
+
+
+def empty_matched(src, empty, cradle):
+    """Пустая комната, подогнанная по цвету к картинке (по стене и полу вне колыбели)."""
+    O = src.astype(np.float64)
+    B = empty.astype(np.float64)
+    keep = ~(cv2.dilate(cradle.astype(np.uint8), np.ones((60, 60), np.uint8)) > 0)
+    d = np.linalg.norm(O - B, axis=2)
+    ok = keep & (d < 12)
+    ratio = np.median(O[ok], axis=0) / np.maximum(np.median(B[ok], axis=0), 1)
+    return np.clip(B * ratio, 0, 255)
+
+
+def fill_hole(room, wall_src, hole, scale):
+    """Стена — из пустой комнаты, пол — нормированное размытие соседнего пола."""
+    h, w = hole.shape
+    img = room.astype(np.float64)
+    # Линия пола у задней стены: где синяя стена сменяется тёплым полом.
+    B = wall_src
+    cols = range(int(300 * scale), int(700 * scale), int(10 * scale))
+    ys = []
+    for x in cols:
+        col = B[int(950 * scale):int(1250 * scale), x]
+        warm = np.nonzero(col[:, 0] > col[:, 2] + 6)[0]
+        if len(warm):
+            ys.append(int(950 * scale) + warm[0])
+    floor_y = int(np.median(ys)) if ys else int(1080 * scale)
+    yy = np.arange(h)[:, None]
+    wall = hole & (yy < floor_y - int(4 * scale))
+    img[wall] = B[wall]
+    floor = hole & ~wall
+    valid = (~floor).astype(np.float64)
+    out = img.copy()
+    todo = floor.copy()
+    for sig in (3, 6, 12, 24, 48, 96):
+        sg = sig * scale
+        den = cv2.GaussianBlur(valid, (0, 0), sg)
+        num = np.dstack([cv2.GaussianBlur(img[..., c] * valid, (0, 0), sg) for c in range(3)])
+        est = num / np.maximum(den, 1e-6)[..., None]
+        take = todo & (den > 0.25)
+        out[take] = est[take]
+        todo &= ~take
+    # Шов между стеной и полом в дыре смягчаем.
+    out = out.astype(np.float32)
+    soft = cv2.GaussianBlur(out, (0, 0), 1.2 * scale)
+    band = hole & (np.abs(yy - floor_y) < int(5 * scale))
+    out[band] = soft[band]
+    return np.clip(out, 0, 255).astype(np.uint8)
+
+
+def body_profile(t):
+    keys = [(0.0, 0.0), (0.05, 0.35), (0.16, 1.0), (0.30, 0.95), (0.52, 0.70),
+            (0.72, 0.82), (0.88, 0.55), (1.0, 0.0)]
+    if t <= 0 or t >= 1:
+        return 0.0
+    for (t0, h0), (t1, h1) in zip(keys, keys[1:]):
+        if t <= t1:
+            q = (t - t0) / (t1 - t0)
+            q = q * q * (3 - 2 * q)
+            return h0 + (h1 - h0) * q
+    return 0.0
+
+
+def hump_field(h, w, scale, face_center, face_r):
+    yy, xx = np.mgrid[0:h, 0:w].astype(np.float64)
+    n0 = ((NECK[0] + SHOULDER_SHIFT) * scale, NECK[1] * scale)
+    f0 = (FEET[0] * scale, FEET[1] * scale)
+    ax, ay = f0[0] - n0[0], f0[1] - n0[1]
+    L = math.hypot(ax, ay)
+    ux, uy = ax / L, ay / L
+    t = ((xx - n0[0]) * ux + (yy - n0[1]) * uy) / L
+    d = np.abs(-(xx - n0[0]) * uy + (yy - n0[1]) * ux)
+    prof = np.vectorize(body_profile)(np.clip(t, -0.01, 1.01))
+    D = HUMP * scale * prof * np.exp(-(d / (HUMP_ACROSS * scale)) ** 2)
+    # Мордочка открыта: над ней ткань не поднимается.
+    r = np.hypot(xx - face_center[0], yy - face_center[1]) / (face_r * 1.25)
+    return D * (1 - np.clip(1.6 - r, 0, 1))
+
+
+def lifted_blanket(img, scale, face_center, face_r):
+    """Одеяло с отворотом, приподнятое горбиком тельца (RGBA)."""
+    h, w = img.shape[:2]
+    D = hump_field(h, w, scale, face_center, face_r)
+    m0 = Image.new('L', (w, h), 0)
+    ImageDraw.Draw(m0).polygon([(x * scale, y * scale) for x, y in CUFF + CUFF_BOTTOM], fill=255)
+    m0 = np.asarray(m0.filter(ImageFilter.GaussianBlur(1.0 * scale)), dtype=np.float64) / 255
+    yy, xx = np.mgrid[0:h, 0:w]
+    sy = np.clip(yy + D, 0, h - 1.001)
+    y0 = np.floor(sy).astype(int)
+    f = (sy - y0)[..., None]
+    a = img.astype(np.float64)
+    lifted = a[y0, xx] * (1 - f) + a[y0 + 1, xx] * f
+    m = m0[np.clip(sy, 0, h - 1).astype(int), xx]
+    gy = np.gradient(D, axis=0)
+    gx = np.gradient(D, axis=1)
+    top = np.clip(D / (HUMP * scale), 0, 1)
+    shade = 1 + 0.08 * top - 0.55 * np.clip(gy, 0, None) / (HUMP * scale) * 12 \
+        + 0.25 * np.clip(-gx, 0, None) / (HUMP * scale) * 6
+    lifted *= np.clip(shade, 0.72, 1.12)[..., None]
+    return np.dstack([np.clip(lifted, 0, 255), m * 255]).astype(np.uint8)
+
+
+def head_geometry():
+    """Коробка артборда рига (1024) и шея — из съёмки головы малыша.
+
+    Съёмка `?baby_probe=head` (телефон 393 × 852, dpr 3): артборд рисуется
+    в (0, 110) pt, сторона 393 pt. Голова вырезана по пурпурному фону —
+    рамка головы и шея считаются так же, как в пробе.
+    """
+    probe = SRC / 'probe_head.png'
+    im = np.asarray(Image.open(probe).convert('RGB'), dtype=np.float64)[300:1050, 0:880]
+    r, g, b = im[..., 0], im[..., 1], im[..., 2]
+    a = np.clip(1 - (np.minimum(r, b) - g) / 255.0, 0, 1)
+    ys, xs = np.nonzero(a > 8 / 255)
+    x0, y0 = xs.min(), ys.min() + 300
+    wcrop = xs.max() - xs.min() + 1
+    hcrop = ys.max() - ys.min() + 1
+    s = HEAD_WIDTH / wcrop                    # px кадра на px съёмки
+    am = a[ys.min():ys.max() + 1, xs.min():xs.max() + 1] > 0.5
+    rows = np.nonzero(am.any(axis=1))[0]
+    bottom = rows.max()
+    band = am[bottom - max(3, int(0.04 * hcrop)):bottom + 1]
+    neck_crop = (np.nonzero(band.any(axis=0))[0].mean(), bottom - 0.06 * hcrop)
+    side = 1179 * s                            # артборд, px кадра
+    # шея относительно левого верхнего угла артборда (px кадра)
+    neck_box = ((neck_crop[0] + x0) * s, (neck_crop[1] + y0 - 330) * s)
+    # нос — центр мордочки (для «мордочка открыта»)
+    nose = (r < 120) & (g < 80) & (b < 80) & (a > 0.9) & (r > g + 8)
+    nose[: int(0.6 * im.shape[0])] = False
+    ny, nx = np.nonzero(nose)
+    face_box = ((nx.mean()) * s, (ny.mean() + 300 - 330 - 0.05 * hcrop) * s)
+    return dict(side=side, neck_box=neck_box, face_box=face_box, face_r=0.30 * wcrop * s)
+
+
+def rot(v, deg):
+    t = math.radians(deg)
+    return (v[0] * math.cos(t) + v[1] * math.sin(t), -v[0] * math.sin(t) + v[1] * math.cos(t))
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--check', help='папка для проверочных кадров')
+    a = ap.parse_args()
+    src = np.asarray(Image.open(SRC / 'cradle_canopy.png').convert('RGB'))
+    H, W = src.shape[:2]
+    scale = W / FW                              # px источника на px кадра
+    hg = head_geometry()
+    # Центр мордочки в кадре (после поворота вокруг шеи).
+    fv = rot((hg['face_box'][0] - hg['neck_box'][0], hg['face_box'][1] - hg['neck_box'][1]), HEAD_ANGLE)
+    face = ((NECK[0] + fv[0]) * scale, (NECK[1] + fv[1]) * scale)
+
+    mask = cradle_mask(src, scale)
+    alpha = cv2.GaussianBlur(mask.astype(np.float32), (0, 0), 0.9 * scale)
+
+    # Балдахин — свой слой; фон за ним — пустая комната.
+    empty = np.asarray(Image.open(SRC / 'room_empty.png').convert('RGB'))
+    bm = empty_matched(src, empty, mask)
+    canopy, room0 = canopy_layer(src, bm, scale, mask)
+    cys, cxs = np.nonzero(canopy[..., 3] > 2)
+    kx0, ky0, kx1, ky1 = cxs.min(), cys.min(), cxs.max() + 1, cys.max() + 1
+    Image.fromarray(canopy).crop((kx0, ky0, kx1, ky1)).save(
+        ROOT / 'assets/rooms/bedroom/canopy.png', optimize=True)
+    # Комната без колыбели (видна только узкой полосой у края при качании).
+    # Дыра шире колыбели на 14 px: края планок и тень по их кромке тоже
+    # уходят, иначе при качании под планкой оставалась бы её «тень-призрак».
+    # Стена в дыре — из пустой комнаты, пол — плавная заливка соседним полом
+    # (без полос и швов, которые даёт обычная дорисовка).
+    hole = cv2.dilate(mask.astype(np.uint8), np.ones((int(14 * scale),) * 2, np.uint8)) > 0
+    room = fill_hole(room0, bm, hole, scale)
+    Image.fromarray(room).resize((FW, FH), Image.LANCZOS).save(
+        ROOT / 'assets/rooms/bedroom_cradle.jpg', quality=90, optimize=True, progressive=True)
+
+    # Слои колыбели — одна рамка (кадр): колыбель и одеяльце.
+    ys, xs = np.nonzero(alpha > 0.01)
+    bx0, by0 = max(xs.min() - 4, 0), max(ys.min() - 4, 0)
+    bx1, by1 = min(xs.max() + 5, W), min(ys.max() + 5, H)
+    cradle = np.dstack([src, (alpha * 255).astype(np.uint8)])
+    cradle[alpha <= 0.002, :3] = 0              # прозрачное — без цвета: файл меньше
+    # Тень головы на подушке — в слое колыбели (голова от колыбели не отходит).
+    shadow = head_shadow(src.shape, scale, hg)
+    sa = np.asarray(shadow.getchannel('A')).astype(np.float32) * alpha
+    shadow.putalpha(Image.fromarray(sa.astype(np.uint8)))
+    cradle_img = Image.fromarray(cradle)
+    cradle_img = Image.alpha_composite(cradle_img, shadow)
+    cradle_img.crop((bx0, by0, bx1, by1)).save(ROOT / 'assets/rooms/bedroom/cradle.png', optimize=True)
+    blanket = lifted_blanket(src, scale, face, hg['face_r'] * scale)
+    blanket[..., 3] = (blanket[..., 3].astype(np.float32) * np.clip(alpha * 1.0, 0, 1)).astype(np.uint8)
+    blanket[blanket[..., 3] == 0, :3] = 0
+    Image.fromarray(blanket).crop((bx0, by0, bx1, by1)).save(
+        ROOT / 'assets/rooms/bedroom/cradle_blanket.png', optimize=True)
+
+    box = (bx0 / scale / FW, by0 / scale / FH, (bx1 - bx0) / scale / FW, (by1 - by0) / scale / FH)
+    side = hg['side']
+    head_left = NECK[0] - hg['neck_box'][0]
+    head_top = NECK[1] - hg['neck_box'][1]
+    out = {
+        'cradle': [round(v, 6) for v in box],
+        'head_box': [round(head_left / FW, 6), round(head_top / FH, 6), round(side / FW, 6)],
+        'neck_in_box': [round(hg['neck_box'][0] / side, 5), round(hg['neck_box'][1] / side, 5)],
+        'head_angle_deg': HEAD_ANGLE,
+        'pivot': [round(PIVOT[0] / FW, 6), round(PIVOT[1] / FH, 6)],
+        'canopy': [round(kx0 / scale / FW, 6), round(ky0 / scale / FH, 6),
+                   round((kx1 - kx0) / scale / FW, 6), round((ky1 - ky0) / scale / FH, 6)],
+        'crown_bottom': round(CROWN_BOTTOM / FH, 6),
+        'face': [round(face[0] / scale / FW, 6), round(face[1] / scale / FH, 6)],
+        'hump_chest': [round((NECK[0] + 0.2 * (FEET[0] - NECK[0])) / FW, 6),
+                       round((NECK[1] + 0.2 * (FEET[1] - NECK[1]) - 0.6 * HUMP) / FH, 6)],
+    }
+    print(json.dumps(out, ensure_ascii=False, indent=1))
+    if a.check:
+        chk = pathlib.Path(a.check)
+        chk.mkdir(parents=True, exist_ok=True)
+        ov = src.copy().astype(np.float64)
+        ov[mask] = ov[mask] * 0.55 + np.array([255, 60, 60]) * 0.45
+        Image.fromarray(ov.astype(np.uint8)).resize((FW, FH)).save(chk / 'mask_overlay.jpg', quality=88)
+        json.dump(out, open(chk / 'geometry.json', 'w'), indent=1)
+
+
+def head_shadow(shape, scale, hg):
+    """Мягкая тень головы на подушке — по силуэту головы из съёмки."""
+    H, W = shape[:2]
+    probe = np.asarray(Image.open(SRC / 'probe_head.png').convert('RGB'), dtype=np.float64)
+    r, g, b = probe[..., 0], probe[..., 1], probe[..., 2]
+    a = np.clip(1 - (np.minimum(r, b) - g) / 255.0, 0, 1)
+    a[:300] = 0
+    a[1050:] = 0
+    a[:, 880:] = 0
+    s = hg['side'] / 1179 * scale              # px источника на px съёмки
+    sil = Image.fromarray((a * 255).astype(np.uint8)).crop((0, 330, 1179, 330 + 1179))
+    side = int(round(1179 * s))
+    sil = sil.resize((side, side), Image.LANCZOS)
+    # Поворот вокруг шеи: как у головы в приложении.
+    nb = (hg['neck_box'][0] * scale, hg['neck_box'][1] * scale)
+    big = Image.new('L', (W, H), 0)
+    left = NECK[0] * scale - nb[0]
+    top = NECK[1] * scale - nb[1]
+    big.paste(sil, (int(round(left)), int(round(top))))
+    big = big.rotate(HEAD_ANGLE, resample=Image.BICUBIC, center=(NECK[0] * scale, NECK[1] * scale))
+    big = ImageChops_offset(big, int(7 * scale), int(9 * scale))
+    big = big.filter(ImageFilter.GaussianBlur(9 * scale)).point(lambda v: int(v * 0.32))
+    sh = Image.new('RGBA', (W, H), (40, 45, 70, 0))
+    sh.putalpha(big)
+    return sh
+
+
+def ImageChops_offset(im, dx, dy):  # noqa: N802
+    out = Image.new(im.mode, im.size, 0)
+    out.paste(im, (dx, dy))
+    return out
+
+
+if __name__ == '__main__':
+    main()
