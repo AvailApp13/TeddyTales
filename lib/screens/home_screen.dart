@@ -29,6 +29,7 @@ import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
 import '../widgets/emotion_test_strip.dart';
 import '../widgets/alarm_sheet.dart';
+import '../widgets/bath_baby.dart';
 import '../widgets/bath_scene.dart';
 import '../widgets/bedroom_scene.dart';
 import '../widgets/kitchen_cooking.dart';
@@ -206,8 +207,10 @@ class _HomeScreenState extends State<HomeScreen>
   void _showRoom(RoomKind room) {
     if (room == _room) return;
     // Ушли из ванной посреди купания — оно обрывается; мишка уже успел
-    // сесть в ванну — купание засчитано.
+    // сесть в ванну — купание засчитано. Смена подгузника обрывается так
+    // же: свежий уже лёг — она засчитана раньше, нет — не засчитана.
     _cancelBath();
+    _cancelDiaper();
     _life
       ..present = _bearShownIn(room)
       ..inKitchen = room == RoomKind.kitchen;
@@ -311,6 +314,7 @@ class _HomeScreenState extends State<HomeScreen>
     BedroomScene.warmUp(context);
     KitchenBear.warmUp(context);
     BathScene.warmUp(context);
+    BathBaby.warmUp(context);
     NurseryBaby.warmUp(context);
     KitchenBaby.warmUp(context);
   }
@@ -441,7 +445,10 @@ class _HomeScreenState extends State<HomeScreen>
     // «Комната» в лапе посреди купания — тот же уход из ванной, что и
     // кольцом (проверка 01.12: купание оставалось «идущим», а гигиена и
     // монеты приходили при следующей смене комнаты).
-    if (toNursery) _cancelBath();
+    if (toNursery) {
+      _cancelBath();
+      _cancelDiaper();
+    }
     setState(() {
       if (toNursery) _room = RoomKind.nursery;
       _furnishing = true;
@@ -569,12 +576,24 @@ class _HomeScreenState extends State<HomeScreen>
   /// «Чиним душ» (заказчик 20.09): цифра росла без самого купания.
   ///
   /// Новорождённого не купают (решение 01.12 по ТЗ аниматора: `act_wash` —
-  /// со стадии 2): кнопка честно говорит «когда подрастёт»; у малыша будет
-  /// смена подгузника — отдельной задачей.
+  /// со стадии 2): кнопка честно говорит «когда подрастёт»; у него — смена
+  /// подгузника ([_changeDiaper]). Стадия — та же, что у кнопок
+  /// ([buttonStage]): с проверочной плиткой «Новорождённый» не купают и на
+  /// аккаунте другой стадии.
   void _wash() {
-    if (_bath.busy || _asleep) return;
-    if (widget.controller.state.stage == BearStage.newborn) {
+    if (_bath.busy || _diaper.busy || _asleep) return;
+    final state = widget.controller.state;
+    final hero = _faceCue.heroOr(state.skin);
+    final picked = _faceCue.stage.value;
+    final stage = buttonStage(hero: hero, server: state.stage, picked: picked);
+    if (stage == BearStage.newborn) {
       _soon(context.l10n.bathWashSoon);
+      return;
+    }
+    // ⚠ ждёт согласования: купание малыша стадии 2 (сидит на коврике) —
+    // отдельным шагом; пока честная проверочная подсказка.
+    if (babyLook(hero: hero, server: state.stage, picked: picked).isBaby) {
+      _soon(kBabyWashSoonToast);
       return;
     }
     // Пока купается, «живой мишка» молчит: его реакция (проголодался,
@@ -650,9 +669,78 @@ class _HomeScreenState extends State<HomeScreen>
     setState(() => _bottles++);
   }
 
-  /// Подгузник (ванная). ⚠ Ждёт сцены — пока честное «скоро», как у душа
-  /// (задача «смена подгузника»).
-  void _diaper() => _soon(context.l10n.bathDiaperSoon);
+  /// Подгузник новорождённого (КП 5; заказчик 01.12: «подгузник — сразу
+  /// следом за бутылочкой»): малыш лежит на коврике ванной, под облачком
+  /// пара старый подгузник улетает, свежий слетает с полки, малыш
+  /// улыбается ([BathBaby]). Гигиена — когда свежий лёг на место
+  /// ([_diaperChanged]).
+  ///
+  /// Пока малыш по стадии не включён (`kBabyByStage`, ⚠ ждёт «да») и
+  /// плиткой не выбран, на экране «ребёнок» — подсказка, где посмотреть.
+  /// У девочки малыша нет (⚠ ждёт набора девочки) — прежнее «скоро».
+  void _changeDiaper() {
+    if (_asleep || _bath.busy) return;
+    final state = widget.controller.state;
+    final hero = _faceCue.heroOr(state.skin);
+    if (hero == BearSkin.girl) {
+      _soon(context.l10n.bathDiaperSoon);
+      return;
+    }
+    final look = babyLook(
+      hero: hero,
+      server: state.stage,
+      picked: _faceCue.stage.value,
+    );
+    if (look != BabyLook.lying) {
+      _soon(kDiaperHintToast);
+      return;
+    }
+    if (!_diaper.start()) return;
+    // голову до конца смены ведёт ванная — реакции «живого мишки» молчат:
+    // «полегчало» от выросшей гигиены пришло бы второй улыбкой
+    _life.muted = true;
+    setState(() {});
+  }
+
+  /// Учёт смены подгузника: номер для сцены, занята ли кнопка, засчитана
+  /// ли смена.
+  final DiaperTicket _diaper = DiaperTicket();
+
+  /// Свежий подгузник на месте — гигиена, ровно один раз: тот же уход, что
+  /// «Искупаться» (`controller.washBear` → `record_care('wash')`: гигиена,
+  /// монеты ухода и задание дня — по серверной механике, в том же
+  /// потолке). Уходит на сервер и под проверочной плиткой на аккаунте
+  /// другой стадии — как купание «ребёнка» (⚠ ждёт согласования,
+  /// `docs/baby-stage.md`). Ряд колец раскрывается на 3 с (`revealKey`).
+  void _diaperChanged() {
+    if (!_diaper.credit()) return;
+    setState(() {});
+    widget.controller.washBear();
+  }
+
+  /// Малыш доулыбался — кнопка свободна, «живой мишка» снова слышен.
+  void _diaperDone() {
+    if (!_diaper.busy) return;
+    setState(_diaper.end);
+    _life.muted = false;
+  }
+
+  /// Смену оборвали (ушли из ванной кольцом или «Комнатой» в лапе, малыш
+  /// уснул). Засчитывать нечего: до зачёта смены не было, после — уже
+  /// засчитана.
+  void _cancelDiaper() {
+    if (!_diaper.cancel()) return;
+    _life.muted = false;
+  }
+
+  /// Сцену малыша в ванной сняли посреди смены каким-то ещё путём
+  /// ([BathBaby.onDiaperAbort]: сменился вид, герой) — то же, что
+  /// [_cancelDiaper]. Если уход уже учтён, ничего не делает.
+  void _diaperAborted() {
+    if (!mounted || !_diaper.busy) return;
+    _cancelDiaper();
+    setState(() {});
+  }
 
   /// Сколько раз дали бутылочку и идёт ли кормление (до конца реакции).
   int _bottles = 0;
@@ -882,8 +970,12 @@ class _HomeScreenState extends State<HomeScreen>
   void _onGame() {
     _life.asleep = widget.game.asleep;
     if (!mounted) return;
-    // Уснул посреди купания (сон пришёл с сервера) — сцены ванной нет.
-    if (widget.game.asleep) _cancelBath();
+    // Уснул посреди купания или смены подгузника (сон пришёл с сервера) —
+    // сцены ванной нет.
+    if (widget.game.asleep) {
+      _cancelBath();
+      _cancelDiaper();
+    }
     setState(() {});
     final stage = widget.game.stageUp;
     if (stage != null) {
@@ -1314,7 +1406,12 @@ class _HomeScreenState extends State<HomeScreen>
                     bottles: _bottles,
                     onBottleAway: _bottleAway,
                     onBottleDone: _bottleDone,
-                    onDiaper: _diaper,
+                    onDiaper: _changeDiaper,
+                    diaperRun: _diaper.run,
+                    changing: _diaper.busy,
+                    onDiaperChanged: _diaperChanged,
+                    onDiaperDone: _diaperDone,
+                    onDiaperAborted: _diaperAborted,
                     faceCue: _faceCue,
                     onBearDone: _life.bearDone,
                     onOpenCare: () => _open(
@@ -1376,9 +1473,10 @@ class _HomeScreenState extends State<HomeScreen>
                             fx: _fx,
                             activity: _activity,
                             // Вошли в комнату — ряд показан, через 3 с
-                            // спрячется (заказчик 10.10). Искупали — тоже:
-                            // видно, как выросла «Гигиена» (01.12).
-                            revealKey: (_room, _bath.washes),
+                            // спрячется (заказчик 10.10). Искупали или
+                            // сменили подгузник — тоже: видно, как выросла
+                            // «Гигиена» (01.12).
+                            revealKey: (_room, _bath.washes, _diaper.changes),
                             edgePadding: AppDimens.pagePadding,
                           ),
                           const SizedBox(height: 10),
@@ -1566,6 +1664,11 @@ class _RoomScene extends StatelessWidget {
     this.onBottleAway,
     this.onBottleDone,
     required this.onDiaper,
+    this.diaperRun = 0,
+    this.changing = false,
+    this.onDiaperChanged,
+    this.onDiaperDone,
+    this.onDiaperAborted,
     required this.faceCue,
     this.onBearDone,
   });
@@ -1677,9 +1780,17 @@ class _RoomScene extends StatelessWidget {
   final VoidCallback? onBathAborted;
 
   /// Новорождённый (КП 5): бутылочка на кухне и подгузник в ванной вместо
-  /// горшка. ⚠ Ждут анимации — пока честное «скоро», как у душа.
+  /// горшка.
   final VoidCallback onBottle;
   final VoidCallback onDiaper;
+
+  /// Смена подгузника ([BathBaby]): счётчик нажатий, идёт ли она, свежий
+  /// на месте (гигиена), малыш доулыбался, сцену сняли посреди смены.
+  final int diaperRun;
+  final bool changing;
+  final VoidCallback? onDiaperChanged;
+  final VoidCallback? onDiaperDone;
+  final VoidCallback? onDiaperAborted;
 
   /// Бутылочка малыша ([KitchenBaby]): счётчик нажатий, ушла от рта,
   /// кормление кончилось.
@@ -1877,19 +1988,47 @@ class _RoomScene extends StatelessWidget {
         // пар, ванна с пеной, брызги, пузыри, отряхивание ([BathScene]).
         // Тап по самому мишке — только его реакция на касание (риг), без
         // «Любви» и монет (⚠ см. выше).
+        // Малыш стадий 1–2 — [BathBaby]: новорождённый лежит на мордочке
+        // коврика, по «Подгузнику» — смена под облачком пара; малыш стадии
+        // 2 сидит. Смена вида — затуханием, как в игровой и на кухне.
         if (room == RoomKind.bath && !asleep && !furnishing)
           Positioned.fill(
-            child: BathScene(
-              frame: frame,
-              cue: faceCue,
-              mood: mood,
-              trait: controller.state.trait,
-              skin: controller.state.skin,
-              run: bathRun,
-              onSoaked: onBathSoaked,
-              onWashed: onBathWashed,
-              onAbort: onBathAborted,
-              onDone: onBearDone,
+            child: AnimatedSwitcher(
+              duration: const Duration(milliseconds: 300),
+              child: look.isBaby
+                  ? BathBaby(
+                      key: ValueKey('bath-baby-${look.name}'),
+                      look: look,
+                      frame: frame,
+                      cue: faceCue,
+                      mood: mood,
+                      trait: controller.state.trait,
+                      buttonsTop:
+                          frame.scene.height - 34 - navLift - _actionRowHeight,
+                      pawTop: frame.scene.height - 24 - navLift - 70,
+                      topReserve:
+                          _headerBottom(context, frame.scene.width) +
+                          14 +
+                          CareStatsPanel.height,
+                      diaper: diaperRun,
+                      onDiaperChanged: onDiaperChanged,
+                      onDiaperDone: onDiaperDone,
+                      onDiaperAbort: onDiaperAborted,
+                      onDone: onBearDone,
+                    )
+                  : BathScene(
+                      key: const ValueKey('bath-child'),
+                      frame: frame,
+                      cue: faceCue,
+                      mood: mood,
+                      trait: controller.state.trait,
+                      skin: controller.state.skin,
+                      run: bathRun,
+                      onSoaked: onBathSoaked,
+                      onWashed: onBathWashed,
+                      onAbort: onBathAborted,
+                      onDone: onBearDone,
+                    ),
             ),
           ),
         // Мишка на кухне — над слоем «погладить», чтобы палец доходил до
@@ -2217,6 +2356,7 @@ class _RoomScene extends StatelessWidget {
               washing: bathing,
               onToilet: onToilet,
               onDiaper: newborn ? onDiaper : null,
+              changing: changing,
             ),
           ),
         // ⚠ Проверка показателей живого мишки — снять перед публикацией.
@@ -2324,6 +2464,10 @@ class _RoomScene extends StatelessWidget {
   /// Сколько места вдоль правого края держим свободным под лапу.
   static const double _pawSpace = 112;
 
+  /// Высота ряда кнопок комнаты с запасом (кнопка — 38): над ним встают
+  /// подсказка кухни и лежащий малыш в ванной.
+  static const double _actionRowHeight = 44;
+
   /// Низ проверочной ленты эмоций: над лапой в правом нижнем углу.
   static const double _stripBottom = 102;
 
@@ -2402,6 +2546,7 @@ class _BathMenu extends StatelessWidget {
     this.washing = false,
     required this.onToilet,
     this.onDiaper,
+    this.changing = false,
   });
 
   final VoidCallback onWash;
@@ -2412,6 +2557,9 @@ class _BathMenu extends StatelessWidget {
 
   /// Новорождённому — подгузник вместо горшка (КП 5). `null` — горшок.
   final VoidCallback? onDiaper;
+
+  /// Смена подгузника идёт: «Подгузник» залита зелёным и не нажимается.
+  final bool changing;
 
   @override
   Widget build(BuildContext context) {
@@ -2432,7 +2580,8 @@ class _BathMenu extends StatelessWidget {
             key: const ValueKey('bath-diaper'),
             label: l10n.bathActionDiaper,
             icon: Icons.baby_changing_station_outlined,
-            onTap: diaper,
+            selected: changing,
+            onTap: changing ? null : diaper,
           )
         else
           _Pill(

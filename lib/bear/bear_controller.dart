@@ -118,7 +118,10 @@ class BearController extends ChangeNotifier {
     recordAction(BearAction.feed);
   }
 
-  /// Умыть. `act_wash`, стадии 2–5.
+  /// Умыть. `act_wash`, стадии 2–5. У новорождённого этим же уходом
+  /// засчитывается смена подгузника (`BathBaby`, главный экран): гигиена,
+  /// монеты ухода и задание дня — по серверной механике
+  /// `record_care('wash')`, отдельного ухода на сервере нет.
   void washBear({double amount = 40}) {
     _update(
       _state.copyWith(stats: stats.copyWith(hygiene: stats.hygiene + amount)),

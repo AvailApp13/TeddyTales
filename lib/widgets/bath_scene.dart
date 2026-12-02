@@ -1,11 +1,11 @@
 import 'dart:math' as math;
-import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 
 import '../bear/bear_rig_spec.dart';
 import '../bear/rive_bear_trial.dart';
+import 'bath_fx.dart';
 import 'room_scene_backdrop.dart';
 
 /// Шаги купания ([BathScene]).
@@ -294,9 +294,10 @@ class BathScene extends StatefulWidget {
   static const Rect faceZone = Rect.fromLTRB(400, 600, 575, 870);
 
   /// Пузырь: наибольший радиус и наибольший увод к середине (покачивание),
-  /// px кадра — полосы [foamBands] отстоят от [faceZone] дальше.
-  static const double bubbleMaxR = 14;
-  static const double bubbleMaxSway = 9;
+  /// px кадра — полосы [foamBands] отстоят от [faceZone] дальше. Сами
+  /// числа — у частиц ([BathFx]).
+  static const double bubbleMaxR = BathFx.bubbleMaxR;
+  static const double bubbleMaxSway = BathFx.bubbleMaxSway;
 
   /// Переходы под паром, с: мишка тает и проявляется.
   static const double vanishTime = 0.35;
@@ -365,7 +366,7 @@ class _BathSceneState extends State<BathScene>
   late final Listenable _look = Listenable.merge([_bearOpacity, _sway]);
 
   /// Пар, пузыри, брызги — перерисовка каждый кадр без пересборки сцены.
-  final _BathFx _fx = _BathFx();
+  final BathFx _fx = BathFx();
 
   bool get _busy => _step != BathStep.stand;
 
@@ -767,309 +768,11 @@ class _BathSceneState extends State<BathScene>
         Positioned.fill(
           child: IgnorePointer(
             child: RepaintBoundary(
-              child: CustomPaint(painter: _BathFxPainter(_fx)),
+              child: CustomPaint(painter: BathFxPainter(_fx)),
             ),
           ),
         ),
       ],
     );
   }
-}
-
-/// Пузырь мыльной пены: всплывает, покачиваясь, и тает.
-class _Bubble {
-  _Bubble(this.p, this.v, this.r, this.life, this.phase);
-
-  Offset p;
-  Offset v;
-  final double r;
-  final double life;
-  final double phase;
-  double age = 0;
-}
-
-/// Капля: летит дугой и падает.
-class _Drop {
-  _Drop(this.p, this.v, this.r, this.life);
-
-  Offset p;
-  Offset v;
-  final double r;
-  final double life;
-  double age = 0;
-}
-
-/// Клуб пара: проявляется, держится и тает.
-///
-/// Там, откуда мишка уходит, пар нарастает, пока он тает, и расходится
-/// после переезда; там, где он появляется, — вспыхивает быстрее и
-/// расходится, пока мишка проявляется. Оба облака видны вместе на стыке —
-/// скачка нет.
-class _Puff {
-  _Puff(
-    this.c,
-    this.r, {
-    required this.up,
-    required this.hold,
-    required this.down,
-  });
-
-  final Offset c;
-  final double r;
-  final double up;
-  final double hold;
-  final double down;
-  double age = 0;
-
-  double get life => up + hold + down;
-
-  /// Сила 0…1 и рост радиуса.
-  (double, double) get look {
-    if (age < up) {
-      final u = Curves.easeOut.transform(age / up);
-      return (u, 0.6 + 0.4 * u);
-    }
-    if (age < up + hold) return (1, 1);
-    final u = ((age - up - hold) / down).clamp(0.0, 1.0);
-    return (1 - Curves.easeIn.transform(u), 1 + 0.25 * u);
-  }
-}
-
-/// Пар, пузыри и брызги ванной — одна модель, один тик сцены, без размытия
-/// и тяжёлых эффектов: круги с радиальными градиентами. Не больше
-/// [maxBubbles] пузырей и [maxDrops] капель.
-class _BathFx extends ChangeNotifier {
-  static const int maxBubbles = 40;
-  static const int maxDrops = 90;
-
-  /// Покачивание пузыря: скорость вбок — синус с этой частотой; увод от
-  /// прямой — не больше 2 · [_swaySpeed] / [_swayRate] =
-  /// 0,95 · [BathScene.bubbleMaxSway] px кадра.
-  static const double _swayRate = 3.1;
-  static const double _swaySpeed =
-      BathScene.bubbleMaxSway * _swayRate / 2 * 0.95;
-
-  final math.Random random = math.Random();
-
-  /// px сцены на px кадра 941 × 1672.
-  double unit = 1;
-
-  /// Полосы пены, откуда всплывают пузыри ([BathScene.foamBands] на
-  /// сцене); `null` — мишка не в ванне.
-  List<Rect>? foam;
-
-  /// Середина мордочки по x — пузыри уплывают от неё наружу.
-  double centre = 0;
-
-  final List<_Bubble> _bubbles = [];
-  final List<_Drop> _drops = [];
-  final List<_Puff> _puffs = [];
-
-  bool get idle => _bubbles.isEmpty && _drops.isEmpty && _puffs.isEmpty;
-
-  /// Клубы пара вокруг коробки мишка: [source] — он отсюда уходит (пар
-  /// нарастает 0,3 с, держится, пока он тает, расходится 0,35 с), иначе —
-  /// он здесь появляется (вспышка 0,12 с, расход 0,5 с).
-  void steam(Rect box, {required bool source}) {
-    // артборд — квадрат по меньшей стороне коробки, прижат к низу; облако —
-    // вокруг тела (у стоящего — на середине роста, в ванне — у лица)
-    final size = math.min(box.width, box.height);
-    final c = Offset(box.center.dx, box.bottom - size * 0.55);
-    final w = size * 0.22;
-    final h = size * 0.30;
-    final (up, hold, down) = source ? (0.3, 0.08, 0.35) : (0.12, 0.05, 0.5);
-    for (var i = 0; i < 9; i++) {
-      final a = i / 9 * 2 * math.pi + random.nextDouble() * 0.5;
-      final k = 0.45 + random.nextDouble() * 0.55;
-      _puffs.add(
-        _Puff(
-          c + Offset(math.cos(a) * w * k, math.sin(a) * h * k),
-          size * (0.13 + random.nextDouble() * 0.07),
-          up: up,
-          hold: hold,
-          down: down,
-        ),
-      );
-    }
-    _puffs.add(_Puff(c, size * 0.24, up: up, hold: hold, down: down));
-  }
-
-  /// Пузырь из пены (или из точки [from] — у лапок). Уплывает вверх и
-  /// наружу от мордочки, покачиваясь не шире [BathScene.bubbleMaxSway].
-  void bubble({Offset? from}) {
-    final bands = foam;
-    if (bands == null) return;
-    if (_bubbles.length >= maxBubbles) return;
-    final Offset p;
-    if (from != null) {
-      p = from;
-    } else {
-      final band = bands[random.nextInt(bands.length)];
-      p = Offset(
-        band.left + random.nextDouble() * band.width,
-        band.top + random.nextDouble() * band.height,
-      );
-    }
-    final out = p.dx < centre ? -1.0 : 1.0;
-    _bubbles.add(
-      _Bubble(
-        p,
-        Offset(
-          out * random.nextDouble() * 12 * unit,
-          -(32 + random.nextDouble() * 34) * unit,
-        ),
-        (5 + random.nextDouble() * (BathScene.bubbleMaxR - 5)) * unit,
-        2.2 + random.nextDouble() * 1.6,
-        random.nextDouble() * 2 * math.pi,
-      ),
-    );
-  }
-
-  /// Брызги из точки [at]: [count] капель в сторону [side] (−1 — влево).
-  /// [wide] — отряхивание: капли летят шире и не только вверх.
-  void splash(Offset at, {int count = 3, double side = 0, bool wide = false}) {
-    for (var i = 0; i < count && _drops.length < maxDrops; i++) {
-      final dir = side == 0 ? (random.nextBool() ? 1.0 : -1.0) : side;
-      _drops.add(
-        _Drop(
-          at,
-          wide
-              ? Offset(
-                  dir * (140 + random.nextDouble() * 240) * unit,
-                  -(40 + random.nextDouble() * 300) * unit,
-                )
-              : Offset(
-                  dir * (90 + random.nextDouble() * 170) * unit,
-                  -(150 + random.nextDouble() * 220) * unit,
-                ),
-          (2.2 + random.nextDouble() * 2.6) * unit,
-          0.55 + random.nextDouble() * 0.35,
-        ),
-      );
-    }
-  }
-
-  /// Кадр вперёд; [on] = false («убрать анимацию») — частиц нет.
-  void step(double dt, bool on) {
-    if (!on) {
-      if (!idle) {
-        _bubbles.clear();
-        _drops.clear();
-        _puffs.clear();
-        notifyListeners();
-      }
-      return;
-    }
-    if (idle) return;
-    for (final b in _bubbles) {
-      b.age += dt;
-      final sway = math.sin(b.phase + b.age * _swayRate) * _swaySpeed * unit;
-      b.p += Offset(b.v.dx * dt + sway * dt, b.v.dy * dt);
-    }
-    _bubbles.removeWhere((b) => b.age >= b.life);
-    for (final d in _drops) {
-      d.age += dt;
-      d.v += Offset(0, 900 * unit * dt);
-      d.p += d.v * dt;
-    }
-    _drops.removeWhere((d) => d.age >= d.life);
-    for (final p in _puffs) {
-      p.age += dt;
-    }
-    _puffs.removeWhere((p) => p.age >= p.life);
-    notifyListeners();
-  }
-
-  void paint(Canvas canvas) {
-    for (final b in _bubbles) {
-      _paintBubble(canvas, b);
-    }
-    for (final d in _drops) {
-      _paintDrop(canvas, d);
-    }
-    for (final p in _puffs) {
-      _paintPuff(canvas, p);
-    }
-  }
-
-  void _paintBubble(Canvas canvas, _Bubble b) {
-    // появляется за 0,25 с, тает последние 0,6 с
-    final grow = (b.age / 0.25).clamp(0.0, 1.0);
-    final a = grow * ((b.life - b.age) / 0.6).clamp(0.0, 1.0);
-    if (a <= 0) return;
-    final r = b.r * (0.7 + 0.3 * grow);
-    canvas.drawCircle(
-      b.p,
-      r,
-      Paint()
-        ..shader = ui.Gradient.radial(
-          b.p,
-          r,
-          [
-            Color.fromRGBO(255, 255, 255, 0.05 * a),
-            Color.fromRGBO(225, 240, 255, 0.18 * a),
-            Color.fromRGBO(255, 255, 255, 0.75 * a),
-          ],
-          const [0.0, 0.78, 1.0],
-        ),
-    );
-    canvas.drawCircle(
-      b.p + Offset(-r * 0.35, -r * 0.38),
-      r * 0.22,
-      Paint()..color = Color.fromRGBO(255, 255, 255, 0.85 * a),
-    );
-  }
-
-  void _paintDrop(Canvas canvas, _Drop d) {
-    final a = ((d.life - d.age) / 0.2).clamp(0.0, 1.0);
-    if (a <= 0) return;
-    canvas
-      ..save()
-      ..translate(d.p.dx, d.p.dy)
-      ..rotate(math.atan2(d.v.dy, d.v.dx));
-    canvas.drawOval(
-      Rect.fromCenter(center: Offset.zero, width: d.r * 2.6, height: d.r * 1.7),
-      Paint()..color = Color.fromRGBO(170, 210, 245, 0.85 * a),
-    );
-    canvas.drawCircle(
-      Offset(d.r * 0.3, -d.r * 0.25),
-      d.r * 0.35,
-      Paint()..color = Color.fromRGBO(255, 255, 255, 0.9 * a),
-    );
-    canvas.restore();
-  }
-
-  void _paintPuff(Canvas canvas, _Puff p) {
-    final (a, grow) = p.look;
-    if (a <= 0) return;
-    final r = p.r * grow;
-    canvas.drawCircle(
-      p.c,
-      r,
-      Paint()
-        ..shader = ui.Gradient.radial(
-          p.c,
-          r,
-          [
-            Color.fromRGBO(255, 255, 255, 0.62 * a),
-            Color.fromRGBO(248, 252, 255, 0.32 * a),
-            const Color.fromRGBO(255, 255, 255, 0),
-          ],
-          const [0.0, 0.55, 1.0],
-        ),
-    );
-  }
-}
-
-/// Рисует [_BathFx]; перерисовка — по её тику, без пересборки сцены.
-class _BathFxPainter extends CustomPainter {
-  _BathFxPainter(this.fx) : super(repaint: fx);
-
-  final _BathFx fx;
-
-  @override
-  void paint(Canvas canvas, Size size) => fx.paint(canvas);
-
-  @override
-  bool shouldRepaint(_BathFxPainter old) => old.fx != fx;
 }
