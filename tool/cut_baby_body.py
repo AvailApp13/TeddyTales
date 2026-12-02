@@ -669,7 +669,14 @@ def bottle(rig_data):
     whole = ndimage.binary_erosion(full | seen, iterations=1)
     b_a = 255.0 * feather(whole)
     bottle_rgba = np.dstack([b_rgb, b_a])
-    save_rgba(warp(bottle_rgba, to_c, size), os.path.join(KITCHEN, 'bottle.png'))
+    # заглушка листа (цилиндр с крышкой) — в исходники; в приложение идёт
+    # бутылочка с соской, кольцом и молоком (tool/rooms/paint_baby_bottle.py,
+    # 02.12: заглушка «читалась стаканом»)
+    plain = os.path.join(SRC, 'bottle_plain.png')
+    save_rgba(warp(bottle_rgba, to_c, size), plain)
+    sys.path.insert(0, os.path.join(ROOT, 'tool', 'rooms'))
+    import paint_baby_bottle
+    paint_baby_bottle.main(plain, os.path.join(KITCHEN, 'bottle.png'))
 
     # лапки: многоугольник без бутылочки; рукава вниз — продолжением
     fab_gain = np.array(rig_data['fabric'])
