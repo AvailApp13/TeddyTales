@@ -4,6 +4,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:teddy_tales/widgets/cradle_canopy_follow.dart';
 import 'package:teddy_tales/widgets/cradle_scene.dart';
 
 /// Спальня новорождённого (02.12): числа сцены — из вывода
@@ -90,5 +91,33 @@ void main() {
         .widget<Transform>(find.byType(Transform).first)
         .transform;
     expect(rest.entry(1, 0), closeTo(0, 1e-12));
+  });
+
+  // Левое полотнище висит перед стойкой изголовья: у колыбели ткань идёт
+  // вместе с ней, у короны — своим колыханием (заказчик 02.12: полотнище
+  // не должно отрываться от колыбели).
+  test('полотнище у изголовья идёт за колыбелью, у короны — нет', () {
+    const cols = kCanopyCols + 1;
+    expect(kCanopyFollow.length, cols * (kCanopyRows + 1));
+    expect(kCanopyFollow.every((v) => v >= 0 && v <= 1), isTrue);
+    const k = CradleScene.canopy;
+    int node(double x, double y) {
+      final c = ((x / 941 - k.left) / k.width * kCanopyCols).round();
+      final r = ((y / 1672 - k.top) / k.height * kCanopyRows).round();
+      return r * cols + c;
+    }
+
+    // Стойка изголовья под полотнищем и угол с огоньками — целиком с ней.
+    expect(kCanopyFollow[node(190, 1000)], 1);
+    expect(kCanopyFollow[node(205, 860)], 1);
+    // Корона и ткань за колыбелью справа — своим ходом.
+    final crownRow =
+        ((CradleScene.crownBottom - k.top) / k.height * kCanopyRows).floor();
+    for (var c = 0; c < cols; c++) {
+      expect(kCanopyFollow[crownRow * cols + c], 0);
+    }
+    expect(kCanopyFollow[node(600, 800)], 0);
+    // У пола ткань лежит: вес гаснет.
+    expect(kCanopyFollow[node(120, 1255)], 0);
   });
 }

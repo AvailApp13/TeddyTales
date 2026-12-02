@@ -8,6 +8,7 @@ import 'package:flutter/scheduler.dart';
 import '../bear/bear_rig_spec.dart';
 import '../bear/rive_bear_trial.dart';
 import 'bedroom_scene.dart';
+import 'cradle_canopy_follow.dart';
 
 /// Спальня новорождённого: колыбель с балдахином вместо большой кровати.
 ///
@@ -345,7 +346,7 @@ class _CradleSceneState extends State<CradleScene>
                     CradleScene.canopy,
                     w,
                     h,
-                    _canopyLayer(_canopy, rock.sway * w),
+                    _canopyLayer(_canopy, rock, w, h),
                   ),
                   Positioned.fill(child: _rocked(pivot, rock.angle, child!)),
                 ],
@@ -393,18 +394,28 @@ Widget _rocked(Offset pivot, double angle, Widget child) => Transform(
   child: child,
 );
 
-/// Ткань балдахина: верх у короны на месте, к низу сдвиг растёт.
-Widget _canopyLayer(ui.Image? image, double swayPx) {
+/// Ткань балдахина: верх у короны на месте, к низу сдвиг растёт; левое
+/// полотнище у изголовья идёт вместе с колыбелью. Кадр [w] × [h].
+Widget _canopyLayer(
+  ui.Image? image,
+  ({double angle, double sway}) rock,
+  double w,
+  double h,
+) {
   if (image == null) {
     return Image.asset(CradleScene._canopyAsset, fit: BoxFit.fill);
   }
+  const k = CradleScene.canopy;
   return CustomPaint(
     painter: _SwayingCanopy(
       image: image,
-      sway: swayPx,
-      crown:
-          (CradleScene.crownBottom - CradleScene.canopy.top) /
-          CradleScene.canopy.height,
+      sway: rock.sway * w,
+      angle: rock.angle,
+      pivot: Offset(
+        (CradleScene.pivot.dx - k.left) * w,
+        (CradleScene.pivot.dy - k.top) * h,
+      ),
+      crown: (CradleScene.crownBottom - k.top) / k.height,
     ),
   );
 }
@@ -460,7 +471,7 @@ class _CradleWallState extends State<_CradleWall> {
                 CradleScene.canopy,
                 w,
                 h,
-                _canopyLayer(_canopy, rock.sway * w),
+                _canopyLayer(_canopy, rock, w, h),
               ),
               Positioned.fill(
                 child: _rocked(
@@ -493,10 +504,19 @@ class _CradleWallState extends State<_CradleWall> {
 /// Ткань балдахина на сетке: узлы ниже короны сдвигаются вбок тем больше,
 /// чем ниже (v^1.4), — ткань висит на короне и колышется низом; край,
 /// лежащий на полу, почти не двигается.
+///
+/// Левое полотнище висит перед стойкой изголовья и касается её: тюль на
+/// стойке — в картинке колыбели. Чтобы полотнище не отрывалось от него
+/// (заказчик 02.12: «отрывается, надрезы какие-то, прям часть угла»), узлы
+/// у левой части колыбели поворачиваются вместе с ней, а к короне и к полу
+/// плавно возвращаются к своему колыханию — вес [kCanopyFollow] считает
+/// `tool/rooms/cut_cradle_room.py` по силуэту колыбели.
 class _SwayingCanopy extends CustomPainter {
   const _SwayingCanopy({
     required this.image,
     required this.sway,
+    required this.angle,
+    required this.pivot,
     required this.crown,
   });
 
@@ -505,16 +525,21 @@ class _SwayingCanopy extends CustomPainter {
   /// Сдвиг низа ткани, px.
   final double sway;
 
+  /// Наклон колыбели, рад (по часовой), и опора её полозьев — в координатах
+  /// слоя.
+  final double angle;
+  final Offset pivot;
+
   /// Низ короны — доля высоты слоя.
   final double crown;
 
-  static const int cols = 12;
-  static const int rows = 24;
+  static const int cols = kCanopyCols;
+  static const int rows = kCanopyRows;
 
   @override
   void paint(Canvas canvas, Size size) {
     final paint = Paint()..filterQuality = FilterQuality.medium;
-    if (sway.abs() < 0.05) {
+    if (sway.abs() < 0.05 && angle.abs() < 1e-5) {
       canvas.drawImageRect(
         image,
         Rect.fromLTWH(0, 0, image.width.toDouble(), image.height.toDouble()),
@@ -523,6 +548,8 @@ class _SwayingCanopy extends CustomPainter {
       );
       return;
     }
+    final cos = math.cos(angle);
+    final sin = math.sin(angle);
     final positions = <Offset>[];
     final texture = <Offset>[];
     for (var r = 0; r <= rows; r++) {
@@ -533,7 +560,17 @@ class _SwayingCanopy extends CustomPainter {
       final dx = sway * math.pow(below, 1.4) * (1 - 0.8 * rest * rest);
       for (var c = 0; c <= cols; c++) {
         final u = c / cols;
-        positions.add(Offset(u * size.width + dx, v * size.height));
+        final p = Offset(u * size.width, v * size.height);
+        final follow = kCanopyFollow[r * (cols + 1) + c];
+        var at = p.translate(dx, 0);
+        if (follow > 0) {
+          // Где узел оказался бы, будь он частью колыбели.
+          final q = p - pivot;
+          final turned =
+              pivot + Offset(q.dx * cos - q.dy * sin, q.dx * sin + q.dy * cos);
+          at = Offset.lerp(at, turned, follow)!;
+        }
+        positions.add(at);
         texture.add(Offset(u * image.width, v * image.height));
       }
     }
@@ -571,7 +608,11 @@ class _SwayingCanopy extends CustomPainter {
 
   @override
   bool shouldRepaint(_SwayingCanopy old) =>
-      old.sway != sway || old.image != image || old.crown != crown;
+      old.sway != sway ||
+      old.angle != angle ||
+      old.pivot != pivot ||
+      old.image != image ||
+      old.crown != crown;
 }
 
 /// Одеяльце на сетке: над грудкой узлы приподняты на вдохе.

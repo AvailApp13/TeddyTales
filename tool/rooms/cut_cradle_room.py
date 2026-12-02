@@ -92,6 +92,18 @@ CANOPY = [(328, 366), (538, 366), (566, 470), (640, 640), (700, 780), (726, 900)
           (252, 700), (316, 520)]
 CROWN_BOTTOM = 470          # низ короны: выше ткань не качается
 
+# Левое полотнище тюля висит перед стойкой изголовья и касается её: тюль на
+# стойке, на углу изголовья с огоньками и перед концом полоза — в самой
+# колыбели. Если ткань рядом качается своим ходом, полотнище у колыбели
+# рвётся (заказчик 02.12: «отрывается, надрезы какие-то, прям часть угла»).
+# Поэтому у левой части колыбели ткань идёт вместе с ней, а к короне и к
+# полу плавно переходит в своё колыхание: вес в узлах сетки балдахина
+# пишется в lib/widgets/cradle_canopy_follow.dart.
+FOLLOW_LEFT_X = 260          # левая часть колыбели — левее этого x (кадр)
+FOLLOW_REACH = 110           # спад веса от неё, px кадра
+FOLLOW_FLOOR = (1195, 1240)  # у пола ткань лежит на месте: вес гаснет
+FOLLOW_GRID = (24, 48)       # сетка ткани в приложении: столбцы, строки
+
 
 def canopy_layer(src, empty, scale, cradle):
     """Слой балдахина (RGBA) и фон без него: O = a·T + (1 − a)·B."""
@@ -143,6 +155,46 @@ def canopy_layer(src, empty, scale, cradle):
     # Фон: в области балдахина — пустая комната (подогнанная), вне — как есть.
     room = O * (1 - soft[..., None]) + B * soft[..., None]
     return layer, room.astype(np.uint8)
+
+
+def follow_weights(cradle, scale, box):
+    """Вес «ткань идёт за колыбелью» в узлах сетки слоя балдахина.
+
+    1 — на левой части колыбели, косинусный спад на FOLLOW_REACH px кадра,
+    у пола гаснет. Узлы — по рамке слоя [box] (px источника), строками.
+    """
+    left = cradle.copy()
+    left[:, int(FOLLOW_LEFT_X * scale):] = False
+    dist = cv2.distanceTransform((~left).astype(np.uint8), cv2.DIST_L2, 5) / scale
+    x0, y0, x1, y1 = box
+    cols, rows = FOLLOW_GRID
+    out = []
+    for r in range(rows + 1):
+        y = y0 + (y1 - y0) * r / rows
+        floor = 1 - min(1.0, max(0.0, (y / scale - FOLLOW_FLOOR[0]) / (FOLLOW_FLOOR[1] - FOLLOW_FLOOR[0])))
+        for c in range(cols + 1):
+            x = x0 + (x1 - x0) * c / cols
+            d = dist[min(int(round(y)), dist.shape[0] - 1), min(int(round(x)), dist.shape[1] - 1)]
+            w = 0.5 * (1 + math.cos(math.pi * d / FOLLOW_REACH)) if d < FOLLOW_REACH else 0.0
+            out.append(round(w * floor, 3))
+    return out
+
+
+def write_follow_dart(weights):
+    cols, rows = FOLLOW_GRID
+    lines = ['// Создано tool/rooms/cut_cradle_room.py — руками не править.', '',
+             '/// Вес «ткань идёт за колыбелью» в узлах сетки балдахина '
+             '(строками,', '/// `(kCanopyCols + 1) × (kCanopyRows + 1)`): 1 — '
+             'ткань смещается вместе', '/// с колыбелью (левое полотнище у '
+             'изголовья), 0 — своим колыханием.', '/// Заказчик 02.12: полотнище '
+             'у колыбели не должно отрываться.',
+             f'const int kCanopyCols = {cols};', f'const int kCanopyRows = {rows};', '',
+             '// dart format off', 'const List<double> kCanopyFollow = [']
+    for r in range(rows + 1):
+        row = weights[r * (cols + 1):(r + 1) * (cols + 1)]
+        lines.append('  ' + ', '.join(f'{v:g}' if v else '0' for v in row) + ',')
+    lines += ['];', '// dart format on']
+    (ROOT / 'lib/widgets/cradle_canopy_follow.dart').write_text('\n'.join(lines) + '\n')
 
 
 def poly_mask(size, polys, scale):
@@ -342,6 +394,7 @@ def main():
     kx0, ky0, kx1, ky1 = cxs.min(), cys.min(), cxs.max() + 1, cys.max() + 1
     Image.fromarray(canopy).crop((kx0, ky0, kx1, ky1)).save(
         ROOT / 'assets/rooms/bedroom/canopy.png', optimize=True)
+    write_follow_dart(follow_weights(mask, scale, (kx0, ky0, kx1, ky1)))
     # Комната без колыбели (видна только узкой полосой у края при качании).
     # Дыра шире колыбели на 14 px: края планок и тень по их кромке тоже
     # уходят, иначе при качании под планкой оставалась бы её «тень-призрак».
