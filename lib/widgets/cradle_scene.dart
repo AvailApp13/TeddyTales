@@ -69,9 +69,9 @@ class CradleScene extends StatefulWidget {
   /// Рамка балдахина и низ короны: выше ткань не качается.
   static const Rect canopy = Rect.fromLTWH(
     0.076172,
-    0.22424,
-    0.708333,
-    0.534952,
+    0.215813,
+    0.708984,
+    0.544112,
   );
   static const double crownBottom = 0.2811;
 

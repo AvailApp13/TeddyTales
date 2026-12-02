@@ -110,9 +110,20 @@ def canopy_layer(src, empty, scale, cradle):
     span2 = np.maximum((span * span).sum(axis=2), 1.0)
     a_line = np.clip((dv * span).sum(axis=2) / span2, 0, 1)
     resid = np.linalg.norm(dv - a_line[..., None] * span, axis=2)
-    a = np.maximum(a_line, np.clip((resid - 15) / 30, 0, 1))
-    a = np.where(np.linalg.norm(dv, axis=2) < 6, 0, a)       # шум стены — не ткань
+    # Тюль светлее «белого поверх стены» (сиреневый отсвет огоньков): по
+    # одной проекции прозрачность выходила мала, цвет ткани вылезал за 255 и
+    # обрезался по каналам — ткань серела и становилась «стеклянной»
+    # (заказчик 02.12: «как будто невидимка»). Поэтому прозрачность не ниже
+    # той, при которой цвет ткани помещается в 0…255 по каждому каналу:
+    # тогда слой поверх фона даёт ровно исходную картинку.
+    up = np.where(dv > 0, dv / np.maximum(255 - B, 1), 0)
+    down = np.where(dv < 0, -dv / np.maximum(B, 1), 0)
+    noise = np.linalg.norm(dv, axis=2) < 6                   # шум стены — не ткань
+    a_fit = np.where(noise, 0, np.clip(np.maximum(up, down).max(axis=2), 0, 1))
+    a = np.maximum(a_fit, np.clip((resid - 15) / 30, 0, 1))
+    a = np.where(noise, 0, a)
     a = cv2.GaussianBlur(a.astype(np.float32), (0, 0), 0.8 * scale)
+    a = np.maximum(a, a_fit)                     # размытие не опускает ниже
     soft = cv2.GaussianBlur(region.astype(np.float32), (0, 0), 6 * scale)
     a = a * soft
     T = B + (O - B) / np.maximum(a, 1e-3)[..., None]
