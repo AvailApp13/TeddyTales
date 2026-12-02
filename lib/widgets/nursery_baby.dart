@@ -32,6 +32,7 @@ class NurseryBaby extends StatefulWidget {
     required this.trait,
     this.onTap,
     this.onDone,
+    this.holdStill = false,
     this.probe = '',
   });
 
@@ -42,6 +43,10 @@ class NurseryBaby extends StatefulWidget {
   final BearTrait trait;
   final VoidCallback? onTap;
   final VoidCallback? onDone;
+
+  /// Голова своих движений не начинает ([RiveBearTrial.holdStill]): идёт
+  /// сцена вокруг малыша — смена подгузника в ванной (`BathBaby`).
+  final bool holdStill;
 
   /// Съёмка замеров (`kBabyProbe`): `head` — одна голова крупно на
   /// пурпурном фоне, `check` — малыш на пурпурном фоне без комнаты.
@@ -167,6 +172,7 @@ class _NurseryBabyState extends State<NurseryBaby> {
     keepSkin: true,
     seated: true,
     headOnly: true,
+    holdStill: widget.holdStill,
     breath: _breath,
     onTap: widget.onTap,
     onDone: widget.onDone,
