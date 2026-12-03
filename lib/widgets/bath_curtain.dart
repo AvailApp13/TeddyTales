@@ -142,7 +142,10 @@ class BathCurtain extends StatefulWidget {
 
 class _BathCurtainState extends State<BathCurtain>
     with SingleTickerProviderStateMixin {
-  late final Ticker _ticker = createTicker(_tick);
+  // Тикер создаётся сразу: ленивый создавался бы в `dispose` у шторки,
+  // которая так ни разу и не поехала (закрытая под сценой купания), — а там
+  // искать предков уже нельзя.
+  late final Ticker _ticker;
   final List<(ImageStream, ImageStreamListener)> _streams = [];
   ui.Image? _rod;
   ui.Image? _left;
@@ -175,6 +178,7 @@ class _BathCurtainState extends State<BathCurtain>
   @override
   void initState() {
     super.initState();
+    _ticker = createTicker(_tick);
     _from = _to = widget.open;
     final s = widget.spec;
     _lx = BathCurtain.ringsAt(s, _to, leftPanel: true);
