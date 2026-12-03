@@ -117,7 +117,7 @@ def clean_fabric(roi):
     for y in range(y0 - ramp, y1 + ramp):
         t = (y - (y0 - ramp)) / ((y1 + ramp) - (y0 - ramp))
         want = top * (1 - t) + bot * t
-        mixed[y] *= want / max(prof[y], 1)
+        mixed[y] *= want / max(prof[y], 1e-3)
     return np.clip(mixed, 0, 1)
 
 
