@@ -94,7 +94,7 @@ const Map<String, BathLayer> bathFloors = {
 // ignore: unnecessary_nullable_for_final_variable_declarations
 const BathLayer? bathTrim = BathLayer(
   'assets/rooms/bath3d/trim.webp',
-  Rect.fromLTWH(0.000000, 0.000000, 0.960680, 0.726675),
+  Rect.fromLTWH(0.000000, 0.000000, 0.960680, 0.727273),
 );
 
 const BathLayer bathTubFront = BathLayer(

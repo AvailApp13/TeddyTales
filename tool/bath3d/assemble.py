@@ -19,8 +19,10 @@
   * задняя стена и пол — коробка 3D × M. M у предметов — отношение
     картинки к пустой коробке по умолчанию (контактные тени под ванной и
     тумбой, тень полок, затенённый угол у унитаза — как нарисованы), вдали
-    от предметов — тень Blender (fixtures.py, Shadow Catcher). Для новых
-    предметов `--shadow-source 3d` берёт тень только из Blender;
+    от предметов — тень Blender (fixtures.py, Shadow Catcher). У самого
+    предмета (CONTACT_PX) — «полоса касания»: швы сняты с обеих картинок,
+    данные до края, на краю фон восстановлен из смеси (paint_light).
+    Для новых предметов `--shadow-source 3d` берёт тень только из Blender;
   * боковые стены с проёмом окна и откосами — по картинке: левая стена на
     ней нарисована со своей точкой схода, 3D-откосы с ней не совпадали.
     Свет L = картинка / альбедо плитки по умолчанию (швы картинки — по
@@ -96,6 +98,11 @@ FRONT_FIXTURES = ['paper', 'toilet', 'sink', 'rug']
 SIDE_FACES = ('left', 'reveal_head', 'reveal_far', 'right')
 # Зона, где свет задней стены и пола — по картинке: столько px от предметов.
 PAINT_ZONE_PX = 120
+# Полоса касания у предметов (px кадра): до первого числа свет — по мелкому
+# полю без швов, к второму плавно переходит в обычное (paint_light).
+CONTACT_PX = (8, 16)
+CONTACT_KERNEL = 5            # швы тоньше 5 px снимаются открытием/закрытием
+CONTACT_ALPHA = 0.45          # фон из смеси восстанавливается, пока предмета в пикселе меньше
 # Швы плитки на картинке: светлые линии тоньше 5 px; сила линии → доля шва.
 SEAM_KERNEL = 5
 SEAM_T0, SEAM_T1 = 3.0, 21.0
@@ -166,6 +173,33 @@ def place(canvas_shape, img, rect_px):
     out[y0 + ys0:y1, x0 + xs0:x1] = small[ys0:y1 - y0, xs0:x1 - x0]
     a = out[..., 3:4]
     out[..., :3] = out[..., :3] / np.maximum(a, 1e-6)
+    return out
+
+
+def place_sharp(canvas_shape, img, rect_px):
+    """Как place, но цвет внутри предмета уменьшен Ланцошем (PIL, по
+    предумноженному цвету): для предметов в слоях кадра (trim, фон) —
+    резкость как у нынешней картинки (она — тот же исходник, уменьшенный
+    Ланцошем; INTER_AREA на ~30 % мягче, проверка 03.12). Прозрачность и
+    цвет у края — как в place (INTER_AREA): у Ланцоша звон, он дал бы
+    ореол на другой стене."""
+    soft = place(canvas_shape, img, rect_px)
+    h, w = canvas_shape
+    u0, v0, u1, v1 = rect_px
+    tw, th = int(round(u1 - u0)), int(round(v1 - v0))
+    prem = img.copy()
+    prem[..., :3] *= prem[..., 3:4]
+    small = np.stack([np.asarray(Image.fromarray(np.ascontiguousarray(prem[..., i]), 'F')
+                                 .resize((tw, th), Image.LANCZOS), np.float32) for i in range(4)], axis=-1)
+    sharp = np.zeros((h, w, 4), np.float32)
+    x0, y0 = int(round(u0)), int(round(v0))
+    xs0, ys0 = max(0, -x0), max(0, -y0)
+    x1, y1 = min(w, x0 + tw), min(h, y0 + th)
+    sharp[y0 + ys0:y1, x0 + xs0:x1] = small[ys0:y1 - y0, xs0:x1 - x0]
+    rgb = np.clip(sharp[..., :3] / np.maximum(sharp[..., 3:4], 1e-3), 0, 1)
+    t = np.clip((np.minimum(soft[..., 3], sharp[..., 3]) - 0.9) / 0.1, 0, 1)[..., None]
+    out = soft.copy()
+    out[..., :3] = soft[..., :3] * (1 - t) + rgb * t
     return out
 
 
@@ -261,6 +295,82 @@ class Cuts:
         """Вырезка на месте в кадре 941 × 1672."""
         return place((H, W), self.img(name), self.rect(name))
 
+    def frame_sharp(self, name):
+        """То же, уменьшение Ланцошем (place_sharp) — для слоёв кадра."""
+        return place_sharp((H, W), self.img(name), self.rect(name))
+
+
+# --- остатки прежней стены в trim (проверка 03.12, раунд 3) ---------------------------
+# В вырезках остались кусочки нарисованной голубой стены: клин между
+# валиками полотенец, карман у листа на верхней полке, полоска у левого
+# края стекла окна. trim кладут поверх любой стены, поэтому на розовой,
+# белой и других стенах они оставались серо-голубыми пятнами.
+# Признак: пиксель trim совпадает со стеной по умолчанию в этом же месте
+# (до OLD_WALL_TOL из 255) — это стена, а не предмет. Ищем только в
+# рамках OLD_WALL_BOXES (полки, окно), px кадра; картина с мишкой
+# (голубая мордочка того же цвета, что плитка) и подоконник (светлый, как
+# откос в слое стены) — OLD_WALL_KEEP, не трогаем.
+OLD_WALL_BOXES = [(226, 248, 748, 566), (36, 176, 200, 614)]
+OLD_WALL_KEEP = [(578, 258, 714, 388), (36, 470, 200, 532)]
+OLD_WALL_TOL = 12             # из 255: «совпадает со стеной»
+OLD_WALL_SOFT = 6             # из 255: мягкий переход к «предмет»
+OLD_WALL_MIN = 6              # px: меньше — случайное совпадение внутри предмета
+
+# Стекло зеркала (там же): в нём отражалась нынешняя голубая плитка со
+# швами, и на любой другой стене зеркало оставалось голубым. Теперь стекло
+# полупрозрачное: сквозь него видна стена выбранного варианта (она и есть
+# «отражение» плитки), поверх — серый блик стекла силой GLASS_SHEEN.
+# Блик подобран так, чтобы вид по умолчанию почти не изменился (в среднем
+# на ~4 уровня из 255): H = серое((O − (1 − a)·стена) / a).
+GLASS_SHEEN = 0.25
+GLASS_BLUR = 0.6              # px кадра: швы прежнего отражения в блике — мягче
+
+
+def _boxes(boxes):
+    m = np.zeros((H, W), bool)
+    for x0, y0, x1, y1 in boxes:
+        m[y0:y1, x0:x1] = True
+    return m
+
+
+def clear_old_wall(trim, wall):
+    """Куски прежней стены в trim — прозрачные (мягко, по близости цвета)."""
+    d = np.abs(trim[..., :3] - wall[..., :3]).max(axis=-1) * 255
+    zone = _boxes(OLD_WALL_BOXES) & ~_boxes(OLD_WALL_KEEP) & (wall[..., 3] > 0.95)
+    core = zone & (d < OLD_WALL_TOL) & (trim[..., 3] > 0.05)
+    n, lab, st, _ = cv2.connectedComponentsWithStats(core.astype(np.uint8), connectivity=8)
+    keep = np.zeros_like(core)
+    for k in range(1, n):
+        if st[k, cv2.CC_STAT_AREA] >= OLD_WALL_MIN:
+            keep |= lab == k
+    near = dilate(keep, 1) & zone
+    t = np.clip((OLD_WALL_TOL + OLD_WALL_SOFT - d) / OLD_WALL_SOFT, 0, 1) * near
+    out = trim.copy()
+    out[..., 3] = trim[..., 3] * (1 - t)
+    return out, int((t > 0.5).sum())
+
+
+def mirror_glass(trim, wall, cuts):
+    """Стекло зеркала — блик GLASS_SHEEN поверх стены варианта (см. выше)."""
+    m = np.asarray(Image.open(cuts.dir / 'mirror_glass_mask.png').convert('L'), np.float32) / 255
+    u0, v0, u1, v1 = cuts.rect('mirror')
+    tw, th = int(round(u1 - u0)), int(round(v1 - v0))
+    M = np.zeros((H, W), np.float32)
+    M[int(v0):int(v0) + th, int(u0):int(u0) + tw] = cv2.resize(m, (tw, th), interpolation=cv2.INTER_AREA)
+    t = (M * (trim[..., 3] > 0.5))[..., None]
+    a = GLASS_SHEEN
+    O, Wd = trim[..., :3], wall[..., :3]
+    L = ((O - (1 - a) * Wd) / a) @ np.array([0.299, 0.587, 0.114], np.float32)
+    L = np.clip(cv2.GaussianBlur(L.astype(np.float32), (0, 0), GLASS_BLUR), 0, 1)
+    Hs = np.repeat(L[..., None], 3, axis=2)
+    alpha = trim[..., 3:4]
+    prem = O * alpha * (1 - t) + Hs * a * t
+    na = alpha * (1 - t) + a * t
+    out = trim.copy()
+    out[..., :3] = np.where(na > 1e-4, prem / np.maximum(na, 1e-4), O)
+    out[..., 3:4] = na
+    return out, int((t[..., 0] > 0.5).sum())
+
 
 def bubble_mask(margin=4):
     m = np.zeros((H, W), np.uint8)
@@ -312,6 +422,9 @@ class SidePaint:
         self.wd = np.clip(cv2.GaussianBlur(data.astype(np.float32), (0, 0), 1.2) * 1.5 - 0.25, 0, 1) * data
         g_p = seam_map(orig8)
         g_3d = compose.down(r.grout_cover(), r.k).astype(np.float32)
+        # под предметами (окно, зеркало, держатель) швов нет: 3D-швы идут с
+        # другим наклоном и белыми точками проступали сквозь мягкий край рамы
+        g_3d *= ~dilate(cover > 0.01, 2)
         self.g = (self.wd * g_p + (1 - self.wd) * g_3d).astype(np.float32)
         d = compose.WALLS[compose.DEFAULT_WALL]
         tile = to_lin(np.array(compose.hexrgb(d['color'])) / 255)
@@ -420,7 +533,7 @@ def shadow_3d(r, shadow_dir, cover, shell8, orig8, out):
 
 # --- свет у предметов по картинке ------------------------------------------------------------
 
-def paint_light(r, orig8, disp_lin, cover):
+def paint_light(r, orig8, disp_lin, cover, fx=None):
     """Множитель света задней стены и пола у предметов: картинка / пустая
     коробка по умолчанию (оба — линейные «как видны»), по видимым местам,
     без швов (они у картинки и коробки сдвинуты на 1–2 px) и нарисованных
@@ -443,10 +556,43 @@ def paint_light(r, orig8, disp_lin, cover):
     Mf = np.stack([compose.gauss_fill(ratio[..., i], data_f, (3, 8, 24, 72)) for i in range(3)], axis=-1)
     wsum = np.maximum(back + floor, 1e-4)[..., None]
     M = np.where((back + floor)[..., None] > 1e-3, (Mb * back[..., None] + Mf * floor[..., None]) / wsum, 1.0)
+    # Полоса касания (проверка 03.12, вторая): у самого предмета на картинке
+    # узкая тёмная тень — под доской полки 6–8 px, складка у ножек ванны,
+    # щель ножка–унитаз. Выше её съедали запас 2 px от предмета и швов и
+    # размытие от 3–5 px. Здесь швы сняты с обеих картинок (светлые тонкие
+    # линии — открытие, у коробки ещё тёмные кромки — закрытие; тени у
+    # предметов открытие не светлит), данные — до 1 px от предмета, мелкий
+    # масштаб 1 px; поле берётся в полосе CONTACT_PX от предметов. На краю
+    # предмета и в просветах между листьями фон картинки восстановлен из
+    # смеси: картинка = α·предмет + (1 − α)·фон (α и цвет предмета — из
+    # вырезок, fx), до α < CONTACT_ALPHA, с весом (1 − α / CONTACT_ALPHA):
+    # иначе узкие тёмные просветы оставались без данных и давали точки.
+    el = ellipse(CONTACT_KERNEL // 2)
+
+    def morph(a, op):
+        return np.stack([cv2.morphologyEx(a[..., i].astype(np.float32), op, el) for i in range(3)], axis=-1)
+
+    if fx is None:
+        fx = np.dstack([np.zeros((H, W, 3), np.float32), cover])
+    a = np.minimum(fx[..., 3:4], CONTACT_ALPHA)
+    bg = np.clip((orig8 - fx[..., :3] * a) / (1 - a), 0, 1)
+    bg = np.where(fx[..., 3:4] < CONTACT_ALPHA, bg, orig8)
+    disp_c = morph(morph(disp_lin, cv2.MORPH_CLOSE), cv2.MORPH_OPEN)
+    ratio_c = np.clip(morph(to_lin(bg), cv2.MORPH_OPEN) / np.maximum(disp_c, 1e-4), 0.02, 3.0)
+    w_c = np.clip(1 - cover / CONTACT_ALPHA, 0, 1)
+    data_cb = (erode(back > 0.99, 1) & ~bub) * w_c
+    data_cf = erode(floor > 0.99, 1) * w_c
+    Mcb = np.stack([compose.gauss_fill(ratio_c[..., i], data_cb, (1.0, 2.5, 6, 16)) for i in range(3)], axis=-1)
+    Mcf = np.stack([compose.gauss_fill(ratio_c[..., i], data_cf, (1.0, 2.5, 6, 16)) for i in range(3)], axis=-1)
+    Mc = np.where((back + floor)[..., None] > 1e-3, (Mcb * back[..., None] + Mcf * floor[..., None]) / wsum, 1.0)
+    dist = ndimage.distance_transform_edt(~(cover > 0.02))
+    wc = np.clip((CONTACT_PX[1] - dist) / (CONTACT_PX[1] - CONTACT_PX[0]), 0, 1)[..., None].astype(np.float32)
+    M = Mc * wc + M * (1 - wc)
     M = np.clip(M, 0.03, 1.5).astype(np.float32)
     zone = dilate(cover > 0.02, PAINT_ZONE_PX)
     z = cv2.GaussianBlur(zone.astype(np.float32), (0, 0), 20)
     rep = {'px данных: задняя стена': int(data_b.sum()), 'px данных: пол': int(data_f.sum()),
+           'px данных полосы касания': int(((data_cb + data_cf) > 0).sum()),
            'зона, доля кадра': round(float(z.mean()), 3)}
     return M, z.astype(np.float32), rep
 
@@ -619,9 +765,10 @@ def main():
     print('чистка вырезок…')
     rrep = repair.repair_all(cuts)
     print(json.dumps(rrep, ensure_ascii=False))
-    cover = np.zeros((H, W), np.float32)
+    fx = np.zeros((H, W, 4), np.float32)          # все предметы поверх пустого (для света у края)
     for n in cuts.rects:
-        cover = 1 - (1 - cover) * (1 - cuts.frame(n)[..., 3])
+        fx = over(fx, cuts.frame(n))
+    cover = fx[..., 3].copy()
 
     # --- коробка: маски ----------------------------------------------------------------
     print('стены и полы…')
@@ -665,7 +812,7 @@ def main():
     # --- свет у предметов ------------------------------------------------------------------
     print('свет у предметов…')
     disp0 = np.where((back > 0.5)[..., None], W0, np.where((fa > 0.5)[..., None], F0, 1.0)).astype(np.float32)
-    M_paint, zone, prep = paint_light(r, orig8, disp0, cover)
+    M_paint, zone, prep = paint_light(r, orig8, disp0, cover, fx)
     shell0 = over(over(opaque(to_srgb(walls0)), np.dstack([to_srgb(F0), falpha])), shell_trim)
     sh3 = pathlib.Path(args.shadow) / 'shadow.exr'
     if sh3.exists():
@@ -710,9 +857,12 @@ def main():
         if n == 'window':
             img = cuts.img('window').copy()
             img[..., 3] *= clip_mask(img.shape, cuts.rect('window'), VINE_TIP, keep_out=True)
-            trim = over(trim, place((H, W), img, cuts.rect('window')))
+            trim = over(trim, place_sharp((H, W), img, cuts.rect('window')))
         else:
-            trim = over(trim, cuts.frame(n))
+            trim = over(trim, cuts.frame_sharp(n))
+    trim, k_old = clear_old_wall(trim, walls[dw])
+    trim, k_glass = mirror_glass(trim, walls[dw], cuts)
+    print('остатки прежней стены в trim, px:', k_old, '| стекло зеркала, px:', k_glass)
     fronts = {}
     # раковина + кончик плети цветка (EXPORT)
     s_rect, w_rect = cuts.rect('sink'), cuts.rect('window')
@@ -739,7 +889,7 @@ def main():
 
     def front_frame(name):
         img, rect = fronts[name]
-        return place((H, W), img, rect)
+        return place_sharp((H, W), img, rect)
 
     base = over(over(opaque(walls[dw][..., :3]), floors[df]), trim)
     for n in ('toilet', 'sink', 'rug'):
@@ -772,7 +922,7 @@ def main():
     print('слои…')
     files = {}
     base_img = to_img(base, 'RGB')
-    files['base.webp'] = save_webp(base_img, lay / 'base.webp', quality=90)
+    files['base.webp'] = save_webp(base_img, lay / 'base.webp', quality=92)   # 90 съедал ~7 % мелких деталей
     layer_rects = {}
     for wid, rgba in walls.items():
         img, (x0, y0, x1, y1) = crop_alpha(rgba, pad=0, thresh=0.5 / 255)
@@ -783,7 +933,7 @@ def main():
         files[f'{fid}.webp'] = save_webp(to_img(img), lay / f'{fid}.webp', quality=88)
         layer_rects[fid] = (x0, y0, x1, y1)
     timg, (x0, y0, x1, y1) = crop_alpha(trim, pad=0)
-    files['trim.webp'] = save_webp(to_img(timg), lay / 'trim.webp', quality=90)
+    files['trim.webp'] = save_webp(to_img(timg), lay / 'trim.webp', quality=92)
     layer_rects['trim'] = (x0, y0, x1, y1)
     for n in ('tub_front', 'sink', 'toilet', 'rug'):
         img, rect = fronts[n]

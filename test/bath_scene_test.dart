@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
+import 'dart:ui';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -172,11 +173,11 @@ void main() {
     expect(up.at, BathScene.armsRest);
     expect(up.to, BathScene.upHoldAt);
 
-    // «Смех» доиграл — «Щекотка», пока трут под мышками
+    // «Смех» доиграл — «Восторг», пока трут под мышками
     await wait(tester, 0.45);
     bearDone(tester);
     await wait(tester, 0.05);
-    expect(cue.face, BearFace.tickle);
+    expect(cue.face, BearFace.delight);
 
     // подержал лапки — опускает
     await wait(
@@ -188,29 +189,25 @@ void main() {
     expect(down.to, BathScene.upTo);
     expect(down.serial, up.serial + 1);
 
-    // встряхивание ждёт, пока «Щекотка» доиграет, — не обрывает её
+    // «Радость» ждёт, пока «Восторг» доиграет, — не обрывает его
     await wait(tester, 0.75);
     expect(steps.last, BathStep.cheer);
     bearDone(tester);
     await wait(tester, 0.05);
+    // доиграл — сразу «Радость» среди пузырей (встряхивания в ванне нет,
+    // коробка не качается), и только потом шторка
     expect(steps.last, BathStep.shake);
-    expect(cue.face, BearFace.bonusShake);
-
-    // пока трясёт головой, коробка докачивает вокруг линии бортика
+    expect(cue.face, BathScene.finalFace);
     final tubSway = <double>[];
-    for (var i = 0; i < 60; i++) {
+    for (var i = 0; i < 30; i++) {
       await tester.pump(const Duration(microseconds: 16667));
       tubSway.add(sway(tester));
     }
     expect(swayLayer(tester).alignment, BathScene.tubPivot);
-    expect(tubSway.any((k) => k > 0.01), isTrue);
-    expect(tubSway.any((k) => k < -0.01), isTrue);
-    expect(tubSway.every((k) => k.abs() <= BathScene.tubSway), isTrue);
-
-    // доиграл — ещё улыбается среди пузырей, и только потом шторка
-    bearDone(tester);
-    await wait(tester, BathScene.settleTime - 0.1);
+    expect(tubSway.every((k) => k == 0), isTrue);
+    await wait(tester, BathScene.settleTime - 0.1 - 0.5);
     expect(steps.last, BathStep.shake);
+    expect(cue.face, BathScene.finalFace);
     expect(curtain(tester).open, 1);
     await wait(tester, 0.15);
     expect(steps.last, BathStep.close);
@@ -220,22 +217,31 @@ void main() {
     await wait(tester, BathScene.closeTime);
     expect(bear(tester).seated, isTrue);
 
-    // задёрнута (и низ догнал) — пар у коврика: в рост, руки свободны
+    // «Радость» видна, пока шторка едет, — её не обрывают
+    expect(shown.last, BathScene.finalFace);
+
+    // задёрнута (и низ догнал) — пар у коврика: в рост, руки свободны;
+    // «Встряхнулся» начинается, пока мишка ещё не виден, — «Радость» уходит
+    // в покой невидимо, без качания
     await wait(tester, BathScene.closeStep - BathScene.closeTime + 0.02);
     expect(steps.last, BathStep.rugIn);
     expect(bear(tester).seated, isFalse);
     expect(bear(tester).arms, isNull);
     expect(tester.state(find.byType(RiveBearTrial)), same(rive));
+    expect(cue.face, BearFace.bonusShake);
+    expect(opacity(tester), lessThan(0.25));
+    expect(sway(tester), 0);
 
     // отряхивается «как собачка»: «Встряхнулся» рига и вся коробка
-    // качается вокруг стоп
+    // качается вокруг стоп — как только проявился
     await wait(tester, BathScene.appearTime + 0.05);
     expect(steps.last, BathStep.rugShake);
+    expect(opacity(tester), 1);
     expect(cue.face, BearFace.bonusShake);
     expect(shown, [
       BearFace.laugh,
-      BearFace.tickle,
-      BearFace.bonusShake,
+      BearFace.delight,
+      BathScene.finalFace,
       BearFace.bonusShake,
     ]);
     expect(washed, 0);
@@ -322,49 +328,66 @@ void main() {
     expect(steps, contains(BathStep.cheer));
     expect(shown, [
       BearFace.laugh,
-      BearFace.tickle,
-      BearFace.bonusShake,
+      BearFace.delight,
+      BathScene.finalFace,
       BearFace.bonusShake,
     ]);
     expect(rugSway, greaterThan(0.03));
     expect(washed, 1);
   });
 
-  testWidgets('купание ≈11,5 с, в ванне на виду ≈9 с (клипы доигрывают)', (
-    tester,
-  ) async {
+  testWidgets('купание ≈11 с, в ванне ≈9 с; радуется без пауз '
+      '(клипы доигрывают)', (tester) async {
     // мишка доигрывает каждую эмоцию за длину её клипа (риг мальчика)
     const clip = {
       BearFace.laugh: 4.2,
-      BearFace.tickle: 2.5,
+      BearFace.delight: 3.0,
       BearFace.bonusShake: 1.4,
+      BearFace.joy: 3.0,
     };
+    // (в ванне — «Смех», «Восторг», «Радость»; «Встряхнулся» — на коврике)
     await tester.pumpWidget(bath());
     await tester.pumpWidget(bath(run: 1));
     var t = 0.0;
     var faceAt = 0.0;
     var faces = 0;
-    double? openAt, closedAt, washedAt;
+    double? openAt, closedAt, washedAt, doneAt;
+    // сколько в ванне мишка был без эмоции: от «доиграл» до следующей
+    var idle = 0.0;
+    BearFace? atClose;
     for (var i = 0; i < 60 * 16 && washedAt == null; i++) {
       await tester.pump(const Duration(microseconds: 16667));
       t += 1 / 60;
       if (shown.length != faces) {
         faces = shown.length;
         faceAt = t;
+        doneAt = null;
+      }
+      if (doneAt != null && openAt != null && closedAt == null) {
+        idle = math.max(idle, t - doneAt);
       }
       final face = cue.face;
       if (face != null && t - faceAt >= clip[face]!) {
         bearDone(tester);
         faceAt = double.infinity;
+        doneAt = t;
       }
       if (openAt == null && steps.last == BathStep.open) openAt = t;
-      if (closedAt == null && steps.last == BathStep.rugIn) closedAt = t;
+      if (closedAt == null && steps.last == BathStep.rugIn) {
+        closedAt = t;
+        atClose = shown[shown.length - 2];
+      }
       if (washed == 1) washedAt = t;
     }
     // от «Искупаться» до конца отряхивания
-    expect(washedAt, inInclusiveRange(10.8, 12.2));
-    // в ванне: от начала шторки до задёрнутой (на виду — без краёв хода)
-    expect(closedAt! - openAt!, inInclusiveRange(9.0, 10.4));
+    expect(washedAt, inInclusiveRange(10.4, 11.6));
+    // в ванне: от начала шторки до задёрнутой (заказчик: «секунд 7–10»;
+    // на виду — без краёв хода шторки)
+    expect(closedAt! - openAt!, inInclusiveRange(8.6, 9.8));
+    // эмоция за эмоцией — следующая в том же кадре, где доиграла прежняя;
+    // шторку задёргивают, пока мишка ещё радуется («Радость» не доиграла)
+    expect(idle, lessThan(0.05));
+    expect(atClose, BathScene.finalFace);
     expect(steps.last, BathStep.stand);
   });
 
@@ -474,6 +497,7 @@ void main() {
       BathScene.foamKey,
       BathScene.foamFrontKey,
       BathScene.tubFrontKey,
+      BathScene.fxTubKey,
       BathScene.curtainKey,
       BathScene.sinkKey,
       BathScene.toiletKey,
@@ -503,6 +527,64 @@ void main() {
     expect(at(BathScene.bearKey), lessThan(at(BathScene.foamKey)));
     expect(at(BathScene.bearKey), lessThan(at(BathScene.tubFrontKey)));
     expect(at(BathScene.bearKey), lessThan(at(BathScene.curtainKey)));
+    // пузыри из ванны — над бортом, под шторкой
+    expect(at(BathScene.fxTubKey), greaterThan(at(BathScene.tubFrontKey)));
+    expect(at(BathScene.fxTubKey), lessThan(at(BathScene.curtainKey)));
+  });
+
+  testWidgets('шторка открывается — из ванны сразу вырывается всплеск '
+      'пузырей разных размеров, под шторкой, мимо мордочки', (tester) async {
+    BathFx fx(Key key) =>
+        (tester
+                    .widget<CustomPaint>(
+                      find.descendant(
+                        of: find.byKey(key),
+                        matching: find.byType(CustomPaint),
+                      ),
+                    )
+                    .painter!
+                as BathFxPainter)
+            .fx;
+    await tester.pumpWidget(bath());
+    await tester.pumpWidget(bath(run: 1));
+    await wait(tester, BathScene.vanishTime + 0.02);
+    expect(steps.last, BathStep.open);
+    final frame = RoomFrame.of(scene, RoomKind.bath).rect;
+    final unit = frame.width / 941;
+    Rect sceneRect(Rect r) => Rect.fromLTRB(
+      frame.left + r.left * unit,
+      frame.top + r.top / 1672 * frame.height,
+      frame.left + r.right * unit,
+      frame.top + r.bottom / 1672 * frame.height,
+    );
+    final face = sceneRect(BathScene.faceZone);
+    final model = fx(BathScene.fxTubKey);
+    // уже через 0,2 с — пузыри, раньше, чем шторка открыла мордочку
+    await wait(tester, 0.2);
+    expect(model.bubblesNow.length, greaterThanOrEqualTo(5));
+    var big = 0;
+    var small = 0;
+    var hops = 0;
+    for (var i = 0; i < 60; i++) {
+      await tester.pump(const Duration(microseconds: 16667));
+      for (final b in model.bubblesNow) {
+        // из ванны — под шторкой
+        expect(b.tub, isTrue);
+        // мордочку не задевают
+        final dx = math.max(face.left - b.p.dx, b.p.dx - face.right);
+        final dy = math.max(face.top - b.p.dy, b.p.dy - face.bottom);
+        expect(math.max(dx, dy), greaterThanOrEqualTo(b.r - 1e-6));
+        if (b.r >= 6.5 * unit) big++;
+        if (b.r < 6 * unit) small++;
+        // пузырики в щели у подбородка — под мордочкой
+        if (b.p.dx > face.left && b.p.dx < face.right) hops++;
+      }
+    }
+    expect(steps.last, BathStep.open);
+    expect(model.bubblesNow.length, greaterThanOrEqualTo(15));
+    expect(big, greaterThan(0));
+    expect(small, greaterThan(0));
+    expect(hops, greaterThan(0));
   });
 
   group('Учёт купания на главном экране', () {
@@ -558,15 +640,56 @@ void main() {
       )!;
       expect(mirror.head.dx, closeTo(1024 - left.head.dx, 1e-6));
       expect(mirror.angle, closeTo(-left.angle, 1e-9));
-      // появляется и прячется плавно
-      expect(BathScene.brushAt(BathStep.scrubBack, 0)!.opacity, 0);
-      expect(
-        BathScene.brushAt(
-          BathStep.scrubBack,
-          BathScene.scrubTime - 1e-3,
-        )!.opacity,
-        lessThan(0.05),
+    });
+
+    test('за спиной выходит из пены и уходит в неё, а не возникает и не '
+        'тает в воздухе', () {
+      final box = Rect.fromLTWH(
+        BathScene.tubLeft * 941,
+        BathScene.tubTop * 1672,
+        BathScene.tubSide * 941,
+        BathScene.tubSide * 941,
       );
+      Offset frame(Offset p) => box.topLeft + p * (box.width / 1024);
+      const half = BathScene.scrubTime / 2;
+      // не тает: либо целиком, либо её нет
+      for (var t = 0.0; t < BathScene.scrubTime; t += 0.005) {
+        final pose = BathScene.brushAt(BathStep.scrubBack, t)!;
+        expect(pose.opacity, anyOf(0.0, 1.0), reason: 't $t');
+      }
+      // в начале и в конце каждой стороны вся щётка с петлёй — за бортом
+      // (верх бортика под пеной — y ≈925 кадра; петля — до 14 px за концом
+      // ручки)
+      for (final t in [0.0, 0.02, half - 0.02, half, half + 0.02]) {
+        final pose = BathScene.brushAt(BathStep.scrubBack, t)!;
+        expect(pose.out, lessThan(0.03), reason: 't $t');
+        final head = frame(pose.head);
+        final tail = frame(BathScene.brushTailAt(pose));
+        expect(head.dy, greaterThan(1000), reason: 't $t: $head');
+        expect(tail.dy, greaterThan(945), reason: 't $t: $tail');
+      }
+      // выходит плавно, без рывка: за кадр (1/60 с) выходит из пены не
+      // больше чем на 8 % пути, щетина (с мазком) сдвигается не больше чем
+      // на 18 px кадра
+      for (var t = 0.0; t < BathScene.scrubTime - 1 / 60; t += 1 / 60) {
+        // на смене стороны щётка переходит к другому плечу — под бортом
+        if ((t < half) != (t + 1 / 60 < half)) continue;
+        final a = BathScene.brushAt(BathStep.scrubBack, t)!;
+        final b = BathScene.brushAt(BathStep.scrubBack, t + 1 / 60)!;
+        expect((b.out - a.out).abs(), lessThan(0.08), reason: 't $t');
+        expect(
+          (frame(b.head) - frame(a.head)).distance,
+          lessThan(18),
+          reason: 't $t',
+        );
+      }
+      // посередине стороны — у плеча: щетина у кромки пены, ручка над ней
+      final midPose = BathScene.brushAt(BathStep.scrubBack, half / 2)!;
+      expect(midPose.out, 1);
+      final mid = frame(midPose.head);
+      expect(mid.dx, lessThan(BathScene.faceZone.left));
+      expect(mid.dy, lessThan(900));
+      expect(frame(BathScene.brushTailAt(midPose)).dy, lessThan(800));
     });
 
     test('мажет: вверх-вниз, а не стоит', () {
@@ -616,9 +739,11 @@ void main() {
       // y 893 — что под ней, закрыто бортом
       bool inCrest(Offset p) => p.dx > 400 && p.dx < 575 && p.dy > 893;
       const half = (BathScene.sidesTo - BathScene.sidesFrom) / 2;
-      for (var t = BathScene.sidesFrom + 1e-3;
-          t < BathScene.sidesTo;
-          t += 0.01) {
+      for (
+        var t = BathScene.sidesFrom + 1e-3;
+        t < BathScene.sidesTo;
+        t += 0.01
+      ) {
         final pose = BathScene.brushAt(BathStep.cheer, t)!;
         final head = frame(pose.head);
         final tail = frame(BathScene.brushTailAt(pose));
@@ -847,6 +972,89 @@ void main() {
       expect(fx.bubblesNow, isEmpty);
       fx.step(1, true);
       expect(fx.idle, isTrue);
+    });
+
+    test('пузырики у подбородка выпрыгивают из пены и лопаются, не доходя '
+        'до мордочки; всплеск всплывает быстрее', () {
+      final face = BathScene.faceZone;
+      final fx = BathFx()
+        ..centre = face.center.dx
+        ..face = face;
+      addTearDown(fx.dispose);
+      for (var i = 0; i < 600; i++) {
+        if (i % 3 == 0) {
+          fx.bubble(
+            from: Offset(
+              face.left + 20 + fx.random.nextDouble() * (face.width - 40),
+              894 + fx.random.nextDouble() * 10,
+            ),
+            low: true,
+          );
+        }
+        fx.step(1 / 60, true);
+        for (final b in fx.bubblesNow) {
+          // в щели у подбородка — только под мордочкой
+          if (b.p.dx > face.left && b.p.dx < face.right) {
+            expect(b.p.dy - b.r, greaterThanOrEqualTo(face.bottom - 1e-6));
+          }
+        }
+      }
+      expect(fx.popsNow.length + fx.bubblesNow.length, greaterThan(0));
+      // всплеск — в полтора раза быстрее обычного
+      double rise(double boost) {
+        final f = BathFx()..centre = 487;
+        addTearDown(f.dispose);
+        var sum = 0.0;
+        for (var i = 0; i < 60; i++) {
+          f.bubble(from: const Offset(300, 880), size: 1, boost: boost);
+          sum -= f.bubblesNow.last.v.dy;
+        }
+        return sum;
+      }
+
+      expect(rise(1.5) / rise(1), closeTo(1.5, 0.12));
+    });
+
+    test('клубы пены — кусочки пены ванны, а не нарисованные шарики', () async {
+      // «пена ванны»: светлая, с тенями
+      final rec = PictureRecorder();
+      final c = Canvas(rec);
+      c.drawRect(
+        const Rect.fromLTWH(0, 0, 300, 120),
+        Paint()..color = const Color(0xFFF4EEEA),
+      );
+      for (var i = 0; i < 40; i++) {
+        c.drawCircle(
+          Offset(8.0 * i % 300, 20 + (i * 37) % 90),
+          9,
+          Paint()..color = const Color(0xFFD8CCC8),
+        );
+      }
+      final src = await rec.endRecording().toImage(300, 120);
+      final fx = BathFx();
+      addTearDown(fx.dispose);
+      expect(fx.foamReady, isFalse);
+      await fx.useFoam(src, const Rect.fromLTWH(20, 10, 260, 100));
+      expect(fx.foamReady, isTrue);
+      // клуб стоит низом на своей точке, взбухая, растёт; на ткани ниже
+      fx
+        ..foamPuff(const Offset(100, 100), r: 20)
+        ..foamPuff(const Offset(200, 100), r: 20, squash: 0.8, slide: 10);
+      fx.step(0.02, true);
+      final [loose, cloth] = fx.foamNow;
+      final (early, _) = BathFx.foamRect(loose)!;
+      fx.step(0.58, true);
+      final (full, _) = BathFx.foamRect(loose)!;
+      final (flat, _) = BathFx.foamRect(cloth)!;
+      expect(full.width, greaterThan(early.width));
+      expect(full.bottom, greaterThan(100));
+      expect(full.top, lessThan(100));
+      expect(flat.height / flat.width, lessThan(full.height / full.width));
+      // рисуется спрайтом без ошибок
+      final out = PictureRecorder();
+      fx.paint(Canvas(out), layer: BathFxLayer.foam);
+      out.endRecording().dispose();
+      src.dispose();
     });
 
     test('шторка дошла до пузыря — он лопается', () {

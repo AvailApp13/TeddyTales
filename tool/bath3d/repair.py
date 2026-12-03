@@ -12,12 +12,34 @@
      прозрачно. Контур ванны за раковиной — `hidden_under.sink` из
      rects.json, за крышкой унитаза — TUB_RIGHT (продолжение видимого края
      над крышкой до низа корпуса).
-  2. Правая золотая ножка: тёмная сторона ножки ушла в «тень пола» — край
-     прозрачности восстановлен по цвету исходника (золото: R − B велико,
-     пол в тени — мало), цвет — исходника.
+  2. Золотые ножки: у правой тёмная сторона ушла в «тень пола», у левой
+     сплющен низ, у правой край надкушен под краем унитаза. По яркости и
+     оттенку край не найти (тёмная сторона ножки и пол в тени одного
+     цвета), а по насыщенности — находится: золото насыщеннее пола в тени
+     (> 0,6 против < 0,45). Прозрачность ножек ниже корпуса — по контуру
+     FOOT_POLY: уровень насыщенности 0,53 исходника, снятый с точностью до
+     долей px (проверка 03.12, вторая: прежний контур от руки срезал
+     округлый низ «капсулы» с тёмной каймой и выпрямлял правый бок правой
+     ножки); цвет — исходника, край без примеси пола.
   3. Голубая кайма цвета стены по краю вырезок (щель между крышкой и
      бачком унитаза и т. п.): в полосе края (3 px слоя) цвет, который
      голубее, чем у предмета рядом, сводится к цвету предмета.
+  4. Передняя часть ванны (tub_front) — тех же красок, что ванна целиком
+     (tub_back в trim и в фоне): мягкий верхний край tub_front лежит на
+     самой ванне, а чистка каймы (п. 3) принимала голубоватую складку между
+     пеной и бортом за кайму и высветляла её — у правого конца борта
+     (x 740…780) появлялся шов.
+  5. Цветок на окне: между листьями справа от рамы (кадр ≈ 113…128 ×
+     418…432) остался непрозрачный клочок прежней голубой стены — на
+     другой стене он был бы голубой дыркой в листве. Он прозрачен.
+  6. Тумба: нижний брусок дверцы (диагональ к дальней правой ножке) ниже
+     v 1297 в вырезку не попал, край был рваный по горизонтали. Брусок
+     добавлен по своему нижнему краю (тёмная линия у пола, снята по
+     профилям исходника: u = 197,3 − 0,514·(v − 1308)), цвет — исходника.
+  7. Резкость: вырезки (cut_fixtures.py) уменьшены из исходника билинейно
+     с предфильтром — на 30–40 % мягче нынешней картинки. Там, где вырезка
+     не менялась (внутри предмета, не у края, не дорисовано), ей возвращены
+     мелкие детали исходника: + (Ланцош − «как в cut_fixtures»).
 
 Всё — в слоях 1,5 × кадра (как вырезки), на месте в кадре ничего не
 двигается.
@@ -43,10 +65,47 @@ TUB_RIGHT = [(756, 1096), (752, 1103), (745, 1120), (732, 1138), (716, 1150), (7
 # Где искать клочок стены и клин крышки (px кадра): правее ножки и угла корпуса,
 # ниже видимого края над крышкой (v < 1096 край ванны вырезан верно).
 TUB_RIGHT_BOX = (700, 1096, 800, 1163)
-# Ножки ванны: рамка поиска (px кадра).
-FEET = {'left': (282, 1157, 336, 1215), 'right': (632, 1157, 698, 1215)}
-FOOT_TOP_V = 1158             # выше — корпус ванны
+# Ножки ванны: рамка (px кадра) и контур (px кадра). Контур — уровень
+# насыщенности 0,53 исходника (max − min) / max, сглаженного на 0,7 px:
+# бока — по строкам, низ — по столбцам, с долями px. Где через ножку на
+# исходнике идёт светлый шов пола (насыщенность ниже), контур выровнен по
+# соседним точкам. Ножка — сужающийся цилиндр со скруглённым низом
+# («капсула» с тёмной каймой), правая — зеркало левой; низ v ≈ 1214,8.
+FEET = {'left': (274, 1150, 338, 1218), 'right': (630, 1150, 698, 1218)}
+FOOT_POLY = {
+    'left': [(286.1, 1153.0), (285.2, 1162.6), (284.8, 1166.2), (284.4, 1169.9), (283.8, 1173.6), (283.4, 1177.3),
+             (282.9, 1180.9), (282.4, 1184.6), (282.0, 1188.3), (281.4, 1192.0), (281.2, 1195.6), (281.6, 1199.3),
+             (282.7, 1203.0), (284.0, 1205.6), (286.4, 1208.6), (288.9, 1211.3), (291.3, 1213.0), (293.8, 1213.9),
+             (296.2, 1214.3), (298.7, 1214.5), (301.1, 1214.6), (303.6, 1214.8), (306.0, 1214.7), (308.5, 1214.6),
+             (310.9, 1214.3), (313.4, 1213.4), (316.0, 1212.5), (318.5, 1211.1), (320.8, 1209.2), (322.8, 1206.7),
+             (324.6, 1203.2), (326.0, 1199.3), (327.1, 1195.6), (327.3, 1192.0), (327.5, 1188.3), (327.8, 1182.8),
+             (328.7, 1179.1), (329.4, 1175.4), (330.1, 1171.7), (330.9, 1168.1), (331.6, 1164.4), (333.6, 1153.0)],
+    'right': [(634.1, 1153.0), (637.5, 1162.6), (638.7, 1166.2), (640.2, 1169.9), (641.8, 1173.6), (643.2, 1177.3),
+              (644.6, 1180.9), (646.1, 1184.6), (647.5, 1188.3), (648.0, 1192.0), (648.5, 1195.6), (649.5, 1199.3),
+              (650.7, 1203.0), (652.1, 1205.4), (654.6, 1208.6), (657.0, 1210.8), (659.5, 1212.4), (661.9, 1213.5),
+              (664.4, 1214.1), (666.8, 1214.5), (669.3, 1214.7), (671.7, 1214.8), (674.2, 1214.8), (676.7, 1214.7),
+              (679.1, 1214.3), (681.6, 1213.4), (684.0, 1211.7), (686.5, 1209.4), (688.9, 1206.8), (691.0, 1203.0),
+              (691.8, 1199.3), (691.8, 1195.6), (691.6, 1192.0), (691.1, 1188.3), (690.4, 1184.6), (689.8, 1180.9),
+              (689.3, 1177.3), (688.7, 1173.6), (688.4, 1169.9), (688.2, 1166.2), (687.8, 1162.6), (686.8, 1153.0)],
+}
+FOOT_TOP_V = 1159             # выше — корпус ванны (его прозрачность не трогаем)
 DEFRINGE_BAND = 3             # px слоя
+# Клочок прежней стены между листьями цветка на окне (рамка поиска, px кадра):
+# светлое, почти серое и голубее красного — стена; листья жёлто-зелёные.
+WINDOW_HOLE_BOX = (106, 410, 136, 440)
+# Нижний брусок дверцы тумбы (п. 6 шапки), px кадра: сверху — над рваным
+# краем (там вырезка уже непрозрачна), справа — у дальней ножки, снизу —
+# нижний край бруска, слева — внутри вырезки (боковина, ближняя ножка).
+SINK_RAIL = [(186.0, 1294.0), (201.0, 1294.0), (201.5, 1300.5), (199.3, 1304.2), (197.3, 1308.0),
+             (191.1, 1320.0), (184.9, 1332.0), (178.8, 1344.0), (175.7, 1350.0), (173.5, 1353.0),
+             (168.0, 1353.0), (168.0, 1300.0)]
+# Резкость (п. 7 шапки): уменьшение в cut_fixtures.export_layer — предфильтр
+# Гаусса 0,35 px исходника и билинейная выборка; SX, SY — px исходника на px
+# кадра (исходник уменьшен до 941 × 1686 и срезан сверху на TOP_CROP).
+SW, SH = 1536, 2752
+SX, SY = SW / FW, SH / 1686
+CUT_PREBLUR = 0.35
+SHARPEN_MOD = 0.03            # вырезка отличается от исходника сильнее — менялась, деталей не добавлять
 
 
 _SRC15 = {}
@@ -179,32 +238,55 @@ def clean_tub(img, rect, cuts_meta, neighbours):
 
 
 def fix_feet(img, rect):
-    """Край золотых ножек по цвету исходника (п. 2 шапки)."""
+    """Золотые ножки по контуру FOOT_POLY (п. 2 шапки): ниже корпуса
+    прозрачность в рамке ножки — доля покрытия контуром (сглаженный край),
+    выше — max с корпусом. Цвет — исходника; у края (покрытие < 1) — цвет
+    ближайшего пикселя ножки на 1 px внутри, без примеси пола и тени."""
     img = img.copy()
     shape = img.shape
     src = src_crop(rect, shape)
-    rb = (src[..., 0] - src[..., 2]) * 255
-    a = img[..., 3]
+    a = img[..., 3].copy()
+    rgb = img[..., :3].copy()
     vs = rect[1] + (np.arange(shape[0]) + 0.5)[:, None] / EXPORT
-    lo = 62 + np.clip(vs - 1195, 0, None) * 0.8           # у низа пол светлее и «золотистее»
-    ramp = np.clip((rb - lo) / 30, 0, 1)                    # пол в тени: R − B 40…60, край ножки 75…100
-    added = 0
-    for box in FEET.values():
-        m = box_mask(box, rect, shape) & (vs >= FOOT_TOP_V) & (vs <= 1212)
-        near = cv2.dilate((a > 0.5).astype(np.uint8), cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (13, 13)))
-        m &= near.astype(bool)
-        grow = m & (ramp > a + 0.02)
-        a_new = np.where(grow, ramp, a)
-        img[..., :3] = np.where(grow[..., None], src, img[..., :3])
-        a = a_new
-        added += int(grow.sum())
+    changed = 0
+    sat = (src.max(axis=2) - src.min(axis=2)) / np.maximum(src.max(axis=2), 1e-3)
+    for name, box in FEET.items():
+        cov = poly_cover(FOOT_POLY[name], rect, shape)
+        bm = box_mask(box, rect, shape)
+        # своё золото (насыщенность > 0,5) — цвет исходника; край и всё, что
+        # внутри контура похоже на пол, — цвет ближайшего золота
+        inner = (cov > 0.999) & bm & (sat > 0.5)
+        _, idx = ndimage.distance_transform_edt(~inner, return_indices=True)
+        col = np.where(inner[..., None], src, src[idx[0], idx[1]])
+        below = bm & (vs >= FOOT_TOP_V)
+        above = bm & (vs < FOOT_TOP_V) & (cov > a)
+        new_a = np.where(below, cov, np.where(above, cov, a))
+        # ниже корпуса — золото (край — ближайшее золото); выше, где контур
+        # шире мягкого низа корпуса, — исходник как есть (там низ ванны)
+        rgb = np.where((below & (cov > 0))[..., None], col, rgb)
+        rgb = np.where((above & (cov > 0))[..., None], src, rgb)
+        changed += int((np.abs(new_a - a) > 0.02).sum())
+        a = new_a
+    img[..., :3] = rgb
     img[..., 3] = a
-    return img, {'ножки: px добавлено': added}
+    return img, {'ножки: px по контуру': changed}
 
 
-def defringe(img, band=DEFRINGE_BAND):
+def feet_mask(rect, shape):
+    """1 — рамки ножек ниже корпуса (FEET, v ≥ FOOT_TOP_V), в слое."""
+    vs = rect[1] + (np.arange(shape[0]) + 0.5)[:, None] / EXPORT
+    m = np.zeros(shape[:2], bool)
+    for box in FEET.values():
+        m |= box_mask(box, rect, shape)
+    return (m & (vs >= FOOT_TOP_V)).astype(np.float32)
+
+
+def defringe(img, band=DEFRINGE_BAND, protect=None):
     """Голубая кайма по краю вырезки (п. 3 шапки): в полосе края цвет,
-    уходящий в голубой сильнее, чем у предмета рядом, сводится к нему."""
+    уходящий в голубой сильнее, чем у предмета рядом, сводится к нему.
+    protect — где не трогать (ножки ванны: их тёмная кайма у пола «менее
+    оранжевая», чем золото внутри, и иначе высветлялась бы; край ножек
+    уже без примеси пола — fix_feet)."""
     a = img[..., 3]
     solid = a > 0.98
     dist = ndimage.distance_transform_edt(solid)
@@ -223,22 +305,125 @@ def defringe(img, band=DEFRINGE_BAND):
         ref = np.where(ok[..., None], ref, rgb[idx[0], idx[1]])
     e = (rgb[..., 2] - rgb[..., 0]) - (ref[..., 2] - ref[..., 0])
     t = np.clip((e - 0.015) / 0.05, 0, 1) * edge
+    if protect is not None:
+        t = t * (1 - protect)
     out = img.copy()
     out[..., :3] = rgb * (1 - t[..., None]) + ref * t[..., None]
     return out, int((t > 0.05).sum())
 
 
+_SOFT = {}
+
+
+def source_soft():
+    """Исходник после предфильтра cut_fixtures.export_layer (RGB 0…1, полный размер)."""
+    if 'a' not in _SOFT:
+        a = np.asarray(Image.open(SRC).convert('RGB'), np.float32) / 255
+        _SOFT['a'] = cv2.GaussianBlur(a, (0, 0), CUT_PREBLUR)
+    return _SOFT['a']
+
+
+def source_pair(rect, shape):
+    """Исходник на сетке слоя с рамкой rect (px кадра): «как в cut_fixtures»
+    (предфильтр + билинейно — та же матрица, что в export_layer) и Ланцош
+    (PIL, по той же сетке)."""
+    h, w = shape[:2]
+    u0, v0 = rect[0], rect[1]
+    kx, ky = SX / EXPORT, SY / EXPORT
+    m = np.array([[kx, 0, SX * u0 + 0.5 * kx - 0.5],
+                  [0, ky, SY * (v0 + TOP_CROP) + 0.5 * ky - 0.5]], np.float32)
+    soft = cv2.warpAffine(source_soft(), m, (w, h), flags=cv2.INTER_LINEAR | cv2.WARP_INVERSE_MAP,
+                          borderMode=cv2.BORDER_REFLECT)
+    box = (SX * u0, SY * (v0 + TOP_CROP), SX * u0 + w * kx, SY * (v0 + TOP_CROP) + h * ky)
+    sharp = np.asarray(Image.open(SRC).convert('RGB').resize((w, h), Image.LANCZOS, box=box), np.float32) / 255
+    return soft, sharp
+
+
+def sharpen(img, rect):
+    """Мелкие детали исходника там, где вырезка не менялась (п. 7 шапки):
+    внутри предмета (прозрачность ≥ 0,92, на 1 px от края) и где цвет
+    вырезки совпадает с исходником «как в cut_fixtures» (не дорисовано,
+    не очищено)."""
+    soft, sharp = source_pair(rect, img.shape)
+    a = img[..., 3]
+    rgb = img[..., :3]
+    mod = np.abs(rgb - soft).max(axis=2) > SHARPEN_MOD
+    mod = cv2.dilate(mod.astype(np.uint8), np.ones((5, 5), np.uint8)).astype(np.float32)
+    w_mod = np.clip(cv2.GaussianBlur(mod, (0, 0), 1.0) * 1.5, 0, 1)
+    wa = np.clip((a - 0.92) / 0.08, 0, 1)
+    wa = cv2.erode(wa, np.ones((3, 3), np.uint8))
+    w = (wa * (1 - w_mod))[..., None]
+    out = img.copy()
+    out[..., :3] = np.clip(rgb + (sharp - soft) * w, 0, 1)
+    return out, round(float(w.mean()), 3)
+
+
+def fix_window_hole(img, rect):
+    """Клочок прежней стены между листьями (п. 5 шапки) — прозрачный:
+    в рамке WINDOW_HOLE_BOX светлое (> 0,78), почти серое (насыщенность
+    < 0,18) и голубее красного; мягко — по степени «стенности»."""
+    rgb = img[..., :3]
+    mx, mn = rgb.max(axis=2), rgb.min(axis=2)
+    sat = (mx - mn) / np.maximum(mx, 1e-3)
+    br = rgb[..., 2] - rgb[..., 0]
+    box = box_mask(WINDOW_HOLE_BOX, rect, img.shape)
+    core = box & (br > 0.03) & (sat < 0.18) & (mx > 0.78) & (img[..., 3] > 0.5)
+    n, lab, st, _ = cv2.connectedComponentsWithStats(core.astype(np.uint8))
+    keep = np.zeros_like(core)
+    for k in range(1, n):
+        if st[k, cv2.CC_STAT_AREA] >= 20:
+            keep |= lab == k
+    zone = cv2.dilate(keep.astype(np.uint8), np.ones((5, 5), np.uint8)).astype(bool) & box
+    t = np.clip(br / 0.05, 0, 1) * np.clip((0.24 - sat) / 0.08, 0, 1) * np.clip((mx - 0.70) / 0.08, 0, 1) * zone
+    out = img.copy()
+    out[..., 3] = img[..., 3] * (1 - t)
+    return out, int((t > 0.5).sum())
+
+
+def fix_sink_rail(img, rect):
+    """Нижний брусок дверцы тумбы (п. 6 шапки): прозрачность — max с
+    контуром SINK_RAIL, цвет добавленного — исходника (Ланцош)."""
+    cov = poly_cover(SINK_RAIL, rect, img.shape)
+    a = img[..., 3]
+    add = cov > a + 0.02
+    src = src_crop(rect, img.shape)
+    out = img.copy()
+    out[..., :3] = np.where(add[..., None], src, img[..., :3])
+    out[..., 3] = np.maximum(a, cov)
+    return out, int(add.sum())
+
+
 def repair_all(cuts):
     """Почистить вырезки в cuts (assemble.Cuts): изменения — в его кэше."""
     rep = {}
+    for n in list(cuts.rects):
+        img, k = sharpen(cuts.img(n), cuts.rect(n))
+        cuts.set(n, img)
+        rep.setdefault(n, {})['резкость: средний вес'] = k
     nb = {n: (cuts.img(n), cuts.rect(n)) for n in ('sink', 'toilet', 'paper')}
     for n in ('tub_back', 'tub_front'):
         img, r1 = clean_tub(cuts.img(n), cuts.rect(n), cuts.rects[n], nb)
         img, r2 = fix_feet(img, cuts.rect(n))
         cuts.set(n, img)
-        rep[n] = r1 | r2
+        rep[n] |= r1 | r2
+    img, k = fix_window_hole(cuts.img('window'), cuts.rect('window'))
+    cuts.set('window', img)
+    rep['window']['клочок стены в листьях: px'] = k
+    img, k = fix_sink_rail(cuts.img('sink'), cuts.rect('sink'))
+    cuts.set('sink', img)
+    rep['sink']['брусок тумбы: px'] = k
     for n in list(cuts.rects):
-        img, k = defringe(cuts.img(n))
+        protect = None
+        if n in ('tub_back', 'tub_front'):
+            protect = feet_mask(cuts.rect(n), cuts.img(n).shape)
+        img, k = defringe(cuts.img(n), protect=protect)
         cuts.set(n, img)
-        rep.setdefault(n, {})['кайма: px'] = k
+        rep[n]['кайма: px'] = k
+    # tub_front — краски ванны целиком (п. 4 шапки); рамки у них одни
+    assert cuts.rect('tub_front') == cuts.rect('tub_back')
+    tb, tf = cuts.img('tub_back'), cuts.img('tub_front').copy()
+    same = tb[..., 3] > 0.02
+    tf[..., :3] = np.where(same[..., None], tb[..., :3], tf[..., :3])
+    cuts.set('tub_front', tf)
+    rep['tub_front']['краски tub_back: px'] = int((same & (tf[..., 3] > 0.02)).sum())
     return rep

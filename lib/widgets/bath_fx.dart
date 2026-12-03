@@ -7,14 +7,7 @@ import 'package:flutter/material.dart';
 /// ([BathPop]) — заказчик 03.12: «мыльные пузыри маленькие, большие вверх
 /// подниматься и лопаться — максимально реалистично».
 class BathBubble {
-  BathBubble(
-    this.p,
-    this.v,
-    this.r,
-    this.life,
-    this.phase, {
-    this.tub = false,
-  });
+  BathBubble(this.p, this.v, this.r, this.life, this.phase, {this.tub = false});
 
   Offset p;
   Offset v;
@@ -225,7 +218,7 @@ enum BathFxLayer { all, foam, surface, tub, air }
 /// спрайты ([useFoam]). Не больше [maxBubbles] пузырей, [maxDrops] капель,
 /// [maxPuffs] клубов пены и [maxSparks] искорок.
 class BathFx extends ChangeNotifier {
-  static const int maxBubbles = 80;
+  static const int maxBubbles = 110;
   static const int maxDrops = 140;
   static const int maxPuffs = 32;
   static const int maxSparks = 16;
@@ -345,7 +338,10 @@ class BathFx extends ChangeNotifier {
       if (seed.isEven) (Offset(118 + j(6), 60 + j(4)), 25 + j(3), 22 + j(2)),
     ];
     for (final (at, rx, ry) in lumps) {
-      c.drawOval(Rect.fromCenter(center: at, width: rx * 2, height: ry * 2), mask);
+      c.drawOval(
+        Rect.fromCenter(center: at, width: rx * 2, height: ry * 2),
+        mask,
+      );
     }
     c.drawRect(
       bounds,
@@ -354,7 +350,10 @@ class BathFx extends ChangeNotifier {
         ..color = const Color(0xFFFBF7F2),
     );
     // кусок пены ванны: то же зерно и те же тени, что у пены на борту
-    final sh = math.min(window.height, window.width * (0.3 + 0.08 * rnd.nextDouble()) / 1.5);
+    final sh = math.min(
+      window.height,
+      window.width * (0.3 + 0.08 * rnd.nextDouble()) / 1.5,
+    );
     final sw = sh * 1.5;
     final sx = window.left + rnd.nextDouble() * math.max(0, window.width - sw);
     final sy = window.top + rnd.nextDouble() * math.max(0, window.height - sh);
@@ -379,10 +378,7 @@ class BathFx extends ChangeNotifier {
         ),
     );
     c.restore();
-    return rec.endRecording().toImage(
-      size.width.toInt(),
-      size.height.toInt(),
-    );
+    return rec.endRecording().toImage(size.width.toInt(), size.height.toInt());
   }
 
   @override
