@@ -35,6 +35,9 @@ dependencies:
   in_app_purchase: ^3.3.1
   crypto: ^3.0.7
   url_launcher: ^6.3.3
+  # Версия и номер сборки в настройках (КП 14.2) — из самой сборки:
+  # CFBundleVersion на iPhone, versionCode на Android, version.json в вебе.
+  package_info_plus: ^10.2.2
 
 dev_dependencies:
   flutter_test:
@@ -135,7 +138,8 @@ flutter:
     # утверждается Заказчиком до отрисовки — когда придут картинки, шрифт
     # останется нужен только для реплик.
     # Иероглифы для локали zh: сабсет под реально используемые символы,
-    # пересборка — tool/subset_cjk.py. Полный CJK-шрифт весил бы десятки МБ.
+    # пересборка — tool/subset_cjk.py, проверка, что ничего не пропущено, —
+    # tool/check_cjk_font.py. Полный CJK-шрифт весил бы десятки МБ.
     - family: CJK
       fonts:
         - asset: assets/fonts/CJK-Subset.ttf

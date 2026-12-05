@@ -8,6 +8,7 @@ import '../l10n/notifications_l10n.dart';
 import 'email_auth_screen.dart';
 import 'legal_screen.dart';
 import '../theme/app_colors.dart';
+import '../widgets/app_version_text.dart';
 import '../widgets/glass_panel.dart';
 import '../theme/app_theme.dart';
 import '../widgets/sign_out_dialog.dart';
@@ -22,9 +23,9 @@ import '../widgets/top_toast.dart';
 ///
 /// Из четырёх пунктов КП 14.2 здесь живут только два — язык и уведомления.
 /// Привязка аккаунта и правовые документы упираются в бэкенд (аккаунта, к
-/// которому привязываться, пока нет), версия без сборочного пайплайна показала
-/// бы константу из исходника. Про это честно сказано в подписи внизу, чтобы
-/// экран не выглядел законченным раньше времени.
+/// которому привязываться, пока нет). Про это честно сказано в подписи внизу,
+/// чтобы экран не выглядел законченным раньше времени. Версия с номером
+/// сборки читается из самой сборки ([AppVersionText], 05.12).
 ///
 /// Кошелька в шапке нет намеренно: в прототипе настройки открываются через
 /// `sheetHead('Настройки', false)` — тут ничего не покупают.
@@ -220,8 +221,8 @@ class SettingsScreen extends StatelessWidget {
                               children: [
                                 ListTile(
                                   title: Text(l10n.settingsVersion),
-                                  trailing: const Text(
-                                    _appVersion,
+                                  trailing: const AppVersionText(
+                                    key: ValueKey('settings-version'),
                                     style: TextStyle(
                                       fontWeight: FontWeight.w600,
                                       color: AppColors.textSecondary,
@@ -350,12 +351,6 @@ class SettingsScreen extends StatelessWidget {
     );
   }
 }
-
-/// Подзаголовок раздела: капслок, разрядка, приглушённый цвет.
-/// Версия приложения. Держится строкой, а не читается из пакета: ради
-/// одной подписи тянуть зависимость и асинхронную загрузку незачем.
-/// Значение то же, что в `pubspec.yaml`.
-const String _appVersion = '0.1.0';
 
 /// Ряд чипов выбора языка (КП 16.1): русский, английский, китайский.
 class _LanguageRow extends StatelessWidget {

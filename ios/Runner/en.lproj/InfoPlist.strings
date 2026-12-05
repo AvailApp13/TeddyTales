@@ -1,0 +1,4 @@
+/* Системные тексты iOS на английском: запрос разрешения на будильник
+   (AlarmKit, docs/wake-alarm.md). Английский же стоит в Info.plist —
+   для языков, которых нет в приложении. */
+"NSAlarmKitUsageDescription" = "To wake you up together with your bear at the time you choose.";

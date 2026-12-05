@@ -2194,6 +2194,19 @@ class AppLocalizationsEn extends AppLocalizations {
       'You can turn them on in Settings → Notifications.';
 
   @override
+  String get notifyChannelCare => 'Care reminders';
+
+  @override
+  String get notifyChannelCareHint =>
+      'Your cub is hungry, wants to play or sleep';
+
+  @override
+  String get notifyChannelWake => 'Alarm';
+
+  @override
+  String get notifyChannelWakeHint => 'Wake up together with your bear';
+
+  @override
   String get deleteAccount => 'Delete account';
 
   @override
