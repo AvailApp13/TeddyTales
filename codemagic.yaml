@@ -45,8 +45,11 @@ workflows:
         script: flutter pub get
 
       - name: Анализ и тесты
+        # Библиотеки rive_native для машины сборки (Linux) — для тестов с
+        # настоящим мишкой, иначе «Failed to open dynamic library» (05.12).
         script: |
           flutter analyze
+          dart run rive_native:setup --verbose --platform linux
           flutter test
 
       - name: Сборка APK
@@ -103,8 +106,11 @@ workflows:
         script: flutter pub get
 
       - name: Анализ и тесты
+        # Библиотеки rive_native для машины сборки (Linux) — для тестов с
+        # настоящим мишкой, иначе «Failed to open dynamic library» (05.12).
         script: |
           flutter analyze
+          dart run rive_native:setup --verbose --platform linux
           flutter test
 
       - name: Номер сборки
@@ -181,8 +187,12 @@ workflows:
         # Гейт намеренно жёсткий: в TestFlight не должно уезжать то, что не
         # проходит анализатор. Тестировщики — живые люди, их время дороже
         # минуты сборки.
+        # Тесты с настоящим мишкой грузят риг через rive_native, а его
+        # библиотеки для машины сборки (macOS) сами не ставятся — без этой
+        # строки тесты падают «Failed to open dynamic library» (05.12).
         script: |
           flutter analyze
+          dart run rive_native:setup --verbose --platform macos
           flutter test
 
       - name: Номер сборки
