@@ -868,9 +868,6 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get learnQuizHintNote => '答对了会有开心动画和奖励。';
-
-  @override
   String learnQuizTitle(String category, int level) {
     return '$category · 第$level关';
   }

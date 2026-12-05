@@ -279,7 +279,6 @@
   "learnGamesTitle": "Games",
   "learnLevelDoneToast": "{coins, plural, one{Level complete! +{coins} coin} other{Level complete! +{coins} coins}}",
   "learnLevelsCount": "{count, plural, one{{count} level} other{{count} levels}}",
-  "learnQuizHintNote": "A correct answer brings a happy animation and a reward.",
   "learnQuizTitle": "{category} · level {level}",
   "learnQuizWrongNote": "Not quite. Try again — no penalty.",
   "learnTaskColorsCircle": "Where is the circle?",

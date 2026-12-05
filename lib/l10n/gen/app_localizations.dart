@@ -1636,12 +1636,6 @@ abstract class AppLocalizations {
   /// **'{count, plural, one{{count} уровень} few{{count} уровня} other{{count} уровней}}'**
   String learnLevelsCount(int count);
 
-  /// No description provided for @learnQuizHintNote.
-  ///
-  /// In ru, this message translates to:
-  /// **'Верный ответ — анимация радости и награда.'**
-  String get learnQuizHintNote;
-
   /// No description provided for @learnQuizTitle.
   ///
   /// In ru, this message translates to:

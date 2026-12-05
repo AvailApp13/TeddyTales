@@ -940,18 +940,18 @@ const List<List<EduTask>> _countTasks = [
       '🐟',
       '🐳',
       '🚪',
-      '🚌',
+      '🌱',
     ], 1),
     EduTask('Кто меньше?', 'Which one is smaller?', '哪个更小？', [
       '🐟',
       '🐳',
-      '🐝',
+      '🚲',
       '🚌',
     ], 0),
     EduTask('Кто больше?', 'Which one is bigger?', '哪个更大？', [
       '🌱',
-      '🐘',
-      '🐳',
+      '🚲',
+      '🍇',
       '🌳',
     ], 3),
     EduTask('Кто меньше?', 'Which one is smaller?', '哪个更小？', [
@@ -977,7 +977,7 @@ const List<List<EduTask>> _countTasks = [
     ], 0),
     EduTask('Кто больше?', 'Which one is bigger?', '哪个更大？', [
       '🚲',
-      '🌳',
+      '🌱',
       '🚌',
       '🐻',
     ], 2),
@@ -989,7 +989,7 @@ const List<List<EduTask>> _countTasks = [
     ], 0),
     EduTask('Кто больше?', 'Which one is bigger?', '哪个更大？', [
       '🍇',
-      '🚌',
+      '🌱',
       '🐭',
       '🍉',
     ], 3),
@@ -997,13 +997,13 @@ const List<List<EduTask>> _countTasks = [
       '🍉',
       '🚲',
       '🍇',
-      '🐭',
+      '🏠',
     ], 2),
     EduTask('Кто больше?', 'Which one is bigger?', '哪个更大？', [
       '🐝',
       '🐻',
       '🐭',
-      '🪨',
+      '🐟',
     ], 1),
     EduTask('Кто меньше?', 'Which one is smaller?', '哪个更小？', [
       '🐻',
@@ -1020,7 +1020,7 @@ const List<List<EduTask>> _countTasks = [
     EduTask('Кто меньше?', 'Which one is smaller?', '哪个更小？', [
       '🗻',
       '🌳',
-      '🍇',
+      '🐘',
       '🪨',
     ], 3),
   ],
@@ -1376,7 +1376,7 @@ const List<List<EduTask>> _worldTasks = [
       'Кто живёт рядом с домом?',
       'Who lives near the house?',
       '谁住在家附近？',
-      ['🐕', '🐟', '🦋', '🐬'],
+      ['🐕', '🐟', '🦅', '🐬'],
       0,
     ),
     EduTask('Что растёт на дереве?', 'What grows on a tree?', '什么长在树上？', [
@@ -1393,7 +1393,7 @@ const List<List<EduTask>> _worldTasks = [
       0,
     ),
     EduTask('Что светит днём?', 'What shines during the day?', '白天什么在发光？', [
-      '🔦',
+      '🪁',
       '⭐️',
       '☀️',
       '🌙',
@@ -1440,8 +1440,8 @@ const List<List<EduTask>> _worldTasks = [
     EduTask('Кто несёт яйца?', 'Who lays eggs?', '谁下蛋？', [
       '🐕',
       '🐔',
-      '🦈',
-      '🐙',
+      '🐇',
+      '🐖',
     ], 1),
     EduTask('Кто живёт в воде?', 'Who lives in the water?', '谁住在水里？', [
       '🦅',
@@ -1477,8 +1477,8 @@ const List<List<EduTask>> _worldTasks = [
     ),
     EduTask('Что светит днём?', 'What shines during the day?', '白天什么在发光？', [
       '🌙',
-      '💡',
-      '🔦',
+      '☁️',
+      '🪁',
       '☀️',
     ], 3),
     EduTask('Что видно ночью?', 'What can you see at night?', '夜里能看到什么？', [
@@ -1494,7 +1494,7 @@ const List<List<EduTask>> _worldTasks = [
       '🩴',
       '🌽',
       '🎿',
-      '☀️',
+      '🥕',
     ], 2),
     EduTask('Что бывает летом?', 'What happens in summer?', '夏天有什么？', [
       '🧤',
@@ -1521,7 +1521,7 @@ const List<List<EduTask>> _worldTasks = [
       '✈️',
     ], 2),
     EduTask('Кто несёт яйца?', 'Who lays eggs?', '谁下蛋？', [
-      '🦀',
+      '🐑',
       '🐬',
       '🐕',
       '🦆',
@@ -1562,10 +1562,10 @@ const List<List<EduTask>> _worldTasks = [
       3,
     ),
     EduTask('Что светит днём?', 'What shines during the day?', '白天什么在发光？', [
-      '🔦',
+      '🪁',
       '☀️',
-      '🕯',
-      '💡',
+      '🎈',
+      '☁️',
     ], 1),
     EduTask('Что видно ночью?', 'What can you see at night?', '夜里能看到什么？', [
       '🏖',
@@ -1604,10 +1604,10 @@ const List<List<EduTask>> _worldTasks = [
       '🐝',
     ], 0),
     EduTask('Кто несёт яйца?', 'Who lays eggs?', '谁下蛋？', [
-      '🦀',
+      '🐑',
       '🐔',
-      '🦈',
-      '🐟',
+      '🐇',
+      '🐄',
     ], 1),
     EduTask('Кто живёт в воде?', 'Who lives in the water?', '谁住在水里？', [
       '🐕',
@@ -1628,7 +1628,7 @@ const List<List<EduTask>> _worldTasks = [
       'Кто живёт рядом с домом?',
       'Who lives near the house?',
       '谁住在家附近？',
-      ['🐦', '🐟', '🐖', '🦋'],
+      ['🦀', '🐟', '🐖', '🦈'],
       2,
     ),
     EduTask('Что растёт на дереве?', 'What grows on a tree?', '什么长在树上？', [
@@ -1646,9 +1646,9 @@ const List<List<EduTask>> _worldTasks = [
     ),
     EduTask('Что светит днём?', 'What shines during the day?', '白天什么在发光？', [
       '🌙',
-      '💡',
+      '☁️',
       '☀️',
-      '🔦',
+      '🪁',
     ], 2),
     EduTask('Что видно ночью?', 'What can you see at night?', '夜里能看到什么？', [
       '🌙',
@@ -1657,7 +1657,7 @@ const List<List<EduTask>> _worldTasks = [
       '🏖',
     ], 0),
     EduTask('Что бывает зимой?', 'What happens in winter?', '冬天有什么？', [
-      '☀️',
+      '🥒',
       '🥔',
       '🎿',
       '🌽',
@@ -1670,7 +1670,7 @@ const List<List<EduTask>> _worldTasks = [
     ], 0),
     EduTask('Кто даёт молоко?', 'Who gives milk?', '谁产奶？', [
       '🐐',
-      '🐬',
+      '🦀',
       '🐟',
       '🐝',
     ], 0),
@@ -1690,10 +1690,10 @@ const List<List<EduTask>> _worldTasks = [
       '🐙',
     ], 0),
     EduTask('Кто несёт яйца?', 'Who lays eggs?', '谁下蛋？', [
-      '🦈',
+      '🐇',
       '🐈',
       '🐔',
-      '🦀',
+      '🐑',
     ], 2),
     EduTask('Кто живёт в воде?', 'Who lives in the water?', '谁住在水里？', [
       '🐖',
@@ -1711,7 +1711,7 @@ const List<List<EduTask>> _worldTasks = [
       'Кто живёт рядом с домом?',
       'Who lives near the house?',
       '谁住在家附近？',
-      ['🐝', '🐕', '🐙', '🐟'],
+      ['🦈', '🐕', '🐙', '🐟'],
       1,
     ),
     EduTask('Что растёт на дереве?', 'What grows on a tree?', '什么长在树上？', [
@@ -1729,9 +1729,9 @@ const List<List<EduTask>> _worldTasks = [
     ),
     EduTask('Что светит днём?', 'What shines during the day?', '白天什么在发光？', [
       '☀️',
-      '🕯',
+      '🎈',
       '⭐️',
-      '💡',
+      '☁️',
     ], 0),
     EduTask('Что видно ночью?', 'What can you see at night?', '夜里能看到什么？', [
       '🌻',
@@ -1774,7 +1774,7 @@ const List<List<EduTask>> _worldTasks = [
     ], 2),
     EduTask('Кто несёт яйца?', 'Who lays eggs?', '谁下蛋？', [
       '🐕',
-      '🦈',
+      '🐇',
       '🐈',
       '🦆',
     ], 3),
@@ -1816,8 +1816,8 @@ const List<List<EduTask>> _worldTasks = [
     EduTask('Что светит днём?', 'What shines during the day?', '白天什么在发光？', [
       '🌙',
       '☀️',
-      '🕯',
-      '🔦',
+      '🎈',
+      '🪁',
     ], 1),
     EduTask('Что видно ночью?', 'What can you see at night?', '夜里能看到什么？', [
       '🌻',
@@ -1829,7 +1829,7 @@ const List<List<EduTask>> _worldTasks = [
       '🍅',
       '🧤',
       '🥒',
-      '☀️',
+      '🏖',
     ], 1),
     EduTask('Что бывает летом?', 'What happens in summer?', '夏天有什么？', [
       '⛄️',
@@ -1898,9 +1898,9 @@ const List<List<EduTask>> _worldTasks = [
     ),
     EduTask('Что светит днём?', 'What shines during the day?', '白天什么在发光？', [
       '☀️',
-      '💡',
-      '🔦',
-      '🕯',
+      '☁️',
+      '🪁',
+      '🎈',
     ], 0),
     EduTask('Что видно ночью?', 'What can you see at night?', '夜里能看到什么？', [
       '🌻',
@@ -1942,10 +1942,10 @@ const List<List<EduTask>> _worldTasks = [
   // Уровень 10
   [
     EduTask('Кто несёт яйца?', 'Who lays eggs?', '谁下蛋？', [
-      '🐙',
-      '🦀',
+      '🐖',
+      '🐑',
       '🦆',
-      '🦈',
+      '🐇',
     ], 2),
     EduTask('Кто живёт в воде?', 'Who lives in the water?', '谁住在水里？', [
       '🦈',
@@ -1980,10 +1980,10 @@ const List<List<EduTask>> _worldTasks = [
       1,
     ),
     EduTask('Что светит днём?', 'What shines during the day?', '白天什么在发光？', [
-      '💡',
+      '☁️',
       '🌙',
       '☀️',
-      '🔦',
+      '🪁',
     ], 2),
     EduTask('Что видно ночью?', 'What can you see at night?', '夜里能看到什么？', [
       '☀️',

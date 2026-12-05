@@ -279,7 +279,6 @@
   "learnGamesTitle": "游戏",
   "learnLevelDoneToast": "{coins, plural, other{通关啦！+{coins}金币}}",
   "learnLevelsCount": "{count, plural, other{{count}个关卡}}",
-  "learnQuizHintNote": "答对了会有开心动画和奖励。",
   "learnQuizTitle": "{category} · 第{level}关",
   "learnQuizWrongNote": "没答对。再试一次吧——不扣分。",
   "learnTaskColorsCircle": "圆形在哪里？",

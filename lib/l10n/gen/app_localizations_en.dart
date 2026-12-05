@@ -940,10 +940,6 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get learnQuizHintNote =>
-      'A correct answer brings a happy animation and a reward.';
-
-  @override
   String learnQuizTitle(String category, int level) {
     return '$category · level $level';
   }
