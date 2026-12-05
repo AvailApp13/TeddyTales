@@ -12,6 +12,7 @@ import '../bear/rive_bear_trial.dart';
 import '../alarm/wake_alarm.dart';
 import '../game/app_section.dart';
 import '../game/baby_look.dart';
+import '../game/bath_layers.dart';
 import '../game/game_calendar.dart';
 import '../game/eaten_dishes.dart';
 import '../game/food.dart';
@@ -30,6 +31,7 @@ import '../theme/app_theme.dart';
 import '../widgets/emotion_test_strip.dart';
 import '../widgets/alarm_sheet.dart';
 import '../widgets/bath_baby.dart';
+import '../widgets/bath_room.dart';
 import '../widgets/bath_scene.dart';
 import '../widgets/bedroom_scene.dart';
 import '../widgets/cradle_scene.dart';
@@ -1938,7 +1940,13 @@ class _RoomScene extends StatelessWidget {
           rect: frame.rect,
           child: RoomSceneBackdrop(
             room: room,
-            asset: _cradle ? CradleScene.backdrop : null,
+            // ванная — из слоёв (03.12): фон — вся комната без шторки
+            // (`bath_layers.dart`), остальное кладут слои ниже
+            asset: _cradle
+                ? CradleScene.backdrop
+                : room == RoomKind.bath
+                ? bathBase
+                : null,
           ),
         ),
         // Игровая: выбранные стены и пол — слои поверх картинки (09.10).
@@ -2028,6 +2036,17 @@ class _RoomScene extends StatelessWidget {
         // Малыш стадий 1–2 — [BathBaby]: новорождённый лежит на мордочке
         // коврика, по «Подгузнику» — смена под облачком пара; малыш стадии
         // 2 сидит. Смена вида — затуханием, как в игровой и на кухне.
+        //
+        // Ванна закрыта шторкой (заказчик 03.12: «ванная сама чем-то
+        // перекрыта, чтобы сразу не было видно пены»): слои ванной с
+        // закрытой шторкой лежат всегда — под малышом, под спящим «в другой
+        // комнате» и под сценой купания (та рисует свои слои поверх и
+        // открывает свою шторку); пока сцены меняются затуханием, ванна с
+        // пеной сквозь них не просвечивает.
+        // ⚠ ждёт согласования: стены и пол ванной на выбор — вместе с
+        // 3D-ванной (`bath_layers.dart`); пока вид по умолчанию.
+        if (room == RoomKind.bath)
+          Positioned.fill(child: BathRoomLayers(frame: frame.rect)),
         if (room == RoomKind.bath && !asleep && !furnishing)
           Positioned.fill(
             child: AnimatedSwitcher(
