@@ -286,10 +286,21 @@ void main() {
     await tester.pumpWidget(bath());
     await tester.pumpWidget(bath(run: 1));
     final arms = <BearArmPose>[];
+    // кадр, с которого идёт каждая команда лапкам, — от начала шага «Ура»
+    final at = <int>[];
+    int? cheerFrame;
     for (var i = 0; i < 60 * 9; i++) {
       await tester.pump(const Duration(microseconds: 16667));
+      if (cheerFrame == null &&
+          steps.isNotEmpty &&
+          steps.last == BathStep.cheer) {
+        cheerFrame = i;
+      }
       final a = bear(tester).arms;
-      if (a != null && (arms.isEmpty || arms.last != a)) arms.add(a);
+      if (a != null && (arms.isEmpty || arms.last != a)) {
+        arms.add(a);
+        at.add(i - (cheerFrame ?? i));
+      }
     }
     expect(arms, [
       const BearArmPose('paw_up_both', at: BathScene.armsRest, serial: 1),
@@ -306,6 +317,18 @@ void main() {
         serial: 3,
       ),
     ]);
+    // опускает в тот же миг шага, что и прежним подъёмом (сроки купания
+    // проверены 03.12 и не меняются), — после того, как щётка ушла
+    final old = BathScene.cheerArms(false);
+    final down =
+        (BathScene.cheerHoldAt - BathScene.cheerFrom + BathScene.cheerHold) *
+        60;
+    expect(at[2], closeTo(down, 1.5));
+    expect(
+      down / 60,
+      closeTo(old.holdAt - old.from + BathScene.cheerHold, 0.02),
+    );
+    expect(down / 60, greaterThanOrEqualTo(BathScene.sidesTo));
   });
 
   testWidgets('девочка: без лапок — щётка, мимика и то же отряхивание', (
