@@ -260,10 +260,37 @@ def install(bear='boy'):
         stats = elbow.free_sleeve(project)
         print('лапки, локоть: рукав на своей кости', json.dumps(stats, ensure_ascii=False))
         print('лапки, локоть: веса детали', json.dumps(elbow.set_weights(project), ensure_ascii=False))
+        print('лапки, мех под манжетой: поправки рукава', json.dumps(sleeve_patch_apply(project), ensure_ascii=False))
         return r
     rr.main = main
     import arm_clips                          # этап А2: клипы лапок — после сборки рига
     arm_clips.install()
+
+
+def sleeve_patch_apply(project):
+    """Поправки рукава шага 3б `rest_pass` (дырки меха под манжетой) — в
+    картинку рукава в самом конце сборки, когда сетки, накладка полосы,
+    ластовица и деталь локтя уже посчитаны по рукаву без поправок. Пиксель
+    ставится, только если его не поменяли после `rest_pass`."""
+    patch = ST.get('sleeve_patch')
+    if not patch:
+        return {}
+    root = ET.parse(os.path.join(project, 'scene.rml')).getroot()
+    assets = {a.get('id'): a.get('file') for a in root.iter('ImageAsset')}
+    images = {e.get('name'): e for e in root.iter('Image')}
+    out = {}
+    for s in SIDES:
+        p = patch[s]
+        if not len(p['ys']):
+            out[s] = dict(px=0)
+            continue
+        fn = os.path.join(project, assets[images[f'sleeve_{NAME[s]}_img'].get('assetId')])
+        img = np.array(Image.open(fn).convert('RGBA'))
+        same = (img[p['ys'], p['xs']] == p['base']).all(-1)
+        img[p['ys'][same], p['xs'][same]] = p['final'][same]
+        Image.fromarray(img, 'RGBA').save(fn)
+        out[s] = dict(px=int(same.sum()), skipped_changed_later=int((~same).sum()))
+    return out
 
 
 CRACK_UP_PX = 12        # заливка щели у шапки: не выше стольких px над тканью
@@ -1233,6 +1260,12 @@ def boundary_edges(tri):
 
 
 REST_TOL = 0.5 / 255     # покой: премультиплированный композит тела против 31e1897
+# дырки меха под манжетой (шаг 3б): серое замыкание прозрачности лапы кругом
+# радиуса 3 px (крестик 6 × 6 px, выемка 8 × 6 px, щель в пиксель у каймы);
+# дырка — где лапа ниже замыкания больше чем на 0,25, а рукав в покое
+# закрывает хотя бы 20 % (щель у каймы правой лапы — под мягким краем
+# манжеты, там рукав 0,22–0,92)
+PAW_HOLE_R, PAW_HOLE_GAP, PAW_HOLE_SLEEVE = 3, 0.25, 0.2
 BODY_OLD = ['shirt_img', 'sleeve_left_img', 'sleeve_right_img', 'paw_left_img', 'paw_right_img']
 
 
@@ -1477,21 +1510,113 @@ def rest_pass(project, root, byname, src, W, H):
         shirt[sel, 3] = 0
         rep[f'shirt_empty_{s}_px'] = int(sel.sum())
 
-    # 4. цвет рукава поверх изменённой кофты — под прежний композит
+    # 3б. дырки в мехе под манжетой (проверка «Ура» 05.12). Шаг А1
+    # (`parts.clean_paw`) оставил пустыми пиксели меха там, где рукав в покое
+    # непрозрачен (крестик у внутреннего угла левой манжеты, выемка у
+    # внутреннего угла правой, точки у наружных углов), а у правой лапы ещё
+    # с 31e1897 под мягким краем манжеты — щель в пиксель между мехом и его
+    # пушистой каймой. В покое всё это закрывает манжета. Но на взмахах
+    # `paw_cheer_both` лапа поворачивается относительно манжеты, угол выходит
+    # из-под неё, и сквозь дырку у щеки мигает тёмная подкладка капюшона.
+    # Дырки и щели — там, где прозрачность лапы ниже её серого замыкания
+    # кругом PAW_HOLE_R px больше чем на PAW_HOLE_GAP, а рукав в покое
+    # закрывает хотя бы PAW_HOLE_SLEEVE. Их закрывает мех соседних пикселей:
+    # цвет — сглаженный по соседям, прозрачность — по замыканию, но покой не
+    # плотнее прежнего. Где А1 уже вложил прежнюю лапу в прозрачность рукава
+    # (мягкий край манжеты), полный мех сделал бы покой плотнее (до 12/255 на
+    # фоне комнаты и больше), а мех «сколько позволит покой» почти
+    # прозрачен — тёмная чёрточка осталась бы. Там пропускание делится
+    # поровну: мех и рукав по 1 − √t (t — сколько пропускал прежний покой),
+    # край манжеты в этих пикселях прозрачнее; если цвет рукава под такой
+    # покой не подобрать (шаг 4), доля меха меньше. Цвет рукава над дыркой
+    # подбирает шаг 4, поэтому покой не меняется.
+    #
+    # Рукав с этими поправками (немного пикселей у угла манжеты) пишется в
+    # картинку только в самом конце сборки (`sleeve_patch_apply`): сетки,
+    # накладка полосы, ластовица и деталь локтя считаются по рукаву без
+    # поправок — ровно как у прежней сборки (иначе сдвигаются пороги
+    # прозрачности у края, и меняются выбор треугольников и сила полосы).
     S0 = _pm(shirt) * shirt_drawn[..., None]
+    paw0 = {s: paw[s].copy() for s in SIDES}
+    sleeve0 = {s: sleeve[s].copy() for s in SIDES}
+    paw_holes = {s: np.zeros((H, W), bool) for s in SIDES}
+    lo, hi = -1 / 255, 1 + 1 / 255
     for s in SIDES:
-        S = sleeve[s]
-        sel_side = side_of if s == 'l' else ~side_of
-        P, Sh = _pm(paw[s]), _pm(shade[s])
-        a_ = S[..., 3:4]
-        # (А): Sh ⊕ S1 ⊕ P ⊕ S0 = T_old → S1 ⊕ (P ⊕ S0) = T_old ⊖ Sh
+        P_ = paw[s]
+        a0 = P_[..., 3]
+        k = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * PAW_HOLE_R + 1, 2 * PAW_HOLE_R + 1))
+        tgt = cv2.morphologyEx(a0.astype(np.float32), cv2.MORPH_CLOSE, k).astype(np.float64)
+        hole = (tgt - a0 > PAW_HOLE_GAP) & (sleeve[s][..., 3] >= PAW_HOLE_SLEEVE) & drawn[s]
+        rep[f'paw_{s}_holes_px'] = 0
+        if not hole.any():
+            continue
+        wv = a0 * ~hole * (a0 > 0.05)                    # цвет — средний мех соседей (по прозрачности)
+        w = ndimage.gaussian_filter(wv, 2.0)
+        rgb = np.stack([ndimage.gaussian_filter(P_[..., c] * wv, 2.0) for c in range(3)], -1)
+        rgb = np.clip(rgb / np.maximum(w, 1e-9)[..., None], 0, 1)
+        # покой: Bn α = 1 − t_o · (1 − α рукава) · (1 − α лапы) ≤ α прежнего покоя + допуск
+        # (t_o — пропускание тени кромки и кофты); t_need — сколько должны пропускать рукав с лапой
+        Sh = _pm(shade[s])
+        t_o = (1 - Sh[..., 3]) * (1 - S0[..., 3])
+        t_need = np.clip((1 - T_old[..., 3] - REST_TOL) / np.maximum(t_o, 1e-6), 0, 1)
+        a_s = sleeve[s][..., 3] * drawn[s]
+        ts = 1 - a_s
+        cover = ts <= 1e-6                     # рукав закрывает целиком: мех покой не меняет
+        a_keep = np.clip(np.minimum(tgt, 1 - t_need / np.maximum(ts, 1e-6)), 0, 1)   # рукав как был
+        a_bal = np.clip(np.minimum(tgt, 1 - np.sqrt(t_need)), 0, 1)                 # поровну с рукавом
+        bal = hole & ~cover & (a_keep < a_bal)
         U = (T_old - Sh) / np.maximum(1 - Sh[..., 3:4], 1e-6)
-        S1rgb = U[..., :3] - (1 - a_) * _over(P, S0)[..., :3]
-        solve = (drawn[s] | ((sd[s] > -3) & cov[f'sleeve_{NAME[s]}_img'])) & (a_[..., 0] > 0.01) & sel_side
-        solve &= (P[..., 3] < 0.995)
-        col = np.clip(S1rgb / np.maximum(a_, 1e-6), 0, 1)
-        S[solve, :3] = col[solve]
-        rep[f'sleeve_{s}_solved_px'] = int(solve.sum())
+        # доля пути от «рукав как был» к «поровну»: наибольшая, при которой цвет рукава подбирается
+        ys, xs = np.nonzero(bal)
+        best = np.zeros(len(ys))
+        for tt in (0.25, 0.5, 0.75, 1.0):
+            ap = a_keep[ys, xs] + tt * (a_bal[ys, xs] - a_keep[ys, xs])
+            asl = 1 - t_need[ys, xs] / np.maximum(1 - ap, 1e-6)
+            Pp = np.concatenate([rgb[ys, xs] * ap[:, None], ap[:, None]], -1)
+            under = Pp + (1 - ap[:, None]) * S0[ys, xs]
+            col = (U[ys, xs, :3] - (1 - asl[:, None]) * under[:, :3]) / np.maximum(asl, 1e-6)[:, None]
+            ok = (asl > 1 / 255) & (col >= lo).all(-1) & (col <= hi).all(-1)
+            best = np.where(ok, tt, best)
+        a_fill = np.where(cover, tgt, a_keep)
+        a_fill[ys, xs] = a_keep[ys, xs] + best * (a_bal[ys, xs] - a_keep[ys, xs])
+        hole &= a_fill > a0 + 0.5 / 255
+        thin = hole & bal
+        P_[hole, :3] = rgb[hole]
+        P_[hole, 3] = a_fill[hole]
+        sleeve[s][thin, 3] = 1 - t_need[thin] / np.maximum(1 - a_fill[thin], 1e-6)
+        paw_holes[s] = hole
+        rep[f'paw_{s}_holes_px'] = int(hole.sum())
+        rep[f'paw_{s}_holes_min_alpha'] = round(float(a_fill[hole].min() * 255), 1)
+        rep[f'paw_{s}_holes_sleeve_thinned_px'] = int(thin.sum())
+        rep[f'paw_{s}_holes_sleeve_min_alpha'] = round(float(sleeve[s][thin, 3].min() * 255), 1) if thin.any() else None
+
+    # 4. цвет рукава поверх изменённой кофты — под прежний композит; дважды:
+    # с лапой и рукавом без поправок 3б (это идёт в картинку и дальше по
+    # сборке) и с поправками (это ложится в конце, `sleeve_patch_apply`)
+    def solve_sleeves(paws, sleeves, holes):
+        for s in SIDES:
+            S = sleeves[s]
+            sel_side = side_of if s == 'l' else ~side_of
+            P, Sh = _pm(paws[s]), _pm(shade[s])
+            a_ = S[..., 3:4]
+            # (А): Sh ⊕ S1 ⊕ P ⊕ S0 = T_old → S1 ⊕ (P ⊕ S0) = T_old ⊖ Sh
+            U = (T_old - Sh) / np.maximum(1 - Sh[..., 3:4], 1e-6)
+            S1rgb = U[..., :3] - (1 - a_) * _over(P, S0)[..., :3]
+            solve = (drawn[s] | ((sd[s] > -3) & cov[f'sleeve_{NAME[s]}_img'])) & (a_[..., 0] > 0.01) & sel_side
+            solve &= (P[..., 3] < 0.995) | holes[s]       # над закрытой дыркой — всегда
+            col = np.clip(S1rgb / np.maximum(a_, 1e-6), 0, 1)
+            S[solve, :3] = col[solve]
+            rep[f'sleeve_{s}_solved_px'] = int(solve.sum())
+    solve_sleeves(paw0, sleeve0, {s: np.zeros((H, W), bool) for s in SIDES})
+    solve_sleeves(paw, sleeve, paw_holes)
+    q8 = lambda x: np.clip(np.round(x * 255), 0, 255).astype(np.uint8)
+    patch = {}
+    for s in SIDES:
+        b8, f8 = q8(sleeve0[s]), q8(sleeve[s])
+        ys, xs = np.nonzero((b8 != f8).any(-1))
+        patch[s] = dict(ys=ys, xs=xs, base=b8[ys, xs], final=f8[ys, xs])
+        rep[f'sleeve_{s}_patch_px'] = int(len(ys))
+    ST['sleeve_patch'] = patch
     Bn = body_new()
     d = np.abs(Bn[..., :3] - T_old[..., :3]).max(-1) * t_head
     da = (Bn[..., 3] - T_old[..., 3]) * t_head
@@ -1516,7 +1641,7 @@ def rest_pass(project, root, byname, src, W, H):
     rep['shirt_carry_px'] = int(carry_out.sum())
     save('shirt_img', shirt)
     for s in SIDES:
-        save(f'sleeve_{NAME[s]}_img', sleeve[s])
+        save(f'sleeve_{NAME[s]}_img', sleeve0[s])       # поправки 3б — в конце сборки
         save(f'paw_{NAME[s]}_img', paw[s])
     ST['sleeve_drawn'] = drawn
     ST['sleeve_ext'] = ext

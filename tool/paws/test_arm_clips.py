@@ -25,7 +25,8 @@
   каждого клипа поверх `idle_life`), а развёртка `arm_sweep_test` через
   клипы `aop_*` совпадает с синтетикой проверок (`raise_pose_keys`);
 - шапка: точки рукава за осью на позах лестницы лежат на прямой через
-  ось поперёк руки (`arm_keys.cap_flatten`).
+  ось поперёк руки (`arm_keys.cap_flatten`);
+- мех лапы под манжетой без дырок (`test_paw_holes`, проверка «Ура» 05.12).
 Код выхода 1, если что-то не прошло.
 """
 import json
@@ -383,8 +384,37 @@ def test_project(project):
         check(worst < 1e-3, f'шапка: точки за осью на позах лестницы — на прямой через ось ({worst:.1e} ед.)')
         check(arm_keys.ladder_vertices(rig, keys, 'sleeve_left_img', arm_keys.DEAD - 1e-3) == {},
               'ниже мёртвой зоны ключей формы нет (покой и утверждённые клипы прежние)')
+        test_paw_holes(project)
     finally:
         shutil.rmtree(work, ignore_errors=True)
+
+
+def test_paw_holes(project):
+    """Мех под манжетой без дырок (проверка «Ура» 05.12, `paws_rig.rest_pass`,
+    шаг 3б): на взмахах лапа поворачивается относительно манжеты, и дырка
+    в мехе у угла манжеты мигала тёмной точкой у щеки. Дырка — где
+    прозрачность лапы ниже серого замыкания кругом 3 px больше чем на 0,25.
+    Под рукавом, закрывающим ≥ 90 %, допускается 1 px на сторону (у
+    наружного угла цвет рукава под покой не подбирается), под мягким краем
+    манжеты (≥ 20 %) — частично закрытые пиксели, не больше 12 на сторону
+    (было 27–43 и 34–58)."""
+    import cv2
+    import numpy as np
+    from PIL import Image
+    root = ET.parse(os.path.join(project, 'scene.rml')).getroot()
+    files = {a.get('id'): a.get('file') for a in root.iter('ImageAsset')}
+    img = {e.get('name'): e for e in root.iter('Image')}
+
+    def alpha(name):
+        fn = os.path.join(project, files[img[name].get('assetId')])
+        return np.asarray(Image.open(fn).convert('RGBA'), np.float32)[..., 3] / 255
+    k = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (7, 7))
+    for s, nm in (('l', 'left'), ('r', 'right')):
+        a, sl = alpha(f'paw_{nm}_img'), alpha(f'sleeve_{nm}_img')
+        gap = cv2.morphologyEx(a, cv2.MORPH_CLOSE, k) - a > 0.25
+        hidden, soft = int((gap & (sl >= 0.9)).sum()), int((gap & (sl >= 0.2)).sum())
+        check(hidden <= 1 and soft <= 12,
+              f'мех под манжетой {s}: дырок под рукавом {hidden} (≤ 1), под мягким краем {soft} (≤ 12)')
 
 
 def main():
