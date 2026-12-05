@@ -1,0 +1,362 @@
+[
+ {
+  "n": 1,
+  "name": "love",
+  "label": "Улыбка",
+  "label_girl": "Улыбка",
+  "clip": "emo_smile",
+  "hold": 1.8
+ },
+ {
+  "n": 2,
+  "name": "laugh",
+  "label": "Смех",
+  "label_girl": "Смех",
+  "clip": "emo_laugh",
+  "hold": 1.6
+ },
+ {
+  "n": 3,
+  "name": "surprised",
+  "label": "Удивление",
+  "label_girl": "Удивление",
+  "clip": "emo_surprised",
+  "hold": 1.5
+ },
+ {
+  "n": 4,
+  "name": "sad",
+  "label": "Грусть",
+  "label_girl": "Грусть",
+  "clip": "emo_sad",
+  "hold": 2.2
+ },
+ {
+  "n": 5,
+  "name": "chew",
+  "label": "Жуёт",
+  "label_girl": "Жуёт",
+  "clip": "emo_chew",
+  "hold": 1.4
+ },
+ {
+  "n": 6,
+  "name": "lick",
+  "label": "Смакует",
+  "label_girl": "Смакует",
+  "clip": "emo_lick",
+  "hold": 1.4
+ },
+ {
+  "n": 7,
+  "name": "yawn",
+  "label": "Зевок",
+  "label_girl": "Зевок",
+  "clip": "emo_yawn",
+  "hold": 1.8
+ },
+ {
+  "n": 8,
+  "name": "sleepy",
+  "label": "Сонный",
+  "label_girl": "Сонная",
+  "clip": "emo_sleepy",
+  "hold": 2.0
+ },
+ {
+  "n": 9,
+  "name": "upset",
+  "label": "Обида",
+  "label_girl": "Обида",
+  "clip": "emo_upset",
+  "hold": 1.4
+ },
+ {
+  "n": 10,
+  "name": "tenderness",
+  "label": "Любовь",
+  "label_girl": "Любовь",
+  "clip": "emo_love",
+  "hold": 2.0
+ },
+ {
+  "n": 11,
+  "name": "pet",
+  "label": "Гладим",
+  "label_girl": "Гладим",
+  "clip": null,
+  "hold": 3.4
+ },
+ {
+  "n": 12,
+  "name": "tickle",
+  "label": "Щекотка",
+  "label_girl": "Щекотка",
+  "clip": "act_pet_b",
+  "hold": 2.5
+ },
+ {
+  "n": 13,
+  "name": "startle",
+  "label": "Вздрогнул",
+  "label_girl": "Вздрогнула",
+  "clip": "pet_startle",
+  "hold": 0.7
+ },
+ {
+  "n": 14,
+  "name": "moodHappy",
+  "label": "Покой: радость",
+  "label_girl": "Покой: радость",
+  "clip": null,
+  "hold": 0.0
+ },
+ {
+  "n": 15,
+  "name": "moodSad",
+  "label": "Покой: грусть",
+  "label_girl": "Покой: грусть",
+  "clip": null,
+  "hold": 0.0
+ },
+ {
+  "n": 16,
+  "name": "moodHungry",
+  "label": "Покой: голод",
+  "label_girl": "Покой: голод",
+  "clip": null,
+  "hold": 0.0
+ },
+ {
+  "n": 17,
+  "name": "moodSleepy",
+  "label": "Покой: сон",
+  "label_girl": "Покой: сон",
+  "clip": null,
+  "hold": 0.0
+ },
+ {
+  "n": 18,
+  "name": "moodDirty",
+  "label": "Покой: грязнуля",
+  "label_girl": "Покой: грязнуля",
+  "clip": null,
+  "hold": 0.0
+ },
+ {
+  "n": 19,
+  "name": "moodNormal",
+  "label": "Покой: обычный",
+  "label_girl": "Покой: обычный",
+  "clip": null,
+  "hold": 0.0
+ },
+ {
+  "n": 20,
+  "name": "bonusStretch",
+  "label": "Потянулся",
+  "label_girl": "Потянулась",
+  "clip": "idle_bonus_1",
+  "hold": 0.0
+ },
+ {
+  "n": 21,
+  "name": "bonusEar",
+  "label": "Ушко о плечо",
+  "label_girl": "Ушко о плечо",
+  "clip": "idle_bonus_2",
+  "hold": 0.0
+ },
+ {
+  "n": 22,
+  "name": "bonusListen",
+  "label": "Прислушался",
+  "label_girl": "Прислушалась",
+  "clip": "idle_bonus_3",
+  "hold": 0.0
+ },
+ {
+  "n": 23,
+  "name": "bonusStep",
+  "label": "Переступил",
+  "label_girl": "Переступила",
+  "clip": "idle_bonus_4",
+  "hold": 0.0
+ },
+ {
+  "n": 24,
+  "name": "bonusShake",
+  "label": "Встряхнулся",
+  "label_girl": "Встряхнулась",
+  "clip": "idle_bonus_5",
+  "hold": 0.0
+ },
+ {
+  "n": 25,
+  "name": "bonusSigh",
+  "label": "Вздохнул",
+  "label_girl": "Вздохнула",
+  "clip": "idle_bonus_6",
+  "hold": 0.0
+ },
+ {
+  "n": 26,
+  "name": "traitActive",
+  "label": "Активный",
+  "label_girl": "Активная",
+  "clip": null,
+  "hold": 0.0
+ },
+ {
+  "n": 27,
+  "name": "traitCurious",
+  "label": "Любознательный",
+  "label_girl": "Любознательная",
+  "clip": null,
+  "hold": 0.0
+ },
+ {
+  "n": 28,
+  "name": "traitAffectionate",
+  "label": "Ласковый",
+  "label_girl": "Ласковая",
+  "clip": null,
+  "hold": 0.0
+ },
+ {
+  "n": 29,
+  "name": "traitCalm",
+  "label": "Спокойный",
+  "label_girl": "Спокойная",
+  "clip": null,
+  "hold": 0.0
+ },
+ {
+  "n": 30,
+  "name": "traitIndependent",
+  "label": "Самостоятельный",
+  "label_girl": "Самостоятельная",
+  "clip": null,
+  "hold": 0.0
+ },
+ {
+  "n": 31,
+  "name": "traitReserved",
+  "label": "Замкнутый",
+  "label_girl": "Замкнутая",
+  "clip": null,
+  "hold": 0.0
+ },
+ {
+  "n": 32,
+  "name": "touch",
+  "label": "Касание",
+  "label_girl": "Касание",
+  "clip": null,
+  "hold": 0.0
+ },
+ {
+  "n": 33,
+  "name": "treat",
+  "label": "Угощение",
+  "label_girl": "Угощение",
+  "clip": null,
+  "hold": 0.0
+ },
+ {
+  "n": 34,
+  "name": "joy",
+  "label": "Радость",
+  "label_girl": "Радость",
+  "clip": "emo_joy",
+  "hold": 2.5
+ },
+ {
+  "n": 35,
+  "name": "delight",
+  "label": "Восторг",
+  "label_girl": "Восторг",
+  "clip": "emo_delight",
+  "hold": 2.5
+ },
+ {
+  "n": 36,
+  "name": "tender",
+  "label": "Нежность",
+  "label_girl": "Нежность",
+  "clip": "emo_tender",
+  "hold": 2.5
+ },
+ {
+  "n": 37,
+  "name": "kiss",
+  "label": "Поцелуй",
+  "label_girl": "Поцелуй",
+  "clip": "emo_kiss",
+  "hold": 2.5
+ },
+ {
+  "n": 38,
+  "name": "sorry",
+  "label": "Огорчение",
+  "label_girl": "Огорчение",
+  "clip": "emo_sorry",
+  "hold": 2.5
+ },
+ {
+  "n": 39,
+  "name": "cry",
+  "label": "Плач",
+  "label_girl": "Плач",
+  "clip": "emo_cry",
+  "hold": 2.5
+ },
+ {
+  "n": 40,
+  "name": "wink",
+  "label": "Подмигивание",
+  "label_girl": "Подмигивание",
+  "clip": "emo_wink",
+  "hold": 2.5
+ },
+ {
+  "n": 41,
+  "name": "fear",
+  "label": "Испуг",
+  "label_girl": "Испуг",
+  "clip": "emo_fear",
+  "hold": 2.5
+ },
+ {
+  "n": 42,
+  "name": "anger",
+  "label": "Злость",
+  "label_girl": "Злость",
+  "clip": "emo_anger",
+  "hold": 2.5
+ },
+ {
+  "n": 43,
+  "name": "doubt",
+  "label": "Сомнение",
+  "label_girl": "Сомнение",
+  "clip": "emo_doubt",
+  "hold": 2.5
+ },
+ {
+  "n": 44,
+  "name": "shy",
+  "label": "Смущение",
+  "label_girl": "Смущение",
+  "clip": "emo_shy",
+  "hold": 2.5
+ },
+ {
+  "n": 45,
+  "name": "confused",
+  "label": "Растерянность",
+  "label_girl": "Растерянность",
+  "clip": "emo_confused",
+  "hold": 2.5
+ }
+]

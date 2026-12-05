@@ -1,0 +1,1036 @@
+diff --git a/lib/bear/rive_bear_trial.dart b/lib/bear/rive_bear_trial.dart
+index eaaca5d..847cf56 100644
+--- a/lib/bear/rive_bear_trial.dart
++++ b/lib/bear/rive_bear_trial.dart
+@@ -136,7 +136,15 @@ enum BearFace {
+ 
+   /// Проверочная развёртка: обе руки 0 → 110 → 0° за 6 с (стенд снимает
+   /// только плитки, отсюда и плитка).
+-  pawSweep(0, 6.0);
++  pawSweep(0, 6.0),
++
++  /// «Ура» обеими лапками с согнутыми локтями (плитка 50; замечание
++  /// заказчика 02.12 о ванне: «руки он поднимает как будто не руки, а
++  /// палки… изгиба в локтях нет»): локоть — шарнир (`tool/paws/elbow.py`),
++  /// клип `paw_cheer_both` — 3 с. ⚠ ждёт согласования: вид локтя и жест
++  /// показать заказчику. Только у мальчика; перед публикацией плитка уходит
++  /// вместе с лентой, клип остаётся для жестов.
++  pawCheer(0, 3.0);
+ 
+   const BearFace(this.frame, this.hold);
+ 
+@@ -198,11 +206,12 @@ enum BearFace {
+     pawUpRight => 'paw_up_r',
+     pawUpBoth => 'paw_up_both',
+     pawSweep => 'arm_sweep_test',
++    pawCheer => 'paw_cheer_both',
+   };
+ 
+-  /// Плитка поднятых лапок (46–49).
++  /// Плитка поднятых лапок (46–50).
+   bool get paw => switch (this) {
+-    pawUpLeft || pawUpRight || pawUpBoth || pawSweep => true,
++    pawUpLeft || pawUpRight || pawUpBoth || pawSweep || pawCheer => true,
+     _ => false,
+   };
+ 
+@@ -296,6 +305,7 @@ enum BearFace {
+     pawUpRight => 'Лапка справа',
+     pawUpBoth => 'Обе лапки',
+     pawSweep => 'Развёртка лапок',
++    pawCheer => 'Ура (лапки с локтями)',
+   };
+ 
+   /// Подпись для героя: у девочки — в женском роде (заказчик 14.10:
+diff --git a/lib/widgets/emotion_test_strip.dart b/lib/widgets/emotion_test_strip.dart
+index 2232568..63bb628 100644
+--- a/lib/widgets/emotion_test_strip.dart
++++ b/lib/widgets/emotion_test_strip.dart
+@@ -58,8 +58,9 @@ const List<(int, String, Color)> _groups = [
+   (32, 'Реакции характера 32–33', Color(0xFF8A6FB8)),
+   (34, 'Мимика v2: новые эмоции 34–45', Color(0xFFD27A95)),
+   // поднятые лапки (`docs/paws/plan.md`, Р6): клипы — у мальчика с новым
+-  // лицом; ⚠ лапки девочки — в работе, у неё плитки ничего не делают
+-  (46, 'Лапки 46–49', Color(0xFF4E9A96)),
++  // лицом; ⚠ лапки девочки — в работе, у неё плитки ничего не делают.
++  // Плитка 50 «Ура (лапки с локтями)» — локоть-шарнир (замечание 02.12)
++  (46, 'Лапки 46–50', Color(0xFF4E9A96)),
+ ];
+ 
+ (int, String, Color) _groupOf(int number) =>
+diff --git a/test/bear_arms_test.dart b/test/bear_arms_test.dart
+index 9f5a39e..e350e72 100644
+--- a/test/bear_arms_test.dart
++++ b/test/bear_arms_test.dart
+@@ -281,13 +281,15 @@ void main() {
+     });
+   });
+ 
+-  group('плитки 46–49', () {
++  group('плитки 46–50', () {
+     test('номера, клипы, подписи по экрану', () {
+       const paws = [
+         (BearFace.pawUpLeft, 46, 'paw_up_l', 'Лапка слева'),
+         (BearFace.pawUpRight, 47, 'paw_up_r', 'Лапка справа'),
+         (BearFace.pawUpBoth, 48, 'paw_up_both', 'Обе лапки'),
+         (BearFace.pawSweep, 49, 'arm_sweep_test', 'Развёртка лапок'),
++        // замечание 02.12: локти сгибаются (локоть-шарнир)
++        (BearFace.pawCheer, 50, 'paw_cheer_both', 'Ура (лапки с локтями)'),
+       ];
+       for (final (face, n, clip, label) in paws) {
+         expect(face.index + 1, n);
+@@ -300,11 +302,11 @@ void main() {
+         expect(face.mood, isNull);
+         expect(face.trait, isNull);
+       }
+-      expect(BearFace.values.where((f) => f.paw).length, 4);
++      expect(BearFace.values.where((f) => f.paw).length, 5);
+       expect(BearFace.confused.paw, isFalse);
+     });
+ 
+-    testWidgets('в ленте — группа «Лапки 46–49», плитки нажимаются', (
++    testWidgets('в ленте — группа «Лапки 46–50», плитки нажимаются', (
+       tester,
+     ) async {
+       final cue = BearFaceCue();
+@@ -339,7 +341,19 @@ void main() {
+       );
+       await tester.pumpAndSettle();
+       expect(find.text('Развёртка\nлапок'), findsOneWidget);
+-      expect(find.text('Лапки 46–49'), findsOneWidget);
++      final cheer = find.byKey(const ValueKey('emotion-test-pawCheer'));
++      await tester.scrollUntilVisible(
++        cheer,
++        300,
++        scrollable: find.byType(Scrollable),
++      );
++      await tester.pumpAndSettle();
++      expect(find.text('50'), findsOneWidget);
++      expect(find.text('Ура\n(лапки с локтями)'), findsOneWidget);
++      expect(find.text('Лапки 46–50'), findsOneWidget);
++      await tester.tap(cheer);
++      await tester.pump();
++      expect(cue.face, BearFace.pawCheer);
+     });
+   });
+ }
+diff --git a/tool/paws/arm_clips.py b/tool/paws/arm_clips.py
+index 82980f4..69a3e57 100644
+--- a/tool/paws/arm_clips.py
++++ b/tool/paws/arm_clips.py
+@@ -21,8 +21,9 @@
+   `sleeve_tail_<s>` 1), `aop_<s>_fill` (1 / 0). У `Component` в rive 0.14
+   нет прозрачности — приложение ставит её клипами, как рты (`mop_*`).
+ - **Клипы костей** `paw_up_l`, `paw_up_r`, `paw_up_both`,
+-  `arm_sweep_test` (разд. 4): только `e_arm_*1/2`, `e_hand_*`, `e_clav_*`,
+-  `e_head`; как у `Emo.track` — покой в кадре 0 и в `dur − 2`, и к подъёму
++  `arm_sweep_test` (разд. 4) и «Ура» `paw_cheer_both` (замечание 02.12):
++  только `e_arm_*1`, локоть `e_arm_*3` (шарнир, `elbow.py`), `e_hand_*`,
++  `e_clav_*`, `e_head`; как у `Emo.track` — покой в кадре 0 и в `dur − 2`, и к подъёму
+   плеча сами ключуются `shirt_flat_<s>` (min(1, θ/0,6 рад)) и бок
+   `e_side_<s>` (θ, не больше `SIDE_CAP`). Форму, бок выше мёртвой зоны,
+   отворот и угол кофты по факту угла ставит приложение (`_resolveArms`):
+@@ -56,7 +57,7 @@ FIXTURE = os.path.join(ROOT, 'test', 'fixtures', 'arm_ladder.json')
+ # 6 с хватает стенду: на 30 к/с шаг в среднем ≈1,39°, наибольший ≈2,01°).
+ PAW_UP_DUR = 168          # 2,8 с
+ SWEEP_DUR = 360           # 6,0 с
+-PAW_CLIP_NAMES = ('paw_up_l', 'paw_up_r', 'paw_up_both', 'arm_sweep_test')
++PAW_CLIP_NAMES = ('paw_up_l', 'paw_up_r', 'paw_up_both', 'arm_sweep_test', 'paw_cheer_both')
+ 
+ ROT, OP, VX, VY = 15, 18, 24, 25
+ LIN = '0 0 1 1'           # как `rebuild_rig.LIN`
+@@ -107,7 +108,12 @@ def ladder_opacity(s):
+     (`arm_keys.cap_flatten` — те же позы лестницы)."""
+     return [{f'hood_shade_{s}_img': (1.0, 0.0), f'hood_shade_low_{s}_img': (0.0, 1.0)},
+             {f'sleeve_flat_{s}_img': (0.0, 1.0)},
+-            {f'shirt_crack_{s}_img': (0.0, 1.0)}]
++            {f'shirt_crack_{s}_img': (0.0, 1.0)},
++            # локоть-шарнир (`elbow.py`, замечание 02.12): предплечье и его
++            # накладка проявляются к P30 над тем же предплечьем рукава, с P30
++            # к P55 предплечье рукава стягивается под ними (ключи формы)
++            {f'elbow_fore_{s}_img': (0.0, 1.0)},
++            {f'elbow_flat_{s}_img': (0.0, 1.0)}]
+ 
+ 
+ # --- кадр как в приложении ---------------------------------------------------------------
+@@ -225,14 +231,15 @@ def sweep_theta(t):
+     return 0.0
+ 
+ 
+-# Звенья (разд. 4): кисть отстаёт на 4 кадра и машет ±12°. ⚠ Локоть пока
+-# жёсткий (план: отстаёт на 2–3 кадра, взмахи ±5°): на нынешнем рукаве сгиб
+-# локтя открывает щель у манжеты — 1–9 px на кадрах подъёма и взмахов
+-# (`check_holes`, проверено 30.11 на сборке А1). Вернуть ELBOW_LAG = 2,5
+-# кадра и ELBOW_WAVE = 5° с новой формой руки, проверив щели.
+-ELBOW_LAG, HAND_LAG = 0.0, 4.0 / FPS
++# Звенья (разд. 4): кисть отстаёт на 4 кадра и машет ±12°, локоть отстаёт на
++# 2,5 кадра и машет ±5°. Локоть — шарнир (`elbow.py`, замечание 02.12: «изгиба
++# в локтях нет, а он должен быть»): сгибает его кость эмоции `e_arm_<s>3`
++# (центр — в круге локтя), и только выше `elbow.GATE` (с 50°, полностью — с
++# 62°): ниже предплечье рукава ещё не стянуто под предплечье-шарнир. До
++# шарнира (30.11) локоть стоял: сгиб рвал рукав у манжеты.
++ELBOW_LAG, HAND_LAG = 2.5 / FPS, 4.0 / FPS
+ LAG_CAP = 8.0                                     # °: отставание звена не больше
+-HAND_WAVE, ELBOW_WAVE = 12.0, 0.0                 # °: взмахи кисти и локтя
++HAND_WAVE, ELBOW_WAVE = 12.0, 5.0                 # °: взмахи кисти и локтя
+ # ⚠ Голова к лапке (план: 2–3°) пока стоит: проверки сверяют кадры клипов
+ # лапок с покоем, и наклон головы сдвигает впадины капюшона у ушей и у
+ # верхнего края окна проверки — «щели» и «запас», которых нет (30.11).
+@@ -250,25 +257,114 @@ def clav_rad(theta_deg):
+     return _checks().rhythm(math.radians(theta_deg))
+ 
+ 
++def _elbow_gate(theta_deg):
++    import elbow
++    return elbow.gate(theta_deg)
++
++
+ def arm_channels(th_fn, lag=0.0, waves=True, wave_sign=1.0, links=True):
+-    """Дорожки одной руки: {звено: f(t)} — `arm1`, `arm2`, `hand` в градусах
++    """Дорожки одной руки: {звено: f(t)} — `arm1`, `elbow`, `hand` в градусах
+     (смещения от покоя в сторону подъёма), `clav` в радианах. θ(t − lag) —
+     рука отстаёт на lag с (`paw_up_both`: правая на 2 кадра); links=False —
+-    локоть и кисть не отстают (развёртка: рука жёсткая, как у проверок)."""
++    локоть и кисть не отстают (развёртка: рука жёсткая, как у проверок).
++    Локоть — только выше `elbow.GATE` (`_elbow_gate`); кисть держит мировой
++    угол θ(t − HAND_LAG), сколько бы ни согнулся локоть."""
+     def a1(t):
+         return th_fn(t - lag)
+ 
+-    def elbow(t):           # мировой угол звена отстаёт от плеча: смещение = θ(t − L) − θ(t)
++    def elbow_lag(t):       # мировой угол предплечья отстаёт от плеча: θ(t − L) − θ(t)
++        return (_cap(a1(t - ELBOW_LAG) - a1(t)) if links else 0.0) * _elbow_gate(a1(t))
++
++    def elbow(t):
+         w = ELBOW_WAVE * wave(t - lag - 0.03) * wave_sign if waves else 0.0
+-        return (_cap(a1(t - ELBOW_LAG) - a1(t)) if links else 0.0) + w
++        return elbow_lag(t) + w * _elbow_gate(a1(t))
+ 
+     def hand(t):
+         w = HAND_WAVE * wave(t - lag) * wave_sign if waves else 0.0
+-        return (_cap(a1(t - HAND_LAG) - a1(t - ELBOW_LAG)) if links else 0.0) + w
++        return (_cap(a1(t - HAND_LAG) - a1(t)) - elbow_lag(t) if links else 0.0) + w
++
++    def clav(t):
++        return clav_rad(a1(t))
++    return {'arm1': a1, 'elbow': elbow, 'hand': hand, 'clav': clav}
++
++
++# «Ура» обеими лапками (`paw_cheer_both`, замечание заказчика 02.12: в ванне
++# руки «как палки» — нужен изгиб в локтях и плавность): как ребёнок в ванне —
++# обе руки вверх, локти согнуты, предплечья почти вертикально, лапы сбоку
++# головы на уровне глаз, лицо не закрывают (≥ 40 ед. от центров глаз).
++CHEER_DUR = 180                                  # 3,0 с
++CH_TOP, CH_DIP, CH_HOLD = 90.0, 80.0, 82.0       # °: плечо — перелёт, оседание, держит
++CH_ELB, CH_OVS = 62.0, 7.0                       # °: локоть держит, его перелёт
++CH_ELB_WAVE, CH_HAND_WAVE = 6.0, 10.0            # °: два мягких взмаха, пока держит
++CH_ELB_LAG, CH_HAND_LAG = 2.5 / FPS, 4.0 / FPS   # отставание предплечья и лапы
++CH_WAVE_T0, CH_WAVE_T1 = 1.0, 2.0                # два взмаха за секунду
++CH_LOWER = (2.15, 2.85)                          # опускание
++
++
++def cheer_theta(t):
++    """Плечо «Ура»: подъём с разгоном и долгим замедлением (0,05–0,6 с),
++    перелёт 90° → 80° → 82° и держит; мягкое опускание 2,15–2,85 с."""
++    if t <= 0.05:
++        return 0.0
++    if t < 0.6:
++        return CH_TOP * _bez(RISE, (t - 0.05) / 0.55)
++    if t < 0.76:
++        return CH_TOP + (CH_DIP - CH_TOP) * _bez(SOFT, (t - 0.6) / 0.16)
++    if t < 0.9:
++        return CH_DIP + (CH_HOLD - CH_DIP) * _bez(SOFT, (t - 0.76) / 0.14)
++    if t < CH_LOWER[0]:
++        return CH_HOLD
++    if t < CH_LOWER[1]:
++        return CH_HOLD * (1 - _bez(SOFT, (t - CH_LOWER[0]) / (CH_LOWER[1] - CH_LOWER[0])))
++    return 0.0
++
++
++def cheer_wave(t):
++    """Два мягких взмаха (±1) за CH_WAVE_T0…CH_WAVE_T1, вход и выход по 0,2 с."""
++    if t <= CH_WAVE_T0 or t >= CH_WAVE_T1:
++        return 0.0
++    u = (t - CH_WAVE_T0) / (CH_WAVE_T1 - CH_WAVE_T0)
++    env = _smooth(min(u, 1 - u) / 0.2)
++    return math.sin(2 * math.pi * 2 * u) * env
++
++
++def cheer_overshoot(t):
++    """Перелёт предплечья, когда плечо остановилось: +CH_OVS → −0,35·CH_OVS → 0."""
++    pts = ((0.52, 0.0), (0.7, 1.0), (0.86, -0.35), (1.0, 0.0))
++    for (t0, v0), (t1, v1) in zip(pts, pts[1:]):
++        if t0 <= t < t1:
++            return CH_OVS * (v0 + (v1 - v0) * _bez(SOFT, (t - t0) / (t1 - t0)))
++    return 0.0
++
++
++def cheer_channels(lag=0.0, wave_sign=1.0):
++    """Дорожки одной руки «Ура» (как `arm_channels`): локоть сгибается за
++    плечом с отставанием CH_ELB_LAG (доля сгиба — от 50° до 82° подъёма),
++    перелетает, два взмаха; лапа держит мировой угол предплечья с
++    отставанием CH_HAND_LAG и машет вслед за локтем. Сгиб — только выше
++    `elbow.GATE`."""
++    def a1(t):
++        return cheer_theta(t - lag)
++
++    def bend(t):            # доля сгиба по подъёму плеча — с отставанием предплечья
++        th = cheer_theta(t - lag - CH_ELB_LAG)
++        return _smooth((th - 50.0) / (CH_HOLD - 50.0))
++
++    def elbow(t):
++        tt = t - lag
++        v = CH_ELB * bend(t) + cheer_overshoot(tt) + CH_ELB_WAVE * cheer_wave(tt) * wave_sign
++        return v * _elbow_gate(a1(t))
++
++    def fore(t):            # мировой угол предплечья от покоя
++        return a1(t) + elbow(t)
++
++    def hand(t):
++        tt = t - lag
++        return _cap(fore(t - CH_HAND_LAG) - fore(t)) + CH_HAND_WAVE * cheer_wave(tt - 4.0 / FPS) * wave_sign
+ 
+     def clav(t):
+         return clav_rad(a1(t))
+-    return {'arm1': a1, 'arm2': elbow, 'hand': hand, 'clav': clav}
++    return {'arm1': a1, 'elbow': elbow, 'hand': hand, 'clav': clav}
+ 
+ 
+ def head_tilt(t, s):
+@@ -290,6 +386,9 @@ def paw_specs():
+         'paw_up_both': (PAW_UP_DUR, {'l': arm_channels(paw_theta),
+                                      'r': arm_channels(paw_theta, lag=2.0 / FPS, wave_sign=-1.0)}, None),
+         'arm_sweep_test': (SWEEP_DUR, {s: arm_channels(sweep_theta, waves=False, links=False) for s in SIDES}, None),
++        # «Ура» (замечание 02.12): правая отстаёт на 2 кадра, взмахи в противофазе
++        'paw_cheer_both': (CHEER_DUR, {'l': cheer_channels(),
++                                       'r': cheer_channels(lag=2.0 / FPS, wave_sign=-1.0)}, None),
+     }
+ 
+ 
+@@ -354,9 +453,9 @@ def paw_clip_tracks(sc, name, step=2):
+         out.append((sc.id(bone), prop, _emo_frames(sc.rest(bone, 'rotation'), dur, pts)))
+     for s, ch in arms.items():
+         sg = SGN[s]
+-        rad = {k: [(f, sg * math.radians(ch[k](f / FPS))) for f in frames] for k in ('arm1', 'arm2', 'hand')}
++        rad = {k: [(f, sg * math.radians(ch[k](f / FPS))) for f in frames] for k in ('arm1', 'elbow', 'hand')}
+         add(f'e_arm_{s}1', rad['arm1'])
+-        add(f'e_arm_{s}2', rad['arm2'])
++        add(f'e_arm_{s}3', rad['elbow'])          # локоть-шарнир: центр — в круге локтя (`elbow.py`)
+         add(f'e_hand_{s}', rad['hand'])
+         add(f'e_clav_{s}', [(f, sg * ch['clav'](f / FPS)) for f in frames])
+         # как `Emo.track` для `arm_*1`: складка под мышкой расправляется с
+diff --git a/tool/paws/arm_keys.py b/tool/paws/arm_keys.py
+index 252bba7..57c3a55 100644
+--- a/tool/paws/arm_keys.py
++++ b/tool/paws/arm_keys.py
+@@ -121,13 +121,27 @@ def _meta(rig):
+     return getattr(rig, key)
+ 
+ 
+-def targets(rig, layer, side, pose, underarm=True):
++def targets(rig, layer, side, pose, underarm=True, theta=None):
+     """Слой `layer` в позе `pose` (State-поза синтетического подъёма): мир
+     каждой вершины — перед рукава жёстко с рукой (`b_arm_<side>1`),
+     ластовица (если есть в сборке и underarm) — в кадре по `underarm.frame`.
++    Локоть-шарнир (`elbow.py`, замечание 02.12): у предплечья и его накладки
++    — те же цели исходных точек (слагаемые копии); у рукава и накладки точки
++    за ломаной локтя на позах выше P30 (`theta`) стянуты на отрезки внутри
++    круга локтя (`elbow.squash`).
+     → (мир N×2, сведения: P' подмышка, номера точек ластовицы)."""
++    import elbow as E
+     import underarm as U
+     rig = R.load(rig)
++    der = E.derived(rig, layer) if underarm else None
++    if der:
++        src, terms = der
++        tgt, st, _ = targets(rig, src, side, pose, underarm)      # предплечье — целиком, без стягивания
++        out = np.zeros((len(terms), 2))
++        for k, tm in enumerate(terms):
++            for i, w in tm:
++                out[k] += w * tgt[i]
++        return out, st, dict(P=None, web=None)
+     cid = rig.find(layer)
+     m = rig.meshes[cid]
+     st = R.State(rig, [], pose)
+@@ -157,17 +171,25 @@ def targets(rig, layer, side, pose, underarm=True):
+         pl = U.frame(ms, side, f, Rl, Cs)
+         target[web] = pl['grid'].reshape(-1, 2)
+         info.update(P=pl['P'], K=pl['K'], web=web, iX=pl['iX'])
++    if underarm and theta is not None and theta > POSES[0] + 1e-9:
++        fore = E.fore_index(rig, layer)
++        if len(fore):
++            # предплечье рукава — под предплечьем-шарниром: на отрезки C–T_l,
++            # C–T_u внутри круга (в системе руки), дальше жёстко с рукой
++            q = E.to_alac(side, R.mapply(R.minv(T), target[fore]))
++            target[fore] = R.mapply(T, E.from_alac(side, E.squash(side, q)))
++            info['fore'] = fore
+     return target, st, info
+ 
+ 
+-def rigid_keys(rig, layer, side, pose, eps=1e-3, underarm=True):
++def rigid_keys(rig, layer, side, pose, eps=1e-3, underarm=True, theta=None):
+     """Ключ формы слоя `layer` для позы `pose` (State-поза синтетического
+     подъёма): {номер вершины: (x, y)} — локальные точки до скина, при
+     которых перед рукава стоит, как жёсткая рука (`b_arm_<side>1`), а
+     ластовица — в кадре (`targets`)."""
+     rig = R.load(rig)
+     m = rig.meshes[rig.find(layer)]
+-    target, st, _ = targets(rig, layer, side, pose, underarm)
++    target, st, _ = targets(rig, layer, side, pose, underarm, theta)
+     Mb = _blend_matrix(m, st)
+     world = _apply_rows(_inv_rows(Mb), target)  # нужное положение в позе привязки
+     loc = R.mapply(R.minv(m.skin), world)
+@@ -184,7 +206,8 @@ def keys_for(rig, layers_by_side, pose_fn, underarm=True):
+     for side, layers in layers_by_side.items():
+         for th in POSES:
+             for layer in layers:
+-                out[(layer, th)] = rigid_keys(rig, layer, side, pose_fn(side, th), underarm=underarm)
++                out[(layer, th)] = rigid_keys(rig, layer, side, pose_fn(side, th), underarm=underarm,
++                                              theta=th if underarm else None)
+     return out
+ 
+ 
+diff --git a/tool/paws/checks.py b/tool/paws/checks.py
+index 941f8a2..c8251e2 100644
+--- a/tool/paws/checks.py
++++ b/tool/paws/checks.py
+@@ -249,7 +249,9 @@ def synthetic_keys(rig):
+     k = id(rig)
+     if k not in _KEYS:
+         # накладка полосы (доводка 01.12) — тот же перед рукава, те же ключи
+-        layers = {s: [f'sleeve_{NAME[s]}_img'] + [n for n in (f'sleeve_flat_{s}_img',) if n in rig.by_name]
++        # предплечье-шарнир и его накладка (`elbow.py`) — ключи из тех же целей
++        layers = {s: [f'sleeve_{NAME[s]}_img'] + [n for n in (f'sleeve_flat_{s}_img', f'elbow_fore_{s}_img',
++                                                              f'elbow_flat_{s}_img') if n in rig.by_name]
+                   for s in SIDES}
+         init_side(rig)
+         _KEYS[k] = (layers, arm_keys.keys_for(rig, layers, lambda s, th: raise_pose(s, th, rig=rig)))
+@@ -553,7 +555,29 @@ def sweep_frames(rig, thetas=THETAS):
+             pose = raise_pose_keys(rig, sides, th)
+             st = frame_state(rig, dict(pose=pose))
+             yield f'raise_{sides}_{th:03d}', dict(pose=pose, side_phi=side_law(math.radians(th)) + rhythm(math.radians(th)),
+-                                                   pits={s: armpit_point(rig, st, s) for s in sides}), True
++                                                   pits={s: armpit_point(rig, st, s) for s in sides}, theta=th), True
++
++
++# Сгиб локтя-шарнира (`elbow.py`, замечание 02.12): поза подъёма и поворот
++# `e_arm_<s>3`; «−» — предплечье отстаёт вниз (отставание клипов), «+» — к голове
++ELBOW_THETAS = (55, 70, 85, 100)
++ELBOW_PHIS = (-8, 25, 50, 70)
++
++
++def elbow_frames(rig, thetas=ELBOW_THETAS, phis=ELBOW_PHIS):
++    rig = R.load(rig)
++    if 'elbow_fore_l_img' not in rig.by_name:
++        return
++    for sides in ('l', 'r', 'lr'):
++        for th in thetas:
++            for ph in phis:
++                pose = raise_pose_keys(rig, sides, th)
++                for s in sides:
++                    pose[f'e_arm_{s}3'] = {'drot': SGN[s] * math.radians(ph)}
++                st = frame_state(rig, dict(pose=pose))
++                yield f'elbow_{sides}_{th:03d}_e{ph:+03d}', dict(
++                    pose=pose, side_phi=side_law(math.radians(th)) + rhythm(math.radians(th)),
++                    pits={s: armpit_point(rig, st, s) for s in sides}, theta=th, elbow=ph), True
+ 
+ 
+ def side_in_frame(rig, st, s):
+@@ -650,7 +674,8 @@ def _region(rig, st, v, art=None):
+     return m
+ 
+ 
+-ARM_GROUP = {s: [f'sleeve_{NAME[s]}_img', f'paw_{NAME[s]}_img', f'sleeve_tail_{s}_img', f'sleeve_flat_{s}_img']
++ARM_GROUP = {s: [f'sleeve_{NAME[s]}_img', f'paw_{NAME[s]}_img', f'sleeve_tail_{s}_img', f'sleeve_flat_{s}_img',
++                 f'elbow_fore_{s}_img', f'elbow_flat_{s}_img']
+              for s in SIDES}
+ 
+ 
+@@ -964,10 +989,21 @@ def check_motion(new, old, frames, scale=0.5):
+                 for s in SIDES:
+                     if not len(arm0[s]):
+                         continue
+-                    T = R.mmul(R.bone_world(rn, f'b_arm_{s}1', st)[0], R.minv(R.bone_world(rn, f'b_arm_{s}1', st0)[0]))
+-                    q = R.mapply(v.m, R.mapply(T, arm0[s])).astype(int)
+-                    ok = (q[:, 0] >= 0) & (q[:, 0] < v.w) & (q[:, 1] >= 0) & (q[:, 1] < v.h)
+-                    moved[q[ok, 1], q[ok, 0]] = True
++                    # впадины покоя за ломаной локтя (у лапы и манжеты) едут с
++                    # предплечьем (`b_arm_<s>3`, локоть-шарнир), прочие — с плечом
++                    pts = [(arm0[s], 'b_arm_{}1')]
++                    if 'elbow_fore_l_img' in rn.by_name:
++                        import elbow as E
++                        fo = ~E.in_upper(s, E.to_alac(s, arm0[s]))
++                        pts = [(arm0[s][~fo], 'b_arm_{}1'), (arm0[s][fo], 'b_arm_{}3')]
++                    for P_, bone in pts:
++                        if not len(P_):
++                            continue
++                        b = bone.format(s)
++                        T = R.mmul(R.bone_world(rn, b, st)[0], R.minv(R.bone_world(rn, b, st0)[0]))
++                        q = R.mapply(v.m, R.mapply(T, P_)).astype(int)
++                        ok = (q[:, 0] >= 0) & (q[:, 0] < v.w) & (q[:, 1] >= 0) & (q[:, 1] < v.h)
++                        moved[q[ok, 1], q[ok, 0]] = True
+                 # ±4 px (8 ед.): впадина покоя при повороте руки ложится на
+                 # растр иначе на 1–2 px (замкнутую дыру в руке это не прячет:
+                 # она в `arm0` не входит)
+@@ -1053,7 +1089,18 @@ def check_stretch(new, frames, side_lim=None):
+     v = body_view(1.0)
+     alpha_rest = {}
+     ref_xy = {}
+-    for layer in ['sleeve_left_img', 'sleeve_right_img', 'shirt_img']:
++    # предплечье-шарнир (`elbow.py`): меряется само; треугольники рукава с
++    # точками «предплечья рукава» выше P30 стянуты под ним — не на виду
++    elbow_layers = [n for s in SIDES for n in (f'elbow_fore_{s}_img',) if n in rn.by_name]
++    measured = ['sleeve_left_img', 'sleeve_right_img', 'shirt_img'] + elbow_layers
++    under = {}
++    if elbow_layers:
++        import elbow as E
++        for layer in ('sleeve_left_img', 'sleeve_right_img'):
++            fo = E.fore_index(rn, layer)
++            tri_ = rn.meshes[rn.find(layer)].tri
++            under[layer] = np.isin(tri_, fo).any(1)
++    for layer in measured:
+         cid = rn.find(layer)
+         P0, UV, tri = rest.image_geometry(cid)
+         tex = rn.texture(cid)[..., 3]
+@@ -1078,7 +1125,9 @@ def check_stretch(new, frames, side_lim=None):
+         # что видно в кадре: над кофтой — всё, что выше неё (рукава, лапы, голова)
+         above = _alpha(rn, st, v, only=layers_above(rn, 'shirt_img'))
+         pits = spec.get('pits', {})
+-        for layer in ['sleeve_left_img', 'sleeve_right_img', 'shirt_img']:
++        for layer in measured:
++            if layer.startswith('elbow_') and st.opacity(rn.find(layer)) <= 0:
++                continue
+             smax, smin, cen, A = _stretch_ref(rn, layer, st, ref_xy[layer])
+             P1 = st.image_geometry(rn.find(layer))[0]
+             tri = rn.meshes[rn.find(layer)].tri
+@@ -1096,6 +1145,8 @@ def check_stretch(new, frames, side_lim=None):
+             a1 = 0.5 * np.abs((Pt[:, 1, 0] - Pt[:, 0, 0]) * (Pt[:, 2, 1] - Pt[:, 0, 1])
+                               - (Pt[:, 1, 1] - Pt[:, 0, 1]) * (Pt[:, 2, 0] - Pt[:, 0, 0]))
+             vis &= a1 > 0.05
++            if layer in under and spec.get('theta', 0) > 30 + 1e-9:
++                vis &= ~under[layer]
+             smax = np.where(alpha_rest[layer] & vis, smax, np.nan)
+             if layer == 'shirt_img':
+                 # план: на виду 1,15, в зоне угла подмышки (35 ед. от P) 1,35;
+@@ -1109,7 +1160,7 @@ def check_stretch(new, frames, side_lim=None):
+                 lv = {q: max(1.15, 1 + (ref[q] - 1) * min(1.0, phi / SIDE_CAP) + 0.01) for q in SIDES}
+                 lim = np.where(zone == 'corner', 1.35, np.where(cen[:, 0] < 512, lv['l'], lv['r']))
+             else:
+-                s = 'l' if 'left' in layer else 'r'
++                s = 'l' if ('left' in layer or '_l_' in layer) else 'r'
+                 ax = np.array(g['axis'][s])
+                 P = np.array(g['P'][s])
+                 dc = np.hypot(*(cen - ax).T)
+@@ -1231,6 +1282,9 @@ def rigid_pose(rig, sides, theta_deg):
+             pose[layer] = {'vertices': v}
+         if f'sleeve_flat_{s}_img' in rig.by_name:      # у прежней руки накладки полосы нет
+             pose[f'sleeve_flat_{s}_img'] = {'opacity': 0.0}
++        for n in (f'elbow_fore_{s}_img', f'elbow_flat_{s}_img'):   # и предплечья-шарнира тоже
++            if n in rig.by_name:
++                pose[n] = {'opacity': 0.0}
+     return pose
+ 
+ 
+@@ -1387,7 +1441,7 @@ def clip_theta(rig, side, only=None, skip=()):
+     return lo, hi
+ 
+ 
+-PAW_CLIPS = ('paw_up_', 'arm_sweep_test', 'aop_')
++PAW_CLIPS = ('paw_up_', 'paw_cheer', 'arm_sweep_test', 'aop_')
+ ANGLE_LIM = (-3.0, 110.0)
+ ANGLE_EPS = 1e-5         # рад / ед.: ключ клипа от покоя своей кости — как у 31e1897 (запись в RML — до 1e-6)
+ 
+@@ -1492,14 +1546,16 @@ def run(project, riv, out=None, quick=False):
+     print('проверки: дыхание', json.dumps(rep['idle_drift'], ensure_ascii=False), flush=True)
+     thetas = sorted(set(THETAS + FINE)) if not quick else list(range(0, 111, 10))
+     sw = list(sweep_frames(project, thetas))
+-    rep['stretch'] = check_stretch(project, sw, side_lim=side_stretch_ref(old))
++    # сгиб локтя-шарнира (замечание 02.12): растяжение, щели, подмышка, запас
++    ew = list(elbow_frames(project)) if not quick else list(elbow_frames(project, (70, 100), (-8, 70)))
++    rep['stretch'] = check_stretch(project, sw + ew, side_lim=side_stretch_ref(old))
+     rep['stretch']['side_reference_31e1897'] = side_stretch_ref(old)
+     print('проверки: растяжение', json.dumps(rep['stretch']['worst'], ensure_ascii=False), flush=True)
+     rep['width'] = check_width(project, thetas=WIDTH_THETAS if not quick else list(range(0, 111, 10)))
+     print('проверки: ширина', json.dumps({k: rep['width'][k] for k in ('min_ratio', 'max_ratio', 'length_ratio_range',
+                                                                         'fails', 'passed')},
+                                         ensure_ascii=False), flush=True)
+-    frames = sw + ([] if quick else list(clip_frames(R.load(project))))
++    frames = sw + ew + ([] if quick else list(clip_frames(R.load(project))))
+     mo = check_motion(project, old, frames)
+     rep['holes'] = dict(fails=mo['holes'], frames=mo['n_frames'], passed=not mo['holes'])
+     rep['armpit_gap'] = dict(fails=mo['armpit_gap'], passed=not mo['armpit_gap'])
+diff --git a/tool/paws/elbow.py b/tool/paws/elbow.py
+new file mode 100644
+index 0000000..cc67142
+--- /dev/null
++++ b/tool/paws/elbow.py
+@@ -0,0 +1,347 @@
++"""Локоть мальчика — шарнир, как у вырезной куклы (замечание заказчика 02.12
++о ванне: «руки он поднимает как будто не руки, а палки, плавности нет и
++изгиба в локтях тоже нет. А они должны быть!»).
++
++Почему шарнир, а не веса. Поднятая рука мальчика — короткая широкая труба
++(≈120 ед. в ширину при ≈140 ед. от плеча до манжеты). Плавный переход весов
++на сгибе такой трубы тянет наружную сторону в 1 + 50·φ/L раз (L — длина
++перехода, не больше 60 ед.): предел 1,15 даёт ≈10°, на 45–90° — растяжение
++2–2,6 и заворот треугольников с внутренней стороны (замер 02.12 на сборке
++230). Поэтому предплечье — отдельная деталь с круглой «шапкой» на локте.
++
++Как устроено (рука поднята, система руки покоя — вдоль оси руки / поперёк,
++`geometry.json`: axis, arm_dir, arm_normal; «поперёк +» — сторона подмышки):
++
++- **Центр локтя C и радиус r** — вписанная окружность поднятой руки (перед
++  рукава + ластовица) на 85 ед. от оси плеча: касается верхнего контура и
++  нижнего (край ластовицы) в точках T_u и T_l (`ELBOW`, замер — `measure`).
++  Туда же перенесено начало кости `arm_<s>3` (конец `arm_<s>2`), сгибает
++  локоть кость эмоции `e_arm_<s>3`: предплечье, манжета и лапа (`hand_<s>`
++  — дочь `arm_<s>3`) поворачиваются вокруг C.
++- **Предплечье** `elbow_fore_<s>_img` (рукав с ластовицей) и его накладка
++  полосы `elbow_flat_<s>_img` — треугольники рукава и накладки за ломаной
++  T_l–C–T_u плюс полный круг r вокруг C, срезанные по дуге (дуга —
++  многоугольник в `ARC_N` сторон, отклонение от окружности < 0,01 ед.).
++  Те же картинка, uv и ключи формы (ластовица лестницы), веса — целиком
++  `arm_<s>3`. Лежат над рукавом и накладкой: при любом угле круг шапки
++  закрывает тот же круг, наружный контур локтя — дуга (без щелей), на
++  внутренней стороне предплечье ложится на плечо.
++- **Рукав целиком** (`sleeve_<s>_img`, `sleeve_flat_<s>_img`) остаётся как
++  был — покой, дыхание и утверждённые клипы не меняются ни в одной точке.
++  Его точки за ломаной («предплечье рукава») на позах P55…P110 лестницы
++  стягиваются на отрезки C–T_l и C–T_u внутри круга (`squash`, ключи
++  формы): поднятое плечо — только то, что по эту сторону ломаной.
++- **Прозрачности** — лестницей, как у накладки полосы (`arm_clips.
++  ladder_opacity`): предплечье и его накладка — 0 в покое, 1 на позах.
++  От мёртвой зоны к P30 предплечье проявляется над тем же предплечьем
++  рукава (разница — доли единицы), с P30 к P55 предплечье рукава
++  стягивается под ним. Приложению ничего нового делать не нужно.
++- **Сгиб — только выше `GATE`** (клипы, `arm_clips`): с 62° предплечье
++  рукава уже стянуто в круг, и при любом сгибе его не видно.
++
++⚠ ждёт согласования: вид локтя (круглая шапка поверх плеча, шов по дуге
++виден на сгибе) показать заказчику в приложении (плитка 50 «Ура»).
++"""
++import json
++import math
++import os
++
++import numpy as np
++
++HERE = os.path.dirname(os.path.abspath(__file__))
++META = 'paws_elbow.json'
++SIDES = ('l', 'r')
++NAME = {'l': 'left', 'r': 'right'}
++
++# Центр, радиус и точки касания (вдоль, поперёк) — замер 02.12 на сборке 230
++# (`python3 tool/paws/elbow.py --measure <проект>`): контуры поднятой руки на
++# 100° в системе руки покоя (на 55–110° вдоль 50–116 они те же), прямые по
++# 64–104 ед. вдоль, центр — на биссектрисе на 85 ед. Радиус — на 0,5 ед.
++# меньше вписанного: круг целиком в силуэте (у прямых остаток до 1 ед.).
++ELBOW = {
++    'l': dict(c=(85.0, 2.01), r=57.33 - 0.5, foot_u=(64.57, -51.56), foot_l=(86.82, 59.31)),
++    'r': dict(c=(85.0, -0.21), r=57.08 - 0.5, foot_u=(64.80, -53.60), foot_l=(79.87, 56.64)),
++}
++AT = 85.0                # ед. вдоль оси: центр локтя
++ARC_N = 360              # сторон многоугольника дуги
++# Сгиб локтя в клипах — только при подъёме руки выше GATE[0]° (полностью — с
++# GATE[1]°): к P55 предплечье рукава стянуто в круг (55° — 100 %, 50° — 80 %).
++GATE = (50.0, 62.0)
++
++_GEOM = None
++
++
++def geom():
++    global _GEOM
++    if _GEOM is None:
++        with open(os.path.join(HERE, 'geometry.json'), encoding='utf-8') as fh:
++            _GEOM = json.load(fh)['boy']
++    return _GEOM
++
++
++def frame(s):
++    g = geom()
++    return (np.array(g['axis'][s], float), np.array(g['arm_dir'][s], float),
++            np.array(g['arm_normal'][s], float))
++
++
++def to_alac(s, P):
++    A, u, n = frame(s)
++    P = np.asarray(P, float) - A
++    return np.stack([P @ u, P @ n], -1)
++
++
++def from_alac(s, Q):
++    A, u, n = frame(s)
++    Q = np.asarray(Q, float)
++    return A + Q[..., :1] * u + Q[..., 1:2] * n
++
++
++def spec(s):
++    """Центр (вдоль, поперёк), радиус и единичные направления на T_l и T_u."""
++    e = ELBOW[s]
++    c = np.array(e['c'], float)
++    dl = np.array(e['foot_l'], float) - c
++    du = np.array(e['foot_u'], float) - c
++    return c, float(e['r']), dl / np.hypot(*dl), du / np.hypot(*du)
++
++
++def center_world(s):
++    return tuple(float(v) for v in from_alac(s, np.array(ELBOW[s]['c'], float)))
++
++
++def _cross(a, b):
++    return a[..., 0] * b[..., 1] - a[..., 1] * b[..., 0]
++
++
++def in_upper(s, Q):
++    """Точки (вдоль, поперёк) по сторону плеча от ломаной T_l–C–T_u."""
++    c, _, dl, du = spec(s)
++    q = np.asarray(Q, float) - c
++    return (_cross(dl, q) >= 0) & (_cross(q, du) >= 0)
++
++
++def squash(s, Q):
++    """Точка на отрезках C–T_l и C–T_u внутри круга, ближайшая к Q: туда на
++    позах P55+ стягивается «предплечье рукава»."""
++    c, r, dl, du = spec(s)
++    q = np.asarray(Q, float) - c
++    best = None
++    for d in (dl, du):
++        t = np.clip(q @ d, 0.0, r - 0.5)
++        p = t[..., None] * d
++        dist = np.hypot(*(q - p).T)
++        if best is None:
++            best, bd = p, dist
++        else:
++            take = dist < bd
++            best = np.where(take[..., None], p, best)
++            bd = np.minimum(bd, dist)
++    return c + best
++
++
++def install_bones(chain):
++    """Начало `arm_<s>3` (конец `arm_<s>2`) — в центр локтя C. В утверждённых
++    клипах кости локтя не ключуются, в покое и дыхании `b_arm_<s>2/3` ходят
++    на 0,0015 рад — сдвиг центра на 4 ед. даёт < 0,01 ед."""
++    out = []
++    for name, parent, start, end in chain:
++        for s in SIDES:
++            if name == f'arm_{s}2':
++                end = center_world(s)
++        out.append((name, parent, start, end))
++    return out
++
++
++# --- деталь предплечья: треугольники за ломаной и в круге -------------------------------------
++def _clip(poly, f):
++    """Сазерленд–Ходжмен: часть многоугольника, где линейная f(p) ≥ 0.
++    Вершина — (точка (вдоль, поперёк), барицентрические в исходном треугольнике)."""
++    out = []
++    n = len(poly)
++    for i in range(n):
++        p, q = poly[i], poly[(i + 1) % n]
++        fp, fq = f(p[0]), f(q[0])
++        if fp >= 0:
++            out.append(p)
++        if (fp >= 0) != (fq >= 0):
++            t = fp / (fp - fq)
++            out.append((p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t))
++    return out
++
++
++def _area(poly):
++    if len(poly) < 3:
++        return 0.0
++    P = np.array([p[0] for p in poly])
++    return 0.5 * abs(_cross(P, np.roll(P, -1, 0)).sum())
++
++
++def fore_pieces(s, tri_pts):
++    """Части треугольника (3×2, вдоль/поперёк), которые идут в предплечье:
++    за ломаной и внутри круга — выпуклые многоугольники."""
++    c, r, dl, du = spec(s)
++    base = [(tri_pts[k], np.eye(3)[k]) for k in range(3)]
++    ha = lambda p: _cross(dl, p - c)          # noqa: E731  ≥ 0 — сторона плеча от луча на T_l
++    hb = lambda p: _cross(p - c, du)          # noqa: E731  ≥ 0 — сторона плеча от луча на T_u
++    pieces = [_clip(base, lambda p: -ha(p)),
++              _clip(_clip(base, ha), lambda p: -hb(p))]
++    inner = _clip(_clip(base, ha), hb)
++    if inner:
++        ang = np.linspace(0, 2 * math.pi, ARC_N, endpoint=False)
++        V = c + r * np.stack([np.cos(ang), np.sin(ang)], 1)
++        # обход в системе (вдоль, поперёк) — против часовой: внутри cross(e, p − v) ≥ 0
++        for k in range(ARC_N):
++            a, b = V[k], V[(k + 1) % ARC_N]
++            e = b - a
++            inner = _clip(inner, lambda p, a=a, e=e: _cross(e, p - a))
++            if not inner:
++                break
++        pieces.append(inner)
++    return [p for p in pieces if len(p) >= 3 and _area(p) > 1e-6]
++
++
++def fore_mesh(s, Q, uv, local, tri, keep_tri=None):
++    """Сетка предплечья из сетки `Q` (точки в системе руки, мир), uv (px),
++    local (x, y картинки), tri. → (вершины: local, uv, слагаемые [(номер,
++    доля)]; треугольники; флаги контура). Порядок треугольников — исходный
++    (ластовица под передом остаётся под ним)."""
++    QA = to_alac(s, Q)
++    verts, key_of, tris = [], {}, []
++
++    def vid(src_tri, bary):
++        terms = [(int(src_tri[k]), float(bary[k])) for k in range(3) if bary[k] > 1e-9]
++        tot = sum(w for _, w in terms)
++        terms = [(i, w / tot) for i, w in terms]
++        lo = sum(w * local[i] for i, w in terms)
++        u_ = sum(w * uv[i] for i, w in terms)
++        q = sum(w * QA[i] for i, w in terms)
++        key = (round(float(q[0]), 4), round(float(q[1]), 4), round(float(u_[0]), 3), round(float(u_[1]), 3))
++        k = key_of.get(key)
++        if k is None:
++            k = key_of[key] = len(verts)
++            verts.append((lo, u_, terms))
++        return k
++    for ti, t in enumerate(tri):
++        if keep_tri is not None and not keep_tri[ti]:
++            continue
++        P = QA[t]
++        if _area([(P[k], None) for k in range(3)]) < 1e-9:
++            continue                           # вырожденный (ластовица в покое схлопнута — тут её развёртка)
++        for poly in fore_pieces(s, P):
++            ids = [vid(t, b) for _, b in poly]
++            for k in range(1, len(ids) - 1):
++                tr = (ids[0], ids[k], ids[k + 1])
++                if len(set(tr)) == 3:
++                    tris.append(tr)
++    edges = {}
++    for tr in tris:
++        for a, b in ((tr[0], tr[1]), (tr[1], tr[2]), (tr[2], tr[0])):
++            k = (min(a, b), max(a, b))
++            edges[k] = edges.get(k, 0) + 1
++    contour = np.zeros(len(verts), bool)
++    for (a, b), n in edges.items():
++        if n == 1:
++            contour[a] = contour[b] = True
++    return verts, np.array(tris, np.int64), contour
++
++
++# --- метаданные сборки --------------------------------------------------------------------------
++def save_meta(project, data):
++    with open(os.path.join(project, META), 'w', encoding='utf-8') as fh:
++        json.dump(data, fh, ensure_ascii=False)
++
++
++def load_meta(project):
++    fn = os.path.join(project, META)
++    if not os.path.exists(fn):
++        return None
++    with open(fn, encoding='utf-8') as fh:
++        return json.load(fh)
++
++
++def rig_meta(rig):
++    key = '_elbow_meta'
++    if not hasattr(rig, key):
++        setattr(rig, key, load_meta(rig.project))
++    return getattr(rig, key)
++
++
++def derived(rig, layer):
++    """Слой предплечья: (исходный слой, слагаемые по вершинам) или None."""
++    m = rig_meta(rig)
++    if not m:
++        return None
++    d = m.get('derived', {}).get(layer)
++    return (d['src'], d['terms']) if d else None
++
++
++def fore_index(rig, layer):
++    """Номера точек «предплечья рукава» у рукава и накладки (стягиваются на
++    позах P55+); пусто — слой не тот или сборка без локтя."""
++    m = rig_meta(rig)
++    if not m:
++        return np.zeros(0, np.int64)
++    return np.asarray(m.get('fore', {}).get(layer, []), np.int64)
++
++
++def layers(s):
++    return (f'elbow_fore_{s}_img', f'elbow_flat_{s}_img')
++
++
++def gate(theta_deg):
++    u = min(1.0, max(0.0, (theta_deg - GATE[0]) / (GATE[1] - GATE[0])))
++    return u * u * (3 - 2 * u)
++
++
++# --- замер (для документации) -----------------------------------------------------------------
++def measure(project, theta=100.0, at=AT):
++    """Контуры поднятой руки на θ в системе руки покоя → центр на биссектрисе
++    на `at` ед. вдоль, радиус вписанной окружности, точки касания."""
++    import sys
++    sys.path.insert(0, HERE)
++    import checks as C
++    import render as R
++    rig = R.load(project)
++    C.init_side(rig)
++    K, T0 = 1 / 0.6298, np.array([-85.9289, 149.3001]) / 0.6298
++    out = {}
++    for s in SIDES:
++        c_ = R.View.canvas(rig, f'sleeve_{NAME[s]}_img')
++        pose = C.raise_pose_keys(rig, s, theta)
++        st = R.State(rig, [('idle_life', 0.0)], pose)
++        T = R.mmul(R.bone_world(rig, f'b_arm_{s}1', st)[0], R.minv(R.bone_world(rig, f'b_arm_{s}1', R.State(rig))[0]))
++        v = R.View(R.mmul(c_.m, R.minv(T)), c_.w, c_.h)
++        im = R.render(rig, st=st, view=v, only=[f'sleeve_{NAME[s]}_img', f'sleeve_flat_{s}_img'],
++                      premultiplied=True, vectors=False)
++        H, W = im.shape[:2]
++        rows = []
++        for al in np.arange(64, 105, 2.0):
++            acr = np.arange(-100, 100, 0.25)
++            q = from_alac(s, np.stack([np.full_like(acr, al), acr], 1)) * K + T0
++            ok = (q[:, 0] >= 0) & (q[:, 0] < W) & (q[:, 1] >= 0) & (q[:, 1] < H)
++            a = np.zeros(len(acr))
++            a[ok] = im[q[ok, 1].astype(int), q[ok, 0].astype(int), 3]
++            ins = acr[a > 0.5]
++            rows.append((al, ins.min(), ins.max()))
++        rows = np.array(rows)
++        up, lo = np.polyfit(rows[:, 0], rows[:, 1], 1), np.polyfit(rows[:, 0], rows[:, 2], 1)
++
++        def dist(line, cc):
++            return abs(cc - (line[0] * at + line[1])) / math.hypot(1, line[0])
++        cs = np.linspace(-20, 20, 8001)
++        cc = float(cs[int(np.argmin([abs(dist(up, x) - dist(lo, x)) for x in cs]))])
++
++        def foot(line):
++            d = np.array([1, line[0]]) / math.hypot(1, line[0])
++            p0 = np.array([0, line[1]])
++            return p0 + ((np.array([at, cc]) - p0) @ d) * d
++        out[s] = dict(c=(at, round(cc, 2)), r=round(dist(lo, cc), 2), foot_u=tuple(np.round(foot(up), 2)),
++                      foot_l=tuple(np.round(foot(lo), 2)))
++    return out
++
++
++if __name__ == '__main__':
++    import sys
++    if len(sys.argv) > 2 and sys.argv[1] == '--measure':
++        print(json.dumps(measure(sys.argv[2]), ensure_ascii=False, indent=1))
+diff --git a/tool/paws/paws_rig.py b/tool/paws/paws_rig.py
+index a27a2f6..d55e038 100644
+--- a/tool/paws/paws_rig.py
++++ b/tool/paws/paws_rig.py
+@@ -139,7 +139,10 @@ def install(bear='boy'):
+             elif name == f'arm_{s}1':
+                 start = tuple(float(v) for v in g['axis'][s])
+         chain.append((name, parent, start, end))
+-    rr.CHAIN[:] = chain
++    # локоть-шарнир (замечание заказчика 02.12, `elbow.py`): начало `arm_<s>3`
++    # — в центр локтя, предплечье поворачивается вокруг него
++    import elbow
++    rr.CHAIN[:] = elbow.install_bones(chain)
+     # швы: строки плеча (капюшон + кофта + рукав) — как были: рукав у
+     # нижнего угла капюшона ходит с ним, как в 31e1897 (дыхание, осмотр,
+     # эмоции); при подъёме его ставят ключи формы. Строки подмышек (кофта +
+@@ -171,6 +174,8 @@ def install(bear='boy'):
+     wf0, wfi0 = rr.weights_for, rr._weights_for
+ 
+     def weights_for(layer, x, y, B):
++        if layer.startswith('elbow_'):                # предплечье-шарнир — целиком на кости предплечья
++            return {f'arm_{layer.split("_")[2]}3': 1.0}
+         if layer.startswith(('hood_flap_', 'hood_low_', 'hood_shade_')):
+             return wf0('hood_img', x, y, B)             # тот же капюшон в той же точке
+         if layer.startswith('shirt_fill_'):
+@@ -187,6 +192,8 @@ def install(bear='boy'):
+         return wf0(layer, x, y, B)
+ 
+     def _weights_for(layer, x, y, B):
++        if layer.startswith('elbow_'):
++            return {f'arm_{layer.split("_")[2]}3': 1.0}
+         if layer.startswith('sleeve_flat_'):
+             layer = f'sleeve_{NAME[layer[12]]}_img'
+         if layer.startswith('shirt_crack_'):
+@@ -202,7 +209,8 @@ def install(bear='boy'):
+     # слой — это капюшон)
+     rr.BODY_IMAGES = rr.BODY_IMAGES + tuple(f'hood_shade_{s}_img' for s in SIDES) + \
+         tuple(f'hood_shade_low_{s}_img' for s in SIDES) + tuple(f'sleeve_flat_{s}_img' for s in SIDES) + \
+-        tuple(f'shirt_fill_{s}_img' for s in SIDES) + tuple(f'sleeve_tail_{s}_img' for s in SIDES)
++        tuple(f'shirt_fill_{s}_img' for s in SIDES) + tuple(f'sleeve_tail_{s}_img' for s in SIDES) + \
++        tuple(n for s in SIDES for n in elbow.layers(s))
+     # слои — свои картинки; дорисовка под капюшоном уже внутри. Кофта без
+     # тени руки (`shirt_flat_*`) — заново от кофты сборки (`rest_pass`
+     # перешивает скрытое), зоны шага А1, мелкая фактура в тени — лоскутами
+@@ -1025,6 +1033,54 @@ def underarm_install(img, s, project, tex_file, W, H, nid, light=None):
+                 layout=np.round(lay.reshape(-1, 2), 5).tolist(), texels=int(dom.sum()))
+ 
+ 
++def elbow_install(img, flat, s, ms, W, H, nid, emeta):
++    """Предплечье-шарнир (`elbow.py`): копии рукава (перед и ластовица) и
++    накладки полосы — треугольники за ломаной T_l–C–T_u и в круге локтя,
++    срезанные по дуге; те же картинка и uv, прозрачность 0 в файле (её ставит
++    лестница). Точки рукава и накладки за ломаной — в `emeta['fore']`
++    (стягиваются на позах P55+), слагаемые вершин копий — в
++    `emeta['derived']` (ключи формы копий — из ключей исходных точек).
++    → (предплечье, его накладка)."""
++    import elbow as E
++    TT = np.array(rr.TEX_T, float)
++    out = []
++    for src, name in ((img, f'elbow_fore_{s}_img'), (flat, f'elbow_flat_{s}_img')):
++        mesh = src.find('Mesh')
++        verts = [v for v in mesh if v.tag in VERT_TAGS]
++        local = np.array([(float(v.get('x', 0)), float(v.get('y', 0))) for v in verts])
++        uv = np.array([(float(v.get('u', 0)) * W, float(v.get('v', 0)) * H) for v in verts])
++        tri = np.array(_read_indices(mesh.get('triangleIndexBytes')), np.int64).reshape(-1, 3)
++        Q = (local + (W / 2, H / 2)) * rr.TEX_K + TT          # мир в покое (перед рукава — на месте)
++        if src is img:                                        # ластовица — в своей развёртке (рука поднята)
++            n = ms['N'] * (ms['rows'] + 1)
++            Q[ms['base']:ms['base'] + n] = np.array(ms['layout'], float).reshape(-1, 2)
++        emeta['fore'][src.get('name')] = [int(i) for i in np.flatnonzero(~E.in_upper(s, E.to_alac(s, Q)))]
++        V, T, contour = E.fore_mesh(s, Q, uv, local, tri)
++        el = copy.deepcopy(src)
++        for e in el.iter():
++            if 'id' in e.attrib:
++                e.set('id', nid())
++        el.set('name', name)
++        el.set('opacity', '0')
++        em = el.find('Mesh')
++        for v in [v for v in em if v.tag in VERT_TAGS]:
++            em.remove(v)
++        order = [i for i in range(len(V)) if contour[i]] + [i for i in range(len(V)) if not contour[i]]
++        remap = {o: k for k, o in enumerate(order)}
++        for at, i in enumerate(order):
++            lo, u_, _ = V[i]
++            ve = ET.Element('ContourMeshVertex' if contour[i] else 'MeshVertex',
++                            {'u': f'{u_[0] / W:.8g}', 'v': f'{u_[1] / H:.8g}', 'x': f'{lo[0]:.8g}',
++                             'y': f'{lo[1]:.8g}', 'name': 'Component', 'id': nid()})
++            ET.SubElement(ve, 'Weight', {'indices': '1', 'name': 'Component', 'id': nid(), 'values': '255'})
++            em.insert(at, ve)
++        em.set('triangleIndexBytes', _write_indices([remap[int(i)] for t in T for i in t]))
++        emeta['derived'][name] = dict(src=src.get('name'),
++                                      terms=[[[int(j), round(float(w), 9)] for j, w in V[i][2]] for i in order])
++        out.append(el)
++    return out
++
++
+ # Угол кофты у подмышки (fix_boy 30.11, находка проверки А1: у P ступенька,
+ # полупрозрачный клин и точки фона на поднятой руке). У 31e1897 в углу P
+ # кофта нарисована полупрозрачной бухтой с крапинами (в покое за ней мех
+@@ -1480,6 +1536,22 @@ def hook(ctx):
+         img = sleeves[s]
+         pa = parent[img]
+         pa.insert(list(pa).index(img), ST['flat_layers'][s])
++    # локоть-шарнир (замечание заказчика 02.12, `elbow.py`): предплечье и его
++    # накладка — над накладкой полосы (первый в документе — сверху)
++    import elbow
++    emeta = dict(fore={}, derived={})
++    for s in SIDES:
++        flat = ST['flat_layers'][s]
++        fore, eflat = elbow_install(sleeves[s], flat, s, meta[s], W, H, nid, emeta)
++        pa = parent[sleeves[s]]
++        pa.insert(list(pa).index(flat), fore)
++        pa.insert(list(pa).index(fore), eflat)
++        stats[f'elbow_{s}'] = dict(fore_vertices=len(emeta['derived'][fore.get('name')]['terms']),
++                                   flat_vertices=len(emeta['derived'][eflat.get('name')]['terms']),
++                                   squashed=len(emeta['fore'][sleeves[s].get('name')]),
++                                   squashed_flat=len(emeta['fore'][flat.get('name')]),
++                                   center=[round(v, 2) for v in elbow.center_world(s)], r=elbow.ELBOW[s]['r'])
++    elbow.save_meta(project, emeta)
+     # кофта: добавка к прежней сетке
+     shirt = byname['shirt_img']
+     add = extend_mesh(shirt.find('Mesh'), tex_alpha('bear_shirt.png'), W, H, nid)
