@@ -31,9 +31,11 @@ import 'kitchen_scene.dart' show KitchenMeal, KitchenMood, KitchenScene;
 /// кости рига ([RiveBearTrial.breath]); лапы лежат на столе.
 ///
 /// События кухни — в клипы мишки:
-/// - поел → «Жуёт», потом по настроению: любимое — «Любовь», приготовил
-///   сам — «Удивление» и реакция характера на угощение, остальное —
-///   реакция характера на угощение;
+/// - поел → одним из двух способов, наугад поровну (ТЗ аниматора 5.6,
+///   `act_eat_s45_b`): сразу «Жуёт» — или сначала «Смакует», потом
+///   «Жуёт»; дальше по настроению: любимое — «Любовь», приготовил сам —
+///   «Удивление» и реакция характера на угощение, остальное — реакция
+///   характера на угощение;
 /// - «не то положили» → «Встряхнулся» (мотает головой);
 /// - касание мимо мишки — как тап по нему (реакция на касание);
 /// - сам мишка ловит палец, как в игровой: тап — реакция на касание,
@@ -56,7 +58,12 @@ class KitchenBear extends StatefulWidget {
     this.refuse = 0,
     this.onTap,
     this.skin = BearSkin.boy,
+    this.random,
   });
+
+  /// Чем выбирать способ поесть ([_KitchenBearState._eat]); `null` —
+  /// обычный случайный. Тесты дают свой, чтобы выбор был предсказуем.
+  final math.Random? random;
 
   /// Герой (КП 2.4). У девочки за столом — её кофточка, рукава и лапы из
   /// её слоёв (`tool/rive/girl_kitchen.py`, заказчик 14.10: «делай лапки
@@ -223,16 +230,20 @@ class _KitchenBearState extends State<KitchenBear>
   /// Идёт еда — касания и «не то» её не перебивают.
   bool _eating = false;
 
-  /// Что мишка покажет после «Жуёт», по шагу на каждое «доиграл»
-  /// ([RiveBearTrial.onDone]). Цепочка идёт по настоящему концу клипов, а
-  /// не по настенным таймерам: «Жуёт» (4,1 с) идёт по кадрам, таймер на
-  /// 4,2 с оставлял запас в 67 мс, и любая задержка кадров срезала конец
+  /// Что мишка покажет дальше, по шагу на каждое «доиграл»
+  /// ([RiveBearTrial.onDone]): после «Смакует» — «Жуёт», после «Жуёт» —
+  /// по настроению. Цепочка идёт по настоящему концу клипов, а не по
+  /// настенным таймерам: «Жуёт» (4,1 с) идёт по кадрам, таймер на 4,2 с
+  /// оставлял запас в 67 мс, и любая задержка кадров срезала конец
   /// жевания (аудит 29.11, `docs/alive/raw/audit-dvizhenie-iz-prilozheniya.md`).
   final List<BearFace> _next = [];
 
+  /// Способ поесть — наугад ([KitchenBear.random]).
+  late final math.Random _random = widget.random ?? math.Random();
+
   /// Мишка так и не доиграл (файл не загрузился) — еда всё равно кончается,
   /// касания снова работают. Цепочку этот срок не двигает и клипы не режет:
-  /// вся цепочка — около 10 с.
+  /// вся цепочка — 10–13 с («Смакует» 3 с + «Жуёт» 4,1 с + реакции).
   static const int _eatingLimitMs = 20000;
 
   @override
@@ -265,24 +276,45 @@ class _KitchenBearState extends State<KitchenBear>
     }
     _later.clear();
     _eating = true;
+    // Второй способ поесть (ТЗ аниматора 5.6, `act_eat_s45_b`; заказчик:
+    // «делай»): наугад поровну — сразу «Жуёт» или сначала «Смакует»
+    // (утверждённый клип игровой), потом «Жуёт». Новых клипов нет.
+    final savor = _random.nextBool();
     // после «Жуёт»: любимое — «Любовь»; приготовил сам — «Удивление» и
     // реакция на угощение; остальное — реакция на угощение
     _next
       ..clear()
-      ..addAll(switch (mood) {
-        KitchenMood.love => const [BearFace.tenderness],
-        KitchenMood.surprise => const [BearFace.surprised, BearFace.treat],
-        KitchenMood.happy => const [BearFace.treat],
-      });
+      ..addAll([
+        if (savor) BearFace.chew,
+        ...switch (mood) {
+          KitchenMood.love => const [BearFace.tenderness],
+          KitchenMood.surprise => const [BearFace.surprised, BearFace.treat],
+          KitchenMood.happy => const [BearFace.treat],
+        },
+      ]);
+    if (savor) {
+      // Жевание прошлого блюда (новое выбрали, пока мишка жевал) смолкает
+      // и лапы ложатся: звук и похлопывание — только вместе с «Жуёт».
+      Sounds.stop(Sfx.chew);
+      _pat.reset();
+      widget.cue.show(BearFace.lick);
+    } else {
+      _chew();
+    }
+    _after(_eatingLimitMs, () {
+      _next.clear();
+      _eating = false;
+    });
+  }
+
+  /// «Жуёт»: звук жевания и похлопывание лап начинаются вместе с клипом —
+  /// в обоих способах одинаково, звук идёт в такт челюсти.
+  void _chew() {
     widget.cue.show(BearFace.chew);
     _pat.forward(from: 0);
     Sounds.play(Sfx.chew);
     // «Жуёт» — 4,1 с
     _after(4000, () => Sounds.stop(Sfx.chew));
-    _after(_eatingLimitMs, () {
-      _next.clear();
-      _eating = false;
-    });
   }
 
   /// Мишка доиграл — следующий шаг цепочки еды; доиграл последний — еда
@@ -293,7 +325,12 @@ class _KitchenBearState extends State<KitchenBear>
       _eating = false;
       return;
     }
-    widget.cue.show(_next.removeAt(0));
+    final face = _next.removeAt(0);
+    if (face == BearFace.chew) {
+      _chew();
+    } else {
+      widget.cue.show(face);
+    }
   }
 
   @override
