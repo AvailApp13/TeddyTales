@@ -542,10 +542,18 @@ class _CurtainPainter extends CustomPainter {
       }
       phase[c] = ph;
     }
+    // тень складки по столбцу: гребень светлее, ложбина темнее; собранная
+    // ткань в тени (доля затемнения 0…0,45)
+    final dark = List<double>.filled(cols, 0);
+    for (var c = 0; c < cols; c++) {
+      final fold = 1 - comp[c];
+      final valley = 0.5 - 0.5 * math.cos(2 * math.pi * phase[c]);
+      final shade = (1 - fold * (0.07 + 0.20 * valley)).clamp(0.55, 1.0);
+      dark[c] = 1 - shade;
+    }
     // какая доля половинки ездит: у стены — нет, у кромки — вся
     final positions = <Offset>[];
     final tex = <Offset>[];
-    final colors = <Color>[];
     for (var r = 0; r <= rows; r++) {
       final v = r / rows;
       final lagK = math.pow(v, 1.15).toDouble();
@@ -563,11 +571,6 @@ class _CurtainPainter extends CustomPainter {
         x += fold * 1.5 * math.sin(2 * math.pi * phase[c]) * v;
         positions.add(_p(x, y));
         tex.add(Offset(u * img.width, v * img.height));
-        // гребень складки светлее, ложбина темнее; собранная ткань в тени
-        final valley = 0.5 - 0.5 * math.cos(2 * math.pi * phase[c]);
-        final shade = (1 - fold * (0.07 + 0.20 * valley)).clamp(0.55, 1.0);
-        final g = (shade * 255).round();
-        colors.add(Color.fromARGB(255, g, g, g));
       }
     }
     final idx = <int>[];
@@ -577,6 +580,18 @@ class _CurtainPainter extends CustomPainter {
         idx.addAll([a, a + 1, a + cols, a + 1, a + cols + 1, a + cols]);
       }
     }
+    // Ткань — сеткой ровно как одеяло во «Сне», балдахин колыбели и кухня
+    // (srcOver, без цвета вершин). Тень складок — отдельным слоем поверх
+    // ткани (srcATop: только там, где ткань), а не цветом вершин с
+    // BlendMode.modulate: так в Safari на iPhone (CanvasKit, WebGL) ткань
+    // рисовалась полосами и треугольниками, закрытая шторка — серым
+    // полотном (заказчик 05.12, снимки IMG_3364–3365). В Chromium обе
+    // записи совпадали, поэтому на стенде этого не было видно.
+    var bounds = Rect.fromPoints(positions.first, positions.first);
+    for (final p in positions) {
+      bounds = bounds.expandToInclude(Rect.fromPoints(p, p));
+    }
+    canvas.saveLayer(bounds.inflate(2), Paint());
     final paint = Paint()
       ..filterQuality = FilterQuality.medium
       ..shader = ui.ImageShader(
@@ -590,12 +605,54 @@ class _CurtainPainter extends CustomPainter {
         ui.VertexMode.triangles,
         positions,
         textureCoordinates: tex,
-        colors: colors,
         indices: Uint16List.fromList(idx),
       ),
-      BlendMode.modulate,
+      BlendMode.srcOver,
       paint,
     );
+    _foldShade(canvas, positions, cols, dark);
+    canvas.restore();
+  }
+
+  /// Тень складок поверх ткани: полоса на каждый столбец сетки (вдоль всех
+  /// рядов — столбцы наклоняются, пока низ отстаёт), чёрный с долей
+  /// [dark] плавно от одного края полосы к другому. srcATop — то же, что
+  /// прежний цвет вершин с modulate: цвет ткани × (1 − dark).
+  void _foldShade(
+    Canvas canvas,
+    List<Offset> positions,
+    int cols,
+    List<double> dark,
+  ) {
+    final mid = (rows ~/ 2) * cols;
+    for (var c = 0; c < cols - 1; c++) {
+      final d0 = dark[c], d1 = dark[c + 1];
+      if (d0 < 0.004 && d1 < 0.004) continue;
+      final a = positions[mid + c], b = positions[mid + c + 1];
+      if ((b.dx - a.dx).abs() < 0.05) continue;
+      final path = Path()..moveTo(positions[c].dx, positions[c].dy);
+      for (var r = 1; r <= rows; r++) {
+        final p = positions[r * cols + c];
+        path.lineTo(p.dx, p.dy);
+      }
+      for (var r = rows; r >= 0; r--) {
+        final p = positions[r * cols + c + 1];
+        path.lineTo(p.dx, p.dy);
+      }
+      path.close();
+      canvas.drawPath(
+        path,
+        Paint()
+          // соседние полосы стыкуются без сглаживания — иначе на стыках
+          // светлые нитки (край ткани сглажен самим слоем)
+          ..isAntiAlias = false
+          ..blendMode = BlendMode.srcATop
+          ..shader = ui.Gradient.linear(a, Offset(b.dx, a.dy), [
+            Color.fromRGBO(0, 0, 0, d0),
+            Color.fromRGBO(0, 0, 0, d1),
+          ]),
+      );
+    }
   }
 
   /// Тень кромки левой половинки на правой — пока они внахлёст.
