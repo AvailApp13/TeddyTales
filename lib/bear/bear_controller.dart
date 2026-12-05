@@ -208,6 +208,10 @@ class BearController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Повод для облачка без действия и без сервера: сцена роста говорит
+  /// «Смотри, я подрос!» в свою минуту (ТЗ 5.6, макет 05.12).
+  void say(BearPhraseContext context) => _cue(context);
+
   // --- Прямая установка (загрузка сохранения, дев-панель, гардероб) --------
 
   void setStats(BearCareStats stats) => _update(_state.copyWith(stats: stats));

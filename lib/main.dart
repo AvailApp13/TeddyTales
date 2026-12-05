@@ -23,6 +23,7 @@ import 'game/food.dart';
 import 'game/game_calendar.dart';
 import 'game/referral_info.dart';
 import 'game/game_state.dart';
+import 'game/growth_steps.dart' show StageRewards;
 import 'game/pet_name.dart';
 import 'game/pet_profile.dart';
 import 'game/shop_items.dart' show ItemPrices;
@@ -511,6 +512,8 @@ class _TeddyTalesAppState extends State<TeddyTalesApp> {
       final config = await widget.boot.store.config();
       FoodPrices.apply(config);
       ItemPrices.apply(config);
+      // Монеты за новую стадию — в карточке анимации роста (ТЗ 5.6).
+      StageRewards.apply(config);
       BearPhrases.applyServer(config[kPhrasesKey]);
       NotificationTexts.applyServer(config[kNotificationTextsKey]);
       EduTasks.applyServer(config[kEduTasksKey]);

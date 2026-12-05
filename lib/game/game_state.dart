@@ -229,8 +229,14 @@ class GameState extends ChangeNotifier {
   /// праздник и сбрасывает.
   BearStage? stageUp;
 
-  void celebrateStage(BearStage stage) {
+  /// С какой стадии подрос ([stageUp]): пропущено 2–3 стадии — анимация
+  /// роста играет переходы по очереди (ТЗ 5.6, макет 05.12). `null` — на
+  /// одну ступень.
+  BearStage? stageUpFrom;
+
+  void celebrateStage(BearStage stage, {BearStage? from}) {
     stageUp = stage;
+    stageUpFrom = from;
     notifyListeners();
   }
 

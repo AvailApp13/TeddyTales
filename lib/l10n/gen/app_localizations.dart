@@ -4395,6 +4395,114 @@ abstract class AppLocalizations {
   /// In ru, this message translates to:
   /// **'{what} — в следующем обновлении'**
   String furnishSoonToast(String what);
+
+  /// Анимация роста (ТЗ 5.6, макет 05.12): надпись над названием новой стадии в карточке.
+  ///
+  /// In ru, this message translates to:
+  /// **'Новая стадия'**
+  String get growthCardKicker;
+
+  /// No description provided for @growthCardTitleBoy.
+  ///
+  /// In ru, this message translates to:
+  /// **'{name} подрос!'**
+  String growthCardTitleBoy(String name);
+
+  /// No description provided for @growthCardTitleGirl.
+  ///
+  /// In ru, this message translates to:
+  /// **'{name} подросла!'**
+  String growthCardTitleGirl(String name);
+
+  /// No description provided for @growthCardOpened.
+  ///
+  /// In ru, this message translates to:
+  /// **'Что открылось'**
+  String get growthCardOpened;
+
+  /// No description provided for @growthCardHeight.
+  ///
+  /// In ru, this message translates to:
+  /// **'Рост: {cm} см'**
+  String growthCardHeight(String cm);
+
+  /// No description provided for @growthCardCoins.
+  ///
+  /// In ru, this message translates to:
+  /// **'Подарок: {coins, plural, one{{coins} монета} few{{coins} монеты} many{{coins} монет} other{{coins} монеты}}'**
+  String growthCardCoins(int coins);
+
+  /// No description provided for @growthCardHooray.
+  ///
+  /// In ru, this message translates to:
+  /// **'Ура!'**
+  String get growthCardHooray;
+
+  /// Что открывается на стадии — по таблице ТЗ, раздел 5 (docs/tz-app.md).
+  ///
+  /// In ru, this message translates to:
+  /// **'Сон'**
+  String get growthUnlockSleep;
+
+  /// No description provided for @growthUnlockBottle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Кормление из бутылочки'**
+  String get growthUnlockBottle;
+
+  /// No description provided for @growthUnlockDiaper.
+  ///
+  /// In ru, this message translates to:
+  /// **'Смена подгузника'**
+  String get growthUnlockDiaper;
+
+  /// No description provided for @growthUnlockToys.
+  ///
+  /// In ru, this message translates to:
+  /// **'Первые игрушки'**
+  String get growthUnlockToys;
+
+  /// No description provided for @growthUnlockSimple.
+  ///
+  /// In ru, this message translates to:
+  /// **'Простые действия'**
+  String get growthUnlockSimple;
+
+  /// No description provided for @growthUnlockBabyClothes.
+  ///
+  /// In ru, this message translates to:
+  /// **'Одежда для малыша'**
+  String get growthUnlockBabyClothes;
+
+  /// No description provided for @growthUnlockWalking.
+  ///
+  /// In ru, this message translates to:
+  /// **'Ходьба'**
+  String get growthUnlockWalking;
+
+  /// No description provided for @growthUnlockRoom.
+  ///
+  /// In ru, this message translates to:
+  /// **'Взаимодействие с комнатой'**
+  String get growthUnlockRoom;
+
+  /// No description provided for @growthUnlockTrait.
+  ///
+  /// In ru, this message translates to:
+  /// **'Проявляется характер'**
+  String get growthUnlockTrait;
+
+  /// No description provided for @growthUnlockAll.
+  ///
+  /// In ru, this message translates to:
+  /// **'Открываются все механики'**
+  String get growthUnlockAll;
+
+  /// No description provided for @growthUnlockForever.
+  ///
+  /// In ru, this message translates to:
+  /// **'Игра продолжается без ограничений'**
+  String get growthUnlockForever;
 }
 
 class _AppLocalizationsDelegate

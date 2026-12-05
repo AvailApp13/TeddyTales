@@ -5,6 +5,7 @@ import '../bear/bear_rig_spec.dart';
 import '../bear/rive_bear_trial.dart';
 import '../game/baby_look.dart';
 import '../theme/app_colors.dart';
+import 'growth_scene.dart';
 import 'top_toast.dart';
 
 /// ⚠ ПРОВЕРОЧНАЯ ЛЕНТА ЭМОЦИЙ — снять перед публикацией.
@@ -21,9 +22,20 @@ class EmotionTestStrip extends StatefulWidget {
     required this.cue,
     this.skin = BearSkin.boy,
     this.serverStage = BearStage.growing,
+    this.growth,
+    this.onGrow,
   });
 
   final BearFaceCue cue;
+
+  /// ⚠ Макет анимации роста (ТЗ 5.6, план 05.12): третья плитка ленты —
+  /// «Подрос», без номера, сразу за плиткой стадии. Тап — [onGrow]:
+  /// следующий переход по кругу 1→2, 2→3, 3→4, 4→5 у героя на экране, на
+  /// сервер ничего не уходит. Подпись — какой переход сыграет
+  /// ([GrowthDirector.nextTest]). Нет [growth] — плитки нет. Снять вместе с
+  /// лентой перед публикацией.
+  final GrowthDirector? growth;
+  final VoidCallback? onGrow;
 
   /// Настоящий герой (КП 2.4). Первая плитка ленты — «Мальчик /
   /// Девочка»: проверить второго героя (заказчик 14.10), до перезапуска
@@ -76,6 +88,7 @@ class _EmotionTestStripState extends State<EmotionTestStrip> {
     widget.cue.addListener(_changed);
     widget.cue.hero.addListener(_changed);
     widget.cue.stage.addListener(_changed);
+    widget.growth?.revision.addListener(_changed);
     _scroll.addListener(_scrolled);
   }
 
@@ -90,6 +103,10 @@ class _EmotionTestStripState extends State<EmotionTestStrip> {
       oldWidget.cue.stage.removeListener(_changed);
       widget.cue.stage.addListener(_changed);
     }
+    if (oldWidget.growth != widget.growth) {
+      oldWidget.growth?.revision.removeListener(_changed);
+      widget.growth?.revision.addListener(_changed);
+    }
   }
 
   @override
@@ -97,16 +114,21 @@ class _EmotionTestStripState extends State<EmotionTestStrip> {
     widget.cue.removeListener(_changed);
     widget.cue.hero.removeListener(_changed);
     widget.cue.stage.removeListener(_changed);
+    widget.growth?.revision.removeListener(_changed);
     _scroll.dispose();
     super.dispose();
   }
 
   void _changed() => setState(() {});
 
+  /// Сколько плиток без номера перед плиткой 1: герой, стадия и — с
+  /// макетом роста — «Подрос».
+  int get _lead => widget.growth == null ? 2 : 3;
+
   /// Подпись группы — по первой плитке, которая видна слева больше чем
   /// наполовину; долистали до конца — последняя группа (иначе «Реакции
-  /// 32–33» не показались бы никогда). Перед плиткой 1 — две плитки без
-  /// номера (герой и стадия).
+  /// 32–33» не показались бы никогда). Перед плиткой 1 — плитки без
+  /// номера ([_lead]: герой, стадия, «Подрос»).
   void _scrolled() {
     const step = EmotionTestStrip.tileWidth + EmotionTestStrip.gap;
     final atEnd =
@@ -114,7 +136,7 @@ class _EmotionTestStripState extends State<EmotionTestStrip> {
         _scroll.offset >= _scroll.position.maxScrollExtent - step * 0.5;
     final first = atEnd
         ? BearFace.values.length
-        : ((_scroll.offset + step * 0.5) / step).floor() - 1;
+        : ((_scroll.offset + step * 0.5) / step).floor() - _lead + 1;
     final clamped = first.clamp(1, BearFace.values.length);
     if (clamped != _first) setState(() => _first = clamped);
   }
@@ -197,7 +219,7 @@ class _EmotionTestStripState extends State<EmotionTestStrip> {
                   scrollDirection: Axis.horizontal,
                   // справа запас: последняя плитка выходит из-под затухания
                   padding: const EdgeInsets.only(left: 16, right: 56),
-                  itemCount: BearFace.values.length + 2,
+                  itemCount: BearFace.values.length + _lead,
                   separatorBuilder: (_, _) =>
                       const SizedBox(width: EmotionTestStrip.gap),
                   itemBuilder: (context, index) {
@@ -212,9 +234,18 @@ class _EmotionTestStripState extends State<EmotionTestStrip> {
                       );
                     }
                     if (index == 1) return _stageTile(context);
+                    if (index == 2 && widget.growth != null) {
+                      return _GrowTile(
+                        next: widget.growth!.nextTest.toString(),
+                        girl:
+                            widget.cue.heroOr(widget.skin) == BearSkin.girl,
+                        busy: widget.growth!.busy,
+                        onTap: widget.onGrow,
+                      );
+                    }
                     // номер плитки — по [BearFace], не по месту в ленте:
                     // по номерам пишут правки
-                    final i = index - 2;
+                    final i = index - _lead;
                     final face = BearFace.values[i];
                     return _EmotionTile(
                       number: i + 1,
@@ -349,6 +380,82 @@ class _StageTile extends StatelessWidget {
                 ),
               ],
             ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Третья плитка (макет анимации роста, 05.12): «Подрос» и какой переход
+/// сыграет тап — «стадия 1 → 2» … «стадия 4 → 5», по кругу.
+class _GrowTile extends StatelessWidget {
+  const _GrowTile({
+    required this.next,
+    required this.girl,
+    required this.busy,
+    required this.onTap,
+  });
+
+  /// Переход, который сыграет тап, — «1→2».
+  final String next;
+  final bool girl;
+
+  /// Сцена уже идёт — тап её пропускает (как любое касание), новой нет.
+  final bool busy;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    const ink = Color(0xFF4A3528);
+    const color = Color(0xFFD9A23A);
+    return GestureDetector(
+      key: const ValueKey('emotion-test-grow'),
+      behavior: HitTestBehavior.opaque,
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 180),
+        width: EmotionTestStrip.tileWidth,
+        padding: const EdgeInsets.fromLTRB(4, 6, 4, 6),
+        decoration: BoxDecoration(
+          color: busy ? color : AppColors.surface.withValues(alpha: 0.94),
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: color, width: 1.5),
+          boxShadow: const [
+            BoxShadow(
+              color: Color(0x1F000000),
+              blurRadius: 6,
+              offset: Offset(0, 2),
+            ),
+          ],
+        ),
+        // крупный шрифт не выталкивает подпись за плитку
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                girl ? 'Подросла' : 'Подрос',
+                style: TextStyle(
+                  color: busy ? Colors.white : color,
+                  fontSize: 13.5,
+                  height: 1.1,
+                  fontWeight: FontWeight.w900,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                'стадия\n${next.replaceAll('→', ' → ')}',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: busy ? Colors.white : ink.withValues(alpha: 0.75),
+                  fontSize: 10.5,
+                  height: 1.1,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ],
           ),
         ),
       ),

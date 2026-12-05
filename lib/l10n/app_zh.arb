@@ -841,5 +841,77 @@
         "type": "String"
       }
     }
+  },
+  "growthCardKicker": "新阶段",
+  "@growthCardKicker": {
+    "description": "⚠ Вычитка носителем китайского языка перед выпуском (анимация роста, 05.12)."
+  },
+  "growthCardTitleBoy": "{name}长大了！",
+  "@growthCardTitleBoy": {
+    "description": "⚠ Вычитка носителем китайского языка перед выпуском (анимация роста, 05.12)."
+  },
+  "growthCardTitleGirl": "{name}长大了！",
+  "@growthCardTitleGirl": {
+    "description": "⚠ Вычитка носителем китайского языка перед выпуском (анимация роста, 05.12)."
+  },
+  "growthCardOpened": "解锁内容",
+  "@growthCardOpened": {
+    "description": "⚠ Вычитка носителем китайского языка перед выпуском (анимация роста, 05.12)."
+  },
+  "growthCardHeight": "身高：{cm} 厘米",
+  "@growthCardHeight": {
+    "description": "⚠ Вычитка носителем китайского языка перед выпуском (анимация роста, 05.12)."
+  },
+  "growthCardCoins": "礼物：{coins} 枚金币",
+  "@growthCardCoins": {
+    "description": "⚠ Вычитка носителем китайского языка перед выпуском (анимация роста, 05.12)."
+  },
+  "growthCardHooray": "太棒了！",
+  "@growthCardHooray": {
+    "description": "⚠ Вычитка носителем китайского языка перед выпуском (анимация роста, 05.12)."
+  },
+  "growthUnlockSleep": "睡觉",
+  "@growthUnlockSleep": {
+    "description": "⚠ Вычитка носителем китайского языка перед выпуском (анимация роста, 05.12)."
+  },
+  "growthUnlockBottle": "奶瓶喂养",
+  "@growthUnlockBottle": {
+    "description": "⚠ Вычитка носителем китайского языка перед выпуском (анимация роста, 05.12)."
+  },
+  "growthUnlockDiaper": "换尿布",
+  "@growthUnlockDiaper": {
+    "description": "⚠ Вычитка носителем китайского языка перед выпуском (анимация роста, 05.12)."
+  },
+  "growthUnlockToys": "第一批玩具",
+  "@growthUnlockToys": {
+    "description": "⚠ Вычитка носителем китайского языка перед выпуском (анимация роста, 05.12)."
+  },
+  "growthUnlockSimple": "简单的动作",
+  "@growthUnlockSimple": {
+    "description": "⚠ Вычитка носителем китайского языка перед выпуском (анимация роста, 05.12)."
+  },
+  "growthUnlockBabyClothes": "婴儿服装",
+  "@growthUnlockBabyClothes": {
+    "description": "⚠ Вычитка носителем китайского языка перед выпуском (анимация роста, 05.12)."
+  },
+  "growthUnlockWalking": "学走路",
+  "@growthUnlockWalking": {
+    "description": "⚠ Вычитка носителем китайского языка перед выпуском (анимация роста, 05.12)."
+  },
+  "growthUnlockRoom": "与房间互动",
+  "@growthUnlockRoom": {
+    "description": "⚠ Вычитка носителем китайского языка перед выпуском (анимация роста, 05.12)."
+  },
+  "growthUnlockTrait": "性格开始显现",
+  "@growthUnlockTrait": {
+    "description": "⚠ Вычитка носителем китайского языка перед выпуском (анимация роста, 05.12)."
+  },
+  "growthUnlockAll": "解锁全部玩法",
+  "@growthUnlockAll": {
+    "description": "⚠ Вычитка носителем китайского языка перед выпуском (анимация роста, 05.12)."
+  },
+  "growthUnlockForever": "游戏无限制继续",
+  "@growthUnlockForever": {
+    "description": "⚠ Вычитка носителем китайского языка перед выпуском (анимация роста, 05.12)."
   }
 }

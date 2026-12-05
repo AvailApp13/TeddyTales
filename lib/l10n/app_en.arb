@@ -841,5 +841,23 @@
         "type": "String"
       }
     }
-  }
+  },
+  "growthCardKicker": "New stage",
+  "growthCardTitleBoy": "{name} has grown!",
+  "growthCardTitleGirl": "{name} has grown!",
+  "growthCardOpened": "What’s new",
+  "growthCardHeight": "Height: {cm} cm",
+  "growthCardCoins": "Gift: {coins, plural, one{{coins} coin} other{{coins} coins}}",
+  "growthCardHooray": "Hooray!",
+  "growthUnlockSleep": "Sleep",
+  "growthUnlockBottle": "Bottle feeding",
+  "growthUnlockDiaper": "Diaper changes",
+  "growthUnlockToys": "First toys",
+  "growthUnlockSimple": "Simple actions",
+  "growthUnlockBabyClothes": "Baby clothes",
+  "growthUnlockWalking": "Walking",
+  "growthUnlockRoom": "Playing with the room",
+  "growthUnlockTrait": "Personality shows",
+  "growthUnlockAll": "Everything in the game opens up",
+  "growthUnlockForever": "Play on without limits"
 }

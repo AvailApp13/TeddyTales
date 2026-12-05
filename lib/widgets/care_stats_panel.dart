@@ -80,6 +80,7 @@ class CareStatsPanel extends StatefulWidget {
     this.fx,
     this.activity,
     this.revealKey,
+    this.collapseKey,
     this.edgePadding = 0,
   });
 
@@ -98,6 +99,10 @@ class CareStatsPanel extends StatefulWidget {
   /// и через [collapseAfter] снова прячется: зашёл в комнату — увидел, как
   /// там дела у мишки.
   final Object? revealKey;
+
+  /// Сменился — ряд сворачивается в общий круг: началась анимация роста
+  /// (ТЗ 5.6, план 05.12: «кольца сворачиваются»).
+  final Object? collapseKey;
 
   /// Отступ ряда от краёв экрана.
   final double edgePadding;
@@ -187,6 +192,8 @@ class _CareStatsPanelState extends State<CareStatsPanel>
     if (oldWidget.revealKey != widget.revealKey && !_open) {
       _expand(highlight: false);
     }
+    // Началась анимация роста — ряд сворачивается.
+    if (oldWidget.collapseKey != widget.collapseKey && _open) _collapse();
     // Показатель мог упасть ниже порога или подняться.
     _syncPulse();
   }
