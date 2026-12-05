@@ -12,7 +12,8 @@ import 'package:teddy_tales/widgets/emotion_test_strip.dart';
 /// Поднятые лапки, этап А2 (`docs/paws/plan.md`, п. 2.4, Р6): законы
 /// [ArmResolver] — те же, что у сборки (таблица `test/fixtures/
 /// arm_ladder.json` пишется `tool/paws/arm_clips.py --fixture`), для
-/// утверждённых клипов ничего не пишется, плитки 46–49.
+/// утверждённых клипов ничего не пишется, плитки 46–50 (50 — «Ура» с
+/// локтями, локоть-веер).
 void main() {
   group('законы — как у сборки (test/fixtures/arm_ladder.json)', () {
     final fx =
@@ -30,6 +31,44 @@ void main() {
       expect([kArmFillOnDeg, kArmFillFullDeg], [fill[0], fill[1]]);
       expect(kArmSideCap, fx['side_cap']);
       expect(kArmSideBackDeg, closeTo(fx['side_back_deg'] as num, 1e-9));
+      // локоть (замечание 02.12): порог, предел, деталь и срез по сгибу,
+      // веер — как у сборки
+      expect(
+        kArmElbowGateDeg,
+        (fx['elbow_gate_deg'] as List).cast<num>().map((v) => v.toDouble()),
+      );
+      expect(
+        kArmElbowLimitDeg,
+        (fx['elbow_limit_deg'] as List).cast<num>().map((v) => v.toDouble()),
+      );
+      expect(
+        kArmElbowShowDeg[0],
+        closeTo(fx['elbow_show_deg'][0] as num, 1e-9),
+      );
+      expect(
+        kArmElbowShowDeg[1],
+        closeTo(fx['elbow_show_deg'][1] as num, 1e-9),
+      );
+      expect(kArmElbowCutDeg[0], closeTo(fx['elbow_cut_deg'][0] as num, 1e-9));
+      expect(kArmElbowCutDeg[1], closeTo(fx['elbow_cut_deg'][1] as num, 1e-9));
+      expect(kArmFanLevels, fx['elbow_fan']);
+    });
+
+    test('локоть: деталь и срез рукава — по сгибу, как у сборки', () {
+      for (final c
+          in (fx['elbow_bends'] as List).cast<Map<String, dynamic>>()) {
+        final b = (c['bend'] as num).toDouble();
+        expect(
+          armElbowShow(b),
+          closeTo((c['show'] as num).toDouble(), 1e-8),
+          reason: 'сгиб $b°',
+        );
+        expect(
+          armElbowCut(b),
+          closeTo((c['cut'] as num).toDouble(), 1e-8),
+          reason: 'сгиб $b°',
+        );
+      }
     });
 
     test('лестница, угол кофты, отворот, бок — по углам таблицы', () {
@@ -55,6 +94,39 @@ void main() {
             reason: 'θ = $th',
           );
         }
+        // локоть: доля сгиба и предел при сгибе ±90°
+        expect(
+          armElbowGate(th),
+          closeTo((c['elbow_gate'] as num).toDouble(), 1e-8),
+          reason: 'θ = $th',
+        );
+        final lim = (c['elbow_limit'] as List).cast<num>();
+        expect(armElbowLimit(90, th), closeTo(lim[0].toDouble(), 1e-8));
+        expect(armElbowLimit(-90, th), closeTo(lim[1].toDouble(), 1e-8));
+      }
+    });
+
+    test('локоть: ниже 9° не гнётся, выше 14° — до предела, '
+        'сгиб в пределе не трогается', () {
+      for (final th in [-5.0, 0.0, 4.0, 8.9, 9.0]) {
+        expect(armElbowLimit(60, th), 0, reason: 'θ = $th');
+        expect(armElbowLimit(-8, th), 0, reason: 'θ = $th');
+      }
+      for (final th in [14.0, 30.0, 62.0, 82.0, 100.0, 110.0]) {
+        for (final bend in [-4.0, 0.0, 25.0, 62.0, 69.0, 75.0]) {
+          expect(armElbowLimit(bend, th), bend, reason: 'θ = $th, φ = $bend');
+        }
+        expect(armElbowLimit(95, th), 80);
+        expect(armElbowLimit(-20, th), -4);
+      }
+      // между порогами предел растёт плавно, без скачков: smoothstep 80° за
+      // 5° — не круче 24° на градус (2,4° на шаг 0,1°)
+      var last = 0.0;
+      for (var i = 0; i <= 50; i++) {
+        final v = armElbowLimit(90, 9 + i * 0.1);
+        expect(v, greaterThanOrEqualTo(last));
+        expect(v - last, lessThan(2.5));
+        last = v;
       }
     });
   });
@@ -129,6 +201,29 @@ void main() {
       expect(step.flapUp, isFalse);
       expect(step.fill, 0);
       expect(a.step(0, 0).isEmpty, isTrue);
+    });
+
+    test('локоть: без сгиба деталь погашена (и в кадр возврата в покой), '
+        'при сгибе видна и срез рукава у локтя', () {
+      final a = arm();
+      var step = a.step(60, 0);
+      expect(step.elbowOff, 1);
+      expect(step.elbowCut, 0);
+      step = a.step(60, 0, bendDeg: 62);
+      expect(step.elbowOff, 0);
+      expect(step.elbowCut, 1);
+      step = a.step(60, 0, bendDeg: 1.75);
+      expect(step.elbowOff, 0);
+      expect(step.elbowCut, closeTo(0.5, 1e-12));
+      // рука разом в покой: `aop_<s>_rest` держит деталь видимой — тут же
+      // гасится
+      step = a.step(0, 0);
+      expect(step.ladder, [('rest', 1.0)]);
+      expect(step.elbowOff, 1);
+      expect(step.elbowCut, 0);
+      // в покое ничего не пишется
+      expect(a.step(0, 0).isEmpty, isTrue);
+      expect(a.step(0, 0).elbowOff, 0);
     });
 
     test('бок держится в мире: подъём ключицы вычитается, начало кости '
@@ -281,13 +376,15 @@ void main() {
     });
   });
 
-  group('плитки 46–49', () {
+  group('плитки 46–50', () {
     test('номера, клипы, подписи по экрану', () {
       const paws = [
         (BearFace.pawUpLeft, 46, 'paw_up_l', 'Лапка слева'),
         (BearFace.pawUpRight, 47, 'paw_up_r', 'Лапка справа'),
         (BearFace.pawUpBoth, 48, 'paw_up_both', 'Обе лапки'),
         (BearFace.pawSweep, 49, 'arm_sweep_test', 'Развёртка лапок'),
+        // замечание 02.12: локти сгибаются (локоть-веер)
+        (BearFace.pawCheer, 50, 'paw_cheer_both', 'Ура (лапки с локтями)'),
       ];
       for (final (face, n, clip, label) in paws) {
         expect(face.index + 1, n);
@@ -300,11 +397,11 @@ void main() {
         expect(face.mood, isNull);
         expect(face.trait, isNull);
       }
-      expect(BearFace.values.where((f) => f.paw).length, 4);
+      expect(BearFace.values.where((f) => f.paw).length, 5);
       expect(BearFace.confused.paw, isFalse);
     });
 
-    testWidgets('в ленте — группа «Лапки 46–49», плитки нажимаются', (
+    testWidgets('в ленте — группа «Лапки 46–50», плитки нажимаются', (
       tester,
     ) async {
       final cue = BearFaceCue();
@@ -339,7 +436,19 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(find.text('Развёртка\nлапок'), findsOneWidget);
-      expect(find.text('Лапки 46–49'), findsOneWidget);
+      final cheer = find.byKey(const ValueKey('emotion-test-pawCheer'));
+      await tester.scrollUntilVisible(
+        cheer,
+        300,
+        scrollable: find.byType(Scrollable),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('50'), findsOneWidget);
+      expect(find.text('Ура\n(лапки с локтями)'), findsOneWidget);
+      expect(find.text('Лапки 46–50'), findsOneWidget);
+      await tester.tap(cheer);
+      await tester.pump();
+      expect(cue.face, BearFace.pawCheer);
     });
   });
 }

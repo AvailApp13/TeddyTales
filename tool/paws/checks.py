@@ -184,7 +184,7 @@ def side_law(th):
 SIDE_REST = {}           # e_side_*: покой (x, y) в системе ключицы — из файла рига
 
 
-def raise_pose(sides, theta_deg, pose=None, rig=None):
+def raise_pose(sides, theta_deg, pose=None, rig=None, bend=0.0):
     """Синтетический подъём: e_arm_*1 на θ, ключица по ритму, бок — в мире
     по `side_law`: ключица поворачивает бок вместе с собой, поэтому начало
     кости бока (RootBone, x/y в системе ключицы) поворачивается обратно на
@@ -218,7 +218,33 @@ def raise_pose(sides, theta_deg, pose=None, rig=None):
                 if all(L in R.load(rig).by_name for L in grp):
                     for layer, (v_rest, v_pose) in grp.items():
                         pose[layer] = {'opacity': v_rest * (1 - u) + v_pose * u}
+            pose.update(elbow_pose(rig, s, bend, u))
     return pose
+
+
+def elbow_pose(rig, s, bend, u):
+    """Локоть (`elbow.py`) в синтетической позе: кости `e_arm_<s>3` и веера
+    на bend°, деталь локтя видна на `elbow.show(bend)` (её накладка — ещё и
+    на силу лестницы u), край среза рукава — на `elbow.cut(bend)` пути к
+    локтю (как клипы `aop_<s>_eoff` и `aop_<s>_cut` в `arm_clips.resolve`)."""
+    import elbow as E
+    rig = R.load(rig)
+    out = {}
+    if f'elbow_{s}_img' not in rig.by_name:
+        return out
+    if bend:
+        out[f'e_arm_{s}3'] = {'drot': SGN[s] * math.radians(bend)}
+        for k, off in E.fan_offsets(SGN[s] * math.radians(bend)).items():
+            out[f'e_fan_{s}{k}'] = {'drot': off}
+    sh = E.show(bend)
+    out[f'elbow_{s}_img'] = {'opacity': sh}
+    out[f'elbow_flat_{s}_img'] = {'opacity': sh * u}
+    q = E.cut(bend)
+    if q > 0:
+        a, b = E.cut_polygon(s), E.cut_polygon(s, E.B + E.CUT_IN)
+        out[E.cut_name(s) + '_path'] = {'vertices': {i: (a[i][0] + (b[i][0] - a[i][0]) * q,
+                                                        a[i][1] + (b[i][1] - a[i][1]) * q) for i in E.CUT_FAR}}
+    return out
 
 
 def ladder_law(theta_deg):
@@ -249,18 +275,22 @@ def synthetic_keys(rig):
     k = id(rig)
     if k not in _KEYS:
         # накладка полосы (доводка 01.12) — тот же перед рукава, те же ключи
-        layers = {s: [f'sleeve_{NAME[s]}_img'] + [n for n in (f'sleeve_flat_{s}_img',) if n in rig.by_name]
+        # деталь локтя и её накладка (`elbow.py`) — ключи из тех же целей
+        import elbow
+        layers = {s: [f'sleeve_{NAME[s]}_img'] + [n for n in (f'sleeve_flat_{s}_img',) + elbow.layers(s)
+                                                  if n in rig.by_name]
                   for s in SIDES}
         init_side(rig)
         _KEYS[k] = (layers, arm_keys.keys_for(rig, layers, lambda s, th: raise_pose(s, th, rig=rig)))
     return _KEYS[k]
 
 
-def raise_pose_keys(rig, sides, theta_deg):
-    """Синтетический подъём с ключами формы по лестнице (п. 2.4)."""
+def raise_pose_keys(rig, sides, theta_deg, bend=0.0):
+    """Синтетический подъём с ключами формы по лестнице (п. 2.4); bend —
+    сгиб локтя (`raise_pose`)."""
     import arm_keys
     init_side(rig)
-    pose = raise_pose(sides, theta_deg, rig=rig)
+    pose = raise_pose(sides, theta_deg, rig=rig, bend=bend)
     layers, keys = synthetic_keys(rig)
     for s in sides:
         for layer in layers[s]:
@@ -400,6 +430,21 @@ def check_rest_cli(new, old, out):
         if os.path.exists(png):
             return np.asarray(Image.open(png).convert('RGB')).astype(np.float64)
         work, copy_ = preview.stage(os.path.abspath(project), 'bind', True)
+        # CLI 1.1.1 обрезанное не рисует вовсе (бусины под срезом века — тоже):
+        # с ClippingShape среза рукава у локтя (`elbow.py`) рукава в его кадре
+        # пропадают целиком. В покое срез ничего не режет (край за манжетой) —
+        # это сверяют `check_rest_identity` (питоновский рендер обрезку умеет)
+        # и настоящий рантайм Rive (web, 03.12: покой и прямая рука — 0/255
+        # против 230); для CLI срез из копии убирается
+        sp = os.path.join(copy_, 'scene.rml')
+        tree = ET.parse(sp)
+        par = {c: p for p in tree.getroot().iter() for c in p}
+        cut = [e for e in tree.getroot().iter('ClippingShape') if e.get('name') == 'elbow_cut']
+        for e in cut:
+            par[e].remove(e)
+        if cut:
+            tree.write(sp, encoding='unicode')
+            CLI_NOTE['elbow_cut_removed'] = len(cut)
         try:
             subprocess.run(['rive', copy_, f'--screenshot={png}', '--advance=1'], check=True,
                            env=dict(os.environ, RIVE_NO_TUI='1'), stdout=subprocess.DEVNULL,
@@ -413,7 +458,12 @@ def check_rest_cli(new, old, out):
     except OSError:
         a = shot(old, os.path.join(out, 'ref_bind_cli.png'))
     b = shot(new, os.path.join(out, 'new_bind_cli.png'))
-    return _sampled_report(np.abs(a - b).max(-1), out, 'rest_cli')
+    rep = _sampled_report(np.abs(a - b).max(-1), out, 'rest_cli')
+    rep.update(CLI_NOTE)
+    return rep
+
+
+CLI_NOTE = {}            # что убрано из копии для CLI (`check_rest_cli`)
 
 
 # --- check_idle_drift ---------------------------------------------------------------------------
@@ -553,7 +603,31 @@ def sweep_frames(rig, thetas=THETAS):
             pose = raise_pose_keys(rig, sides, th)
             st = frame_state(rig, dict(pose=pose))
             yield f'raise_{sides}_{th:03d}', dict(pose=pose, side_phi=side_law(math.radians(th)) + rhythm(math.radians(th)),
-                                                   pits={s: armpit_point(rig, st, s) for s in sides}), True
+                                                   pits={s: armpit_point(rig, st, s) for s in sides}, theta=th), True
+
+
+# Сгиб локтя (`elbow.py`, замечание 02.12): поза подъёма и поворот
+# `e_arm_<s>3` с костями веера, деталь локтя и срез рукава по сгибу
+# (`raise_pose`); «−» — предплечье ниже (предел `elbow.LIMIT`), «+» — к
+# голове; 1,5° — середина проявления детали и среза. Сгиб разрешён с
+# `elbow.GATE` — поэтому кадры и на 15–20° (подъём «Ура»).
+ELBOW_THETAS = (15, 20, 30, 55, 70, 85, 100)
+ELBOW_PHIS = (-4, 1.5, 25, 50, 70)
+
+
+def elbow_frames(rig, thetas=ELBOW_THETAS, phis=ELBOW_PHIS):
+    import elbow
+    rig = R.load(rig)
+    if 'elbow_l_img' not in rig.by_name:
+        return
+    for sides in ('l', 'r', 'lr'):
+        for th in thetas:
+            for ph in phis:
+                pose = raise_pose_keys(rig, sides, th, bend=ph)
+                st = frame_state(rig, dict(pose=pose))
+                yield f'elbow_{sides}_{th:03d}_e{ph:+05.1f}', dict(
+                    pose=pose, side_phi=side_law(math.radians(th)) + rhythm(math.radians(th)),
+                    pits={s: armpit_point(rig, st, s) for s in sides}, theta=th, elbow=ph), True
 
 
 def side_in_frame(rig, st, s):
@@ -650,7 +724,8 @@ def _region(rig, st, v, art=None):
     return m
 
 
-ARM_GROUP = {s: [f'sleeve_{NAME[s]}_img', f'paw_{NAME[s]}_img', f'sleeve_tail_{s}_img', f'sleeve_flat_{s}_img']
+ARM_GROUP = {s: [f'sleeve_{NAME[s]}_img', f'paw_{NAME[s]}_img', f'sleeve_tail_{s}_img', f'sleeve_flat_{s}_img',
+                 f'elbow_{s}_img', f'elbow_flat_{s}_img']
              for s in SIDES}
 
 
@@ -964,10 +1039,21 @@ def check_motion(new, old, frames, scale=0.5):
                 for s in SIDES:
                     if not len(arm0[s]):
                         continue
-                    T = R.mmul(R.bone_world(rn, f'b_arm_{s}1', st)[0], R.minv(R.bone_world(rn, f'b_arm_{s}1', st0)[0]))
-                    q = R.mapply(v.m, R.mapply(T, arm0[s])).astype(int)
-                    ok = (q[:, 0] >= 0) & (q[:, 0] < v.w) & (q[:, 1] >= 0) & (q[:, 1] < v.h)
-                    moved[q[ok, 1], q[ok, 0]] = True
+                    # впадины покоя за центром локтя (у лапы и манжеты) едут с
+                    # предплечьем (`b_arm_<s>3`, локоть), прочие — с плечом
+                    pts = [(arm0[s], 'b_arm_{}1')]
+                    if 'elbow_l_img' in rn.by_name:
+                        import elbow as E
+                        fo = E.fore_mask(s, E.to_alac(s, arm0[s]))
+                        pts = [(arm0[s][~fo], 'b_arm_{}1'), (arm0[s][fo], 'b_arm_{}3')]
+                    for P_, bone in pts:
+                        if not len(P_):
+                            continue
+                        b = bone.format(s)
+                        T = R.mmul(R.bone_world(rn, b, st)[0], R.minv(R.bone_world(rn, b, st0)[0]))
+                        q = R.mapply(v.m, R.mapply(T, P_)).astype(int)
+                        ok = (q[:, 0] >= 0) & (q[:, 0] < v.w) & (q[:, 1] >= 0) & (q[:, 1] < v.h)
+                        moved[q[ok, 1], q[ok, 0]] = True
                 # ±4 px (8 ед.): впадина покоя при повороте руки ложится на
                 # растр иначе на 1–2 px (замкнутую дыру в руке это не прячет:
                 # она в `arm0` не входит)
@@ -1053,7 +1139,11 @@ def check_stretch(new, frames, side_lim=None):
     v = body_view(1.0)
     alpha_rest = {}
     ref_xy = {}
-    for layer in ['sleeve_left_img', 'sleeve_right_img', 'shirt_img']:
+    # деталь локтя (`elbow.py`): меряется сама (рукав при сгибе срезан, а
+    # срезанная часть не растянута — она не сгибается)
+    elbow_layers = [n for s in SIDES for n in (f'elbow_{s}_img',) if n in rn.by_name]
+    measured = ['sleeve_left_img', 'sleeve_right_img', 'shirt_img'] + elbow_layers
+    for layer in measured:
         cid = rn.find(layer)
         P0, UV, tri = rest.image_geometry(cid)
         tex = rn.texture(cid)[..., 3]
@@ -1078,7 +1168,9 @@ def check_stretch(new, frames, side_lim=None):
         # что видно в кадре: над кофтой — всё, что выше неё (рукава, лапы, голова)
         above = _alpha(rn, st, v, only=layers_above(rn, 'shirt_img'))
         pits = spec.get('pits', {})
-        for layer in ['sleeve_left_img', 'sleeve_right_img', 'shirt_img']:
+        for layer in measured:
+            if layer.startswith('elbow_') and st.opacity(rn.find(layer)) <= 0:
+                continue
             smax, smin, cen, A = _stretch_ref(rn, layer, st, ref_xy[layer])
             P1 = st.image_geometry(rn.find(layer))[0]
             tri = rn.meshes[rn.find(layer)].tri
@@ -1109,7 +1201,7 @@ def check_stretch(new, frames, side_lim=None):
                 lv = {q: max(1.15, 1 + (ref[q] - 1) * min(1.0, phi / SIDE_CAP) + 0.01) for q in SIDES}
                 lim = np.where(zone == 'corner', 1.35, np.where(cen[:, 0] < 512, lv['l'], lv['r']))
             else:
-                s = 'l' if 'left' in layer else 'r'
+                s = 'l' if ('left' in layer or '_l_' in layer) else 'r'
                 ax = np.array(g['axis'][s])
                 P = np.array(g['P'][s])
                 dc = np.hypot(*(cen - ax).T)
@@ -1231,6 +1323,9 @@ def rigid_pose(rig, sides, theta_deg):
             pose[layer] = {'vertices': v}
         if f'sleeve_flat_{s}_img' in rig.by_name:      # у прежней руки накладки полосы нет
             pose[f'sleeve_flat_{s}_img'] = {'opacity': 0.0}
+        for n in (f'elbow_{s}_img', f'elbow_flat_{s}_img'):   # и детали локтя тоже
+            if n in rig.by_name:
+                pose[n] = {'opacity': 0.0}
     return pose
 
 
@@ -1318,6 +1413,8 @@ def check_weights(new):
         m = rn.meshes[cid]
         bones = [names.get(t[0], t[0]) for t in m.tendons]
         bones = [b[2:] if b.startswith('b_') else b for b in bones]
+        # своя кость рукава у локтя (`elbow.free_sleeve`) — та же `arm_<s>3`
+        bones = [b[:-1] if b == f'arm_{s}3s' else b for b in bones]
         nz = m.wv > 0
         P = R.State(rn).image_geometry(cid)[0]
         zone = np.array([_old_zone(x, y, s) for x, y in P])
@@ -1387,7 +1484,7 @@ def clip_theta(rig, side, only=None, skip=()):
     return lo, hi
 
 
-PAW_CLIPS = ('paw_up_', 'arm_sweep_test', 'aop_')
+PAW_CLIPS = ('paw_up_', 'paw_cheer', 'arm_sweep_test', 'aop_')
 ANGLE_LIM = (-3.0, 110.0)
 ANGLE_EPS = 1e-5         # рад / ед.: ключ клипа от покоя своей кости — как у 31e1897 (запись в RML — до 1e-6)
 
@@ -1492,14 +1589,18 @@ def run(project, riv, out=None, quick=False):
     print('проверки: дыхание', json.dumps(rep['idle_drift'], ensure_ascii=False), flush=True)
     thetas = sorted(set(THETAS + FINE)) if not quick else list(range(0, 111, 10))
     sw = list(sweep_frames(project, thetas))
-    rep['stretch'] = check_stretch(project, sw, side_lim=side_stretch_ref(old))
+    # сгиб локтя (замечание 02.12): растяжение, щели, подмышка, запас
+    # быстрый прогон — крайние углы сгиба из ELBOW_PHIS (переразгиб по пределу −4°, сгиб 70°)
+    ew = list(elbow_frames(project)) if not quick else \
+        list(elbow_frames(project, (70, 100), (ELBOW_PHIS[0], ELBOW_PHIS[-1])))
+    rep['stretch'] = check_stretch(project, sw + ew, side_lim=side_stretch_ref(old))
     rep['stretch']['side_reference_31e1897'] = side_stretch_ref(old)
     print('проверки: растяжение', json.dumps(rep['stretch']['worst'], ensure_ascii=False), flush=True)
     rep['width'] = check_width(project, thetas=WIDTH_THETAS if not quick else list(range(0, 111, 10)))
     print('проверки: ширина', json.dumps({k: rep['width'][k] for k in ('min_ratio', 'max_ratio', 'length_ratio_range',
                                                                         'fails', 'passed')},
                                         ensure_ascii=False), flush=True)
-    frames = sw + ([] if quick else list(clip_frames(R.load(project))))
+    frames = sw + ew + ([] if quick else list(clip_frames(R.load(project))))
     mo = check_motion(project, old, frames)
     rep['holes'] = dict(fails=mo['holes'], frames=mo['n_frames'], passed=not mo['holes'])
     rep['armpit_gap'] = dict(fails=mo['armpit_gap'], passed=not mo['armpit_gap'])

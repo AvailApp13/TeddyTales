@@ -123,7 +123,8 @@ enum BearFace {
   shy(0, 2.5),
   confused(0, 2.5),
 
-  /// Поднятые лапки (`docs/paws/plan.md`, Р6; этап А2): плитки 46–49.
+  /// Поднятые лапки (`docs/paws/plan.md`, Р6; этап А2): плитки 46–49 (и 50 —
+  /// «Ура» с локтями, ниже).
   /// Подписи — по экрану (решение 29.11, п. 1.6.7): «лапка слева» — та, что
   /// слева на экране (правая лапа самого мишки, кости `arm_l*`). Клипы —
   /// только в файле мальчика (`bear_boy_v3.riv`); у девочки их пока нет —
@@ -136,7 +137,15 @@ enum BearFace {
 
   /// Проверочная развёртка: обе руки 0 → 110 → 0° за 6 с (стенд снимает
   /// только плитки, отсюда и плитка).
-  pawSweep(0, 6.0);
+  pawSweep(0, 6.0),
+
+  /// «Ура» обеими лапками с согнутыми локтями (плитка 50; замечание
+  /// заказчика 02.12 о ванне: «руки он поднимает как будто не руки, а
+  /// палки… изгиба в локтях нет»): локоть — веер (`tool/paws/elbow.py`),
+  /// клип `paw_cheer_both` — 3 с. ⚠ ждёт согласования: вид локтя и жест
+  /// показать заказчику. Только у мальчика; перед публикацией плитка уходит
+  /// вместе с лентой, клип остаётся для жестов.
+  pawCheer(0, 3.0);
 
   const BearFace(this.frame, this.hold);
 
@@ -198,11 +207,12 @@ enum BearFace {
     pawUpRight => 'paw_up_r',
     pawUpBoth => 'paw_up_both',
     pawSweep => 'arm_sweep_test',
+    pawCheer => 'paw_cheer_both',
   };
 
-  /// Плитка поднятых лапок (46–49).
+  /// Плитка поднятых лапок (46–50).
   bool get paw => switch (this) {
-    pawUpLeft || pawUpRight || pawUpBoth || pawSweep => true,
+    pawUpLeft || pawUpRight || pawUpBoth || pawSweep || pawCheer => true,
     _ => false,
   };
 
@@ -296,6 +306,7 @@ enum BearFace {
     pawUpRight => 'Лапка справа',
     pawUpBoth => 'Обе лапки',
     pawSweep => 'Развёртка лапок',
+    pawCheer => 'Ура (лапки с локтями)',
   };
 
   /// Подпись для героя: у девочки — в женском роде (заказчик 14.10:
@@ -356,9 +367,10 @@ class BodyPose {
 /// клип лапок [clip] держится на секунде [at] — или, если задано [to],
 /// играет отрезок от [at] до [to] со своей скоростью и остаётся на [to].
 /// Эмоции, петли и покой идут как шли — слой ставит только то, что ключует
-/// клип лапок (руки, кисти, ключицы, бок), и до формы рукава: рукав, бок,
-/// отворот и угол кофты идут за углом руки (`_resolveArms`), как у плиток
-/// 46–49. Новый [serial] с теми же числами — отрезок заново.
+/// клип лапок (руки, локти, кисти, ключицы, бок), и до формы рукава: рукав,
+/// бок, отворот, угол кофты и предел сгиба локтя идут за углом руки
+/// (`_resolveArms`), как у плиток 46–50. Новый [serial] с теми же числами —
+/// отрезок заново.
 ///
 /// У девочки клипов лапок нет — слой ничего не делает (⚠ лапки девочки —
 /// дорожка «лапки девочки», `docs/paws/plan.md`, разд. 10).
@@ -1787,6 +1799,8 @@ final class _TrialPainter extends BasicArtboardPainter {
         'low',
         'tail',
         'fill',
+        'eoff',
+        'cut',
       ]) {
         final clip = artboard.animationNamed('aop_${side}_$k');
         if (clip != null) _aop['aop_${side}_$k'] = clip;
@@ -1795,6 +1809,12 @@ final class _TrialPainter extends BasicArtboardPainter {
       final bArm = artboard.component('b_arm_${side}1');
       final eClav = artboard.component('e_clav_$side');
       final eSide = artboard.component('e_side_$side');
+      // локоть (`tool/paws/elbow.py`): кость эмоции локтя и кости веера
+      final eElbow = artboard.component('e_arm_${side}3');
+      final fans = [
+        for (var k = 1; k < kArmFanLevels; k++)
+          artboard.component('e_fan_$side$k'),
+      ].nonNulls.toList();
       if (!_aop.containsKey('aop_${side}_rest') ||
           eArm == null ||
           bArm == null ||
@@ -1812,9 +1832,16 @@ final class _TrialPainter extends BasicArtboardPainter {
           bArm: bArm,
           eClav: eClav,
           eSide: eSide,
+          eElbow: eElbow,
+          fans: fans.length == kArmFanLevels - 1 ? fans : const [],
+          fanRest: [
+            if (fans.length == kArmFanLevels - 1)
+              for (final f in fans) f.rotation,
+          ],
           eArmRest: eArm.rotation,
           bArmRest: bArm.rotation,
           clavRest: eClav.rotation,
+          elbowRest: eElbow?.rotation ?? 0,
           resolver: ArmResolver(
             sign: sign,
             sideRotation: eSide.rotation,
@@ -1834,16 +1861,23 @@ final class _TrialPainter extends BasicArtboardPainter {
 
   void _resolveArms() {
     for (final arm in _arms) {
+      final bend = _limitElbow(arm);
       final step = arm.resolver.step(
         arm.theta,
         arm.eClav.rotation - arm.clavRest,
         fade: arm.fadeBase,
+        bendDeg: bend,
       );
       if (step.isEmpty) continue;
       final s = arm.side;
       for (final (k, mix) in step.ladder) {
         _applyAop('aop_${s}_$k', mix);
       }
+      // деталь локтя: лестница её держит видимой, а срез рукава — за
+      // манжетой; без сгиба `aop_<s>_eoff` её гасит (рукав как у 230), при
+      // сгибе `aop_<s>_cut` ставит срез к локтю
+      if (step.elbowOff > 0) _applyAop('aop_${s}_eoff', step.elbowOff);
+      if (step.elbowCut > 0) _applyAop('aop_${s}_cut', step.elbowCut);
       final side = step.side;
       if (side != null) {
         final rotation = side.rotation;
@@ -1862,6 +1896,27 @@ final class _TrialPainter extends BasicArtboardPainter {
     }
   }
 
+  /// Локоть (замечание заказчика 02.12): сгиб `e_arm_<s>3` — не больше,
+  /// чем разрешает угол руки ([armElbowLimit]). Клипы лапок сами гнут локоть
+  /// только выше 9°; в смеси и в гаснущем клипе рука опускается раньше
+  /// локтя — он выпрямляется вместе с ней, у покоя рука прямая. Кости веера `e_fan_<s>k` — k/6 итогового сгиба (так же
+  /// их ключуют клипы; после предела они идут за ним). → итоговый сгиб, °.
+  double _limitElbow(_Arm arm) {
+    final elbow = arm.eElbow;
+    if (elbow == null) return 0;
+    final bend = arm.sign * (elbow.rotation - arm.elbowRest) * 180 / math.pi;
+    final limited = armElbowLimit(bend, arm.theta);
+    if (limited != bend) {
+      elbow.rotation = arm.elbowRest + arm.sign * limited * math.pi / 180;
+    }
+    final offset = elbow.rotation - arm.elbowRest;
+    for (var i = 0; i < arm.fans.length; i++) {
+      final want = arm.fanRest[i] + offset * (i + 1) / kArmFanLevels;
+      if (arm.fans[i].rotation != want) arm.fans[i].rotation = want;
+    }
+    return arm.sign * offset * 180 / math.pi;
+  }
+
   // --- Перехват клипа лапок (решение 30.11) ----------------------------------
   // Прерванный клип лапок (касание, другая плитка, разбивка покоя, эмоция
   // живого мишка, ласка, сон) не сбрасывается в покой за кадр, как прочие
@@ -1875,7 +1930,7 @@ final class _TrialPainter extends BasicArtboardPainter {
   // Прочие клипы и эмоции — как раньше.
   final List<_PawFade> _pawFades = [];
 
-  /// Клипы лапок по имени (плитки 46–49).
+  /// Клипы лапок по имени (плитки 46–50).
   static final Set<String> _pawClipNames = {
     for (final face in BearFace.values)
       if (face.paw) ?face.clip,
@@ -2068,7 +2123,7 @@ final class _TrialPainter extends BasicArtboardPainter {
 
   void play(BearFace face) {
     // ⚠ лапки девочки — в работе (`docs/paws/plan.md`, разд. 10): у её рига
-    // клипов лапок нет — плитки 46–49 ничего не делают и идущую эмоцию не
+    // клипов лапок нет — плитки 46–50 ничего не делают и идущую эмоцию не
     // прерывают.
     if (face.paw && (artboard == null || !_clips.containsKey(face.clip))) {
       return;
@@ -2356,9 +2411,13 @@ class _Arm {
     required this.bArm,
     required this.eClav,
     required this.eSide,
+    required this.eElbow,
+    required this.fans,
+    required this.fanRest,
     required this.eArmRest,
     required this.bArmRest,
     required this.clavRest,
+    required this.elbowRest,
     required this.resolver,
   });
 
@@ -2368,9 +2427,17 @@ class _Arm {
   final Component bArm;
   final Component eClav;
   final Component eSide;
+
+  /// Кость эмоции локтя `e_arm_<s>3`; нет — null.
+  final Component? eElbow;
+
+  /// Кости веера локтя `e_fan_<s>1…5` и их покой; нет — пусто.
+  final List<Component> fans;
+  final List<double> fanRest;
   final double eArmRest;
   final double bArmRest;
   final double clavRest;
+  final double elbowRest;
   final ArmResolver resolver;
 
   /// Пока гаснет прерванный клип лапок, двигающий эту руку, — она до него.

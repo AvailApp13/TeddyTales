@@ -117,6 +117,63 @@ def test_motion():
     both = spec['paw_up_both'][1]
     lag = [both['r']['arm1'](f / A.FPS) - both['l']['arm1']((f - 2) / A.FPS) for f in range(2, dur)]
     check(max(abs(v) for v in lag) < 1e-9, 'обе лапки: правая отстаёт на 2 кадра')
+    # локоть (замечание 02.12): сгиб — только выше elbow.GATE и в пределе
+    import elbow
+    for name in A.PAW_CLIP_NAMES:
+        d, arms_, _ = spec[name]
+        worst = 0.0
+        for s, ch in arms_.items():
+            for f in range(0, d + 1):
+                tt = f / A.FPS
+                e, th = ch['elbow'](tt), ch['arm1'](tt)
+                worst = max(worst, abs(e - elbow.elbow_limit(e, th)))
+        check(worst < 1e-9, f'{name}: сгиб локтя только выше {elbow.GATE[0]:.0f}° и в пределе (выход {worst:.1e}°)')
+    d, arms_, _ = spec['paw_cheer_both']
+    L, Rr = arms_['l'], arms_['r']
+    el = [L['elbow'](f / A.FPS) for f in range(d + 1)]
+    th = [L['arm1'](f / A.FPS) for f in range(d + 1)]
+    hold_t = [f for f in range(d + 1) if A.CH_WAVE_T0 <= f / A.FPS <= A.CH_WAVE_T1]
+    check(d == 180, 'Ура: 3 с (180 кадров)')
+    check(80 <= max(th) <= 100 and abs(L['arm1'](1.5) - A.CH_HOLD) < 1e-9,
+          f'Ура: плечо до {max(th):.1f}° (80–100), держит {A.CH_HOLD:.0f}°')
+    check(60 <= max(el) <= 72 and 54 <= min(el[f] for f in hold_t) and max(el[f] for f in hold_t) <= 70,
+          f'Ура: локоть до {max(el):.1f}° (60–72), на удержании '
+          f'{min(el[f] for f in hold_t):.1f}…{max(el[f] for f in hold_t):.1f}° (два взмаха ±6°)')
+    rate = max(abs(b - a) for a, b in zip(el, el[1:]))
+    check(abs(el[0]) < 1e-9 and abs(el[d - 2]) < 1e-9 and rate < 7.0,
+          f'Ура: локоть из покоя в покой, за кадр не больше 7° (есть {rate:.1f}°)')
+    # замечание проверки 03.12: локоть не уходит вниз и не стоит на пределе,
+    # рука не проходит подъём «палкой» (θ 16–57° при сгибе < 14°)
+    stick = [f for f in range(d + 1) if f / A.FPS < 1.0 and 16 <= th[f] <= 57 and el[f] < 14]
+    check(min(el) >= 0 and not stick,
+          f'Ура: локоть только «к голове» (наименьший {min(el):.2f}°), на подъёме при θ 16–57° '
+          f'сгиб ≥ 14° (кадры «палкой»: {stick})')
+    down = [f for f in range(d + 1) if f / A.FPS > A.CH_LOWER[0] and 50 <= th[f] <= 80]
+    near = [f for f in range(d + 1) if f / A.FPS > A.CH_LOWER[0] and th[f] <= 24]
+    check(all(el[f] >= 20 for f in down) and all(el[f] < 2.5 for f in near),
+          f'Ура: на опускании при 50–80° локоть согнут (≥ 20°, есть {min(el[f] for f in down):.1f}°), '
+          f'к 24° почти прямой (< 2,5°, есть {max(el[f] for f in near):.2f}°)')
+    # скорость кончика лапы (плоская модель: плечо 88 ед., предплечье 100) —
+    # без рывков: за кадр меняется не больше чем в 1,5 раза (от 3 ед./кадр)
+    def tip(f):
+        t = f / A.FPS
+        a = math.radians(L['arm1'](t))
+        b = a + math.radians(L['elbow'](t))
+        return (88 * math.sin(a) + 100 * math.sin(b), 88 * math.cos(a) + 100 * math.cos(b))
+    v = [math.dist(tip(f), tip(f + 1)) for f in range(d)]
+    jump = max(v[f + 1] / v[f] for f in range(d - 1) if v[f] >= 3)
+    check(jump <= 1.5, f'Ура: скорость лапы без рывков (наибольший рост за кадр ×{jump:.2f})')
+    lagr = [Rr['arm1'](f / A.FPS) - L['arm1']((f - 2) / A.FPS) for f in range(2, d)]
+    t0 = A.CH_WAVE_T0
+    wave_l = L['elbow'](t0 + 0.12) - L['elbow'](t0)          # вершина первого взмаха
+    wave_r = Rr['elbow'](t0 + 0.12 + 2 / A.FPS) - Rr['elbow'](t0 + 2 / A.FPS)
+    check(max(abs(v) for v in lagr) < 1e-9 and wave_l * wave_r < 0,
+          'Ура: правая отстаёт на 2 кадра, взмахи в противофазе')
+    # плитки 46–49 и развёртка: локоть не гнётся (рука — рукав 230)
+    flat = max(abs(spec[n][1][s]['elbow'](f / A.FPS)) for n in ('paw_up_l', 'paw_up_r', 'paw_up_both',
+                                                                 'arm_sweep_test')
+               for s in spec[n][1] for f in range(spec[n][0] + 1))
+    check(flat < 1e-12, 'плитки 46–49 и развёртка: локоть не гнётся (рука — рукав 230)')
 
 
 # --- с проектом -------------------------------------------------------------------------------
@@ -133,7 +190,8 @@ def copy_project(project):
     return work, dst
 
 
-ALLOWED_BONES = ('e_arm_', 'e_hand_', 'e_clav_', 'e_side_', 'e_head')
+# кости веера локтя `e_fan_<s>k` (`elbow.py`, замечание 02.12) — k/6 сгиба `e_arm_<s>3`
+ALLOWED_BONES = ('e_arm_', 'e_fan_', 'e_hand_', 'e_clav_', 'e_side_', 'e_head')
 
 
 def test_project(project):
@@ -156,15 +214,16 @@ def test_project(project):
             anims[an.get('name')] = an
         check(not dup, f'клипы не повторяются после второго дописывания ({dup[:3]})')
         aop = [f'aop_{s}_{k}' for s in A.SIDES for k in ('rest',) + tuple(str(p) for p in arm_keys.POSES)]
-        switches = [f'aop_{s}_{k}' for s in A.SIDES for k in ('flap', 'low', 'tail', 'fill')]
-        check(all(n in anims for n in aop + switches + list(A.PAW_CLIP_NAMES)),
-              'клипы на месте: лестница, переключатели, paw_up_l/r/both, arm_sweep_test')
-        check(all(anims[n].get('duration') == '1' for n in aop + switches), 'aop_* — однокадровые')
+        switches = [f'aop_{s}_{k}' for s in A.SIDES for k in ('flap', 'low', 'tail', 'fill', 'eoff')]
+        cuts = [f'aop_{s}_cut' for s in A.SIDES]
+        check(all(n in anims for n in aop + switches + cuts + list(A.PAW_CLIP_NAMES)),
+              'клипы на месте: лестница, переключатели, срез у локтя, paw_up_l/r/both, arm_sweep_test, Ура')
+        check(all(anims[n].get('duration') == '1' for n in aop + switches + cuts), 'aop_* — однокадровые')
         check(anims['paw_up_l'].get('duration') == '168' and anims['arm_sweep_test'].get('duration') == '360',
               'длины клипов костей в файле: 168 и 360 кадров')
         rig, lk = A.ladder_keys(project)
         layers, keys = C.synthetic_keys(R.load(project))
-        ok_union, ok_types, ok_vals, ok_op = True, True, True, True
+        ok_union, ok_types, ok_vals, ok_op, ok_cut = True, True, True, True, True
         id_of = {nm: i for i, nm in name_of.items() if nm}
         for s in A.SIDES:
             want = set()
@@ -179,7 +238,14 @@ def test_project(project):
                     lop.update({id_of[L]: v for L, v in grp.items()})
             for k in ('rest',) + tuple(str(p) for p in arm_keys.POSES):
                 an = anims[f'aop_{s}_{k}']
-                verts = [ko for ko in an.findall('KeyedObject') if tag.get(ko.get('objectId')) != 'Image']
+                verts = [ko for ko in an.findall('KeyedObject')
+                         if tag.get(ko.get('objectId')) not in ('Image', 'StraightVertex')]
+                # край среза рукава у локтя (`elbow.py`) — на месте покоя в
+                # каждом клипе лестницы (те же строки x/y, что в файле)
+                cutk = [ko for ko in an.findall('KeyedObject') if tag.get(ko.get('objectId')) == 'StraightVertex']
+                ok_cut &= len(cutk) == 2 and all(
+                    kp[0].get('value') == by_id[ko.get('objectId')].get('x' if kp.get('propertyKey') == '24' else 'y')
+                    for ko in cutk for kp in ko.findall('KeyedProperty'))
                 ops = {ko.get('objectId'): ko for ko in an.findall('KeyedObject') if tag.get(ko.get('objectId')) == 'Image'}
                 got = {ko.get('objectId') for ko in verts}
                 ok_union &= got == want
@@ -194,6 +260,7 @@ def test_project(project):
                     ok_types &= tag.get(ko.get('objectId')) in ('MeshVertex', 'ContourMeshVertex') and props == ['24', '25']
                     ok_vals &= all(len(kp) == 1 and kp[0].get('frame') == '0' for kp in ko.findall('KeyedProperty'))
         check(ok_union, 'каждый aop_<s>_<k> ключует объединение вершин keys_for своей стороны')
+        check(ok_cut, 'каждый aop_<s>_<k> ставит край среза рукава на место покоя (2 вершины пути)')
         check(ok_op, 'прозрачности лестницы: тень кромки 1/0, копия под рукой 0/1, накладка полосы 0/1 '
                      '(покой / позы), один ключ в кадре 0')
         exact, n_rest = True, 0
@@ -214,6 +281,12 @@ def test_project(project):
             for ko in anims[n].findall('KeyedObject'):
                 ok &= tag.get(ko.get('objectId')) == 'Image' and [kp.get('propertyKey') for kp in ko] == ['18']
         check(ok, 'переключатели: прозрачность (18) картинок')
+        ok = True
+        for n in cuts:
+            kos = anims[n].findall('KeyedObject')
+            ok &= len(kos) == 2 and all(tag.get(ko.get('objectId')) == 'StraightVertex' and
+                                        sorted(kp.get('propertyKey') for kp in ko) == ['24', '25'] for ko in kos)
+        check(ok, 'срез у локтя: x/y (24/25) двух вершин пути')
         ok = True
         bad = []
         for n in A.PAW_CLIP_NAMES:
@@ -280,9 +353,15 @@ def test_project(project):
                     continue
                 worst = max(worst, float(np.abs(np.asarray(R.vertices(rig, L, st))
                                                 - np.asarray(R.vertices(rig, L, ref))).max()))
+            for L in ('elbow_cut_l_path', 'elbow_cut_r_path'):          # срез у локтя — на месте покоя
+                if L in rig.by_name:
+                    cid = rig.find(L)
+                    worst = max(worst, float(np.abs(st._local_xy(cid, rig.paths[cid])
+                                                    - ref._local_xy(cid, rig.paths[cid])).max()))
             for n in ('hood_flap_l_img', 'hood_low_r_img', 'shirt_fill_l_img', 'sleeve_tail_r_img', 'shirt_flat_l_img',
                       'hood_shade_l_img', 'hood_shade_low_r_img', 'sleeve_flat_l_img', 'sleeve_flat_r_img',
-                      'shirt_crack_l_img', 'shirt_crack_r_img'):
+                      'shirt_crack_l_img', 'shirt_crack_r_img', 'elbow_l_img', 'elbow_r_img',
+                      'elbow_flat_l_img', 'elbow_flat_r_img'):
                 if n in rig.by_name:
                     worst = max(worst, abs(st.opacity(rig.find(n)) - ref.opacity(rig.find(n))))
         check(worst < 1e-3, f'развёртка через aop_* = синтетика проверок (наибольшая разница {worst:.1e} ед.)')

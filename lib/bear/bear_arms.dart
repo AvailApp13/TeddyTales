@@ -7,9 +7,10 @@ import 'package:flutter/animation.dart' show Curves;
 ///
 /// θ — подъём руки от покоя в градусах (п. 1.1): (поворот `b_arm_*1` −
 /// покой) + (поворот `e_arm_*1` − покой), у правой по экрану руки — со
-/// знаком минус. Клипы лапок (`paw_up_*`, `arm_sweep_test`) ключуют только
-/// кости; форму рукава, бок, отворот капюшона и угол кофты по факту угла
-/// ставит [ArmResolver] — прерванный клип или смесь не покажут их «не на
+/// знаком минус. Клипы лапок (`paw_up_*`, `arm_sweep_test`, «Ура»
+/// `paw_cheer_both`) ключуют только кости; форму рукава, бок, отворот
+/// капюшона и угол кофты по факту угла ставит [ArmResolver], предел сгиба
+/// локтя — [armElbowLimit]: прерванный клип или смесь не покажут их «не на
 /// своём угле».
 ///
 /// Законы — те же, что у сборки (`tool/paws/arm_clips.py`,
@@ -82,6 +83,59 @@ double armSideBase(double thetaRad) {
   return kArmSideCap * (1 - t * t * (3 - 2 * t));
 }
 
+/// Локоть (замечание заказчика 02.12, `tool/paws/elbow.py`): сгибают кость
+/// эмоции `e_arm_<s>3` и кости веера `e_fan_<s>1…5` (k/6 сгиба — вязка
+/// поворачивается плавно, наружный локоть круглый). Сгиб — только когда рука
+/// поднята выше [kArmElbowGateDeg]: у самого покоя рука прямая. Клипы сами
+/// гнут локоть только выше; приложение ограничивает сгиб по θ на случай
+/// смеси и гаснущего клипа ([armElbowLimit]) и ставит кости веера по
+/// итоговому сгибу ([kArmFanLevels]).
+const List<double> kArmElbowGateDeg = [9, 14];
+
+/// Предел сгиба выше [kArmElbowGateDeg], градусы: вниз и к голове.
+const List<double> kArmElbowLimitDeg = [-4, 80];
+
+/// Уровней веера локтя: кость `e_fan_<s>k` (k = 1…5) поворачивается на k/6
+/// сгиба `e_arm_<s>3`.
+const int kArmFanLevels = 6;
+
+/// Доля разрешённого сгиба локтя по θ: 0 до 9°, 1 с 14°, между — smoothstep.
+double armElbowGate(double thetaDeg) => _smooth(
+  (thetaDeg - kArmElbowGateDeg[0]) /
+      (kArmElbowGateDeg[1] - kArmElbowGateDeg[0]),
+);
+
+/// Сгиб локтя [elbowDeg] (от покоя, «+» — к голове), ограниченный по θ
+/// (`elbow.elbow_limit` сборки).
+double armElbowLimit(double elbowDeg, double thetaDeg) {
+  final g = armElbowGate(thetaDeg);
+  return elbowDeg.clamp(kArmElbowLimitDeg[0] * g, kArmElbowLimitDeg[1] * g);
+}
+
+/// Деталь локтя видна, только пока локоть согнут: с |сгиба| 0,2° (целиком —
+/// с 1°). Лестница держит её видимой, клип `aop_<s>_eoff` с силой
+/// 1 − [armElbowShow] гасит (`elbow.show` сборки). Без сгиба рука — ровно
+/// рукав сборки 230 (проверка 03.12).
+const List<double> kArmElbowShowDeg = [0.2, 1.0];
+
+/// Край среза рукава `elbow_cut_<s>` идёт к локтю с |сгиба| 1° до 2,5°
+/// (клип `aop_<s>_cut`, `elbow.cut` сборки) — когда деталь уже видна целиком.
+const List<double> kArmElbowCutDeg = [1.0, 2.5];
+
+/// Деталь локтя видна по |сгибу| [bendDeg]: 0 до 0,2°, 1 с 1°, между —
+/// smoothstep.
+double armElbowShow(double bendDeg) => _smooth(
+  (bendDeg.abs() - kArmElbowShowDeg[0]) /
+      (kArmElbowShowDeg[1] - kArmElbowShowDeg[0]),
+);
+
+/// Сила клипа `aop_<s>_cut` по |сгибу| [bendDeg]: 0 до 1°, 1 с 2,5°, между
+/// — smoothstep.
+double armElbowCut(double bendDeg) => _smooth(
+  (bendDeg.abs() - kArmElbowCutDeg[0]) /
+      (kArmElbowCutDeg[1] - kArmElbowCutDeg[0]),
+);
+
 /// Прерванный клип лапок (касание, другая плитка, разбивка покоя, ласка,
 /// сон) не сбрасывается в покой за кадр, а ещё [kPawFadeSeconds] играет
 /// поверх нового клипа в момент перехвата, сила 1 → 0 (ease-out, решение
@@ -123,10 +177,25 @@ class ArmSideWrite {
 
 /// Что сделать с рукой за кадр.
 class ArmStep {
-  const ArmStep({this.ladder = const [], this.side, this.flapUp, this.fill});
+  const ArmStep({
+    this.ladder = const [],
+    this.side,
+    this.flapUp,
+    this.fill,
+    this.elbowOff = 0,
+    this.elbowCut = 0,
+  });
 
   /// Клипы лестницы `aop_<s>_<суффикс>` и сила, по порядку.
   final List<(String, double)> ladder;
+
+  /// Сила клипа `aop_<s>_eoff` (деталь локтя погашена) — после лестницы;
+  /// 0 — не применять (локоть согнут, деталь видна целиком).
+  final double elbowOff;
+
+  /// Сила клипа `aop_<s>_cut` (край среза рукава у локтя) — после
+  /// лестницы; 0 — не применять (срез за манжетой, как ставит лестница).
+  final double elbowCut;
 
   /// Бок; null — не трогать.
   final ArmSideWrite? side;
@@ -188,8 +257,16 @@ class ArmResolver {
   /// [thetaDeg] — θ руки; [clavOffset] — поворот `e_clav_<s>` от покоя, рад
   /// (плечевой ритм клипа): бок держится в мире, подъём ключицы из него
   /// вычитается, начало кости бока поворачивается обратно. [fade] — рука
-  /// до прерванного клипа лапок, пока он гаснет; иначе null.
-  ArmStep step(double thetaDeg, double clavOffset, {ArmBase? fade}) {
+  /// до прерванного клипа лапок, пока он гаснет; иначе null. [bendDeg] —
+  /// итоговый сгиб локтя (после [armElbowLimit]): деталь локтя и срез
+  /// рукава пишутся вместе с лестницей, в том числе в кадр, когда рука ушла
+  /// в покой (`aop_<s>_rest` держит деталь видимой — её гасит `aop_<s>_eoff`).
+  ArmStep step(
+    double thetaDeg,
+    double clavOffset, {
+    ArmBase? fade,
+    double bendDeg = 0,
+  }) {
     var ladder = armLadder(thetaDeg);
     ArmSideWrite? side;
     var usedFade = false;
@@ -240,6 +317,13 @@ class ArmResolver {
       _fill = f;
       fill = f;
     }
-    return ArmStep(ladder: ladder, side: side, flapUp: flap, fill: fill);
+    return ArmStep(
+      ladder: ladder,
+      side: side,
+      flapUp: flap,
+      fill: fill,
+      elbowOff: ladder.isNotEmpty ? 1 - armElbowShow(bendDeg) : 0,
+      elbowCut: ladder.isNotEmpty ? armElbowCut(bendDeg) : 0,
+    );
   }
 }

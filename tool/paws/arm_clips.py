@@ -20,8 +20,15 @@
   (0 / 1), `aop_<s>_tail` (угол кофты `shirt_fill_<s>` 0, «хвост»
   `sleeve_tail_<s>` 1), `aop_<s>_fill` (1 / 0). У `Component` в rive 0.14
   нет прозрачности — приложение ставит её клипами, как рты (`mop_*`).
+- **Локоть** (`elbow.py`, замечание 02.12): лестница держит деталь локтя
+  видимой (её накладку — как накладку рукава), а `aop_<s>_eoff` с силой
+  1 − `elbow.show(сгиб)` её гасит: без сгиба детали нет. `aop_<s>_cut` с
+  силой `elbow.cut(сгиб)` ставит край среза рукава `elbow_cut_<s>` к локтю
+  (ключи вершин пути). Прямая рука — ровно рукав 230.
 - **Клипы костей** `paw_up_l`, `paw_up_r`, `paw_up_both`,
-  `arm_sweep_test` (разд. 4): только `e_arm_*1/2`, `e_hand_*`, `e_clav_*`,
+  `arm_sweep_test` (разд. 4) и «Ура» `paw_cheer_both` (замечание 02.12):
+  только `e_arm_*1`, локоть `e_arm_*3` и кости веера `e_fan_*k` (k/6
+  сгиба, `elbow.py`), `e_arm_*2` в покое, `e_hand_*`, `e_clav_*`,
   `e_head`; как у `Emo.track` — покой в кадре 0 и в `dur − 2`, и к подъёму
   плеча сами ключуются `shirt_flat_<s>` (min(1, θ/0,6 рад)) и бок
   `e_side_<s>` (θ, не больше `SIDE_CAP`). Форму, бок выше мёртвой зоны,
@@ -56,7 +63,7 @@ FIXTURE = os.path.join(ROOT, 'test', 'fixtures', 'arm_ladder.json')
 # 6 с хватает стенду: на 30 к/с шаг в среднем ≈1,39°, наибольший ≈2,01°).
 PAW_UP_DUR = 168          # 2,8 с
 SWEEP_DUR = 360           # 6,0 с
-PAW_CLIP_NAMES = ('paw_up_l', 'paw_up_r', 'paw_up_both', 'arm_sweep_test')
+PAW_CLIP_NAMES = ('paw_up_l', 'paw_up_r', 'paw_up_both', 'arm_sweep_test', 'paw_cheer_both')
 
 ROT, OP, VX, VY = 15, 18, 24, 25
 LIN = '0 0 1 1'           # как `rebuild_rig.LIN`
@@ -107,7 +114,14 @@ def ladder_opacity(s):
     (`arm_keys.cap_flatten` — те же позы лестницы)."""
     return [{f'hood_shade_{s}_img': (1.0, 0.0), f'hood_shade_low_{s}_img': (0.0, 1.0)},
             {f'sleeve_flat_{s}_img': (0.0, 1.0)},
-            {f'shirt_crack_{s}_img': (0.0, 1.0)}]
+            {f'shirt_crack_{s}_img': (0.0, 1.0)},
+            # локоть (`elbow.py`, замечание 02.12): лестница деталь локтя
+            # держит видимой (и в `aop_<s>_rest` — его приложение ставит один
+            # раз, когда рука ушла в покой, и тут же `aop_<s>_eoff` с силой 1),
+            # накладку полосы детали — как накладку рукава (0 → 1); пока локоть
+            # не согнут, обе гасит клип `aop_<s>_eoff` (сила 1 − `elbow.show`)
+            {f'elbow_{s}_img': (1.0, 1.0)},
+            {f'elbow_flat_{s}_img': (0.0, 1.0)}]
 
 
 # --- кадр как в приложении ---------------------------------------------------------------
@@ -123,7 +137,13 @@ def resolve(rig, animations):
     Возвращает (клипы, поза) для `render.State` / `render.render`. Без
     клипов `aop_*` и ниже 3,5° — ничего (утверждённые клипы — до 2,9°).
     Покой отворота и угла кофты — как в файле, поэтому смесь без состояния
-    даёт то же, что приложение с записью «по изменению»."""
+    даёт то же, что приложение с записью «по изменению». Сгиб локтя
+    (`e_arm_<s>3`) ограничен по θ (`elbow.elbow_limit`): у покоя рука
+    прямая — в смеси и в гаснущем клипе локоть выпрямляется вместе с
+    опусканием руки; кости веера `e_fan_<s>k` — k/6 сгиба после предела;
+    деталь локтя и срез рукава — по итоговому сгибу (`elbow.show`,
+    `elbow.cut`): без сгиба — рукав 230."""
+    import elbow
     rig = R.load(rig)
     anims = list(animations)
     if not has_arms(rig):
@@ -132,8 +152,27 @@ def resolve(rig, animations):
     pose = {}
     for s in SIDES:
         th = R.theta(rig, s, st)
+        e3 = rig.find(f'e_arm_{s}3')
+        rest3 = rig.comps[e3].a.get('rotation', 0.0)
+        bend = math.degrees(SGN[s] * (st.get(e3, 'rotation') - rest3))
+        lim = elbow.elbow_limit(bend, th)
+        if abs(lim - bend) > 1e-9:
+            pose[f'e_arm_{s}3'] = dict(rotation=rest3 + SGN[s] * math.radians(lim))
+        for k, off in elbow.fan_offsets(SGN[s] * math.radians(lim)).items():
+            fb = f'e_fan_{s}{k}'
+            if fb in rig.by_name:              # как приложение: пишется, только если не так
+                want = rig.comps[rig.find(fb)].a.get('rotation', 0.0) + off
+                if abs(st.get(rig.find(fb), 'rotation') - want) > 1e-9:
+                    pose[fb] = dict(rotation=want)
         lad = ladder_clips(th)
         anims += [(f'aop_{s}_{k}', 0.0, t) for k, t in lad]
+        if lad and f'aop_{s}_eoff' in rig.anims:
+            off = 1.0 - elbow.show(lim)
+            if off > 0:
+                anims.append((f'aop_{s}_eoff', 0.0, off))
+            c = elbow.cut(lim)
+            if c > 0:
+                anims.append((f'aop_{s}_cut', 0.0, c))
         if lad:
             side = rig.comps[rig.find(f'e_side_{s}')].a
             clav = rig.find(f'e_clav_{s}')
@@ -225,19 +264,20 @@ def sweep_theta(t):
     return 0.0
 
 
-# Звенья (разд. 4): кисть отстаёт на 4 кадра и машет ±12°. ⚠ Локоть пока
-# жёсткий (план: отстаёт на 2–3 кадра, взмахи ±5°): на нынешнем рукаве сгиб
-# локтя открывает щель у манжеты — 1–9 px на кадрах подъёма и взмахов
-# (`check_holes`, проверено 30.11 на сборке А1). Вернуть ELBOW_LAG = 2,5
-# кадра и ELBOW_WAVE = 5° с новой формой руки, проверив щели.
+# Звенья (разд. 4): кисть отстаёт на 4 кадра и машет ±12°. Локоть у плиток
+# 46–49 и развёртки не гнётся — они остаются ровно такими, как у сборки 230
+# (проверка 03.12: на прямой руке ни пикселя разницы). Отставание локтя на
+# 2,5 кадра и взмахи ±5° (план разд. 4) здесь сгибали бы локоть около нуля в
+# обе стороны: деталь локтя то появлялась бы, то пряталась, а на малых θ её
+# жёсткое предплечье расходится с мягким рукавом до 2–4 ед. Изгиб локтя —
+# у «Ура» (`paw_cheer_both`, ниже). ⚠ ждёт согласования: нужен ли изгиб и
+# плиткам 46–48 — тогда так же, как у «Ура» (только «+», к голове).
 ELBOW_LAG, HAND_LAG = 0.0, 4.0 / FPS
 LAG_CAP = 8.0                                     # °: отставание звена не больше
 HAND_WAVE, ELBOW_WAVE = 12.0, 0.0                 # °: взмахи кисти и локтя
 # ⚠ Голова к лапке (план: 2–3°) пока стоит: проверки сверяют кадры клипов
 # лапок с покоем, и наклон головы сдвигает впадины капюшона у ушей и у
 # верхнего края окна проверки — «щели» и «запас», которых нет (30.11).
-# Включить HEAD_TILT = 2,5°, когда `check_motion` научится вести впадины
-# покоя вместе с головой.
 HEAD_TILT = 0.0
 
 
@@ -246,29 +286,152 @@ def _cap(v):
 
 
 def clav_rad(theta_deg):
-    """Ключица (рад) при θ в градусах: плечевой ритм Р4."""
     return _checks().rhythm(math.radians(theta_deg))
 
 
+def _limit(elbow_deg, theta_deg):
+    import elbow
+    return elbow.elbow_limit(elbow_deg, theta_deg)
+
+
 def arm_channels(th_fn, lag=0.0, waves=True, wave_sign=1.0, links=True):
-    """Дорожки одной руки: {звено: f(t)} — `arm1`, `arm2`, `hand` в градусах
+    """Дорожки одной руки: {звено: f(t)} — `arm1`, `elbow`, `hand` в градусах
     (смещения от покоя в сторону подъёма), `clav` в радианах. θ(t − lag) —
     рука отстаёт на lag с (`paw_up_both`: правая на 2 кадра); links=False —
-    локоть и кисть не отстают (развёртка: рука жёсткая, как у проверок)."""
+    локоть и кисть не отстают (развёртка: рука жёсткая, как у проверок).
+    Локоть — в пределе по θ (`elbow.elbow_limit`); кисть держит мировой
+    угол предплечья с отставанием HAND_LAG."""
     def a1(t):
         return th_fn(t - lag)
 
-    def elbow(t):           # мировой угол звена отстаёт от плеча: смещение = θ(t − L) − θ(t)
+    def elbow(t):           # мировой угол предплечья отстаёт от плеча: θ(t − L) − θ(t), и взмахи
+        if not links or (ELBOW_LAG == 0 and ELBOW_WAVE == 0):
+            return 0.0
         w = ELBOW_WAVE * wave(t - lag - 0.03) * wave_sign if waves else 0.0
-        return (_cap(a1(t - ELBOW_LAG) - a1(t)) if links else 0.0) + w
+        return _limit(_cap(a1(t - ELBOW_LAG) - a1(t)) + w, a1(t))
+
+    def fore(t):
+        return a1(t) + elbow(t)
 
     def hand(t):
         w = HAND_WAVE * wave(t - lag) * wave_sign if waves else 0.0
-        return (_cap(a1(t - HAND_LAG) - a1(t - ELBOW_LAG)) if links else 0.0) + w
+        return (_cap(fore(t - HAND_LAG) - fore(t)) if links else 0.0) + w
 
     def clav(t):
         return clav_rad(a1(t))
-    return {'arm1': a1, 'arm2': elbow, 'hand': hand, 'clav': clav}
+    return {'arm1': a1, 'elbow': elbow, 'hand': hand, 'clav': clav}
+
+
+# «Ура» обеими лапками (`paw_cheer_both`, замечание заказчика 02.12: в ванне
+# руки «как палки» — нужен изгиб в локтях и плавность): как ребёнок в ванне —
+# обе руки вверх, локти согнуты, предплечья почти стоят, лапы сбоку головы
+# на уровне глаз, лицо не закрывают (≥ 40 ед. от центров глаз).
+#
+# Локоть сгибается только «к голове» (≥ 0): отстаёт доля сгиба, а не
+# мировой угол предплечья. (Черновик 03.12: предплечье держало мировой угол
+# с отставанием, на быстром подъёме локоть уходил в −10° и стоял там три
+# кадра — руки проходили «палкой», лапу дёргало; замечание проверки 03.12.)
+CHEER_DUR = 180                                  # 3,0 с
+CH_RISE = (0.05, 0.80)                           # с: подъём плеча
+CH_TOP, CH_DIP, CH_HOLD = 92.0, 82.0, 85.0       # °: плечо — перелёт, оседание, держит
+CH_ELB, CH_OVS = 62.0, 4.5                       # °: локоть держит, его перелёт
+CH_ELB_WAVE, CH_HAND_WAVE = 6.0, 10.0            # °: два мягких взмаха, пока держит
+CH_ELB_LAG, CH_HAND_LAG = 2.5 / FPS, 4.0 / FPS   # отставание доли сгиба и лапы
+CH_HAND_SOFT = 10.0                              # °: отставание лапы — мягко до ±10° (tanh)
+CH_WAVE_T0, CH_WAVE_T1 = 1.12, 2.08              # два взмаха за секунду
+# Доля сгиба по углу плеча (отстающему на CH_ELB_LAG): на подъёме — с
+# первых градусов (CH_FOLD_UP: полусумма smoothstep и ease-out с мягким
+# началом): с 16° подъёма локоть ≥ 11°, к 30° — ≈ 36°, быстрее 5,5°/кадр не
+# гнётся, скорость лапы растёт и падает без скачков; на опускании — smoothstep от CH_FOLD_DOWN[1]° до
+# CH_FOLD_DOWN[0]°: рука распрямляется, пока опускается (не быстрее
+# 6,6°/кадр), и почти прямая (< 2,5°) уже к ≈ 26° (у позы лестницы P30
+# деталь и рукав совпадают до 0,2 ед. — смена слоёв не видна; ниже рука —
+# рукав 230).
+CH_FOLD_UP = (3.0, 45.0)
+CH_FOLD_DOWN = (28.0, 88.0)
+CH_FOLD_SWITCH = 1.5                             # с: на удержании обе доли = 1
+CH_LOWER = (2.12, 2.95)                          # опускание плеча
+CH_RISE_EASE = '0.42 0 0.58 1'                   # подъём: мягкие разгон и замедление
+CH_LOWER_EASE = '0.4 0 0.3 1'                    # мягкое начало, долгое замедление к покою
+
+
+def cheer_theta(t):
+    """Плечо «Ура»: подъём с мягкими разгоном и замедлением (CH_RISE),
+    перелёт 92° → 82° → 85° и держит; мягкое опускание CH_LOWER."""
+    t0, t1 = CH_RISE
+    if t <= t0:
+        return 0.0
+    if t < t1:
+        return CH_TOP * _bez(CH_RISE_EASE, (t - t0) / (t1 - t0))
+    if t < t1 + 0.16:
+        return CH_TOP + (CH_DIP - CH_TOP) * _bez(SOFT, (t - t1) / 0.16)
+    if t < t1 + 0.32:
+        return CH_DIP + (CH_HOLD - CH_DIP) * _bez(SOFT, (t - t1 - 0.16) / 0.16)
+    if t < CH_LOWER[0]:
+        return CH_HOLD
+    if t < CH_LOWER[1]:
+        return CH_HOLD * (1 - _bez(CH_LOWER_EASE, (t - CH_LOWER[0]) / (CH_LOWER[1] - CH_LOWER[0])))
+    return 0.0
+
+
+def cheer_fold(theta_deg, t):
+    """Доля сгиба локтя к голове по углу плеча: на подъёме — CH_FOLD_UP
+    (полусумма smoothstep и ease-out, у которого первые 20 % пути — мягкий
+    разгон: сгиб начинается сразу, без «палки», но без рывка), на
+    опускании — smoothstep CH_FOLD_DOWN."""
+    if t < CH_FOLD_SWITCH:
+        a, b = CH_FOLD_UP
+        u = min(1.0, max(0.0, (theta_deg - a) / (b - a)))
+        return 0.5 * _smooth(u) + 0.5 * (1 - (1 - u) ** 2) * min(1.0, u / 0.2)
+    a, b = CH_FOLD_DOWN
+    return _smooth((theta_deg - a) / (b - a))
+
+
+def cheer_wave(t):
+    """Два мягких взмаха (±1) за CH_WAVE_T0…CH_WAVE_T1, вход и выход по 0,2 с."""
+    if t <= CH_WAVE_T0 or t >= CH_WAVE_T1:
+        return 0.0
+    u = (t - CH_WAVE_T0) / (CH_WAVE_T1 - CH_WAVE_T0)
+    env = _smooth(min(u, 1 - u) / 0.2)
+    return math.sin(2 * math.pi * 2 * u) * env
+
+
+def cheer_overshoot(t):
+    """Перелёт локтя, когда плечо встало: +CH_OVS → −0,35·CH_OVS → 0."""
+    pts = ((0.62, 0.0), (0.80, 1.0), (0.96, -0.35), (1.12, 0.0))
+    for (t0, v0), (t1, v1) in zip(pts, pts[1:]):
+        if t0 <= t < t1:
+            return CH_OVS * (v0 + (v1 - v0) * _bez(SOFT, (t - t0) / (t1 - t0)))
+    return 0.0
+
+
+def cheer_channels(lag=0.0, wave_sign=1.0):
+    """Дорожки одной руки «Ура» (как `arm_channels`): сгиб локтя —
+    CH_ELB·`cheer_fold`(θ(t − CH_ELB_LAG)) + перелёт + два взмаха (≥ 0, в
+    пределе `elbow.elbow_limit`); лапа держит мировой угол предплечья с
+    отставанием CH_HAND_LAG (мягко, tanh до ±CH_HAND_SOFT) и машет вслед за
+    локтем."""
+    def a1(t):
+        return cheer_theta(t - lag)
+
+    def elbow(t):
+        tt = t - lag
+        th_l = cheer_theta(tt - CH_ELB_LAG)
+        v = CH_ELB * cheer_fold(th_l, tt) + cheer_overshoot(tt) + CH_ELB_WAVE * cheer_wave(tt) * wave_sign
+        return _limit(max(0.0, v), a1(t))
+
+    def fore(t):            # мировой угол предплечья от покоя
+        return a1(t) + elbow(t)
+
+    def hand(t):
+        tt = t - lag
+        d = fore(t - CH_HAND_LAG) - fore(t)
+        return CH_HAND_SOFT * math.tanh(d / CH_HAND_SOFT) + \
+            CH_HAND_WAVE * cheer_wave(tt - 4.0 / FPS) * wave_sign
+
+    def clav(t):
+        return clav_rad(a1(t))
+    return {'arm1': a1, 'elbow': elbow, 'hand': hand, 'clav': clav}
 
 
 def head_tilt(t, s):
@@ -290,6 +453,9 @@ def paw_specs():
         'paw_up_both': (PAW_UP_DUR, {'l': arm_channels(paw_theta),
                                      'r': arm_channels(paw_theta, lag=2.0 / FPS, wave_sign=-1.0)}, None),
         'arm_sweep_test': (SWEEP_DUR, {s: arm_channels(sweep_theta, waves=False, links=False) for s in SIDES}, None),
+        # «Ура» (замечание 02.12): правая отстаёт на 2 кадра, взмахи в противофазе
+        'paw_cheer_both': (CHEER_DUR, {'l': cheer_channels(),
+                                       'r': cheer_channels(lag=2.0 / FPS, wave_sign=-1.0)}, None),
     }
 
 
@@ -345,6 +511,7 @@ def _emo_frames(base, dur, pts):
 
 def paw_clip_tracks(sc, name, step=2):
     """Дорожки клипа: [(id, ключ, кадры)] — плотно, через step кадров, линейно."""
+    import elbow
     import rebuild_rig as rr
     dur, arms, head = paw_specs()[name]
     frames = list(range(step, dur - 2, step))
@@ -354,9 +521,16 @@ def paw_clip_tracks(sc, name, step=2):
         out.append((sc.id(bone), prop, _emo_frames(sc.rest(bone, 'rotation'), dur, pts)))
     for s, ch in arms.items():
         sg = SGN[s]
-        rad = {k: [(f, sg * math.radians(ch[k](f / FPS))) for f in frames] for k in ('arm1', 'arm2', 'hand')}
+        rad = {k: [(f, sg * math.radians(ch[k](f / FPS))) for f in frames] for k in ('arm1', 'elbow', 'hand')}
         add(f'e_arm_{s}1', rad['arm1'])
-        add(f'e_arm_{s}2', rad['arm2'])
+        add(f'e_arm_{s}2', [])                    # прежний «локоть» — в покое (эмоции под клипом его не гнут)
+        # локоть (`elbow.py`): поворот вокруг C, кости веера — k/6 сгиба; где
+        # локоть не гнётся (плитки 46–49, развёртка) — только покой в начале и
+        # в конце (гаснущий клип «Ура» под ними выпрямляет локоть)
+        bend = rad['elbow'] if any(abs(v) > 1e-12 for _, v in rad['elbow']) else []
+        add(f'e_arm_{s}3', bend)
+        for k in range(1, elbow.FAN_N):
+            add(f'e_fan_{s}{k}', [(f, v * k / elbow.FAN_N) for f, v in bend])
         add(f'e_hand_{s}', rad['hand'])
         add(f'e_clav_{s}', [(f, sg * ch['clav'](f / FPS)) for f in frames])
         # как `Emo.track` для `arm_*1`: складка под мышкой расправляется с
@@ -446,11 +620,41 @@ def write_aop(sc, project):
                     continue
                 for layer, (v_rest, v_pose) in sorted(grp.items()):
                     _track(an, sc.id(layer), OP, [(0, v_rest if k == 'rest' else v_pose, None)])
+            # край среза рукава у локтя — на месте покоя (за манжетой) в каждом
+            # клипе лестницы: приложение не сбрасывает значения между кадрами,
+            # и `aop_<s>_cut` с силой q смешивает от покоя, а не от прошлого кадра
+            import elbow
+            cut = sc.by_name.get(elbow.cut_name(s))
+            if cut is not None:
+                vs = [v for v in cut.find('PointsPath') if v.tag == 'StraightVertex']
+                for i in elbow.CUT_FAR:
+                    ko = ET.SubElement(an, 'KeyedObject', {'objectId': vs[i].get('id')})
+                    for prop, v in ((VX, vs[i].get('x', '0')), (VY, vs[i].get('y', '0'))):
+                        kp = ET.SubElement(ko, 'KeyedProperty', {'propertyKey': str(prop)})
+                        ET.SubElement(kp, 'KeyFrameDouble', {'value': v, 'frame': '0',
+                                                             'interpolationType': 'hold'})
             stats[f'aop_{s}_{k}'] = n
+        import elbow
+        # срез рукава у локтя: дальний край фигуры `elbow_cut_<s>` — к локтю
+        # (вершины пути в мире: фигура в начале артборда, мир узла — единица)
+        cut = sc.by_name.get(elbow.cut_name(s))
+        if cut is not None:
+            vs = [v for v in cut.find('PointsPath') if v.tag == 'StraightVertex']
+            pts = elbow.cut_polygon(s, elbow.B + elbow.CUT_IN)
+            an = _anim(sc, f'aop_{s}_cut', 1)
+            for i in elbow.CUT_FAR:
+                ko = ET.SubElement(an, 'KeyedObject', {'objectId': vs[i].get('id')})
+                for prop, v in ((VX, pts[i][0]), (VY, pts[i][1])):
+                    kp = ET.SubElement(ko, 'KeyedProperty', {'propertyKey': str(prop)})
+                    ET.SubElement(kp, 'KeyFrameDouble', {'value': vertex_value(v), 'frame': '0',
+                                                         'interpolationType': 'hold'})
+            stats[f'aop_{s}_cut'] = len(elbow.CUT_FAR)
         for name, values in ((f'aop_{s}_flap', {f'hood_flap_{s}_img': 1.0, f'hood_low_{s}_img': 0.0}),
                              (f'aop_{s}_low', {f'hood_flap_{s}_img': 0.0, f'hood_low_{s}_img': 1.0}),
                              (f'aop_{s}_tail', {f'shirt_fill_{s}_img': 0.0, f'sleeve_tail_{s}_img': 1.0}),
-                             (f'aop_{s}_fill', {f'shirt_fill_{s}_img': 1.0, f'sleeve_tail_{s}_img': 0.0})):
+                             (f'aop_{s}_fill', {f'shirt_fill_{s}_img': 1.0, f'sleeve_tail_{s}_img': 0.0}),
+                             # локоть: без сгиба детали нет (сила 1 − `elbow.show`)
+                             (f'aop_{s}_eoff', {f'elbow_{s}_img': 0.0, f'elbow_flat_{s}_img': 0.0})):
             if not all(n in sc.by_name for n in values):
                 continue
             an = _anim(sc, name, 1)
@@ -489,11 +693,16 @@ def install():
 
 
 # --- таблица для тестов приложения ------------------------------------------------------------
-FIXTURE_THETAS = [-5, -3.38, 0, 2.86, 3.4, 3.5, 3.75, 4, 4.25, 4.5, 4.58, 4.6, 5, 8, 10, 14.9, 15, 20, 29.9, 30,
-                  42, 55, 67, 80, 90, 100, 104, 105, 110, 115]
+FIXTURE_THETAS = [-5, -3.38, 0, 2.86, 3.4, 3.5, 3.75, 4, 4.25, 4.5, 4.58, 4.6, 5, 6, 7, 8, 9, 10, 11.5, 13, 14,
+                  14.9, 15, 20, 26, 29.9, 30, 42, 55, 67, 80, 90, 100, 104, 105, 110, 115]
+
+
+# сгибы локтя (°) для таблицы: деталь и срез рукава по |сгибу|
+FIXTURE_BENDS = [-90, -4, -2, -0.5, -0.1, 0, 0.1, 0.2, 0.3, 0.6, 1.0, 1.2, 1.75, 2.5, 3, 10, 62, 80]
 
 
 def fixture():
+    import elbow
     C = _checks()
     cases = []
     for th in FIXTURE_THETAS:
@@ -501,13 +710,23 @@ def fixture():
         cases.append(dict(theta=th, ladder=[[k, round(t, 9)] for k, t in ladder_clips(th)],
                           fill=round(fill_law(th), 9), flap_up=flap_up(th),
                           side_base=round(side_base(r), 9) if th >= arm_keys.DEAD else None,
-                          rhythm=round(C.rhythm(r), 9)))
+                          rhythm=round(C.rhythm(r), 9),
+                          # локоть: предел сгиба при сгибе ±90° (к голове / вниз)
+                          elbow_gate=round(elbow.gate(th), 9),
+                          elbow_limit=[round(elbow.elbow_limit(90.0, th), 9), round(elbow.elbow_limit(-90.0, th), 9)]))
+    bends = []
+    for b in FIXTURE_BENDS:
+        bends.append(dict(bend=b, show=round(elbow.show(b), 9), cut=round(elbow.cut(b), 9)))
     return dict(
         note='Лестница лапок (`tool/paws/arm_clips.py --fixture`): приложение '
              '(`lib/bear/bear_arms.dart`) сверяет с ней свои законы.',
         dead_deg=arm_keys.DEAD, poses=list(arm_keys.POSES), flap_switch_deg=C.FLAP_SWITCH,
         fill_deg=[C.FILL_ON, C.FILL_FULL], side_cap=C.SIDE_CAP, side_back_deg=math.degrees(C.SIDE_BACK),
-        rhythm=[R.RHYTHM[0], math.degrees(R.RHYTHM[1]), R.RHYTHM[2]], cases=cases)
+        rhythm=[R.RHYTHM[0], math.degrees(R.RHYTHM[1]), R.RHYTHM[2]],
+        elbow_gate_deg=list(elbow.GATE), elbow_limit_deg=list(elbow.LIMIT),
+        elbow_show_deg=list(elbow.SHOW), elbow_cut_deg=list(elbow.CUT),
+        elbow_fan=elbow.FAN_N, elbow_bends=bends,
+        cases=cases)
 
 
 def main():

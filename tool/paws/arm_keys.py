@@ -125,9 +125,22 @@ def targets(rig, layer, side, pose, underarm=True):
     """Слой `layer` в позе `pose` (State-поза синтетического подъёма): мир
     каждой вершины — перед рукава жёстко с рукой (`b_arm_<side>1`),
     ластовица (если есть в сборке и underarm) — в кадре по `underarm.frame`.
+    Локоть (`elbow.py`, замечание 02.12): у детали локтя и её накладки — те
+    же цели исходных точек (слагаемые копии); рукав и накладка — как у 230
+    (их дальнюю часть при сгибе срезает `elbow_cut_<s>`, а не ключи).
     → (мир N×2, сведения: P' подмышка, номера точек ластовицы)."""
+    import elbow as E
     import underarm as U
     rig = R.load(rig)
+    der = E.derived(rig, layer) if underarm else None
+    if der:
+        src, terms = der
+        tgt, st, _ = targets(rig, src, side, pose, underarm)      # деталь — из целей рукава
+        out = np.zeros((len(terms), 2))
+        for k, tm in enumerate(terms):
+            for i, w in tm:
+                out[k] += w * tgt[i]
+        return out, st, dict(P=None, web=None)
     cid = rig.find(layer)
     m = rig.meshes[cid]
     st = R.State(rig, [], pose)

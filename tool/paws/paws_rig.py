@@ -139,7 +139,11 @@ def install(bear='boy'):
             elif name == f'arm_{s}1':
                 start = tuple(float(v) for v in g['axis'][s])
         chain.append((name, parent, start, end))
-    rr.CHAIN[:] = chain
+    # локоть (замечание заказчика 02.12, `elbow.py`): предплечье
+    # поворачивается вокруг начала `arm_<s>3` — кости не двигаются; кости
+    # веера `fan_<s>1…5` — в конце цепочки
+    import elbow
+    rr.CHAIN[:] = elbow.chain_extra(elbow.check_pivot(chain))
     # швы: строки плеча (капюшон + кофта + рукав) — как были: рукав у
     # нижнего угла капюшона ходит с ним, как в 31e1897 (дыхание, осмотр,
     # эмоции); при подъёме его ставят ключи формы. Строки подмышек (кофта +
@@ -170,7 +174,18 @@ def install(bear='boy'):
     # веса
     wf0, wfi0 = rr.weights_for, rr._weights_for
 
+    def elbow_bones(layer, B):
+        # деталь локтя: сухожилия всех костей веера и рукава; сами веса ставит
+        # `elbow.set_weights` после сборки (у вершины — свои слагаемые и f)
+        s = 'l' if layer.endswith('_l_img') else 'r'
+        names = [f'arm_{s}1', f'arm_{s}2', f'arm_{s}3', f'side_{s}', f'hood_s{s}', 'chest', 'belly', 'head',
+                 'breath'] + [f'fan_{s}{k}' for k in range(1, elbow.FAN_N)]
+        names = [n for n in names if n in B]
+        return {n: 1.0 / len(names) for n in names}
+
     def weights_for(layer, x, y, B):
+        if elbow.is_part(layer):
+            return elbow_bones(layer, B)
         if layer.startswith(('hood_flap_', 'hood_low_', 'hood_shade_')):
             return wf0('hood_img', x, y, B)             # тот же капюшон в той же точке
         if layer.startswith('shirt_fill_'):
@@ -187,6 +202,8 @@ def install(bear='boy'):
         return wf0(layer, x, y, B)
 
     def _weights_for(layer, x, y, B):
+        if elbow.is_part(layer):
+            return elbow_bones(layer, B)
         if layer.startswith('sleeve_flat_'):
             layer = f'sleeve_{NAME[layer[12]]}_img'
         if layer.startswith('shirt_crack_'):
@@ -202,7 +219,8 @@ def install(bear='boy'):
     # слой — это капюшон)
     rr.BODY_IMAGES = rr.BODY_IMAGES + tuple(f'hood_shade_{s}_img' for s in SIDES) + \
         tuple(f'hood_shade_low_{s}_img' for s in SIDES) + tuple(f'sleeve_flat_{s}_img' for s in SIDES) + \
-        tuple(f'shirt_fill_{s}_img' for s in SIDES) + tuple(f'sleeve_tail_{s}_img' for s in SIDES)
+        tuple(f'shirt_fill_{s}_img' for s in SIDES) + tuple(f'sleeve_tail_{s}_img' for s in SIDES) + \
+        tuple(n for s in SIDES for n in elbow.layers(s))
     # слои — свои картинки; дорисовка под капюшоном уже внутри. Кофта без
     # тени руки (`shirt_flat_*`) — заново от кофты сборки (`rest_pass`
     # перешивает скрытое), зоны шага А1, мелкая фактура в тени — лоскутами
@@ -235,7 +253,14 @@ def install(bear='boy'):
 
     def main(project):
         ST['project'] = project
-        return main0(project)
+        r = main0(project)
+        # локоть: рукав — на своей кости вместо `b_arm_<s>3` (не сгибается с
+        # локтем, в покое и петлях ходит, как раньше); веса детали локтя — по
+        # весам рукава у края и по вееру дальше
+        stats = elbow.free_sleeve(project)
+        print('лапки, локоть: рукав на своей кости', json.dumps(stats, ensure_ascii=False))
+        print('лапки, локоть: веса детали', json.dumps(elbow.set_weights(project), ensure_ascii=False))
+        return r
     rr.main = main
     import arm_clips                          # этап А2: клипы лапок — после сборки рига
     arm_clips.install()
@@ -1025,6 +1050,77 @@ def underarm_install(img, s, project, tex_file, W, H, nid, light=None):
                 layout=np.round(lay.reshape(-1, 2), 5).tolist(), texels=int(dom.sum()))
 
 
+def elbow_install(img, flat, s, ms, W, H, nid, emeta):
+    """Локоть (`elbow.py`, замечание 02.12): деталь `elbow_<s>` из
+    треугольников рукава (перед — за `elbow.B`, ластовица — за
+    `elbow.B_GUSSET`) и её накладка `elbow_flat_<s>` из треугольников накладки
+    полосы, с разрезом-вытачкой и подкладкой; те же картинка и uv,
+    прозрачность 0 в файле (её ставят лестница и клип `aop_<s>_eoff`).
+    Слагаемые и f вершин детали — в `emeta['derived']` (веса —
+    `elbow.set_weights`, ключи формы — из целей исходных точек).
+    → {имя детали: элемент}."""
+    import elbow as E
+    TT = np.array(rr.TEX_T, float)
+    out = {}
+    for tmpl, key in E.PARTS:
+        src = img if key == 'sleeve' else flat
+        mesh = src.find('Mesh')
+        verts = [v for v in mesh if v.tag in VERT_TAGS]
+        local = np.array([(float(v.get('x', 0)), float(v.get('y', 0))) for v in verts])
+        uv = np.array([(float(v.get('u', 0)) * W, float(v.get('v', 0)) * H) for v in verts])
+        tri = np.array(_read_indices(mesh.get('triangleIndexBytes')), np.int64).reshape(-1, 3)
+        Q = (local + (W / 2, H / 2)) * rr.TEX_K + TT          # мир в покое (перед рукава — на месте)
+        gus = np.zeros(len(Q), bool)
+        if src is img:                                        # ластовица — в своей развёртке (рука поднята)
+            n = ms['N'] * (ms['rows'] + 1)
+            Q[ms['base']:ms['base'] + n] = np.array(ms['layout'], float).reshape(-1, 2)
+            gus[ms['base']:ms['base'] + n] = True
+        name = tmpl.format(s=s)
+        V, T, contour, f = E.piece_mesh(s, Q, uv, local, tri, gus)
+        el = copy.deepcopy(src)
+        for e in el.iter():
+            if 'id' in e.attrib:
+                e.set('id', nid())
+        el.set('name', name)
+        el.set('opacity', '0')
+        em = el.find('Mesh')
+        for v in [v for v in em if v.tag in VERT_TAGS]:
+            em.remove(v)
+        order = [i for i in range(len(V)) if contour[i]] + [i for i in range(len(V)) if not contour[i]]
+        remap = {o: k for k, o in enumerate(order)}
+        for at, i in enumerate(order):
+            lo, u_ = V[i][0], V[i][1]
+            ve = ET.Element('ContourMeshVertex' if contour[i] else 'MeshVertex',
+                            {'u': f'{u_[0] / W:.8g}', 'v': f'{u_[1] / H:.8g}', 'x': f'{lo[0]:.8g}',
+                             'y': f'{lo[1]:.8g}', 'name': 'Component', 'id': nid()})
+            ET.SubElement(ve, 'Weight', {'indices': '1', 'name': 'Component', 'id': nid(), 'values': '255'})
+            em.insert(at, ve)
+        em.set('triangleIndexBytes', _write_indices([remap[int(i)] for t in T for i in t]))
+        emeta['derived'][name] = dict(src=src.get('name'), side=s,
+                                      terms=[[[int(j), round(float(w), 9)] for j, w in V[i][2]] for i in order],
+                                      f=[round(float(f[i]), 7) for i in order])
+        out[name] = el
+    return out
+
+
+def elbow_cut_install(ab, B, s, layers, nid):
+    """Срез рукава у локтя (`elbow.py`): фигура `elbow_cut_<s>` без заливки
+    (многоугольник `elbow.cut_polygon` жёстко на `arm_<s>1`, в покое край за
+    манжетой) в начале артборда и ClippingShape на неё у рукава и его
+    накладки полосы. Край к локтю ставит клип `aop_<s>_cut`. → сводка."""
+    import elbow as E
+    sys.path.insert(0, os.path.join(ROOT, 'tool', 'rive'))
+    import vec
+    pts = E.cut_polygon(s)
+    shape = vec.shape(E.cut_name(s), pts, bones=B, weights=lambda x, y: {f'arm_{s}1': 1.0}, pack=rr.pack,
+                      next_id=nid, closed=True)
+    ab.insert(0, shape)
+    for img in layers:
+        ET.SubElement(img, 'ClippingShape', {'sourceId': shape.get('id'), 'name': 'elbow_cut', 'id': nid()})
+    return dict(shape=shape.get('id'), layers=[img.get('name') for img in layers],
+                rest_far=[round(v, 2) for v in pts[0]])
+
+
 # Угол кофты у подмышки (fix_boy 30.11, находка проверки А1: у P ступенька,
 # полупрозрачный клин и точки фона на поднятой руке). У 31e1897 в углу P
 # кофта нарисована полупрозрачной бухтой с крапинами (в покое за ней мех
@@ -1480,6 +1576,23 @@ def hook(ctx):
         img = sleeves[s]
         pa = parent[img]
         pa.insert(list(pa).index(img), ST['flat_layers'][s])
+    # локоть (замечание заказчика 02.12, `elbow.py`): деталь локтя и её
+    # накладка — над накладкой полосы (первый в документе — сверху); рукав и
+    # накладку обрезает фигура среза `elbow_cut_<s>` (в покое — за манжетой)
+    import elbow
+    emeta = dict(derived={})
+    for s in SIDES:
+        flat = ST['flat_layers'][s]
+        parts = elbow_install(sleeves[s], flat, s, meta[s], W, H, nid, emeta)
+        pa = parent[sleeves[s]]
+        above = flat                          # сверху вниз: накладка детали, деталь
+        for name in reversed(elbow.layers(s)):
+            pa.insert(list(pa).index(above), parts[name])
+            above = parts[name]
+        cut = elbow_cut_install(ab, ctx['B'], s, (sleeves[s], flat), nid)
+        stats[f'elbow_{s}'] = dict(vertices={n: len(emeta['derived'][n]['terms']) for n in elbow.layers(s)},
+                                   cut=cut, center=[round(v, 2) for v in elbow.center_world(s)])
+    elbow.save_meta(project, emeta)
     # кофта: добавка к прежней сетке
     shirt = byname['shirt_img']
     add = extend_mesh(shirt.find('Mesh'), tex_alpha('bear_shirt.png'), W, H, nid)
@@ -1514,6 +1627,8 @@ def hook(ctx):
         asset = ET.SubElement(root, 'ImageAsset', {'file': fn, 'height': str(H), 'width': str(W),
                                                    'assetId': str(9900400 + i), 'name': fn[:-4], 'id': nid()})
         img = copy.deepcopy(sleeves[s])
+        for c in img.findall('ClippingShape'):        # срез рукава у локтя тени не нужен
+            img.remove(c)
         for el in img.iter():
             if 'id' in el.attrib:
                 el.set('id', nid())
