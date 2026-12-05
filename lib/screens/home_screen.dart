@@ -583,22 +583,24 @@ class _HomeScreenState extends State<HomeScreen>
   /// со стадии 2): кнопка честно говорит «когда подрастёт»; у него — смена
   /// подгузника ([_changeDiaper]). Стадия — та же, что у кнопок
   /// ([buttonStage]): с проверочной плиткой «Новорождённый» не купают и на
-  /// аккаунте другой стадии.
+  /// аккаунте другой стадии. Малыша стадии 2 — пока тоже (⚠ ждёт
+  /// согласования, [washReply]).
   void _wash() {
     if (_bath.busy || _diaper.busy || _asleep) return;
     final state = widget.controller.state;
-    final hero = _faceCue.heroOr(state.skin);
-    final picked = _faceCue.stage.value;
-    final stage = buttonStage(hero: hero, server: state.stage, picked: picked);
-    if (stage == BearStage.newborn) {
-      _soon(context.l10n.bathWashSoon);
-      return;
-    }
-    // ⚠ ждёт согласования: купание малыша стадии 2 (сидит на коврике) —
-    // отдельным шагом; пока честная проверочная подсказка.
-    if (babyLook(hero: hero, server: state.stage, picked: picked).isBaby) {
-      _soon(kBabyWashSoonToast);
-      return;
+    switch (washReply(
+      hero: _faceCue.heroOr(state.skin),
+      server: state.stage,
+      picked: _faceCue.stage.value,
+    )) {
+      case WashReply.notYet:
+        _soon(context.l10n.bathWashSoon);
+        return;
+      case WashReply.tileHint:
+        _soon(kBabyWashSoonToast);
+        return;
+      case WashReply.bath:
+        break;
     }
     // Пока купается, «живой мишка» молчит: его реакция (проголодался,
     // зевнул) пришла бы через тот же `faceCue` и оборвала бы «Смех».
@@ -647,9 +649,11 @@ class _HomeScreenState extends State<HomeScreen>
   /// допил, «Еда» не меняется (проверка 01.12: засчитанная при нажатии
   /// давала в игровой «Теперь я сытый» у недопившего).
   ///
-  /// Пока малыш по стадии не включён (`kBabyByStage`, ⚠ ждёт «да») и
-  /// плиткой не выбран, на экране «ребёнок» — подсказка, где посмотреть.
-  /// У девочки малыша нет (⚠ ждёт набора девочки) — прежнее «скоро».
+  /// Кнопка видна только у новорождённого (стадия сервера или плитка), и с
+  /// 05.12 у мальчика это всегда малыш (`kBabyByStage`): подсказка «где
+  /// посмотреть» нужна, только если флаг снова выключат — тогда на экране
+  /// «ребёнок». У девочки малыша нет (⚠ ждёт набора девочки) — прежнее
+  /// «скоро».
   void _bottle() {
     final state = widget.controller.state;
     final hero = _faceCue.heroOr(state.skin);
@@ -679,9 +683,10 @@ class _HomeScreenState extends State<HomeScreen>
   /// улыбается ([BathBaby]). Гигиена — когда свежий лёг на место
   /// ([_diaperChanged]).
   ///
-  /// Пока малыш по стадии не включён (`kBabyByStage`, ⚠ ждёт «да») и
-  /// плиткой не выбран, на экране «ребёнок» — подсказка, где посмотреть.
-  /// У девочки малыша нет (⚠ ждёт набора девочки) — прежнее «скоро».
+  /// Как у бутылочки: с 05.12 (`kBabyByStage`) у мальчика-новорождённого на
+  /// экране всегда малыш, подсказка «где посмотреть» — только если флаг
+  /// снова выключат. У девочки малыша нет (⚠ ждёт набора девочки) —
+  /// прежнее «скоро».
   void _changeDiaper() {
     if (_asleep || _bath.busy) return;
     final state = widget.controller.state;
@@ -1879,9 +1884,9 @@ class _RoomScene extends StatelessWidget {
           BabyLook.lying;
 
   Widget _build(BuildContext context, RoomFrame frame) {
-    // Малыш стадий 1–2 (`docs/baby-stage.md`): по проверочной плитке, а
-    // по стадии сервера — только с `kBabyByStage` (⚠ ждёт «да»). Кнопки
-    // кухни и ванной — по той же стадии.
+    // Малыш стадий 1–2 (`docs/baby-stage.md`): по стадии сервера
+    // (`kBabyByStage`, включено 05.12), проверочная плитка подменяет её до
+    // перезапуска. Кнопки кухни и ванной — по той же стадии.
     final hero = faceCue.heroOr(controller.state.skin);
     final look = babyLook(
       hero: hero,
