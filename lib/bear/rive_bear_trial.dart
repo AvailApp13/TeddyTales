@@ -4,6 +4,7 @@ import 'package:flutter/material.dart' hide Animation;
 import 'package:rive/rive.dart';
 
 import 'bear_arms.dart';
+import 'bear_file_cache.dart';
 import 'bear_idle_schedule.dart';
 import 'bear_rig_spec.dart';
 
@@ -561,6 +562,11 @@ class _RiveBearTrialState extends State<RiveBearTrial>
   BearSkin? _fileSkin;
   String? _fileAsset;
   String? _loading;
+
+  /// Файл на экране и файл, который грузится, — взяты у общего кэша
+  /// [bearFiles]: все комнаты держат один разобранный файл героя.
+  RiveFileLease<File>? _lease;
+  RiveFileLease<File>? _pending;
   late final _TrialPainter _painter = _TrialPainter()
     ..seated = widget.seated
     ..tuckArms = widget.tuckArms ?? widget.seated
@@ -701,31 +707,40 @@ class _RiveBearTrialState extends State<RiveBearTrial>
   }
 
   /// Файл героя на экране; сменился герой — грузится его файл, прежний
-  /// показывается, пока новый не готов.
+  /// показывается, пока новый не готов. Файл берётся у общего кэша
+  /// [bearFiles] (ТЗ аниматора 4.11): другая комната с тем же героем — тот
+  /// же разобранный файл, и пока `AnimatedSwitcher` держит обе сцены, копия
+  /// в памяти одна.
   void _load() {
     final skin = widget.keepSkin ? widget.skin : widget.cue.heroOr(widget.skin);
     final asset = bearAsset(skin);
     if (asset == _loading || (asset == _fileAsset && _loading == null)) return;
     _loading = asset;
-    File.asset(asset, riveFactory: Factory.rive)
+    _pending?.release();
+    final lease = _pending = bearFiles.acquire(asset);
+    lease.file
         .then((file) {
-          if (!mounted || _loading != asset) {
-            file?.dispose();
+          if (!mounted || _pending != lease) {
+            lease.release();
             return;
           }
-          final old = _file;
+          _pending = null;
+          final old = _lease;
           setState(() {
             _file = file;
             _fileSkin = skin;
             _fileAsset = asset;
             _loading = null;
+            _lease = lease;
           });
           if (old != null) {
-            WidgetsBinding.instance.addPostFrameCallback((_) => old.dispose());
+            WidgetsBinding.instance.addPostFrameCallback((_) => old.release());
           }
         })
         .catchError((Object error) {
           if (_loading == asset) _loading = null;
+          if (_pending == lease) _pending = null;
+          lease.release();
           debugPrint('[TeddyTales] $asset не загрузился: $error');
         });
   }
@@ -771,7 +786,8 @@ class _RiveBearTrialState extends State<RiveBearTrial>
     widget.cue.hero.removeListener(_load);
     _body.dispose();
     _painter.dispose();
-    _file?.dispose();
+    _pending?.release();
+    _lease?.release();
     super.dispose();
   }
 
