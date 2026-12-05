@@ -268,6 +268,8 @@ class _TeddyTalesAppState extends State<TeddyTalesApp> {
 
   void _setLanguage(BearLanguage value) {
     setState(() => _language = value);
+    // Названия каналов уведомлений в настройках Android — на новом языке.
+    unawaited(widget.notifications?.setLanguage(value));
     _saveSettings();
   }
 
@@ -411,6 +413,9 @@ class _TeddyTalesAppState extends State<TeddyTalesApp> {
     // Разрешение на уведомления спрашивает телефон (КП 13.1). Нет
     // сервиса или это веб — нет и вопроса «Напоминать о малыше?».
     final notifications = widget.notifications;
+    // Каналы уведомлений Android называются на языке приложения, а не
+    // по-русски всегда (05.12): сразу при запуске и при смене языка.
+    unawaited(notifications?.setLanguage(_language));
     if (notifications != null && !kIsWeb) {
       _game.onAskNotifications = () async {
         final granted = await notifications.requestPermission();

@@ -6,6 +6,7 @@ import 'package:timezone/timezone.dart' as tz;
 import '../bear/bear_phrases.dart' show BearLanguage;
 import '../bear/bear_rig_spec.dart' show BearTrait;
 import '../bear/bear_stats.dart';
+import '../l10n/l10n.dart';
 import 'care_schedule.dart';
 import 'smart_texts.dart';
 
@@ -44,6 +45,88 @@ class NotificationService {
 
   /// Тихие часы из настроек (КП 13.2): ночные напоминания — на утро.
   bool quietHours = true;
+
+  /// Язык приложения (КП 16.1) — на нём названия каналов Android и
+  /// запасной будильник. Ставит [setLanguage].
+  BearLanguage _language = BearLanguage.ru;
+
+  /// Канал напоминаний об уходе (КП 13). Название и описание канала
+  /// Android показывает в настройках телефона, поэтому они на языке
+  /// приложения, а не на русском всегда (05.12).
+  static AndroidNotificationChannel careChannel(BearLanguage language) {
+    final l10n = lookupAppLocalizations(language.locale);
+    return AndroidNotificationChannel(
+      'care',
+      l10n.notifyChannelCare,
+      description: l10n.notifyChannelCareHint,
+      importance: Importance.defaultImportance,
+    );
+  }
+
+  /// Канал запасного будильника «проснёмся вместе».
+  static AndroidNotificationChannel wakeChannel(BearLanguage language) {
+    final l10n = lookupAppLocalizations(language.locale);
+    return AndroidNotificationChannel(
+      'wake',
+      l10n.notifyChannelWake,
+      description: l10n.notifyChannelWakeHint,
+      importance: Importance.max,
+      // Звук как у будильника, а не как у уведомления: громкость
+      // будильника и игнор «не беспокоить» там, где это разрешено.
+      audioAttributesUsage: AudioAttributesUsage.alarm,
+    );
+  }
+
+  /// Настройки уведомления об уходе — тот же канал, что [careChannel]:
+  /// канал, которого ещё нет, Android создаёт из них при первом показе.
+  static AndroidNotificationDetails careDetails(BearLanguage language) {
+    final channel = careChannel(language);
+    return AndroidNotificationDetails(
+      channel.id,
+      channel.name,
+      channelDescription: channel.description,
+      importance: channel.importance,
+      priority: Priority.defaultPriority,
+    );
+  }
+
+  /// Настройки запасного будильника — тот же канал, что [wakeChannel].
+  static AndroidNotificationDetails wakeDetails(BearLanguage language) {
+    final channel = wakeChannel(language);
+    return AndroidNotificationDetails(
+      channel.id,
+      channel.name,
+      channelDescription: channel.description,
+      importance: channel.importance,
+      priority: Priority.high,
+      category: AndroidNotificationCategory.alarm,
+      audioAttributesUsage: channel.audioAttributesUsage,
+    );
+  }
+
+  /// Язык приложения сменился (или приложение запустилось): каналы
+  /// Android переименовываются на этом языке.
+  ///
+  /// Android разрешает переименовать канал, создав его заново с тем же
+  /// номером: название и описание меняются, а звук, важность и всё, что
+  /// человек поменял в настройках канала сам, остаются прежними. Каналы
+  /// прежних сборок назывались по-русски на любом языке.
+  Future<void> setLanguage(BearLanguage language) async {
+    _language = language;
+    if (!_ready) return;
+    final android = _plugin
+        .resolvePlatformSpecificImplementation<
+          AndroidFlutterLocalNotificationsPlugin
+        >();
+    if (android == null) return;
+    for (final channel in [careChannel(language), wakeChannel(language)]) {
+      try {
+        await android.createNotificationChannel(channel);
+      } on Object catch (error) {
+        debugPrint('[TeddyTales] канал ${channel.id} не обновлён: $error');
+      }
+    }
+  }
 
   /// Поднимает механизм уведомлений.
   ///
@@ -163,11 +246,16 @@ class NotificationService {
         seed: seed,
         girl: girl,
       );
-      await _schedule(entry.key, entry.value, copy);
+      await _schedule(entry.key, entry.value, copy, language);
     }
   }
 
-  Future<void> _schedule(String kind, DateTime at, SmartCopy copy) async {
+  Future<void> _schedule(
+    String kind,
+    DateTime at,
+    SmartCopy copy,
+    BearLanguage language,
+  ) async {
     try {
       await _plugin.zonedSchedule(
         // Общее уведомление — под номером первой причины.
@@ -175,15 +263,9 @@ class NotificationService {
         title: copy.title,
         body: copy.body,
         scheduledDate: tz.TZDateTime.from(at, tz.local),
-        notificationDetails: const NotificationDetails(
-          android: AndroidNotificationDetails(
-            'care',
-            'Напоминания об уходе',
-            channelDescription: 'Малыш проголодался, хочет играть или спать',
-            importance: Importance.defaultImportance,
-            priority: Priority.defaultPriority,
-          ),
-          iOS: DarwinNotificationDetails(),
+        notificationDetails: NotificationDetails(
+          android: careDetails(language),
+          iOS: const DarwinNotificationDetails(),
         ),
         androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
       );
@@ -206,19 +288,9 @@ class NotificationService {
         title: title,
         body: body,
         scheduledDate: tz.TZDateTime.from(at, tz.local),
-        notificationDetails: const NotificationDetails(
-          android: AndroidNotificationDetails(
-            'wake',
-            'Будильник',
-            channelDescription: 'Проснёмся вместе с мишкой',
-            importance: Importance.max,
-            priority: Priority.high,
-            category: AndroidNotificationCategory.alarm,
-            // Звук как у будильника, а не как у уведомления: громкость
-            // будильника и игнор «не беспокоить» там, где это разрешено.
-            audioAttributesUsage: AudioAttributesUsage.alarm,
-          ),
-          iOS: DarwinNotificationDetails(
+        notificationDetails: NotificationDetails(
+          android: wakeDetails(_language),
+          iOS: const DarwinNotificationDetails(
             presentAlert: true,
             presentBanner: true,
             presentSound: true,

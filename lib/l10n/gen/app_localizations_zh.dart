@@ -2085,6 +2085,18 @@ class AppLocalizationsZh extends AppLocalizations {
   String get notifyAskLaterHint => '可在设置 → 通知中开启。';
 
   @override
+  String get notifyChannelCare => '照顾提醒';
+
+  @override
+  String get notifyChannelCareHint => '宝宝饿了、想玩或该睡觉了';
+
+  @override
+  String get notifyChannelWake => '闹钟';
+
+  @override
+  String get notifyChannelWakeHint => '和小熊一起醒来';
+
+  @override
   String get deleteAccount => '删除账号';
 
   @override

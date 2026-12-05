@@ -2209,6 +2209,19 @@ class AppLocalizationsRu extends AppLocalizations {
   String get notifyAskLaterHint => 'Включить можно в настройках → Уведомления.';
 
   @override
+  String get notifyChannelCare => 'Напоминания об уходе';
+
+  @override
+  String get notifyChannelCareHint =>
+      'Малыш проголодался, хочет играть или спать';
+
+  @override
+  String get notifyChannelWake => 'Будильник';
+
+  @override
+  String get notifyChannelWakeHint => 'Проснёмся вместе с мишкой';
+
+  @override
   String get deleteAccount => 'Удалить аккаунт';
 
   @override

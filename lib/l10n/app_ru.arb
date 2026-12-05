@@ -1376,6 +1376,22 @@
   "notifyAskYes": "Да, напоминать",
   "notifyAskLater": "Не сейчас",
   "notifyAskLaterHint": "Включить можно в настройках → Уведомления.",
+  "notifyChannelCare": "Напоминания об уходе",
+  "@notifyChannelCare": {
+    "description": "Название канала уведомлений Android — видно в настройках телефона, на языке приложения (05.12)"
+  },
+  "notifyChannelCareHint": "Малыш проголодался, хочет играть или спать",
+  "@notifyChannelCareHint": {
+    "description": "Описание канала напоминаний в настройках телефона Android"
+  },
+  "notifyChannelWake": "Будильник",
+  "@notifyChannelWake": {
+    "description": "Название канала запасного будильника «проснёмся вместе» в настройках телефона Android"
+  },
+  "notifyChannelWakeHint": "Проснёмся вместе с мишкой",
+  "@notifyChannelWakeHint": {
+    "description": "Описание канала будильника в настройках телефона Android"
+  },
   "deleteAccount": "Удалить аккаунт",
   "deleteAccountHint": "Мишка, монеты и прогресс удалятся навсегда",
   "deleteAccountTitle": "Удалить аккаунт?",

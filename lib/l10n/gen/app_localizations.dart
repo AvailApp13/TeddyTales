@@ -3850,6 +3850,30 @@ abstract class AppLocalizations {
   /// **'Включить можно в настройках → Уведомления.'**
   String get notifyAskLaterHint;
 
+  /// Название канала уведомлений Android — видно в настройках телефона, на языке приложения (05.12)
+  ///
+  /// In ru, this message translates to:
+  /// **'Напоминания об уходе'**
+  String get notifyChannelCare;
+
+  /// Описание канала напоминаний в настройках телефона Android
+  ///
+  /// In ru, this message translates to:
+  /// **'Малыш проголодался, хочет играть или спать'**
+  String get notifyChannelCareHint;
+
+  /// Название канала запасного будильника «проснёмся вместе» в настройках телефона Android
+  ///
+  /// In ru, this message translates to:
+  /// **'Будильник'**
+  String get notifyChannelWake;
+
+  /// Описание канала будильника в настройках телефона Android
+  ///
+  /// In ru, this message translates to:
+  /// **'Проснёмся вместе с мишкой'**
+  String get notifyChannelWakeHint;
+
   /// No description provided for @deleteAccount.
   ///
   /// In ru, this message translates to:
