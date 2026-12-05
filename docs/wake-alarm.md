@@ -36,7 +36,9 @@ Android в ней кнопка «Открыть часы».
   `teddytales/wake_alarm`, «Часы». Разрешение `SET_ALARM` и видимость
   приложения часов — в `AndroidManifest.xml`.
 - `ios/Runner/AppDelegate.swift` — тот же канал, AlarmKit. Текст запроса
-  разрешения — `NSAlarmKitUsageDescription` в `Info.plist`.
+  разрешения — `NSAlarmKitUsageDescription`: в `Info.plist` английский
+  (для остальных языков), на трёх языках приложения — в
+  `ios/Runner/{en,ru,zh-Hans}.lproj/InfoPlist.strings` (05.12).
 - `lib/notifications/notification_service.dart` — `scheduleWake`,
   `cancelWake`; перепланирование напоминаний запасной будильник не трогает.
 - `test/wake_alarm_test.dart` — все пути выбора.
