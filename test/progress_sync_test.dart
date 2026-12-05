@@ -11,6 +11,7 @@ import 'package:teddy_tales/bear/bear_stats.dart';
 import 'package:teddy_tales/game/food.dart';
 import 'package:teddy_tales/game/game_state.dart';
 import 'package:teddy_tales/game/referral_info.dart';
+import 'package:teddy_tales/game/shop_items.dart';
 import 'package:teddy_tales/game/pet_profile.dart';
 
 import 'bear_controller_test.dart' show FakeRig;
@@ -439,9 +440,16 @@ void main() {
 
   test('гость без сети: покупка остаётся, на сервер не идёт', () async {
     final bear = BearController();
+    // Порога кошелька с 05.12 нет (`kTestWallet` = 0): монеты на обе вещи
+    // — в профиле, как пришли бы с сервера.
     final game = GameState(
       bear: bear,
-      profile: PetProfile(name: 'Тишка', birthAt: DateTime.utc(2026, 9, 1)),
+      profile: PetProfile(
+        name: 'Тишка',
+        birthAt: DateTime.utc(2026, 9, 1),
+        coins:
+            ItemCatalog.byId('table').price + ItemCatalog.byId('dresser').price,
+      ),
     );
     final store = _FakeStore(failing: true);
     ProgressSync(store: store, bear: bear, game: game, localOnly: true);

@@ -32,25 +32,76 @@ import 'package:teddy_tales/game/room_kind.dart';
 /// ничего не доигрывает — «доиграл» здесь говорит тест.
 void main() {
   group('Кого показывать', () {
-    test('по стадии сервера малыш не включается, пока нет «да»', () {
-      expect(kBabyByStage, isFalse);
+    // Заказчик 05.12: «важно поставить стадии рождения» — малыш по стадии
+    // сервера включён (`kBabyByStage`), без плитки.
+    test('по стадии сервера включено: мальчик 1–2 — малыш, 3+ — ребёнок', () {
+      expect(kBabyByStage, isTrue);
+      BabyLook boy(BearStage s) => babyLook(hero: BearSkin.boy, server: s);
+      expect(boy(BearStage.newborn), BabyLook.lying);
+      expect(boy(BearStage.crawling), BabyLook.sitting);
+      expect(boy(BearStage.firstSteps), BabyLook.child);
+      expect(boy(BearStage.growing), BabyLook.child);
+      expect(boy(BearStage.adult), BabyLook.child);
+    });
+
+    test('девочка на стадиях 1–2 по серверу — «ребёнок», кнопки — её стадии', () {
       for (final stage in BearStage.values) {
         expect(
-          babyLook(hero: BearSkin.boy, server: stage),
+          babyLook(hero: BearSkin.girl, server: stage),
+          BabyLook.child,
+          reason: '$stage',
+        );
+        // кухня и ванная у девочки — по стадии сервера: на стадии 1
+        // «Бутылочка» и «Подгузник» (у неё — прежнее «скоро»)
+        expect(buttonStage(hero: BearSkin.girl, server: stage), stage);
+      }
+    });
+
+    test('кнопки мальчика без плитки — по стадии сервера', () {
+      for (final stage in BearStage.values) {
+        expect(buttonStage(hero: BearSkin.boy, server: stage), stage);
+      }
+    });
+
+    test('если флаг снова выключить — по стадии сервера «ребёнок»', () {
+      for (final stage in BearStage.values) {
+        expect(
+          babyLook(hero: BearSkin.boy, server: stage, byStage: false),
           BabyLook.child,
           reason: '$stage',
         );
       }
+      // плитка работает и с выключенным флагом
+      expect(
+        babyLook(
+          hero: BearSkin.boy,
+          server: BearStage.growing,
+          picked: BearStage.crawling,
+          byStage: false,
+        ),
+        BabyLook.sitting,
+      );
     });
 
-    test('после «да» стадии 1–2 сами показывают малыша', () {
-      BabyLook look(BearStage s) =>
-          babyLook(hero: BearSkin.boy, server: s, byStage: true);
-      expect(look(BearStage.newborn), BabyLook.lying);
-      expect(look(BearStage.crawling), BabyLook.sitting);
-      expect(look(BearStage.firstSteps), BabyLook.child);
-      expect(look(BearStage.growing), BabyLook.child);
-      expect(look(BearStage.adult), BabyLook.child);
+    test('у мальчика бутылочка и подгузник видны только малышу', () {
+      // Подсказки «Бутылочка — у малыша…» / «Подгузник — у малыша…»
+      // (`kBottleHintToast`, `kDiaperHintToast`) выходят, когда кнопка
+      // новорождённого есть, а на экране не лежащий малыш. С включённым
+      // флагом такого сочетания у мальчика нет — ни по серверу, ни с
+      // плиткой: настоящий игрок проверочного текста не увидит.
+      for (final server in BearStage.values) {
+        for (final picked in [null, ...BearStage.values]) {
+          final newborn =
+              buttonStage(hero: BearSkin.boy, server: server, picked: picked) ==
+              BearStage.newborn;
+          if (!newborn) continue;
+          expect(
+            babyLook(hero: BearSkin.boy, server: server, picked: picked),
+            BabyLook.lying,
+            reason: 'сервер $server, плитка $picked',
+          );
+        }
+      }
     });
 
     test('проверочная плитка подменяет стадию', () {
@@ -110,6 +161,39 @@ void main() {
           picked: BearStage.newborn,
         ),
         BearStage.growing,
+      );
+    });
+
+    test('«Искупаться»: проверочный текст — только под плиткой', () {
+      WashReply boy(BearStage server, [BearStage? picked]) =>
+          washReply(hero: BearSkin.boy, server: server, picked: picked);
+      WashReply girl(BearStage server) =>
+          washReply(hero: BearSkin.girl, server: server);
+      // настоящий аккаунт мальчика: новорождённого и малыша стадии 2 пока
+      // не купают — «искупаем, когда подрастёт» на его языке
+      expect(boy(BearStage.newborn), WashReply.notYet);
+      expect(boy(BearStage.crawling), WashReply.notYet);
+      expect(boy(BearStage.firstSteps), WashReply.bath);
+      expect(boy(BearStage.growing), WashReply.bath);
+      expect(boy(BearStage.adult), WashReply.bath);
+      // плитка «Малыш» — подсказка ленты; «Новорождённый» — как у
+      // новорождённого; «Ребёнок» — купается и на стадии 2
+      expect(boy(BearStage.growing, BearStage.crawling), WashReply.tileHint);
+      expect(boy(BearStage.crawling, BearStage.crawling), WashReply.tileHint);
+      expect(boy(BearStage.growing, BearStage.newborn), WashReply.notYet);
+      expect(boy(BearStage.crawling, BearStage.growing), WashReply.bath);
+      // девочка: вид всегда «ребёнок» — со стадии 2 купается, как раньше
+      expect(girl(BearStage.newborn), WashReply.notYet);
+      expect(girl(BearStage.crawling), WashReply.bath);
+      expect(girl(BearStage.growing), WashReply.bath);
+      // флаг выключен — малыш стадии 2 по серверу купается «ребёнком»
+      expect(
+        washReply(
+          hero: BearSkin.boy,
+          server: BearStage.crawling,
+          byStage: false,
+        ),
+        WashReply.bath,
       );
     });
 

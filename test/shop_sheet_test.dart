@@ -23,9 +23,15 @@ void main() {
 
   setUp(() {
     bear = BearController();
+    // Порога кошелька с 05.12 нет (`kTestWallet` = 0): на столик монеты
+    // — в профиле, как пришли бы с сервера.
     game = GameState(
       bear: bear,
-      profile: PetProfile(name: 'Тедди', birthAt: DateTime(2026, 6, 1)),
+      profile: PetProfile(
+        name: 'Тедди',
+        birthAt: DateTime(2026, 6, 1),
+        coins: ItemCatalog.byId('table').price,
+      ),
       owned: const {},
       placed: const {},
     );

@@ -659,10 +659,14 @@ void main() {
         ),
         BabyLook.child,
       );
-      // мальчик без плитки: по стадии сервера малыш не включён —
-      // «Подгузник» отвечает подсказкой про плитку
+      // мальчик без плитки: с 05.12 малыш по стадии сервера включён —
+      // на стадии 1 лежит, «Подгузник» меняют; «ребёнок» — со стадии 3
       expect(
         babyLook(hero: BearSkin.boy, server: BearStage.newborn),
+        BabyLook.lying,
+      );
+      expect(
+        babyLook(hero: BearSkin.boy, server: BearStage.firstSteps),
         BabyLook.child,
       );
       expect(kDiaperHintToast, contains('Новорождённый'));
