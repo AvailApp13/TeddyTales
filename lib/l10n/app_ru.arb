@@ -573,7 +573,6 @@
     }
   },
   "learnLevelsCount": "{count, plural, one{{count} уровень} few{{count} уровня} other{{count} уровней}}",
-  "learnQuizHintNote": "Верный ответ — анимация радости и награда.",
   "@learnQuizTitle": {
     "placeholders": {
       "category": {

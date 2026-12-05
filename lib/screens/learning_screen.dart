@@ -666,13 +666,15 @@ class _LearningScreenState extends State<LearningScreen> {
                   );
                 },
               ),
-              const SizedBox(height: 10),
-              _Note(
-                isWrong
-                    ? context.l10n.learnQuizWrongNote
-                    : context.l10n.learnQuizHintNote,
-                isError: isWrong,
-              ),
+              // Под вопросом — только подсказка после неверного ответа
+              // (КП 9.3: «подсказка и повтор без штрафа»). Строки из ТЗ
+              // «Верный ответ — анимация радости и награда» здесь больше
+              // нет (заказчик 05.12): игроку незачем читать задание
+              // разработчику.
+              if (isWrong) ...[
+                const SizedBox(height: 10),
+                _Note(context.l10n.learnQuizWrongNote, isError: true),
+              ],
             ],
           ),
         ),
@@ -1018,8 +1020,8 @@ class _AnswerTile extends StatelessWidget {
   }
 }
 
-/// Пояснение под списком. Тексты объясняют, что содержимое экрана задано КП, а
-/// не выдумано, — их видно и Заказчику при приёмке.
+/// Пояснение под списком: подсказка после неверного ответа и правила
+/// взрослых уровней. Только то, что нужно игроку, — без пересказа ТЗ.
 class _Note extends StatelessWidget {
   const _Note(this.text, {this.isError = false});
 
