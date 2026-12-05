@@ -1,3 +1,7 @@
+// Грузит настоящий риг мишки (rive_native) — метка «rive», см. dart_test.yaml.
+@Tags(['rive'])
+library;
+
 import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui';

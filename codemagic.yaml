@@ -45,12 +45,11 @@ workflows:
         script: flutter pub get
 
       - name: Анализ и тесты
-        # Библиотеки rive_native для машины сборки (Linux) — для тестов с
-        # настоящим мишкой, иначе «Failed to open dynamic library» (05.12).
+        # Тесты с настоящим мишкой (метка «rive») — на Linux перед отправкой,
+        # не здесь (dart_test.yaml, 05.12).
         script: |
           flutter analyze
-          dart run rive_native:setup --verbose --platform linux
-          flutter test
+          flutter test --exclude-tags rive
 
       - name: Сборка APK
         # BUILD_NUMBER Codemagic растёт сам от сборки к сборке — Android
@@ -106,12 +105,11 @@ workflows:
         script: flutter pub get
 
       - name: Анализ и тесты
-        # Библиотеки rive_native для машины сборки (Linux) — для тестов с
-        # настоящим мишкой, иначе «Failed to open dynamic library» (05.12).
+        # Тесты с настоящим мишкой (метка «rive») — на Linux перед отправкой,
+        # не здесь (dart_test.yaml, 05.12).
         script: |
           flutter analyze
-          dart run rive_native:setup --verbose --platform linux
-          flutter test
+          flutter test --exclude-tags rive
 
       - name: Номер сборки
         # Google Play принимает только растущий versionCode: берём последний
@@ -187,13 +185,12 @@ workflows:
         # Гейт намеренно жёсткий: в TestFlight не должно уезжать то, что не
         # проходит анализатор. Тестировщики — живые люди, их время дороже
         # минуты сборки.
-        # Тесты с настоящим мишкой грузят риг через rive_native, а его
-        # библиотеки для машины сборки (macOS) сами не ставятся — без этой
-        # строки тесты падают «Failed to open dynamic library» (05.12).
+        # Тесты с настоящим мишкой (метка «rive», dart_test.yaml) здесь не
+        # идут: на Mac-машине без графики движок Rive роняет процесс тестов.
+        # Их прогоняем на Linux перед каждой отправкой (05.12).
         script: |
           flutter analyze
-          dart run rive_native:setup --verbose --platform macos
-          flutter test
+          flutter test --exclude-tags rive
 
       - name: Номер сборки
         # TestFlight требует строго возрастающий номер. Схема «последний плюс
