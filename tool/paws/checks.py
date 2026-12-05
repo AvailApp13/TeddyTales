@@ -206,6 +206,9 @@ def raise_pose(sides, theta_deg, pose=None, rig=None, bend=0.0):
             pose[f'shirt_fill_{s}_img'] = {'opacity': fill_law(theta_deg)}
         if rig is not None and f'sleeve_tail_{s}_img' in R.load(rig).by_name:
             pose[f'sleeve_tail_{s}_img'] = {'opacity': 1 - fill_law(theta_deg)}
+        if rig is not None and f'paw_plug_{s}_img' in R.load(rig).by_name:
+            # заплатка меха лапы под манжетой — вместе с углом кофты (`aop_<s>_fill`)
+            pose[f'paw_plug_{s}_img'] = {'opacity': fill_law(theta_deg)}
         if rig is not None and f'hood_low_{s}_img' in R.load(rig).by_name:
             up = theta_deg >= FLAP_SWITCH
             pose[f'hood_flap_{s}_img'] = {'opacity': 0.0 if up else 1.0}
@@ -724,8 +727,9 @@ def _region(rig, st, v, art=None):
     return m
 
 
-ARM_GROUP = {s: [f'sleeve_{NAME[s]}_img', f'paw_{NAME[s]}_img', f'sleeve_tail_{s}_img', f'sleeve_flat_{s}_img',
-                 f'elbow_{s}_img', f'elbow_flat_{s}_img']
+# заплатка меха лапы `paw_plug_<s>` (проверка «Ура» 05.12) — с лапой: в руке
+ARM_GROUP = {s: [f'sleeve_{NAME[s]}_img', f'paw_{NAME[s]}_img', f'paw_plug_{s}_img', f'sleeve_tail_{s}_img',
+                 f'sleeve_flat_{s}_img', f'elbow_{s}_img', f'elbow_flat_{s}_img']
              for s in SIDES}
 
 

@@ -45,6 +45,9 @@ PAWS_REF или кэш сборки 31e1897, собирается сам); PAWS_
   подъёме переходит в копию под руками; складка у внутреннего края —
   накладкой `sleeve_flat_<s>` с расчищенной полосой (`flatband.py`),
   ластовица — от расчищенного рукава и под передом.
+- **Заплатка меха лапы (проверка «Ура» 05.12).** Дырки в мехе лапы под
+  манжетой закрывает свой слой `paw_plug_<s>` (`paw_plug_install`) — он
+  проявляется вместе с углом кофты (`aop_<s>_fill`); картинка лапы прежняя.
 - **Кухня и кровать.** `BODY_IMAGES` пополнены тенями, копиями теней,
   накладками и заливкой щели — `pose_body_off` прячет их вместе с телом; отворот не
   прячется (это капюшон).
@@ -260,37 +263,10 @@ def install(bear='boy'):
         stats = elbow.free_sleeve(project)
         print('лапки, локоть: рукав на своей кости', json.dumps(stats, ensure_ascii=False))
         print('лапки, локоть: веса детали', json.dumps(elbow.set_weights(project), ensure_ascii=False))
-        print('лапки, мех под манжетой: поправки рукава', json.dumps(sleeve_patch_apply(project), ensure_ascii=False))
         return r
     rr.main = main
     import arm_clips                          # этап А2: клипы лапок — после сборки рига
     arm_clips.install()
-
-
-def sleeve_patch_apply(project):
-    """Поправки рукава шага 3б `rest_pass` (дырки меха под манжетой) — в
-    картинку рукава в самом конце сборки, когда сетки, накладка полосы,
-    ластовица и деталь локтя уже посчитаны по рукаву без поправок. Пиксель
-    ставится, только если его не поменяли после `rest_pass`."""
-    patch = ST.get('sleeve_patch')
-    if not patch:
-        return {}
-    root = ET.parse(os.path.join(project, 'scene.rml')).getroot()
-    assets = {a.get('id'): a.get('file') for a in root.iter('ImageAsset')}
-    images = {e.get('name'): e for e in root.iter('Image')}
-    out = {}
-    for s in SIDES:
-        p = patch[s]
-        if not len(p['ys']):
-            out[s] = dict(px=0)
-            continue
-        fn = os.path.join(project, assets[images[f'sleeve_{NAME[s]}_img'].get('assetId')])
-        img = np.array(Image.open(fn).convert('RGBA'))
-        same = (img[p['ys'], p['xs']] == p['base']).all(-1)
-        img[p['ys'][same], p['xs'][same]] = p['final'][same]
-        Image.fromarray(img, 'RGBA').save(fn)
-        out[s] = dict(px=int(same.sum()), skipped_changed_later=int((~same).sum()))
-    return out
 
 
 CRACK_UP_PX = 12        # заливка щели у шапки: не выше стольких px над тканью
@@ -378,6 +354,219 @@ def crack_install(project, rive_root, ab, byname, next_id):
         if crack.get('name') not in rr.BODY_IMAGES:           # кухня и кровать: гаснет с телом
             rr.BODY_IMAGES = rr.BODY_IMAGES + (crack.get('name'),)
         ST['stats'][f'shirt_crack_{s}'] = dict(triangles=int(keep.sum()), texels=int((tex[..., 3] > 0).sum()))
+
+
+# --- заплатка меха лапы под манжетой ----------------------------------------------------------
+# Проверка «Ура» 05.12: у картинки лапы шага А1 (`parts.clean_paw`) под
+# манжетой дырки в мехе — крестик 6 × 6 px у внутреннего угла левой манжеты,
+# выемка 10 × 8 px у правой, точки у наружных углов. В покое их закрывает
+# манжета, но на подъёме лапа поворачивается относительно манжеты, угол
+# выходит из-под неё, и сквозь дырку у щеки мигает тёмная подкладка
+# капюшона (у 230 — на подъёме `paw_up_both`, у «Ура» — на удержании и
+# взмахах). Картинку лапы не трогаем: покой и утверждённые клипы остаются
+# байт в байт прежними. Дырки закрывает свой слой `paw_plug_<s>_img`.
+PLUG_R = 3               # px: дырка — по серому замыканию прозрачности лапы кругом этого радиуса
+PLUG_GAP = 0.25          # …где лапа прозрачнее замыкания больше чем на столько
+PLUG_SLEEVE = 0.2        # …и рукав в покое закрывает её хотя бы на столько (только под манжетой)
+PLUG_RING = 2            # px: вокруг заливки заплатка подгоняется и над мехом лапы
+PLUG_PAD = 2             # px: пустая кайма картинки (выборка у края — clamp, там прозрачно)
+PLUG_SHIFT = (6, 18)     # px: откуда берётся мелкая фактура меха (сдвиг куска)
+PLUG_LF = 3.0            # px: σ среднего цвета меха (крупнее — фактура пятнами, как у соседей)
+PLUG_SUB = 4             # подгонка: выборок на тексель по каждой оси
+PLUG_LAM = 1e-3          # подгонка: где всё равно — пусто
+
+
+def paw_plug_want(paw, sleeve_a, drawn):
+    """Лапа с залитыми дырками меха под манжетой — то, что должно быть видно
+    на подъёме. paw — RGBA 0..1 картинки лапы, sleeve_a — прозрачность
+    рукава в покое, drawn — область рисования рукава (`rest_pass`). Дырка —
+    где прозрачность лапы ниже её серого замыкания кругом PLUG_R px больше
+    чем на PLUG_GAP, а рукав в покое закрывает хотя бы PLUG_SLEEVE; заливка —
+    дырка и её край (с пикселем запаса). Прозрачность заливки — продолжение
+    прозрачности вокруг (`cv2.inpaint`): крестик внутри меха — сплошной, а
+    выемка у мягкого края лапы уходит в этот край, а не торчит плотным
+    пятном. Цвет — средний мех вокруг (по сплошному меху, σ PLUG_LF px) плюс
+    фактура соседнего сплошного куска меха (свой сдвиг у каждой дырки — где
+    средний цвет ближе всего). → (RGBA 0..1, маска заливки, отчёт)."""
+    from scipy import ndimage
+    H, W = sleeve_a.shape
+    a0 = paw[..., 3]
+    k = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * PLUG_R + 1,) * 2)
+    gap = cv2.morphologyEx(a0.astype(np.float32), cv2.MORPH_CLOSE, k).astype(np.float64) - a0
+    hole = (gap > PLUG_GAP) & (sleeve_a >= PLUG_SLEEVE) & drawn
+    fill = (cv2.dilate(hole.astype(np.uint8), np.ones((3, 3), np.uint8)) > 0) & (gap > 1 / 255)
+    rep = dict(holes_px=int(hole.sum()), fill_px=int(fill.sum()))
+    want = paw.copy()
+    if not fill.any():
+        return want, fill, rep
+    solid = (a0 >= 0.98) & ~fill
+    wv = ((a0 >= 0.9) & ~fill).astype(np.float64)
+    w = ndimage.gaussian_filter(wv, PLUG_LF)
+    lf = np.stack([ndimage.gaussian_filter(paw[..., c] * wv, PLUG_LF) for c in range(3)], -1)
+    lf = np.clip(lf / np.maximum(w, 1e-9)[..., None], 0, 1)
+    n, lab = cv2.connectedComponents(fill.astype(np.uint8), connectivity=8)
+    shifts = [(dx, dy) for dy in range(-PLUG_SHIFT[1], PLUG_SHIFT[1] + 1) for dx in range(-PLUG_SHIFT[1], PLUG_SHIFT[1] + 1)
+              if PLUG_SHIFT[0] <= math.hypot(dx, dy) <= PLUG_SHIFT[1]]
+    rep.update(holes=n - 1, grain=0)
+    for i in range(1, n):
+        ys, xs = np.nonzero(lab == i)
+        want[ys, xs, :3] = lf[ys, xs]
+        best = None
+        for dx, dy in shifts:
+            sy, sx = ys + dy, xs + dx
+            if sy.min() < 2 or sx.min() < 2 or sy.max() >= H - 2 or sx.max() >= W - 2:
+                continue
+            # кусок с кольцом 2 px вокруг — сплошной мех (фактура не с края)
+            if not all(solid[sy + ey, sx + ex].all() for ey, ex in ((0, 0), (-2, 0), (2, 0), (0, -2), (0, 2))):
+                continue
+            err = float(np.abs(lf[sy, sx] - lf[ys, xs]).mean())
+            if best is None or err < best[0]:
+                best = (err, dx, dy)
+        if best is not None:
+            _, dx, dy = best
+            want[ys, xs, :3] = np.clip(lf[ys, xs] + paw[ys + dy, xs + dx, :3] - lf[ys + dy, xs + dx], 0, 1)
+            rep['grain'] += 1
+    ai = cv2.inpaint(np.round(a0 * 255).astype(np.uint8), fill.astype(np.uint8), PLUG_R,
+                     cv2.INPAINT_NS).astype(np.float64) / 255
+    want[fill, 3] = np.maximum(a0, ai)[fill]
+    return want, fill, rep
+
+
+def paw_plug_fit(paw, want, zone):
+    """Заплатка над лапой: при билинейной выборке (как в рантайме, с
+    премультиплированной альфой) «заплатка поверх лапы» как можно ближе к
+    `want` — по PLUG_SUB × PLUG_SUB выборок на тексель (наименьшие квадраты
+    по RGBA, значения 0…1). Поверх лапы слой нельзя просто «вклеить»: на
+    границе заливки с полупрозрачным мехом лапы две выборки смешиваются
+    «поверх», и по контуру дырки выходила бы тёмная нить (прозрачнее на
+    долю ≈ q·a/4); подгонка сама решает, сколько меха положить вокруг.
+    zone — тексели заплатки; каждый кусок zone решается отдельно. → RGBA 0..1."""
+    from scipy import sparse
+    from scipy.optimize import lsq_linear
+    H, W = zone.shape
+    P, T = _pm(paw), _pm(want)
+    out = np.zeros_like(paw)
+    n, lab = cv2.connectedComponents((cv2.dilate(zone.astype(np.uint8), np.ones((3, 3), np.uint8)) > 0).astype(np.uint8))
+    offs = (np.arange(PLUG_SUB) + 0.5) / PLUG_SUB
+    for i in range(1, n):
+        zy, zx = np.nonzero(zone & (lab == i))
+        idx = -np.ones((H, W), np.int64)
+        idx[zy, zx] = np.arange(len(zy))
+        nv = len(zy)
+        y0, y1, x0, x1 = zy.min() - 1, zy.max() + 2, zx.min() - 1, zx.max() + 2
+        sy = (np.arange(y0, y1)[:, None] + offs[None]).ravel()
+        sx = (np.arange(x0, x1)[:, None] + offs[None]).ravel()
+        SY, SX = [v.ravel() for v in np.meshgrid(sy, sx, indexing='ij')]
+        fy, fx = SY - 0.5, SX - 0.5
+        iy, ix = np.floor(fy).astype(np.int64), np.floor(fx).astype(np.int64)
+        ty, tx = fy - iy, fx - ix
+        corners = [(iy, ix, (1 - ty) * (1 - tx)), (iy, ix + 1, (1 - ty) * tx), (iy + 1, ix, ty * (1 - tx)),
+                   (iy + 1, ix + 1, ty * tx)]
+        touch = np.zeros(len(SY), bool)
+        for cy, cx, _ in corners:
+            touch |= idx[cy, cx] >= 0
+        corners = [(cy[touch], cx[touch], w[touch]) for cy, cx, w in corners]
+        ns = int(touch.sum())
+        Ps = sum(w[:, None] * P[cy, cx] for cy, cx, w in corners)
+        Ts = sum(w[:, None] * T[cy, cx] for cy, cx, w in corners)
+        rows, cols, vals = [], [], []
+        for c in range(4):
+            for cy, cx, w in corners:
+                kk = idx[cy, cx]
+                ok = kk >= 0
+                r = np.flatnonzero(ok) + c * ns
+                if c < 3:            # Q_c − Ps_c·Q_α (поверх: Qs + (1 − Qs_α)·Ps)
+                    rows += [r, r]
+                    cols += [kk[ok] * 4 + c, kk[ok] * 4 + 3]
+                    vals += [w[ok], -Ps[ok, c] * w[ok]]
+                else:
+                    rows += [r]
+                    cols += [kk[ok] * 4 + 3]
+                    vals += [w[ok] * (1 - Ps[ok, 3])]
+        A = sparse.csr_matrix((np.concatenate(vals), (np.concatenate(rows), np.concatenate(cols))),
+                              shape=(4 * ns, 4 * nv))
+        A = sparse.vstack([A, sparse.identity(4 * nv) * PLUG_LAM]).tocsr()
+        b = np.concatenate([(Ts - Ps).T.ravel(), np.zeros(4 * nv)])
+        q = lsq_linear(A, b, bounds=(0, 1), lsmr_tol='auto', max_iter=5000).x.reshape(-1, 4)
+        a = q[:, 3]
+        out[zy, zx, 3] = a
+        out[zy, zx, :3] = np.where(a[:, None] > 1e-6, np.minimum(q[:, :3], a[:, None]) / np.maximum(a, 1e-6)[:, None], 0)
+    return out
+
+
+def paw_plug_texture(paw, sleeve_a, drawn):
+    """Заплатка меха лапы под манжетой: лапа с заливкой (`paw_plug_want`) и
+    слой, который поверх лапы её даёт (`paw_plug_fit`, заливка и PLUG_RING px
+    вокруг). → (RGBA 0..1 той же величины, отчёт)."""
+    want, fill, rep = paw_plug_want(paw, sleeve_a, drawn)
+    if not fill.any():
+        return np.zeros_like(paw), rep
+    zone = cv2.dilate(fill.astype(np.uint8), np.ones((2 * PLUG_RING + 1,) * 2, np.uint8)) > 0
+    out = paw_plug_fit(paw, want, zone)
+    q8 = np.round(out * 255) / 255
+    comp = _pm(q8) + (1 - q8[..., 3:4]) * _pm(paw)              # в центрах текселей
+    rep['zone_px'] = int(zone.sum())
+    rep['texel_err_max'] = round(float(np.abs(comp - _pm(want))[zone].max() * 255), 1)
+    rep['texel_alpha_up_max'] = round(float((comp[..., 3] - want[..., 3])[zone & ~fill].max() * 255), 1)
+    return out, rep
+
+
+def paw_plug_install(project, root, byname, nid):
+    """Слой `paw_plug_<s>_img` (проверка «Ура» 05.12): заливка дырок меха
+    лапы под манжетой (`paw_plug_texture`) — своя маленькая картинка
+    (вырезка с пустой каймой PLUG_PAD px) рядом с лапой, в том же узле
+    кисти, с тем же поворотом и масштабом, текселями ровно на текселях лапы;
+    сразу над лапой (под рукавом). У лапы сетки нет — она ходит с узлом
+    кисти, заплатка тоже. В файле прозрачность 0: в покое и в утверждённых
+    клипах её нет (покой — байт в байт прежний). Проявляется вместе с углом
+    кофты — клип `aop_<s>_fill` с силой `checks.fill_law` (3,5–4,5°,
+    `arm_clips.write_aop`), гаснет с `aop_<s>_tail`; приложение их уже
+    ставит (`_resolveArms`). Кухня и кровать: гаснет с телом."""
+    W, H = 1333, 2000
+    assets = {a.get('id'): a for a in root.iter('ImageAsset')}
+    parent = {c: p for p in root.iter() for c in p}
+    rep = {}
+
+    def rgba(img):
+        fn = os.path.join(project, assets[img.get('assetId')].get('file'))
+        return np.asarray(Image.open(fn).convert('RGBA'), np.float64) / 255
+    for i, s in enumerate(SIDES):
+        paw_img = byname[f'paw_{NAME[s]}_img']
+        assert paw_img.find('Mesh') is None, 'у лапы сетка — заплатке нужна та же сетка'
+        paw = rgba(paw_img)
+        assert paw.shape[:2] == (H, W)
+        tex, r = paw_plug_texture(paw, rgba(byname[f'sleeve_{NAME[s]}_img'])[..., 3], ST['sleeve_drawn'][s])
+        rep[s] = r
+        ys, xs = np.nonzero(tex[..., 3] > 0)
+        if not len(ys):
+            continue
+        x0, y0 = int(xs.min()) - PLUG_PAD, int(ys.min()) - PLUG_PAD
+        x1, y1 = int(xs.max()) + 1 + PLUG_PAD, int(ys.max()) + 1 + PLUG_PAD
+        crop = tex[y0:y1, x0:x1]
+        h, w = crop.shape[:2]
+        fn = f'paws_paw_plug_{s}.png'
+        Image.fromarray(np.clip(np.round(crop * 255), 0, 255).astype(np.uint8), 'RGBA').save(os.path.join(project, fn))
+        asset = ET.SubElement(root, 'ImageAsset', {'file': fn, 'height': str(h), 'width': str(w),
+                                                   'assetId': str(9900430 + i), 'name': fn[:-4], 'id': nid()})
+        # центр вырезки в пикселях картинки лапы (её начало — середина, origin 0,5)
+        ox, oy = x0 + w / 2 - W / 2, y0 + h / 2 - H / 2
+        a = float(paw_img.get('rotation', '0'))
+        sx, sy = float(paw_img.get('scaleX', '1')), float(paw_img.get('scaleY', '1'))
+        px = float(paw_img.get('x', '0')) + math.cos(a) * sx * ox - math.sin(a) * sy * oy
+        py = float(paw_img.get('y', '0')) + math.sin(a) * sx * ox + math.cos(a) * sy * oy
+        plug = ET.Element('Image', dict(paw_img.attrib))
+        plug.set('name', f'paw_plug_{s}_img')
+        plug.set('id', nid())
+        plug.set('assetId', asset.get('id'))
+        plug.set('x', f'{px:.8g}')
+        plug.set('y', f'{py:.8g}')
+        plug.set('opacity', '0')
+        pa = parent[paw_img]
+        pa.insert(list(pa).index(paw_img), plug)               # сразу над лапой (первый — сверху)
+        if plug.get('name') not in rr.BODY_IMAGES:            # кухня и кровать: гаснет с телом
+            rr.BODY_IMAGES = rr.BODY_IMAGES + (plug.get('name'),)
+        r['box'] = [x0, y0, w, h]
+    return rep
 
 
 # --- веса -----------------------------------------------------------------------------------
@@ -1260,12 +1449,6 @@ def boundary_edges(tri):
 
 
 REST_TOL = 0.5 / 255     # покой: премультиплированный композит тела против 31e1897
-# дырки меха под манжетой (шаг 3б): серое замыкание прозрачности лапы кругом
-# радиуса 3 px (крестик 6 × 6 px, выемка 8 × 6 px, щель в пиксель у каймы);
-# дырка — где лапа ниже замыкания больше чем на 0,25, а рукав в покое
-# закрывает хотя бы 20 % (щель у каймы правой лапы — под мягким краем
-# манжеты, там рукав 0,22–0,92)
-PAW_HOLE_R, PAW_HOLE_GAP, PAW_HOLE_SLEEVE = 3, 0.25, 0.2
 BODY_OLD = ['shirt_img', 'sleeve_left_img', 'sleeve_right_img', 'paw_left_img', 'paw_right_img']
 
 
@@ -1510,113 +1693,21 @@ def rest_pass(project, root, byname, src, W, H):
         shirt[sel, 3] = 0
         rep[f'shirt_empty_{s}_px'] = int(sel.sum())
 
-    # 3б. дырки в мехе под манжетой (проверка «Ура» 05.12). Шаг А1
-    # (`parts.clean_paw`) оставил пустыми пиксели меха там, где рукав в покое
-    # непрозрачен (крестик у внутреннего угла левой манжеты, выемка у
-    # внутреннего угла правой, точки у наружных углов), а у правой лапы ещё
-    # с 31e1897 под мягким краем манжеты — щель в пиксель между мехом и его
-    # пушистой каймой. В покое всё это закрывает манжета. Но на взмахах
-    # `paw_cheer_both` лапа поворачивается относительно манжеты, угол выходит
-    # из-под неё, и сквозь дырку у щеки мигает тёмная подкладка капюшона.
-    # Дырки и щели — там, где прозрачность лапы ниже её серого замыкания
-    # кругом PAW_HOLE_R px больше чем на PAW_HOLE_GAP, а рукав в покое
-    # закрывает хотя бы PAW_HOLE_SLEEVE. Их закрывает мех соседних пикселей:
-    # цвет — сглаженный по соседям, прозрачность — по замыканию, но покой не
-    # плотнее прежнего. Где А1 уже вложил прежнюю лапу в прозрачность рукава
-    # (мягкий край манжеты), полный мех сделал бы покой плотнее (до 12/255 на
-    # фоне комнаты и больше), а мех «сколько позволит покой» почти
-    # прозрачен — тёмная чёрточка осталась бы. Там пропускание делится
-    # поровну: мех и рукав по 1 − √t (t — сколько пропускал прежний покой),
-    # край манжеты в этих пикселях прозрачнее; если цвет рукава под такой
-    # покой не подобрать (шаг 4), доля меха меньше. Цвет рукава над дыркой
-    # подбирает шаг 4, поэтому покой не меняется.
-    #
-    # Рукав с этими поправками (немного пикселей у угла манжеты) пишется в
-    # картинку только в самом конце сборки (`sleeve_patch_apply`): сетки,
-    # накладка полосы, ластовица и деталь локтя считаются по рукаву без
-    # поправок — ровно как у прежней сборки (иначе сдвигаются пороги
-    # прозрачности у края, и меняются выбор треугольников и сила полосы).
+    # 4. цвет рукава поверх изменённой кофты — под прежний композит
     S0 = _pm(shirt) * shirt_drawn[..., None]
-    paw0 = {s: paw[s].copy() for s in SIDES}
-    sleeve0 = {s: sleeve[s].copy() for s in SIDES}
-    paw_holes = {s: np.zeros((H, W), bool) for s in SIDES}
-    lo, hi = -1 / 255, 1 + 1 / 255
     for s in SIDES:
-        P_ = paw[s]
-        a0 = P_[..., 3]
-        k = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * PAW_HOLE_R + 1, 2 * PAW_HOLE_R + 1))
-        tgt = cv2.morphologyEx(a0.astype(np.float32), cv2.MORPH_CLOSE, k).astype(np.float64)
-        hole = (tgt - a0 > PAW_HOLE_GAP) & (sleeve[s][..., 3] >= PAW_HOLE_SLEEVE) & drawn[s]
-        rep[f'paw_{s}_holes_px'] = 0
-        if not hole.any():
-            continue
-        wv = a0 * ~hole * (a0 > 0.05)                    # цвет — средний мех соседей (по прозрачности)
-        w = ndimage.gaussian_filter(wv, 2.0)
-        rgb = np.stack([ndimage.gaussian_filter(P_[..., c] * wv, 2.0) for c in range(3)], -1)
-        rgb = np.clip(rgb / np.maximum(w, 1e-9)[..., None], 0, 1)
-        # покой: Bn α = 1 − t_o · (1 − α рукава) · (1 − α лапы) ≤ α прежнего покоя + допуск
-        # (t_o — пропускание тени кромки и кофты); t_need — сколько должны пропускать рукав с лапой
-        Sh = _pm(shade[s])
-        t_o = (1 - Sh[..., 3]) * (1 - S0[..., 3])
-        t_need = np.clip((1 - T_old[..., 3] - REST_TOL) / np.maximum(t_o, 1e-6), 0, 1)
-        a_s = sleeve[s][..., 3] * drawn[s]
-        ts = 1 - a_s
-        cover = ts <= 1e-6                     # рукав закрывает целиком: мех покой не меняет
-        a_keep = np.clip(np.minimum(tgt, 1 - t_need / np.maximum(ts, 1e-6)), 0, 1)   # рукав как был
-        a_bal = np.clip(np.minimum(tgt, 1 - np.sqrt(t_need)), 0, 1)                 # поровну с рукавом
-        bal = hole & ~cover & (a_keep < a_bal)
+        S = sleeve[s]
+        sel_side = side_of if s == 'l' else ~side_of
+        P, Sh = _pm(paw[s]), _pm(shade[s])
+        a_ = S[..., 3:4]
+        # (А): Sh ⊕ S1 ⊕ P ⊕ S0 = T_old → S1 ⊕ (P ⊕ S0) = T_old ⊖ Sh
         U = (T_old - Sh) / np.maximum(1 - Sh[..., 3:4], 1e-6)
-        # доля пути от «рукав как был» к «поровну»: наибольшая, при которой цвет рукава подбирается
-        ys, xs = np.nonzero(bal)
-        best = np.zeros(len(ys))
-        for tt in (0.25, 0.5, 0.75, 1.0):
-            ap = a_keep[ys, xs] + tt * (a_bal[ys, xs] - a_keep[ys, xs])
-            asl = 1 - t_need[ys, xs] / np.maximum(1 - ap, 1e-6)
-            Pp = np.concatenate([rgb[ys, xs] * ap[:, None], ap[:, None]], -1)
-            under = Pp + (1 - ap[:, None]) * S0[ys, xs]
-            col = (U[ys, xs, :3] - (1 - asl[:, None]) * under[:, :3]) / np.maximum(asl, 1e-6)[:, None]
-            ok = (asl > 1 / 255) & (col >= lo).all(-1) & (col <= hi).all(-1)
-            best = np.where(ok, tt, best)
-        a_fill = np.where(cover, tgt, a_keep)
-        a_fill[ys, xs] = a_keep[ys, xs] + best * (a_bal[ys, xs] - a_keep[ys, xs])
-        hole &= a_fill > a0 + 0.5 / 255
-        thin = hole & bal
-        P_[hole, :3] = rgb[hole]
-        P_[hole, 3] = a_fill[hole]
-        sleeve[s][thin, 3] = 1 - t_need[thin] / np.maximum(1 - a_fill[thin], 1e-6)
-        paw_holes[s] = hole
-        rep[f'paw_{s}_holes_px'] = int(hole.sum())
-        rep[f'paw_{s}_holes_min_alpha'] = round(float(a_fill[hole].min() * 255), 1)
-        rep[f'paw_{s}_holes_sleeve_thinned_px'] = int(thin.sum())
-        rep[f'paw_{s}_holes_sleeve_min_alpha'] = round(float(sleeve[s][thin, 3].min() * 255), 1) if thin.any() else None
-
-    # 4. цвет рукава поверх изменённой кофты — под прежний композит; дважды:
-    # с лапой и рукавом без поправок 3б (это идёт в картинку и дальше по
-    # сборке) и с поправками (это ложится в конце, `sleeve_patch_apply`)
-    def solve_sleeves(paws, sleeves, holes):
-        for s in SIDES:
-            S = sleeves[s]
-            sel_side = side_of if s == 'l' else ~side_of
-            P, Sh = _pm(paws[s]), _pm(shade[s])
-            a_ = S[..., 3:4]
-            # (А): Sh ⊕ S1 ⊕ P ⊕ S0 = T_old → S1 ⊕ (P ⊕ S0) = T_old ⊖ Sh
-            U = (T_old - Sh) / np.maximum(1 - Sh[..., 3:4], 1e-6)
-            S1rgb = U[..., :3] - (1 - a_) * _over(P, S0)[..., :3]
-            solve = (drawn[s] | ((sd[s] > -3) & cov[f'sleeve_{NAME[s]}_img'])) & (a_[..., 0] > 0.01) & sel_side
-            solve &= (P[..., 3] < 0.995) | holes[s]       # над закрытой дыркой — всегда
-            col = np.clip(S1rgb / np.maximum(a_, 1e-6), 0, 1)
-            S[solve, :3] = col[solve]
-            rep[f'sleeve_{s}_solved_px'] = int(solve.sum())
-    solve_sleeves(paw0, sleeve0, {s: np.zeros((H, W), bool) for s in SIDES})
-    solve_sleeves(paw, sleeve, paw_holes)
-    q8 = lambda x: np.clip(np.round(x * 255), 0, 255).astype(np.uint8)
-    patch = {}
-    for s in SIDES:
-        b8, f8 = q8(sleeve0[s]), q8(sleeve[s])
-        ys, xs = np.nonzero((b8 != f8).any(-1))
-        patch[s] = dict(ys=ys, xs=xs, base=b8[ys, xs], final=f8[ys, xs])
-        rep[f'sleeve_{s}_patch_px'] = int(len(ys))
-    ST['sleeve_patch'] = patch
+        S1rgb = U[..., :3] - (1 - a_) * _over(P, S0)[..., :3]
+        solve = (drawn[s] | ((sd[s] > -3) & cov[f'sleeve_{NAME[s]}_img'])) & (a_[..., 0] > 0.01) & sel_side
+        solve &= (P[..., 3] < 0.995)
+        col = np.clip(S1rgb / np.maximum(a_, 1e-6), 0, 1)
+        S[solve, :3] = col[solve]
+        rep[f'sleeve_{s}_solved_px'] = int(solve.sum())
     Bn = body_new()
     d = np.abs(Bn[..., :3] - T_old[..., :3]).max(-1) * t_head
     da = (Bn[..., 3] - T_old[..., 3]) * t_head
@@ -1641,7 +1732,7 @@ def rest_pass(project, root, byname, src, W, H):
     rep['shirt_carry_px'] = int(carry_out.sum())
     save('shirt_img', shirt)
     for s in SIDES:
-        save(f'sleeve_{NAME[s]}_img', sleeve0[s])       # поправки 3б — в конце сборки
+        save(f'sleeve_{NAME[s]}_img', sleeve[s])
         save(f'paw_{NAME[s]}_img', paw[s])
     ST['sleeve_drawn'] = drawn
     ST['sleeve_ext'] = ext
@@ -1661,6 +1752,7 @@ def hook(ctx):
     parent = {c: p for p in root.iter() for c in p}
     W, H = 1333, 2000
     stats['rest_pass'] = rest_pass(project, root, byname, src, W, H)
+    stats['paw_plug'] = paw_plug_install(project, root, byname, nid)
     stats['side_frames'] = side_frames(ab, ctx['B'])
 
     def tex_alpha(fn):

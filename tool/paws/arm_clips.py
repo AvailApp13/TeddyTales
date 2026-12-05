@@ -657,6 +657,12 @@ def write_aop(sc, project):
                              (f'aop_{s}_eoff', {f'elbow_{s}_img': 0.0, f'elbow_flat_{s}_img': 0.0})):
             if not all(n in sc.by_name for n in values):
                 continue
+            # заплатка меха лапы под манжетой (`paws_rig.paw_plug_install`,
+            # проверка «Ура» 05.12) — вместе с углом кофты: 3,5–4,5°, до того
+            # как угол лапы выходит из-под манжеты; в покое её нет
+            plug = f'paw_plug_{s}_img'
+            if name in (f'aop_{s}_tail', f'aop_{s}_fill') and plug in sc.by_name:
+                values = {**values, plug: 1.0 if name.endswith('_fill') else 0.0}
             an = _anim(sc, name, 1)
             for layer, v in values.items():
                 _track(an, sc.id(layer), OP, [(0, v, None)])

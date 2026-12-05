@@ -26,7 +26,10 @@
   клипы `aop_*` совпадает с синтетикой проверок (`raise_pose_keys`);
 - шапка: точки рукава за осью на позах лестницы лежат на прямой через
   ось поперёк руки (`arm_keys.cap_flatten`);
-- мех лапы под манжетой без дырок (`test_paw_holes`, проверка «Ура» 05.12).
+- заплатка меха лапы под манжетой `paw_plug_<s>` (проверка «Ура» 05.12,
+  `test_paw_plug`): сразу над лапой, тексели на текселях лапы, в файле
+  прозрачность 0, ключуют только `aop_<s>_tail` (0) / `aop_<s>_fill` (1) и
+  `pose_body_off`; лапа с заплаткой под манжетой без дырок внутри меха.
 Код выхода 1, если что-то не прошло.
 """
 import json
@@ -362,7 +365,7 @@ def test_project(project):
             for n in ('hood_flap_l_img', 'hood_low_r_img', 'shirt_fill_l_img', 'sleeve_tail_r_img', 'shirt_flat_l_img',
                       'hood_shade_l_img', 'hood_shade_low_r_img', 'sleeve_flat_l_img', 'sleeve_flat_r_img',
                       'shirt_crack_l_img', 'shirt_crack_r_img', 'elbow_l_img', 'elbow_r_img',
-                      'elbow_flat_l_img', 'elbow_flat_r_img'):
+                      'elbow_flat_l_img', 'elbow_flat_r_img', 'paw_plug_l_img', 'paw_plug_r_img'):
                 if n in rig.by_name:
                     worst = max(worst, abs(st.opacity(rig.find(n)) - ref.opacity(rig.find(n))))
         check(worst < 1e-3, f'развёртка через aop_* = синтетика проверок (наибольшая разница {worst:.1e} ед.)')
@@ -384,37 +387,77 @@ def test_project(project):
         check(worst < 1e-3, f'шапка: точки за осью на позах лестницы — на прямой через ось ({worst:.1e} ед.)')
         check(arm_keys.ladder_vertices(rig, keys, 'sleeve_left_img', arm_keys.DEAD - 1e-3) == {},
               'ниже мёртвой зоны ключей формы нет (покой и утверждённые клипы прежние)')
-        test_paw_holes(project)
+        test_paw_plug(dst, rig, anims, name_of)
     finally:
         shutil.rmtree(work, ignore_errors=True)
 
 
-def test_paw_holes(project):
-    """Мех под манжетой без дырок (проверка «Ура» 05.12, `paws_rig.rest_pass`,
-    шаг 3б): на взмахах лапа поворачивается относительно манжеты, и дырка
-    в мехе у угла манжеты мигала тёмной точкой у щеки. Дырка — где
-    прозрачность лапы ниже серого замыкания кругом 3 px больше чем на 0,25.
-    Под рукавом, закрывающим ≥ 90 %, допускается 1 px на сторону (у
-    наружного угла цвет рукава под покой не подбирается), под мягким краем
-    манжеты (≥ 20 %) — частично закрытые пиксели, не больше 12 на сторону
-    (было 27–43 и 34–58)."""
+def test_paw_plug(project, rig, anims, name_of):
+    """Заплатка меха лапы под манжетой (проверка «Ура» 05.12,
+    `paws_rig.paw_plug_install`): на подъёме лапа поворачивается
+    относительно манжеты, и дырка в мехе у угла манжеты мигала у щеки тёмной
+    точкой (подкладка капюшона). Картинка лапы прежняя (покой байт в байт);
+    дырки закрывает свой слой: сразу над лапой в том же узле кисти, тексели
+    ровно на текселях лапы (тот же поворот и масштаб, сдвиг — целые
+    пиксели), в файле прозрачность 0, ключуют только `aop_<s>_tail` (0),
+    `aop_<s>_fill` (1) и `pose_body_off` (0). Лапа с заплаткой в центрах
+    текселей заливки — как задумано (`paws_rig.paw_plug_want`: дырки внутри
+    меха сплошные, выемки у мягкого края лапы уходят в этот край) с точностью
+    16/255 по прозрачности; дырок внутри меха (прозрачность ниже серого
+    замыкания кругом 3 px больше чем на 0,25, рукав в покое закрывает хотя бы
+    20 %, задуманная прозрачность ≥ 0,75) нет — без заплатки их 34 и 58 px
+    вместе с выемками у края."""
     import cv2
     import numpy as np
     from PIL import Image
+    import paws_rig
+    import render as R
     root = ET.parse(os.path.join(project, 'scene.rml')).getroot()
+    par = {c: p for p in root.iter() for c in p}
     files = {a.get('id'): a.get('file') for a in root.iter('ImageAsset')}
     img = {e.get('name'): e for e in root.iter('Image')}
-
-    def alpha(name):
-        fn = os.path.join(project, files[img[name].get('assetId')])
-        return np.asarray(Image.open(fn).convert('RGBA'), np.float32)[..., 3] / 255
+    st = R.State(rig)
     k = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (7, 7))
+
+    def tex(e):
+        return np.asarray(Image.open(os.path.join(project, files[e.get('assetId')])).convert('RGBA'), np.float64) / 255
     for s, nm in (('l', 'left'), ('r', 'right')):
-        a, sl = alpha(f'paw_{nm}_img'), alpha(f'sleeve_{nm}_img')
-        gap = cv2.morphologyEx(a, cv2.MORPH_CLOSE, k) - a > 0.25
-        hidden, soft = int((gap & (sl >= 0.9)).sum()), int((gap & (sl >= 0.2)).sum())
-        check(hidden <= 1 and soft <= 12,
-              f'мех под манжетой {s}: дырок под рукавом {hidden} (≤ 1), под мягким краем {soft} (≤ 12)')
+        plug, paw = img.get(f'paw_plug_{s}_img'), img[f'paw_{nm}_img']
+        if plug is None:
+            check(False, f'заплатка меха {s}: слой paw_plug_{s}_img есть')
+            continue
+        sib = list(par[paw])
+        above = sib.index(plug) == sib.index(paw) - 1 and par[plug] is par[paw]
+        keyed = {}
+        for an in anims.values():
+            for ko in an.findall('KeyedObject'):
+                if name_of.get(ko.get('objectId')) == plug.get('name'):
+                    keyed[an.get('name')] = [float(kf.get('value')) for kp in ko for kf in kp]
+        want = {f'aop_{s}_tail': [0.0], f'aop_{s}_fill': [1.0], 'pose_body_off': [0.0]}
+        check(above and st.opacity(rig.find(plug.get('name'))) == 0 and keyed == want,
+              f'заплатка меха {s}: сразу над лапой, в файле прозрачность 0, ключуют {sorted(keyed)}')
+        P, Q = tex(paw), tex(plug)
+        H, W = P.shape[:2]
+        h, w = Q.shape[:2]
+        Mp, Mq = st.W(rig.find(paw.get('name'))), st.W(rig.find(plug.get('name')))
+        rel = R.mmul(R.minv(Mp), Mq)                          # заплатка в пикселях картинки лапы
+        x0, y0 = rel[4] + W / 2 - w / 2, rel[5] + H / 2 - h / 2
+        on_grid = np.abs(np.asarray(rel[:4]) - (1, 0, 0, 1)).max() < 1e-6 and \
+            abs(x0 - round(x0)) < 1e-3 and abs(y0 - round(y0)) < 1e-3
+        check(on_grid, f'заплатка меха {s}: тексели на текселях лапы (сдвиг {x0:.4f}, {y0:.4f} px)')
+        x0, y0 = int(round(x0)), int(round(y0))
+        a = P[..., 3].copy()
+        qa = Q[..., 3]
+        a[y0:y0 + h, x0:x0 + w] = qa + (1 - qa) * a[y0:y0 + h, x0:x0 + w]
+        sl = tex(img[f'sleeve_{nm}_img'])[..., 3]
+        want, fill, _ = paws_rig.paw_plug_want(P, sl, sl > 0)
+        short = float((want[..., 3] - a)[fill].max()) * 255 if fill.any() else 0.0
+        gap0 = (cv2.morphologyEx(P[..., 3].astype(np.float32), cv2.MORPH_CLOSE, k) - P[..., 3] > 0.25) & (sl >= 0.2)
+        gap = (cv2.morphologyEx(a.astype(np.float32), cv2.MORPH_CLOSE, k) - a > 0.25) & (sl >= 0.2) & \
+            (want[..., 3] >= 0.75)
+        check(int(gap0.sum()) > 0 and int(gap.sum()) == 0 and short <= 16,
+              f'заплатка меха {s}: под манжетой дырок внутри меха {int(gap.sum())} (без заплатки {int(gap0.sum())} '
+              f'вместе с выемками у края), заливка прозрачнее задуманной не больше чем на {short:.1f}/255 (≤ 16)')
 
 
 def main():
