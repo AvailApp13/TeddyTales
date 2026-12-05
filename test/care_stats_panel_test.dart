@@ -30,6 +30,7 @@ void main() {
     BearCareStats stats = const BearCareStats(),
     Listenable? activity,
     Object? revealKey,
+    Object? collapseKey,
   }) {
     return tester.pumpWidget(
       MaterialApp(
@@ -46,6 +47,7 @@ void main() {
             onAction: tapped.add,
             activity: activity,
             revealKey: revealKey,
+            collapseKey: collapseKey,
           ),
         ),
       ),
@@ -159,6 +161,19 @@ void main() {
       expect(food, findsOneWidget);
 
       await tester.pump(const Duration(milliseconds: 3100));
+      await tester.pumpAndSettle();
+      expect(food, findsNothing);
+    });
+
+    testWidgets('началась анимация роста — ряд сразу сворачивается', (
+      tester,
+    ) async {
+      // Главный экран даёт ключом номер прогона сцены роста (макет 05.12,
+      // план: «кольца сворачиваются»).
+      await pump(tester, tapped: [], collapseKey: 0);
+      await tester.pumpAndSettle();
+      expect(food, findsOneWidget);
+      await pump(tester, tapped: [], collapseKey: 1);
       await tester.pumpAndSettle();
       expect(food, findsNothing);
     });

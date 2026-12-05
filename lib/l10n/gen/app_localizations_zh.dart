@@ -2364,4 +2364,66 @@ class AppLocalizationsZh extends AppLocalizations {
   String furnishSoonToast(String what) {
     return '$what将在下次更新中推出';
   }
+
+  @override
+  String get growthCardKicker => '新阶段';
+
+  @override
+  String growthCardTitleBoy(String name) {
+    return '$name长大了！';
+  }
+
+  @override
+  String growthCardTitleGirl(String name) {
+    return '$name长大了！';
+  }
+
+  @override
+  String get growthCardOpened => '解锁内容';
+
+  @override
+  String growthCardHeight(String cm) {
+    return '身高：$cm 厘米';
+  }
+
+  @override
+  String growthCardCoins(int coins) {
+    return '礼物：$coins 枚金币';
+  }
+
+  @override
+  String get growthCardHooray => '太棒了！';
+
+  @override
+  String get growthUnlockSleep => '睡觉';
+
+  @override
+  String get growthUnlockBottle => '奶瓶喂养';
+
+  @override
+  String get growthUnlockDiaper => '换尿布';
+
+  @override
+  String get growthUnlockToys => '第一批玩具';
+
+  @override
+  String get growthUnlockSimple => '简单的动作';
+
+  @override
+  String get growthUnlockBabyClothes => '婴儿服装';
+
+  @override
+  String get growthUnlockWalking => '学走路';
+
+  @override
+  String get growthUnlockRoom => '与房间互动';
+
+  @override
+  String get growthUnlockTrait => '性格开始显现';
+
+  @override
+  String get growthUnlockAll => '解锁全部玩法';
+
+  @override
+  String get growthUnlockForever => '游戏无限制继续';
 }

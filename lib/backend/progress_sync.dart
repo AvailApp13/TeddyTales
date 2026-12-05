@@ -344,7 +344,7 @@ class ProgressSync {
       while (bear.state.stage.riveValue < after.riveValue) {
         if (!bear.growUp()) break;
       }
-      game.celebrateStage(after);
+      game.celebrateStage(after, from: before);
     } else {
       bear.restoreState(snapshot.state);
     }

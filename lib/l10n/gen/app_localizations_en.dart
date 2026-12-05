@@ -2504,4 +2504,72 @@ class AppLocalizationsEn extends AppLocalizations {
   String furnishSoonToast(String what) {
     return '$what — coming in the next update';
   }
+
+  @override
+  String get growthCardKicker => 'New stage';
+
+  @override
+  String growthCardTitleBoy(String name) {
+    return '$name has grown!';
+  }
+
+  @override
+  String growthCardTitleGirl(String name) {
+    return '$name has grown!';
+  }
+
+  @override
+  String get growthCardOpened => 'What’s new';
+
+  @override
+  String growthCardHeight(String cm) {
+    return 'Height: $cm cm';
+  }
+
+  @override
+  String growthCardCoins(int coins) {
+    String _temp0 = intl.Intl.pluralLogic(
+      coins,
+      locale: localeName,
+      other: '$coins coins',
+      one: '$coins coin',
+    );
+    return 'Gift: $_temp0';
+  }
+
+  @override
+  String get growthCardHooray => 'Hooray!';
+
+  @override
+  String get growthUnlockSleep => 'Sleep';
+
+  @override
+  String get growthUnlockBottle => 'Bottle feeding';
+
+  @override
+  String get growthUnlockDiaper => 'Diaper changes';
+
+  @override
+  String get growthUnlockToys => 'First toys';
+
+  @override
+  String get growthUnlockSimple => 'Simple actions';
+
+  @override
+  String get growthUnlockBabyClothes => 'Baby clothes';
+
+  @override
+  String get growthUnlockWalking => 'Walking';
+
+  @override
+  String get growthUnlockRoom => 'Playing with the room';
+
+  @override
+  String get growthUnlockTrait => 'Personality shows';
+
+  @override
+  String get growthUnlockAll => 'Everything in the game opens up';
+
+  @override
+  String get growthUnlockForever => 'Play on without limits';
 }

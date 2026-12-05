@@ -1517,5 +1517,57 @@
         "type": "String"
       }
     }
-  }
+  },
+  "growthCardKicker": "Новая стадия",
+  "@growthCardKicker": {
+    "description": "Анимация роста (ТЗ 5.6, макет 05.12): надпись над названием новой стадии в карточке."
+  },
+  "growthCardTitleBoy": "{name} подрос!",
+  "@growthCardTitleBoy": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "growthCardTitleGirl": "{name} подросла!",
+  "@growthCardTitleGirl": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "growthCardOpened": "Что открылось",
+  "growthCardHeight": "Рост: {cm} см",
+  "@growthCardHeight": {
+    "placeholders": {
+      "cm": {
+        "type": "String"
+      }
+    }
+  },
+  "growthCardCoins": "Подарок: {coins, plural, one{{coins} монета} few{{coins} монеты} many{{coins} монет} other{{coins} монеты}}",
+  "@growthCardCoins": {
+    "placeholders": {
+      "coins": {
+        "type": "int"
+      }
+    }
+  },
+  "growthCardHooray": "Ура!",
+  "growthUnlockSleep": "Сон",
+  "@growthUnlockSleep": {
+    "description": "Что открывается на стадии — по таблице ТЗ, раздел 5 (docs/tz-app.md)."
+  },
+  "growthUnlockBottle": "Кормление из бутылочки",
+  "growthUnlockDiaper": "Смена подгузника",
+  "growthUnlockToys": "Первые игрушки",
+  "growthUnlockSimple": "Простые действия",
+  "growthUnlockBabyClothes": "Одежда для малыша",
+  "growthUnlockWalking": "Ходьба",
+  "growthUnlockRoom": "Взаимодействие с комнатой",
+  "growthUnlockTrait": "Проявляется характер",
+  "growthUnlockAll": "Открываются все механики",
+  "growthUnlockForever": "Игра продолжается без ограничений"
 }

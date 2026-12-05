@@ -2512,4 +2512,74 @@ class AppLocalizationsRu extends AppLocalizations {
   String furnishSoonToast(String what) {
     return '$what — в следующем обновлении';
   }
+
+  @override
+  String get growthCardKicker => 'Новая стадия';
+
+  @override
+  String growthCardTitleBoy(String name) {
+    return '$name подрос!';
+  }
+
+  @override
+  String growthCardTitleGirl(String name) {
+    return '$name подросла!';
+  }
+
+  @override
+  String get growthCardOpened => 'Что открылось';
+
+  @override
+  String growthCardHeight(String cm) {
+    return 'Рост: $cm см';
+  }
+
+  @override
+  String growthCardCoins(int coins) {
+    String _temp0 = intl.Intl.pluralLogic(
+      coins,
+      locale: localeName,
+      other: '$coins монеты',
+      many: '$coins монет',
+      few: '$coins монеты',
+      one: '$coins монета',
+    );
+    return 'Подарок: $_temp0';
+  }
+
+  @override
+  String get growthCardHooray => 'Ура!';
+
+  @override
+  String get growthUnlockSleep => 'Сон';
+
+  @override
+  String get growthUnlockBottle => 'Кормление из бутылочки';
+
+  @override
+  String get growthUnlockDiaper => 'Смена подгузника';
+
+  @override
+  String get growthUnlockToys => 'Первые игрушки';
+
+  @override
+  String get growthUnlockSimple => 'Простые действия';
+
+  @override
+  String get growthUnlockBabyClothes => 'Одежда для малыша';
+
+  @override
+  String get growthUnlockWalking => 'Ходьба';
+
+  @override
+  String get growthUnlockRoom => 'Взаимодействие с комнатой';
+
+  @override
+  String get growthUnlockTrait => 'Проявляется характер';
+
+  @override
+  String get growthUnlockAll => 'Открываются все механики';
+
+  @override
+  String get growthUnlockForever => 'Игра продолжается без ограничений';
 }
