@@ -13,6 +13,8 @@
    папке (`OUT`). Прежнее лицо убрано из приложения 01.12 — в
    `assets/rive/` его не класть: всё оттуда попадает в сборку.
    `face_v2.py` передаёт свой путь (`bear_boy_v3.riv`) сам.
+5. `slim.py` облегчает файл CLI без изменения картинки (ТЗ аниматора 4.11)
+   и сверяет результат с ним; `RIV_SLIM=0` — файл CLI как есть.
 
 Нужен Rive CLI 1.1.1 (`docs/rive-bear.md`). Вход в аккаунт Rive для этого
 не нужен.
@@ -139,7 +141,15 @@ def main(out=OUT, prepare=None):
         prepare(project)
     rebuild_rig.main(project)
     subprocess.run(['rive', project, '--once'], env=env, check=True)
-    shutil.copy(os.path.join(project, 'build', 'bear.riv'), out)
+    built = os.path.join(project, 'build', 'bear.riv')
+    if os.environ.get('RIV_SLIM', '1') == '0':
+        shutil.copy(built, out)                 # файл CLI как есть
+    else:
+        # облегчение без изменения картинки (ТЗ аниматора 4.11, `slim.py`):
+        # обрезка картинок по рисунку, одинаковые картинки и кривые — одной,
+        # ключи внутри ровных участков; сверка с файлом CLI — там же
+        import slim
+        slim.slim_file(built, out)
     print('готово:', out, '; проект:', project)
 
 
