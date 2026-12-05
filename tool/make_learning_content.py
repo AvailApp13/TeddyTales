@@ -13,9 +13,21 @@
 * у каждого задания ровно четыре варианта и ни одного повтора среди них;
 * верный ответ действительно среди вариантов;
 * ни один неверный вариант не может считаться верным (для заданий на цвет и
-  на счёт это проверяется по самим данным);
+  на счёт это проверяется по самим данным; «Кто больше / меньше» — по
+  размерам из SIZE; для заданий «Окружающего мира» — по ALSO_RIGHT);
 * вопрос переведён на все три языка;
 * заданий ровно 300, поровну по категориям.
+
+## Почему правки не перемешивают остальные задания
+
+Все задания строятся одним генератором случайных чисел с постоянным
+зерном. Если отсеять негодный вариант до перемешивания, список станет
+короче, перемешивание возьмёт другие числа — и поедут все задания после
+него: игрок увидит на пройденном уровне другие вопросы, а таблица
+`edu_tasks` на сервере разойдётся со сборкой. Поэтому список
+перемешивается целиком, как раньше, а негодный вариант меняется на месте
+на следующий годный из того же перемешанного списка (`pick_wrong`).
+Меняются только задания, где был второй верный ответ (проверка 05.12).
 
 ## Про варианты ответа
 
@@ -87,6 +99,38 @@ SIZE_PAIRS = [
     ('🚌', '🚲'), ('🍉', '🍇'), ('🐻', '🐝'), ('🗻', '🪨'),
 ]
 
+# Размеры для «Кто больше / меньше»: от и до, в метрах, — каким предмет
+# бывает на самом деле. Один вариант считается бесспорно больше другого,
+# только если самый маленький из первых больше самого большого из вторых.
+# Где размеры перекрываются, спорят и взрослые: кит бывает с автобус
+# (белуха — около 5 м), дерево — ниже слона, камень — с медведя, гроздь
+# винограда — больше мыши. Такие пары в одном задании не встречаются
+# (проверка 05.12: «Кто больше?» — арбуз, а среди вариантов автобус).
+SIZE = {
+    '🗻': (500, 9000),     # гора
+    '🐳': (5, 30),         # кит
+    '🌳': (5, 30),         # дерево
+    '🏠': (6, 20),         # дом
+    '🚌': (10, 15),        # автобус
+    '🐘': (5, 7.5),        # слон
+    '🐻': (1, 3),          # медведь
+    '🚪': (2, 2.5),        # дверь
+    '🚲': (1.5, 2),        # велосипед
+    '🪨': (0.2, 2),        # камень — от булыжника до валуна
+    '🍉': (0.25, 0.5),     # арбуз
+    '🐟': (0.05, 0.5),     # рыбка
+    '🍇': (0.1, 0.2),      # гроздь винограда
+    '🐭': (0.06, 0.12),    # мышка
+    '🌱': (0.03, 0.15),    # росток
+    '🐝': (0.01, 0.02),    # пчела
+}
+
+
+def clearly_bigger(a: str, b: str) -> bool:
+    """`a` больше `b` при любых настоящих размерах обоих."""
+    return SIZE[a][0] > SIZE[b][1]
+
+
 # Мир вокруг: вопрос задаётся типом, верный ответ — первый в наборе.
 WATER = ['🐟', '🐙', '🦈', '🐬', '🦀']
 SKY = ['🐦', '🦋', '🐝', '✈️', '🦅']
@@ -101,6 +145,34 @@ MILK = ['🐄', '🐐']
 HONEY = ['🐝']
 WOOL = ['🐑']
 EGGS = ['🐔', '🦆']
+
+# Неверные для «Что светит днём?»: ничего не светит. До 05.12 здесь были
+# лампа, фонарик и свеча — они светят и днём, спорными были все восемь
+# заданий. Замена — на тех же местах списка (лампа → облако, фонарик →
+# воздушный змей, свеча → шарик), чтобы не сдвинуть остальные задания.
+# Зонтик не берём: в Китае 伞 созвучно 散 («расставание»).
+NOT_SHINING = ['☁️', '🪁', '🎈']
+
+# Неверные для «Кто несёт яйца?»: звери, которые яиц не откладывают. До
+# 05.12 вместо коровы, свиньи, кролика и овцы были рыба, осьминог, акула и
+# краб — они тоже откладывают яйца. Замена на тех же местах списка.
+NO_EGGS = ['🐄', '🐖', '🐇', '🐬', '🐑', '🐕', '🐈']
+
+# Что верно ещё, кроме правильного набора: такие варианты никогда не
+# ставятся неверными. Проверка 05.12 — ребёнок, который нажал птицу на
+# «Кто живёт рядом с домом?», прав, а слышал «Не угадали».
+ALSO_RIGHT = {
+    # Птицы, бабочки и пчёлы тоже живут у дома: скворечник, сад, улей.
+    'ground': {'🐦', '🦋', '🐝'},
+    # Лампа, фонарик, свеча светят и днём.
+    'day': {'💡', '🔦', '🕯'},
+    # Солнце бывает и зимой.
+    'winter': {'☀️'},
+    # Дельфин — зверь, кормит детёныша молоком.
+    'milk': {'🐬'},
+    # Рыбы, осьминоги, крабы и многие акулы откладывают яйца.
+    'eggs': {'🐟', '🐙', '🦈', '🦀'},
+}
 
 # Вопросы: ключ -> тексты на трёх языках. Собраны здесь, а не рядом с
 # генератором, чтобы переводчику был виден весь список сразу.
@@ -140,6 +212,7 @@ class Task:
 
     def __init__(self, question_key: str, options: list[str], correct: int,
                  thing: tuple[str, str, str] | None = None) -> None:
+        self.key = question_key
         self.options = options
         self.correct = correct
         ru, en, zh = Q[question_key]
@@ -159,6 +232,37 @@ class Task:
             raise SystemExit(f'Верный ответ вне набора: {self.correct}')
         if any(not text.strip() for text in self.question):
             raise SystemExit(f'Пустой перевод: {self.question}')
+        right = self.options[self.correct]
+        for wrong in self.options:
+            if wrong != right and also_right(self.key, right, wrong):
+                raise SystemExit(f'Второй верный ответ {wrong}: '
+                                 f'{self.question[0]} {self.options}')
+
+
+def also_right(key: str, right: str, wrong: str) -> bool:
+    """Неверный вариант `wrong` на самом деле тоже подходит."""
+    if key == 'bigger':
+        return not clearly_bigger(right, wrong)
+    if key == 'smaller':
+        return not clearly_bigger(wrong, right)
+    return wrong in ALSO_RIGHT.get(key, ())
+
+
+def pick_wrong(pool: list[str], count: int, good) -> list[str]:
+    """Первые `count` вариантов перемешанного списка, но без негодных.
+
+    Негодный вариант меняется на месте на следующий годный из хвоста того же
+    списка — остальные остаются где были, а генератор случайных чисел не
+    трогается вовсе. Поэтому задания без ошибок выходят ровно прежними.
+    """
+    picked = pool[:count]
+    spare = [e for e in pool[count:] if good(e)]
+    for index, option in enumerate(picked):
+        if not good(option):
+            if not spare:
+                raise SystemExit(f'Не хватает годных вариантов: {pool}')
+            picked[index] = spare.pop(0)
+    return picked
 
 
 def shuffled(rng: random.Random, right: str, wrong: list[str]) -> tuple[list, int]:
@@ -225,15 +329,19 @@ def count_tasks(rng: random.Random) -> list[Task]:
         task.question = tuple(f'{row}\n{text}' for text in task.question)
         tasks.append(task)
 
-    # Кто больше, кто меньше.
+    # Кто больше, кто меньше. Неверные — только бесспорно меньше (больше)
+    # верного, см. SIZE.
     for big, small in SIZE_PAIRS:
         rest = [e for pair in SIZE_PAIRS for e in pair if e not in (big, small)]
         rng.shuffle(rest)
-        options, slot = shuffled(rng, big, [small] + rest[:2])
+        wrong = pick_wrong(rest, 2, lambda e, big=big: clearly_bigger(big, e))
+        options, slot = shuffled(rng, big, [small] + wrong)
         tasks.append(Task('bigger', options, slot))
 
         rng.shuffle(rest)
-        options, slot = shuffled(rng, small, [big] + rest[:2])
+        wrong = pick_wrong(rest, 2,
+                           lambda e, small=small: clearly_bigger(e, small))
+        options, slot = shuffled(rng, small, [big] + wrong)
         tasks.append(Task('smaller', options, slot))
 
     # Следующее и предыдущее число.
@@ -273,14 +381,14 @@ def world_tasks(rng: random.Random) -> list[Task]:
         ('ground', GROUND, WATER + SKY),
         ('tree', TREES, GARDEN + GROUND),
         ('garden', GARDEN, TREES + SKY),
-        ('day', DAY, NIGHT + ['💡', '🔦', '🕯']),
+        ('day', DAY, NIGHT + NOT_SHINING),
         ('night', NIGHT, DAY + ['🌻', '🏖']),
         ('winter', WINTER, SUMMER + GARDEN),
         ('summer', SUMMER, WINTER + ['🧣', '🛷']),
         ('milk', MILK, SKY + WATER),
         ('honey', HONEY, WATER + GROUND),
         ('wool', WOOL, WATER + SKY),
-        ('eggs', EGGS, WATER + ['🐕', '🐈']),
+        ('eggs', EGGS, NO_EGGS),
     ]
 
     tasks: list[Task] = []
@@ -289,6 +397,8 @@ def world_tasks(rng: random.Random) -> list[Task]:
         right = rng.choice(right_pool)
         wrong = [e for e in wrong_pool if e not in right_pool]
         rng.shuffle(wrong)
+        also = ALSO_RIGHT.get(key, set())
+        wrong = pick_wrong(wrong, 3, lambda e, also=also: e not in also)
         options, slot = shuffled(rng, right, wrong)
         tasks.append(Task(key, options, slot))
     return tasks[:100]
