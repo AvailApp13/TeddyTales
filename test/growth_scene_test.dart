@@ -106,7 +106,11 @@ void main() {
       var toasts = 0;
       d.stageUp(BearStage.newborn, BearStage.firstSteps, toast: () => toasts++);
       // тот же переход второй раз (сервер и запуск) — не дублируется
-      d.stageUp(BearStage.crawling, BearStage.firstSteps, toast: () => toasts++);
+      d.stageUp(
+        BearStage.crawling,
+        BearStage.firstSteps,
+        toast: () => toasts++,
+      );
       expect(toasts, 0);
       expect(d.hasPending, isTrue);
       expect(d.playPending(), isTrue);
@@ -134,6 +138,200 @@ void main() {
       // показанное второй раз не играет (проверка при входе)
       d.stageUp(BearStage.newborn, BearStage.firstSteps, toast: () {});
       expect(d.hasPending, isFalse);
+      d.dispose();
+    });
+  });
+
+  group('Клипы рига — без обрывов (мимика плавная)', () {
+    /// Экран, как в `home_screen.dart`: на реакцию — «Удивление» (2,2 с)
+    /// или «Зевок» лежащего новорождённого (3,6 с), на радость — 3 с; под
+    /// вспышкой сменился вид — новый экземпляр рига. Записывает, какой клип
+    /// когда начался и на каком мишке.
+    ({List<(double, String, String, double)> clips, List<GrowthStep> joys})
+    screen(GrowthDirector d, double Function() now, {bool girl = false}) {
+      String lookOf(BearStage stage) => girl
+          ? 'child'
+          : switch (stage) {
+              BearStage.newborn => 'lying',
+              BearStage.crawling => 'sitting',
+              _ => 'child',
+            };
+      final clips = <(double, String, String, double)>[];
+      final joys = <GrowthStep>[];
+      d.onEvent = (event, step) {
+        final on = lookOf(d.lookStage ?? step.from);
+        switch (event) {
+          case GrowthEvent.react:
+            final yawn =
+                step.kind == GrowthKind.wake && lookOf(step.from) == 'lying';
+            final length = yawn
+                ? GrowthDirector.yawnLength
+                : GrowthDirector.surpriseLength;
+            clips.add((now(), on, yawn ? 'yawn' : 'surprised', length));
+            d.faceStarted(length);
+          case GrowthEvent.look:
+            if (lookOf(step.from) != lookOf(step.to)) d.faceCleared();
+          case GrowthEvent.joy:
+            clips.add((now(), on, 'joy', GrowthDirector.joyLength));
+            joys.add(step);
+            d.faceStarted(GrowthDirector.joyLength);
+          default:
+            break;
+        }
+      };
+      return (clips: clips, joys: joys);
+    }
+
+    /// Ни один клип не начался поверх недоигранного на том же мишке.
+    void expectNoCuts(List<(double, String, String, double)> clips) {
+      for (var i = 1; i < clips.length; i++) {
+        final (start, on, name, _) = clips[i];
+        for (var k = 0; k < i; k++) {
+          final (was, prevOn, prevName, length) = clips[k];
+          if (prevOn != on) continue;
+          expect(
+            start,
+            greaterThanOrEqualTo(was + length - 1e-6),
+            reason:
+                '$name в ${start.toStringAsFixed(3)} с оборвал бы '
+                '$prevName (${was.toStringAsFixed(3)} с + $length с) — $on',
+          );
+        }
+      }
+    }
+
+    Future<void> frames(
+      WidgetTester tester,
+      double seconds,
+      void Function() tick,
+    ) async {
+      for (var i = 0; i < (seconds * 60).round(); i++) {
+        tick();
+        await tester.pump(const Duration(microseconds: 16667));
+      }
+    }
+
+    for (final (title, from, to, girl) in [
+      (
+        'мальчик 1 → 4: лежит → сидит → стоит',
+        BearStage.newborn,
+        BearStage.growing,
+        false,
+      ),
+      (
+        'мальчик 3 → 5: вид не меняется',
+        BearStage.firstSteps,
+        BearStage.adult,
+        false,
+      ),
+      (
+        'девочка 1 → 4: всё время «ребёнок»',
+        BearStage.newborn,
+        BearStage.growing,
+        true,
+      ),
+    ]) {
+      testWidgets('пропущено несколько стадий ($title): радость одна, в '
+          'конце; «Удивление» следующего перехода не обрывает клип', (
+        tester,
+      ) async {
+        final d = GrowthDirector(vsync: tester, sceneShown: true);
+        var now = 0.0;
+        final log = screen(d, () => now, girl: girl);
+        d.stageUp(from, to, toast: () {});
+        expect(d.playPending(), isTrue);
+        final steps = d.steps;
+        expect(steps.length, greaterThan(1));
+        await frames(
+          tester,
+          steps.length * GrowthDirector.stepLength + 3.5,
+          () => now += 1 / 60,
+        );
+        expect(d.phase, GrowthPhase.card);
+        // радость — одна, на последнем переходе; реакция — на каждом
+        expect(log.joys, [steps.last]);
+        expect(log.clips.where((c) => c.$3 != 'joy').length, steps.length);
+        expectNoCuts(log.clips);
+        // радость — после конца «Удивления» последнего перехода
+        final joy = log.clips.last;
+        final react = log.clips[log.clips.length - 2];
+        expect(joy.$3, 'joy');
+        expect(joy.$1, greaterThanOrEqualTo(react.$1 + react.$4 - 1e-6));
+        expect(joy.$1 - react.$1 - react.$4, lessThan(0.05));
+        d.close();
+        await frames(tester, 3.5, () => now += 1 / 60);
+        expect(d.phase, GrowthPhase.idle);
+        d.dispose();
+      });
+    }
+
+    testWidgets('новая сцена, пока доигрывает радость прошлой, её не '
+        'обрывает: реакции нет, радость ждёт', (tester) async {
+      final d = GrowthDirector(vsync: tester, sceneShown: true);
+      var now = 0.0;
+      final log = screen(d, () => now);
+      d.stageUp(BearStage.firstSteps, BearStage.growing, toast: () {});
+      d.playPending();
+      await frames(tester, 2.4, () => now += 1 / 60);
+      expect(log.joys, [s34]);
+      // пропустили и сразу закрыли карточку — радость ещё идёт
+      d.skip();
+      d.close();
+      await frames(tester, 0.4, () => now += 1 / 60);
+      expect(d.phase, GrowthPhase.idle);
+      expect(d.faceLeft, greaterThan(2.0));
+      // тот же мишка («ребёнок») — следующая сцена
+      d.stageUp(BearStage.growing, BearStage.adult, toast: () {});
+      d.playPending();
+      await frames(
+        tester,
+        GrowthDirector.stepLength + 3.5,
+        () => now += 1 / 60,
+      );
+      expect(log.joys, [s34, s45]);
+      // «Удивления» во второй сцене нет — мишка ещё радовался
+      expect(log.clips.map((c) => c.$3), ['surprised', 'joy', 'joy']);
+      expectNoCuts(log.clips);
+      d.close();
+      await frames(tester, 3.5, () => now += 1 / 60);
+      d.dispose();
+    });
+
+    testWidgets('плитка «Подрос» с другого вида: реакция — после смены '
+        'вида, радость — после реакции', (tester) async {
+      final d = GrowthDirector(vsync: tester);
+      var now = 0.0;
+      final log = screen(d, () => now);
+      expect(d.playTest(swapsLook: true), isTrue);
+      expect(d.steps.single, s12);
+      await frames(
+        tester,
+        GrowthDirector.stepLength + 3.5,
+        () => now += 1 / 60,
+      );
+      final react = log.clips.first;
+      expect(react.$3, 'yawn');
+      expect(react.$1, greaterThanOrEqualTo(GrowthDirector.reactAfterSwap));
+      expect(log.joys, [s12]);
+      expectNoCuts(log.clips);
+      d.close();
+      await frames(tester, 0.4, () => now += 1 / 60);
+
+      // вид тот же — реакция сразу; «Удивление» сидящего малыша (2 → 3)
+      // кончается, и только тогда радость
+      now = 0;
+      log.clips.clear();
+      expect(d.playTest(), isTrue);
+      expect(d.steps.single, s23);
+      await frames(
+        tester,
+        GrowthDirector.stepLength + 0.2,
+        () => now += 1 / 60,
+      );
+      expect(log.clips.first.$3, 'surprised');
+      expect(log.clips.first.$1, lessThan(0.1));
+      d.close();
+      await frames(tester, 3.5, () => now += 1 / 60);
       d.dispose();
     });
   });
@@ -261,9 +459,7 @@ void main() {
                         director: d,
                         pivot: box.bottomCenter,
                         height: box.height,
-                        child: const SizedBox.expand(
-                          key: ValueKey('bear'),
-                        ),
+                        child: const SizedBox.expand(key: ValueKey('bear')),
                       ),
                     ),
                     Positioned.fill(

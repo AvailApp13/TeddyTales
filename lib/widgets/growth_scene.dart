@@ -32,8 +32,12 @@ import 'glass_panel.dart';
 /// | 1,4–1,7 с | мишку заливает светом, он чуть растёт |
 /// | 1,7 с | одна вспышка и расходящееся кольцо; под ней меняется вид (малыш → ребёнок) |
 /// | 1,7–2,2 с | свет стекает, «пружинка», конфетти и звёздочки |
-/// | 2,25 с | радость: мальчик — «Восторг» и «Ура» лапками, девочка и малыш — «Радость» и два подскока; облачко «Смотри, я подрос!» |
+/// | 2,25 с | радость (только на последнем переходе): мальчик — «Восторг» и «Ура» лапками, девочка и малыш — «Радость» и два подскока; облачко «Смотри, я подрос!» |
 /// | 3,0 с | карточка: стадия, что открылось, рост, монеты (если сервер прислал), «Поделиться» и «Ура!» |
+///
+/// Клип рига поверх недоигранного не начинается ([GrowthDirector.faceLeft]):
+/// обрыв вернул бы лицо в покой одним кадром. Пропущено 2–3 стадии —
+/// переходы через 3 с, радость одна, в конце.
 ///
 /// Вспышка одна (правило «не больше трёх вспышек в секунду» — WCAG 2.3.1),
 /// «уменьшить движение» в телефоне — мягкая смена вида за 0,5 с и сразу
@@ -63,13 +67,15 @@ enum GrowthEvent {
   /// Начался переход [GrowthStep].
   begin,
 
-  /// Реакция: «Удивление» или «Зевок» ([GrowthDirector.wakes]).
+  /// Реакция: «Удивление» или «Зевок». Не приходит, пока мишка доигрывает
+  /// клип сцены ([GrowthDirector.faceLeft]).
   react,
 
   /// Вспышка: под ней меняется вид ([GrowthDirector.lookStage]).
   look,
 
-  /// Радость — по герою и виду ([GrowthDirector.hops]).
+  /// Радость — по герою и виду ([GrowthDirector.hops]). Одна, на
+  /// последнем переходе, когда мишка доиграл прежний клип.
   joy,
 
   /// Облачко «Смотри, я подрос!» — один раз, на последнем переходе.
@@ -116,8 +122,22 @@ class GrowthDirector extends ChangeNotifier {
   /// скачком, `_TrialPainter._interrupt`).
   static const double reactAt = 0.05;
 
+  /// Реакция, когда в начале сцены сменяется вид (затухание 0,3 с): после
+  /// него. «Удивление» тогда кончится в 2,55 с — радость подождёт его
+  /// ([faceLeft]).
+  static const double reactAfterSwap = 0.35;
+
   /// Длина «Удивления» `emo_surprised` (132 кадра при 60 к/с).
   static const double surpriseLength = 2.2;
+
+  /// Длина «Зевка» `emo_yawn` (216 кадров при 60 к/с): дольше перехода —
+  /// поэтому зевает только лежащий новорождённый, которого на вспышке
+  /// сменяет сидящий малыш (новый экземпляр рига, [faceCleared]).
+  static const double yawnLength = 3.6;
+
+  /// Длина радости: «Радость» `emo_joy` и «Восторг» `emo_delight` — по 180
+  /// кадров при 60 к/с; «Ура» лапками (`paw_cheer_both`) — 2,95 с.
+  static const double joyLength = 3.0;
 
   static const double glowFrom = 0.3;
   static const double glowFull = 1.0;
@@ -137,11 +157,14 @@ class GrowthDirector extends ChangeNotifier {
   static const double confettiFrom = 1.75;
   static const double starsFrom = 1.85;
 
-  /// Радость и облачко — сразу после «Удивления».
+  /// Радость и облачко — сразу после «Удивления». Радость — только на
+  /// последнем переходе: на промежуточных её 3 с не уместились бы до
+  /// «Удивления» следующего перехода (оно оборвало бы её скачком).
   static const double joyAt = reactAt + surpriseLength;
 
-  /// Два подскока девочки и малыша.
-  static const List<double> hopsAt = [2.3, 2.66];
+  /// Два подскока девочки и малыша — через столько секунд после начала
+  /// радости (обычно 2,3 и 2,66 с перехода).
+  static const List<double> hopsAfterJoy = [0.05, 0.41];
   static const double hopTime = 0.3;
 
   /// Покачивание «первых шагов» (2 → 3) после «пружинки».
@@ -172,6 +195,10 @@ class GrowthDirector extends ChangeNotifier {
   double _t = 0;
   double _outT = 0;
 
+  /// Когда реакция первого перехода этого прогона ([reactAt] или
+  /// [reactAfterSwap]).
+  double _reactFirst = reactAt;
+
   /// Проверочный прогон (плитка «Подрос»): на сервер ничего не уходит.
   bool get test => _test;
   bool _test = false;
@@ -198,6 +225,33 @@ class GrowthDirector extends ChangeNotifier {
 
   bool _hopsNow = true;
 
+  /// Когда (время перехода) началась радость; `null` — ещё не начиналась.
+  /// От неё считаются подскоки.
+  double? _joyT;
+
+  /// Радость пора начинать, но мишка ещё доигрывает прежний клип сцены —
+  /// начнётся, как только освободится ([faceLeft]).
+  bool _joyOwed = false;
+
+  /// Сколько секунд мишка на экране ещё играет клип, начатый сценой
+  /// (сообщает экран — [faceStarted]). Пока клип идёт, новый клип сцены не
+  /// начинается: новая эмоция поверх недоигранной вернула бы прежнюю в
+  /// покой одним кадром (`_TrialPainter._interrupt`) — скачок мимики.
+  /// Считается и между прогонами: плитка «Подрос», нажатая, пока доигрывает
+  /// радость прошлой сцены, её не обрывает.
+  double get faceLeft => _faceLeft;
+  double _faceLeft = 0;
+
+  /// Экран начал клип сцены длиной [seconds] (по кадрам рига).
+  void faceStarted(double seconds) {
+    _faceLeft = seconds;
+    _startTicker();
+  }
+
+  /// Под вспышкой сменился вид: на экране новый экземпляр рига, у него
+  /// никакой клип не идёт (прежний мишка с недоигранным клипом погас).
+  void faceCleared() => _faceLeft = 0;
+
   /// Облачко «Смотри, я подрос!» уже сказано в этом прогоне.
   bool get phrased => _phrased;
   bool _phrased = false;
@@ -221,11 +275,17 @@ class GrowthDirector extends ChangeNotifier {
 
   /// Плитка «Подрос»: следующий переход по кругу 1→2, 2→3, 3→4, 4→5. На
   /// сервер ничего не уходит. `false` — сцена уже идёт.
-  bool playTest({bool reduced = false}) {
+  ///
+  /// [swapsLook] — на экране сейчас другой вид, чем «откуда» этого
+  /// перехода (например, «ребёнок», а играем 1 → 2): в начале сцены виды
+  /// сменяются затуханием 0,3 с, и реакция ждёт его конца
+  /// ([reactAfterSwap]) — иначе её получил бы и гаснущий мишка (два
+  /// наложенных лица).
+  bool playTest({bool reduced = false, bool swapsLook = false}) {
     if (busy) return false;
     final next = nextTest;
     _testNext = (_testNext + 1) % kGrowthTestCycle.length;
-    _play([next], test: true, reduced: reduced);
+    _play([next], test: true, reduced: reduced, swapsLook: swapsLook);
     return true;
   }
 
@@ -273,7 +333,9 @@ class GrowthDirector extends ChangeNotifier {
     List<GrowthStep> steps, {
     required bool test,
     required bool reduced,
+    bool swapsLook = false,
   }) {
+    _reactFirst = swapsLook ? reactAfterSwap : reactAt;
     _steps = List.unmodifiable(steps);
     _index = 0;
     _t = 0;
@@ -305,36 +367,49 @@ class GrowthDirector extends ChangeNotifier {
     if (current != null) onEvent?.call(event, current);
   }
 
-  /// Новый переход: свои частицы и свой вид радости.
+  /// Новый переход: свои частицы и свой вид радости (радость и подскоки —
+  /// только на последнем переходе).
   void _prepareStep() {
     _seed();
+    _joyT = null;
+    _joyOwed = false;
     final current = step;
-    if (current != null) _hopsNow = hops(current);
+    if (current != null) {
+      _hopsNow = _index == _steps.length - 1 && hops(current);
+    }
   }
 
   void _onTick(Duration elapsed) {
     final dt = ((elapsed - _last).inMicroseconds / 1e6).clamp(0.0, 0.1);
     _last = elapsed;
+    // часы клипа сцены идут и на карточке, и после неё (см. [faceLeft])
+    if (_faceLeft > 0) _faceLeft = math.max(0, _faceLeft - dt);
     switch (_phase) {
       case GrowthPhase.playing:
         _advance(dt);
       case GrowthPhase.card:
         _t += dt;
         if (_skipped) _skipT += dt;
-        // конфетти и звёздочки договорили (после пропуска — свет погас) —
-        // тикер отдыхает до закрытия
+        // радость ждала, пока мишка доиграет прежний клип
+        _startOwedJoy();
+        // конфетти и звёздочки договорили (после пропуска — свет погас),
+        // клип сцены доигран — тикер отдыхает до закрытия
         final quiet = _skipped ? _skipT > 0.25 : _t > 4.2;
-        if (_reduced || quiet) _ticker.stop();
+        if ((_reduced || quiet) && _faceLeft <= 0 && !_joyOwed) {
+          _ticker.stop();
+        }
       case GrowthPhase.closing:
         _outT += dt;
         if (_outT >= dimTime) {
           _phase = GrowthPhase.idle;
           _look = null;
-          _ticker.stop();
+          if (_faceLeft <= 0) _ticker.stop();
           _bump();
         }
       case GrowthPhase.idle:
-        _ticker.stop();
+        // рисовать нечего — только досчитать клип сцены
+        if (_faceLeft <= 0) _ticker.stop();
+        return;
     }
     notifyListeners();
   }
@@ -347,20 +422,28 @@ class GrowthDirector extends ChangeNotifier {
       if (_t >= reducedLength) _toCard();
       return;
     }
-    if (crossed(reactAt)) _emit(GrowthEvent.react);
+    final last = _index == _steps.length - 1;
+    // Реакция — только если мишка свободен: доигрывает клип сцены (радость
+    // прошлого прогона) — новую эмоцию поверх не начинаем, иначе скачок.
+    final react = _index == 0 ? _reactFirst : reactAt;
+    if (crossed(react) && _faceLeft <= 0) _emit(GrowthEvent.react);
     if (crossed(flashAt)) {
       _look = step!.to;
       _bump();
       _emit(GrowthEvent.look);
     }
-    if (crossed(joyAt)) {
-      _emit(GrowthEvent.joy);
-      if (_index == _steps.length - 1) {
-        _phrased = true;
-        _bump();
-        _emit(GrowthEvent.phrase);
-      }
+    // Радость и облачко — один раз, на последнем переходе. На промежуточных
+    // радости нет: её 3 с не уместились бы до «Удивления» следующего
+    // перехода (0,05 с), и оно оборвало бы её скачком. Мишка там после
+    // «Удивления» 0,8 с стоит в покое. Радость начинается, когда мишка
+    // доиграл «Удивление» (по его часам — кадр-другой после 2,25 с).
+    if (crossed(joyAt) && last) {
+      _joyOwed = true;
+      _phrased = true;
+      _bump();
+      _emit(GrowthEvent.phrase);
     }
+    _startOwedJoy();
     if (_t >= stepLength) {
       if (_index == _steps.length - 1) {
         _toCard();
@@ -371,6 +454,15 @@ class GrowthDirector extends ChangeNotifier {
         _emit(GrowthEvent.begin);
       }
     }
+  }
+
+  /// Радость пора начинать — как только мишка свободен (обычно сразу: в
+  /// 2,25 с «Удивление» как раз доиграно).
+  void _startOwedJoy() {
+    if (!_joyOwed || _faceLeft > 0 || _skipped) return;
+    _joyOwed = false;
+    _joyT = _t;
+    _emit(GrowthEvent.joy);
   }
 
   void _toCard() {
@@ -399,6 +491,7 @@ class GrowthDirector extends ChangeNotifier {
     _index = _steps.length - 1;
     _skipped = true;
     _skipT = 0;
+    _joyOwed = false;
     _emit(GrowthEvent.skipped);
     _toCard();
     _startTicker();
@@ -410,6 +503,7 @@ class GrowthDirector extends ChangeNotifier {
     if (_phase != GrowthPhase.card) return;
     _phase = GrowthPhase.closing;
     _outT = 0;
+    _joyOwed = false;
     _bump();
     _emit(GrowthEvent.finished);
     _startTicker();
@@ -423,6 +517,9 @@ class GrowthDirector extends ChangeNotifier {
     if (finishing) _emit(GrowthEvent.finished);
     _phase = GrowthPhase.idle;
     _look = null;
+    // мишка игровой ушёл с экрана (или уснул) — его клип больше не в счёт
+    _faceLeft = 0;
+    _joyOwed = false;
     _ticker.stop();
     _bump();
     notifyListeners();
@@ -451,9 +548,7 @@ class GrowthDirector extends ChangeNotifier {
   double get dim => switch (_phase) {
     GrowthPhase.idle => 0,
     GrowthPhase.playing =>
-      _index > 0
-          ? 1
-          : _ease(_t / (_reduced ? reducedLength : dimTime)),
+      _index > 0 ? 1 : _ease(_t / (_reduced ? reducedLength : dimTime)),
     GrowthPhase.card => 1,
     GrowthPhase.closing => 1 - _ease(_outT / dimTime),
   };
@@ -560,10 +655,11 @@ class GrowthDirector extends ChangeNotifier {
       dx = 0.0035 * math.sin(2 * math.pi * 10 * t) * env;
     }
     var dy = 0.0;
-    if (_hopsNow) {
+    final joyT = _joyT;
+    if (_hopsNow && joyT != null) {
       final height = _kind == GrowthKind.wake ? 0.022 : 0.035;
-      for (final at in hopsAt) {
-        final u = (t - at) / hopTime;
+      for (final at in hopsAfterJoy) {
+        final u = (t - joyT - at) / hopTime;
         if (u > 0 && u < 1) dy -= height * math.sin(math.pi * u);
       }
     }
@@ -845,7 +941,8 @@ class GrowthOverlay extends StatelessWidget {
       builder: (context, _) {
         final phase = director.phase;
         if (phase == GrowthPhase.idle) return const SizedBox.shrink();
-        final cardShown = phase == GrowthPhase.card || phase == GrowthPhase.closing;
+        final cardShown =
+            phase == GrowthPhase.card || phase == GrowthPhase.closing;
         return Stack(
           key: const ValueKey('growth-overlay'),
           children: [
@@ -1210,9 +1307,7 @@ class GrowthCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final stage = steps.last.to;
-    final opened = [
-      for (final step in steps) ...stageUnlocks(l10n, step.to),
-    ];
+    final opened = [for (final step in steps) ...stageUnlocks(l10n, step.to)];
     const ink = AppColors.textPrimary;
     return SizedBox(
       key: const ValueKey('growth-card'),
@@ -1252,7 +1347,11 @@ class GrowthCard extends StatelessWidget {
                 children: [
                   Text(
                     l10n.growthCardOpened,
-                    style: glassText(13, 800, color: ink.withValues(alpha: 0.7)),
+                    style: glassText(
+                      13,
+                      800,
+                      color: ink.withValues(alpha: 0.7),
+                    ),
                   ),
                   const SizedBox(height: 4),
                   for (final line in opened)

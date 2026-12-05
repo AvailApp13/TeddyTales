@@ -19,6 +19,7 @@ import '../game/food.dart';
 import '../game/game_state.dart';
 import '../game/growth_steps.dart';
 import '../game/pet_name.dart';
+import '../game/pet_profile.dart';
 import '../game/test_stubs.dart';
 import '../game/room_kind.dart';
 import '../game/room_slots.dart';
@@ -1072,7 +1073,23 @@ class _HomeScreenState extends State<HomeScreen>
   /// лента, [GrowthDirector.tap]).
   void _growTest() {
     if (!_growthStageReady) return;
-    _growth.playTest(reduced: _reduceMotion);
+    // Вид на экране сейчас (как его считает комната) и вид «откуда»
+    // следующего перехода: разные — в начале сцены они сменятся затуханием,
+    // и реакция подождёт его конца (не достанется гаснущему мишке).
+    final state = widget.controller.state;
+    final hero = _faceCue.heroOr(state.skin);
+    final shown = _growth.lookStage;
+    final now = babyLook(
+      hero: hero,
+      server: shown != null && !_growth.test ? shown : state.stage,
+      picked: shown != null && _growth.test ? shown : _faceCue.stage.value,
+    );
+    final from = babyLook(
+      hero: hero,
+      server: state.stage,
+      picked: _growth.nextTest.from,
+    );
+    _growth.playTest(reduced: _reduceMotion, swapsLook: now != from);
   }
 
   /// Настоящий рост ждёт своей минуты: мишка в игровой и не спит.
@@ -1130,15 +1147,20 @@ class _HomeScreenState extends State<HomeScreen>
         // своё «живой мишка» не показывает — сцена ведёт мишку сама
         _life.muted = true;
       case GrowthEvent.react:
-        // новорождённый просыпается «Зевком», остальные — «Удивление»
-        final lying = _growthLook(step.from) == BabyLook.lying;
-        _faceCue.show(
-          step.kind == GrowthKind.wake && lying
-              ? BearFace.yawn
-              : BearFace.surprised,
+        // новорождённый просыпается «Зевком», остальные — «Удивление»;
+        // сцена знает длину клипа и поверх него новый не начнёт
+        final yawn =
+            step.kind == GrowthKind.wake &&
+            _growthLook(step.from) == BabyLook.lying;
+        _faceCue.show(yawn ? BearFace.yawn : BearFace.surprised);
+        _growth.faceStarted(
+          yawn ? GrowthDirector.yawnLength : GrowthDirector.surpriseLength,
         );
       case GrowthEvent.look:
-        break;
+        // сменился вид — на экране новый экземпляр рига, без клипа
+        if (_growthLook(step.from) != _growthLook(step.to)) {
+          _growth.faceCleared();
+        }
       case GrowthEvent.joy:
         if (_growthHops(step)) {
           _faceCue.show(BearFace.joy);
@@ -1146,6 +1168,7 @@ class _HomeScreenState extends State<HomeScreen>
           _faceCue.show(BearFace.delight);
           _cheer();
         }
+        _growth.faceStarted(GrowthDirector.joyLength);
       case GrowthEvent.phrase:
         widget.controller.say(BearPhraseContext.stageUp);
       case GrowthEvent.card || GrowthEvent.skipped:
@@ -2771,7 +2794,13 @@ class _RoomScene extends StatelessWidget {
         cue: hidden ? null : controller.phraseCue,
         initiative: scene ? null : controller.initiative,
         language: language,
-        girl: controller.state.skin == BearSkin.girl,
+        // облачко сцены — от лица героя на экране (плитка «Мальчик /
+        // Девочка» учитывается, как в карточке)
+        girl:
+            (scene
+                ? faceCue.heroOr(controller.state.skin)
+                : controller.state.skin) ==
+            BearSkin.girl,
         onTap: scene ? null : onAcceptInitiative,
         tailTo: tail,
       ),
@@ -2828,7 +2857,10 @@ class _RoomScene extends StatelessWidget {
     final last = steps.last.to;
     return GrowthCard(
       name: petDisplayName(context.l10n, game.profile.name),
-      girl: hero == BearSkin.girl,
+      // имя по умолчанию «Мой малыш» — глагол по нему: «Мой малыш подрос!»
+      // и у девочки (не «Мой малыш подросла!»)
+      girl:
+          hero == BearSkin.girl && game.profile.name != PetProfile.defaultName,
       steps: steps,
       heightCm: game.profile.heightAt(last),
       coins: StageRewards.total(steps),
