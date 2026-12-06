@@ -82,9 +82,10 @@ SLOT_ORDER = ['corner_right', 'floor_right', 'toy_left', 'toy_right', 'floor_lef
 STARTER_PLACEABLE = {'basket', 'rug', 'plant', 'cubes'}
 
 # Пустые места в обустройстве на large 430×932 (замер 06.12): ширина, высота, x.
+# floor_left — после переноса места у окна на 3,40 м (U-24, U-54; было 186, 209, 0).
 EMPTY_SIG = {
     'wall_pic_left': (76, 76, 131), 'wall_pic_right': (76, 76, 224), 'wall_shelf': (125, 125, 299),
-    'floor_right': (174, 174, 242), 'floor_left': (186, 209, 0), 'corner_right': (80, 80, 342),
+    'floor_right': (174, 174, 242), 'floor_left': (156, 175, 0), 'corner_right': (80, 80, 342),
     'toy_left': (137, 137, 10), 'toy_right': (137, 137, 290), 'rug': (362, 217, 45),
 }
 
