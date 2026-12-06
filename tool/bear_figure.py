@@ -49,7 +49,6 @@ FIGURE = {
 BABY_HEAD = os.path.join(ROOT, 'assets_src/rive/boy/baby/rig_union.png')
 BABY_BODY = {
     'sit': os.path.join(ROOT, 'assets/rooms/nursery/baby_sit.png'),
-    'lie': os.path.join(ROOT, 'assets/rooms/nursery/baby_lie.png'),
 }
 OUT_DART = os.path.join(ROOT, 'lib/game/bear_figure.dart')
 
@@ -192,10 +191,6 @@ def pack():
         'babySitFigure',
         '/// Тело сидящего малыша: прямоугольник картинки `baby_sit.png`.',
         _grid(_alpha(BABY_BODY['sit']))))
-    parts.append(_hex_lines(
-        'babyLieFigure',
-        '/// Тело лежащего новорождённого: прямоугольник картинки `baby_lie.png`.',
-        _grid(_alpha(BABY_BODY['lie']))))
     head = (
         '// Файл генерирует `python3 tool/bear_figure.py pack` — руками не править.\n'
         '//\n'

@@ -43,12 +43,9 @@ void main() {
     expect(hit(babyHeadFigure, 512, 420), isTrue);
     expect(hit(babyHeadFigure, 100, 900), isFalse);
     // Тело — доли своей картинки: середина — да, углы — нет.
-    for (final body in [babySitFigure, babyLieFigure]) {
-      expect(body.contains(0.02, 0.02), isFalse);
-      expect(body.contains(0.98, 0.98), isFalse);
-    }
+    expect(babySitFigure.contains(0.02, 0.02), isFalse);
+    expect(babySitFigure.contains(0.98, 0.98), isFalse);
     expect(babySitFigure.contains(0.4, 0.6), isTrue);
-    expect(babyLieFigure.contains(0.6, 0.5), isTrue);
   });
 
   testWidgets('мимо фигуры касание уходит к тому, что под мишком', (
@@ -113,7 +110,7 @@ void main() {
             ),
             Positioned.fill(
               child: NurseryBaby(
-                look: BabyLook.lying,
+                look: BabyLook.newborn,
                 frame: frame,
                 cue: cue,
                 mood: BearMood.normal,
@@ -126,11 +123,11 @@ void main() {
       ),
     );
     final u = NurseryBaby.unit(frame);
-    final o = NurseryBaby.origin(frame, BabyLook.lying, size.width);
-    final body = BabyBody.place(o, u, BabyBody.lieBox);
-    // Середина тела (правее головы) — малыш.
+    final o = NurseryBaby.origin(frame);
+    final body = BabyBody.place(o, u, BabyBody.sitBox);
+    // Середина тела (под головой) — малыш.
     await tester.tapAt(
-      Offset(body.left + 0.62 * body.width, body.top + 0.5 * body.height),
+      Offset(body.left + 0.4 * body.width, body.top + 0.6 * body.height),
     );
     expect((pets, under), (1, 0));
     // Угол прямоугольника тела — пустой пол.

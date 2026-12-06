@@ -143,17 +143,17 @@ void main() {
   });
 
   group('Клипы рига — без обрывов (мимика плавная)', () {
-    /// Экран, как в `home_screen.dart`: на реакцию — «Удивление» (2,2 с)
-    /// или «Зевок» лежащего новорождённого (3,6 с), на радость — 3 с; под
-    /// вспышкой сменился вид — новый экземпляр рига. Записывает, какой клип
-    /// когда начался и на каком мишке.
+    /// Экран, как в `home_screen.dart`: на реакцию — «Удивление» (2,2 с),
+    /// на радость — 3 с; под вспышкой «ребёнок» ↔ малыш — новый экземпляр
+    /// рига. Новорождённый и малыш сидят одинаково — один экземпляр
+    /// (заказчик 06.12: мишка не лежит на полу нигде). Записывает, какой
+    /// клип когда начался и на каком мишке.
     ({List<(double, String, String, double)> clips, List<GrowthStep> joys})
     screen(GrowthDirector d, double Function() now, {bool girl = false}) {
       String lookOf(BearStage stage) => girl
           ? 'child'
           : switch (stage) {
-              BearStage.newborn => 'lying',
-              BearStage.crawling => 'sitting',
+              BearStage.newborn || BearStage.crawling => 'baby',
               _ => 'child',
             };
       final clips = <(double, String, String, double)>[];
@@ -162,12 +162,8 @@ void main() {
         final on = lookOf(d.lookStage ?? step.from);
         switch (event) {
           case GrowthEvent.react:
-            final yawn =
-                step.kind == GrowthKind.wake && lookOf(step.from) == 'lying';
-            final length = yawn
-                ? GrowthDirector.yawnLength
-                : GrowthDirector.surpriseLength;
-            clips.add((now(), on, yawn ? 'yawn' : 'surprised', length));
+            const length = GrowthDirector.surpriseLength;
+            clips.add((now(), on, 'surprised', length));
             d.faceStarted(length);
           case GrowthEvent.look:
             if (lookOf(step.from) != lookOf(step.to)) d.faceCleared();
@@ -213,7 +209,7 @@ void main() {
 
     for (final (title, from, to, girl) in [
       (
-        'мальчик 1 → 4: лежит → сидит → стоит',
+        'мальчик 1 → 4: новорождённый → малыш (тот же риг) → стоит',
         BearStage.newborn,
         BearStage.growing,
         false,
@@ -310,7 +306,7 @@ void main() {
         () => now += 1 / 60,
       );
       final react = log.clips.first;
-      expect(react.$3, 'yawn');
+      expect(react.$3, 'surprised');
       expect(react.$1, greaterThanOrEqualTo(GrowthDirector.reactAfterSwap));
       expect(log.joys, [s12]);
       expectNoCuts(log.clips);

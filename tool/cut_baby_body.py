@@ -8,9 +8,10 @@
 генерируется:
 
 - лист D (малыш), выбран №4 — `assets_src/rive/boy/refs/D/`: 01 «сидит
-  анфас» (стадия 2 и кухня), 04 «лежит на спине» (стадия 1); вырезаны из
-  листа дорожкой «вырезки образцов» (`tool/refs/cut_d.py`, буквы ярлыка
-  убраны там же);
+  анфас» (стадии 1–2 и кухня); вырезан из листа дорожкой «вырезки
+  образцов» (`tool/refs/cut_d.py`, буквы ярлыка убраны там же). Лежачую
+  позу (04) заказчик 06.12 убрал отовсюду — мишка не лежит на полу нигде,
+  её вырезка в приложение больше не кладётся;
 - лист B (лапки спереди), №2 — `assets_src/rive/boy/refs/B/`: 08
   «Бутылочка у рта» и маска самой бутылочки (⚠ заглушка листа, заменят
   картинкой).
@@ -29,8 +30,7 @@ cut — картинки в рамки `lib/widgets/baby_body.dart` и
 `lib/widgets/kitchen_baby.dart` (числа там от замера не зависят):
 
 1. Лист → артборд головы: подобие по глазам (масштаб — расстояние между
-   глазами, поворот — линия глаз; лёжа голова повёрнута на
-   `BabyBody.lieAngle` вокруг `BabyBody.liePivot`).
+   глазами, поворот — линия глаз).
 2. Своя голова вырезки убрана целиком: всё выше линии шеи (ломаная по
    нижнему краю капюшона листа, снята по увеличенным кадрам).
 3. Ровный край под капюшоном: от верха кофты до самого высокого положения
@@ -40,10 +40,7 @@ cut — картинки в рамки `lib/widgets/baby_body.dart` и
    по линии плеча; выше края покоя краска заходит только туда, где
    капюшон закрывает всегда. Ни на одном кадре ни просвета, ни среза.
 4. Цвет по каналам: синее — к ткани капюшона рига, мех — к меху мордочки,
-   белая пуговица и жёлтые шорты почти не меняются. Лёжа мех лапок и
-   ступней на листе светлее и розовее мордочки, а рядом — жёлтые шорты в
-   тени: мех берётся по своим зонам (`D_LIE_FUR`), а не по цвету на всей
-   картинке, и подгоняется к меху рига так же, как у сидящего.
+   белая пуговица и жёлтые шорты почти не меняются.
 5. Тень на полу — та же раскладка, отдельной картинкой.
 6. Бутылочка и лапки (B08) — в рамку с началом у соски; бутылочка
    достроена цилиндром там, где её закрывала правая лапка, левая лапка за
@@ -77,22 +74,16 @@ UP = 1.1  # пикселей картинки на единицу артборд
 
 # --- рамки — как в Dart (lib/widgets/baby_body.dart, kitchen_baby.dart) ------
 SIT_BOX = (180, 430, 980, 1020)
-LIE_BOX = (80, 150, 1300, 730)
-LIE_ANGLE = math.radians(-86.1)
-LIE_PIVOT = (512.0, 415.0)
 BOTTLE_BOX = (-230, -90, 230, 380)
 
 # --- глаза на листах (px ячейки 1267 × 1344), уточняются по тёмным бусинам --
 D_SIT_EYES = ((566, 573), (698, 574))
-D_LIE_EYES = ((444, 866), (450, 746))     # левый для зрителя — нижний
 B08_EYES = ((567, 539), (694, 539))
 
-# Линия шеи: ниже — тело малыша, выше — его капюшон и голова (убираются).
-# Сидит: y по x. Лежит: x по y (тело справа от линии).
+# Линия шеи: ниже — тело малыша, выше — его капюшон и голова (убираются);
+# y по x.
 D_SIT_NECK = [(250, 718), (438, 718), (470, 740), (500, 746), (560, 748),
               (640, 750), (720, 748), (790, 744), (815, 730), (830, 718), (1050, 718)]
-D_LIE_NECK = [(560, 620), (660, 612), (680, 606), (820, 606), (880, 601), (940, 592),
-              (990, 577), (1030, 560), (1060, 548), (1120, 540)]
 
 # Лапки B08 с рукавами — многоугольники (px ячейки); бутылочка — своя маска.
 # Верх — по самому краю меха лапки и рукава (сняты по увеличенным кадрам
@@ -109,14 +100,6 @@ B08_PAW_R = [(656, 692), (662, 685), (673, 678), (690, 675), (707, 676), (720, 6
              (655, 780)]
 SLEEVE_DOWN = 140  # рукава под лапками вниз, px ячейки (уходят за стол)
 EDGE_SOFT = 1.2    # мягкий край вырезок лапок и бутылочки, px ячейки
-
-# Мех лежащего (лист D, 04) — зоны, px ячейки: лапка сверху, лапка снизу,
-# ступни. Внутри зоны мех — всё, что не синее и не жёлтое.
-D_LIE_FUR = [
-    [(740, 545), (850, 545), (850, 670), (740, 670)],
-    [(640, 980), (800, 980), (800, 1110), (640, 1110)],
-    [(980, 640), (1125, 640), (1125, 1060), (980, 1060)],
-]
 
 # Ровный край под капюшоном: у линии шеи цвет заливки — как у кофты в
 # полосе EDGE_BAND ед. под линией, выше за EDGE_BLEND ед. переходит в
@@ -261,15 +244,6 @@ def feather(mask, sigma=EDGE_SOFT):
     светлый пунктир по краю бутылочки (проверка 01.12)."""
     soft = ndimage.gaussian_filter(mask.astype(np.float64), sigma)
     return np.clip((soft - 0.5) * 2, 0, 1)
-
-
-def zone_fur(rgb, zone):
-    """Доля меха в зонах zone (0…1): не синее и не жёлтое. У меха лапок
-    зелёный почти равен синему, у шорт — заметно больше."""
-    r, g, b = rgb[..., 0], rgb[..., 1], rgb[..., 2]
-    blue = np.clip((b - r - 10) / 30, 0, 1)
-    yellow = np.clip((g - b - 28) / 10, 0, 1)
-    return zone * (1 - blue) * (1 - yellow)
 
 
 def grain(shape, seed, sigma=3.5):
@@ -420,25 +394,18 @@ def measure(folders):
 
 # ============================================================ тело
 
-def body(kind, rig_data, always, real):
-    """Тело малыша в рамке Dart: kind — 'sit' или 'lie'."""
-    if kind == 'sit':
-        name, eyes_guess, neck, box = '01_sit_front', D_SIT_EYES, D_SIT_NECK, SIT_BOX
-    else:
-        name, eyes_guess, neck, box = '04_lie_back', D_LIE_EYES, D_LIE_NECK, LIE_BOX
+def body(rig_data, always, real):
+    """Тело малыша в рамке Dart — сидит анфас (лист D, 01)."""
+    kind = 'sit'
+    name, eyes_guess, neck, box = '01_sit_front', D_SIT_EYES, D_SIT_NECK, SIT_BOX
     src = load_rgba(os.path.join(REFS, 'D', name + '.png'))
     shadow = load_rgba(os.path.join(REFS, 'D', name + '_shadow.png'))
     d_l, d_r = refine_eyes(src, eyes_guess)
     e_l, e_r = rig_data['eyes']
     # Лист → экранные ед. (S) без поворота: пол малыша остаётся ровным, как
     # на листе; масштаб — по расстоянию между глазами, середина глаз листа —
-    # на середину глаз рига (лёжа — повёрнутую с головой на LIE_ANGLE).
-    if kind == 'lie':
-        c, s = math.cos(LIE_ANGLE), math.sin(LIE_ANGLE)
-        px, py = LIE_PIVOT
-        rot = np.array([[c, -s, px - c * px + s * py], [s, c, py - s * px - c * py]])
-    else:
-        rot = np.array([[1.0, 0, 0], [0, 1.0, 0]])
+    # на середину глаз рига. Голова не поворачивается: rot — единичный.
+    rot = np.array([[1.0, 0, 0], [0, 1.0, 0]])
     mid_a = (np.add(e_l, e_r)) / 2
     mid_s = rot[:, :2] @ mid_a + rot[:, 2]
     mid_d = (np.add(d_l, d_r)) / 2
@@ -447,7 +414,7 @@ def body(kind, rig_data, always, real):
     to_a = compose(cv2.invertAffineTransform(rot), to_s)
     d_ang = math.degrees(math.atan2(d_r[1] - d_l[1], d_r[0] - d_l[0]))
     a_ang = math.degrees(math.atan2(e_r[1] - e_l[1], e_r[0] - e_l[0]))
-    head = a_ang + (math.degrees(LIE_ANGLE) if kind == 'lie' else 0)
+    head = a_ang
     print(f'{kind}: глаза листа {np.round(d_l, 1)} {np.round(d_r, 1)}, масштаб {scale:.4f} ед./px; '
           f'линия глаз листа {d_ang:+.2f}°, головы {head:+.2f}° (тело не поворачивается)')
 
@@ -465,10 +432,7 @@ def body(kind, rig_data, always, real):
     ay = a_box[1] + (np.arange(h) + 0.5) / UP
 
     # линия шеи в A: ломаная листа → A, y по x
-    if kind == 'sit':
-        pts = np.array(neck, float)
-    else:
-        pts = np.array([(x, y) for y, x in neck], float)
+    pts = np.array(neck, float)
     pa = pts @ to_a[:, :2].T + to_a[:, 2]
     pa = pa[np.argsort(pa[:, 0])]
     neck_y = np.interp(ax, pa[:, 0], pa[:, 1])
@@ -550,25 +514,7 @@ def body(kind, rig_data, always, real):
           f'мех {np.round(d_fur, 1)} → {np.round(rig_data["fur"], 1)}')
     kept = img.copy()
     kept[..., 3] = np.where(below, img[..., 3], 0)
-    if kind == 'lie':
-        # Мех лапок и ступней — по зонам: по цвету на всей картинке в «мех»
-        # попадали жёлтые шорты в тени, их медиана уводила лапки в
-        # серо-розовое (проверка 01.12: кисть 202/190/193 при мордочке
-        # кремовой). Теперь мех листа → мех рига, как у сидящего.
-        zone = np.zeros(src.shape[:2], np.uint8)
-        for poly in D_LIE_FUR:
-            cv2.fillPoly(zone, [np.array(poly, np.int32)], 1)
-        zone = ndimage.gaussian_filter(zone.astype(np.float32), 3.0)
-        zone = cv2.warpAffine(zone, compose(a_canvas, to_a).astype(np.float32), a_size,
-                              flags=cv2.INTER_LINEAR).astype(np.float64)
-        fur_w = zone_fur(img[..., :3], zone)
-        d_fur = np.median(img[..., :3][below & (alpha > 0.94) & (fur_w > 0.9)], axis=0)
-        fur_gain = np.array(rig_data['fur']) / d_fur
-        print(f'  мех по зонам: {np.round(d_fur, 1)} → {np.round(rig_data["fur"], 1)}')
-        kept = recolor(kept, fabric_gain, np.ones(3))
-        kept[..., :3] = np.clip(kept[..., :3] * (1 + fur_w[..., None] * (fur_gain - 1)), 0, 255)
-    else:
-        kept = recolor(kept, fabric_gain, fur_gain)
+    kept = recolor(kept, fabric_gain, fur_gain)
     # ткань у шеи — источник ровного края: синее в полосе под линией шеи
     blue, _, _ = classes(kept[..., :3])
     near = below & (ay[:, None] >= neck_y[None, :] + 8) & (ay[:, None] <= neck_y[None, :] + 45) & \
@@ -582,7 +528,7 @@ def body(kind, rig_data, always, real):
     soft = np.where(below, 0, soft)
     lift = neck_y[None, :] - ay[:, None]
     edge = below & (lift > -EDGE_BAND) & (kept[..., 3] > 240) & (blue > 0.5)
-    out_a = smear_fill(kept, near, soft, seed=17 if kind == 'sit' else 23, lift=lift, edge=edge)
+    out_a = smear_fill(kept, near, soft, seed=17, lift=lift, edge=edge)
 
     # A → рамка S
     s_size = (int((box[2] - box[0]) * UP), int((box[3] - box[1]) * UP))
@@ -728,18 +674,15 @@ def bottle(rig_data):
 def cut():
     rig_data, always, real = rig()
     print('голова рига:', 'замер' if real else 'ПРИКИДКА (замера ещё нет)', rig_data['eyes'])
-    sit = body('sit', rig_data, always, real)
-    lie = body('lie', rig_data, always, real)
+    sit = body(rig_data, always, real)
     b = bottle(rig_data)
     # Только для сверки. Числа в Dart (baby_body.dart, kitchen_baby.dart)
     # подобраны по кадрам приложения и значат не то же, что эти замеры
-    # (линия пола — не 99,8-й процентиль низа, середина — вертикаль головы,
-    # lieLeft в Dart — макушка капюшона рига, а не край тела): по этой
-    # печати их не менять — только после пересъёмки.
+    # (линия пола — не 99,8-й процентиль низа, середина — вертикаль
+    # головы): по этой печати их не менять — только после пересъёмки.
     print('\nЗамеры вырезок — для сверки, в Dart НЕ переносить без пересъёмки:')
     print(f"  сидит: низ тела {sit['floor']:.0f}, середина по краям {sit['centre_x']:.0f}, "
           f"шея {sit['neck']:.0f}")
-    print(f"  лежит: низ тела {lie['floor']:.0f}, тело по x {lie['left']:.0f}…{lie['right']:.0f}")
     print(f"  риг: подъём шеи на ед. вдоха {rig_data['neck_rise']:.2f}, рот {rig_data['mouth']}")
     print(f"  бутылочка: наклон на листе {b['tilt']:.1f}°, длина {b['length']:.0f}, "
           f"середина от соски ({b['middle'][0]:.0f}, {b['middle'][1]:.0f})")

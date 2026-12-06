@@ -13,7 +13,7 @@ import 'room_scene_backdrop.dart';
 
 /// Шаги смены подгузника ([BathBaby]).
 enum DiaperStep {
-  /// Лежит на коврике, смены нет.
+  /// Сидит на коврике, смены нет.
   idle,
 
   /// Пар нарастает над телом, голова видна.
@@ -90,14 +90,13 @@ typedef DiaperPath = ({Offset from, Offset via, Offset to});
 /// Предмет в кадре: середина на сцене, поворот, масштаб, видимость.
 typedef DiaperPose = ({Offset at, double angle, double scale, double opacity});
 
-/// Где малыш в ванной и всё, что считается от него: линия лежащего, пар,
-/// пути предметов — координаты сцены.
+/// Где малыш в ванной и всё, что считается от него: пар, пути предметов —
+/// координаты сцены. Новорождённый и малыш стадии 2 сидят одинаково — на
+/// линии стоп «ребёнка», там же, где в игровой ([NurseryBaby.origin]).
 @immutable
 class BathBabyPlace {
   const BathBabyPlace._({
-    required this.look,
     required this.scene,
-    required this.shift,
     required this.origin,
     required this.unit,
     required this.frameUnit,
@@ -105,61 +104,19 @@ class BathBabyPlace {
     required this.topReserve,
   });
 
-  /// [buttonsTop] — верх ряда кнопок ванной на сцене; [pawTop] — верх лапы
-  /// в правом нижнем углу; [topReserve] — низ шапки с кольцами ухода.
-  factory BathBabyPlace.of(
-    RoomFrame frame,
-    BabyLook look, {
-    double? buttonsTop,
-    double? pawTop,
-    double topReserve = 0,
-  }) {
-    final width = frame.scene.width;
-    final u = NurseryBaby.unit(frame);
-    final home = NurseryBaby.origin(frame, look, width);
-    var shift = Offset.zero;
-    if (look == BabyLook.lying) {
-      // Новорождённый: бок — на мордочке коврика, а не на дальнем его краю,
-      // как вышло бы по линии игровой (ножки упирались в унитаз).
-      var side = frame.rect.top + BathBaby.lieLine / 1672 * frame.rect.height;
-      // …но тень — не ближе [BathBaby.buttonsGap] к ряду кнопок
-      if (buttonsTop != null) {
-        side = math.min(
-          side,
-          buttonsTop -
-              BathBaby.buttonsGap -
-              (BathBaby.lieShadowBottom - BabyBody.lieFloor) * u,
-        );
-      }
-      // …и ножки с их тенью — над лапой, если достают до неё по ширине
-      final right = home.dx + BabyBody.lieRight * u;
-      if (pawTop != null && right > width - BathBaby.pawReach) {
-        side = math.min(
-          side,
-          pawTop -
-              BathBaby.pawGap -
-              (BathBaby.lieLegsBottom - BabyBody.lieFloor) * u,
-        );
-      }
-      shift = Offset(0, side - (home.dy + BabyBody.lieFloor * u));
-    }
-    return BathBabyPlace._(
-      look: look,
-      scene: frame.scene,
-      shift: shift,
-      origin: home + shift,
-      unit: u,
-      frameUnit: frame.rect.width / 941,
-      frameOrigin: frame.rect.topLeft,
-      topReserve: topReserve,
-    );
-  }
+  /// [topReserve] — низ шапки с кольцами ухода: свежий подгузник появляется
+  /// не выше него.
+  factory BathBabyPlace.of(RoomFrame frame, {double topReserve = 0}) =>
+      BathBabyPlace._(
+        scene: frame.scene,
+        origin: NurseryBaby.origin(frame),
+        unit: NurseryBaby.unit(frame),
+        frameUnit: frame.rect.width / 941,
+        frameOrigin: frame.rect.topLeft,
+        topReserve: topReserve,
+      );
 
-  final BabyLook look;
   final Size scene;
-
-  /// На сколько малыш в ванной сдвинут от места игровой.
-  final Offset shift;
 
   /// Начало артборда головы малыша на сцене и пикселей на его единицу.
   final Offset origin;
@@ -171,28 +128,24 @@ class BathBabyPlace {
 
   final double topReserve;
 
-  /// Точка тела лежащего (ед. артборда головы до её поворота) на сцене.
+  /// Точка малыша (ед. артборда головы) на сцене.
   Offset body(Offset units) => origin + units * unit;
 
   /// Точка кадра ванной (px 941 × 1672) на сцене.
   Offset frame(Offset px) => frameOrigin + px * frameUnit;
 
-  /// Бок лежащего на полу и самый низ его тени.
-  double get sideY => origin.dy + BabyBody.lieFloor * unit;
-  double get shadowBottom => origin.dy + BathBaby.lieShadowBottom * unit;
-
-  /// Низ ножек и их тени — того, что по ширине достаёт до лапы.
-  double get legsBottom => origin.dy + BathBaby.lieLegsBottom * unit;
+  /// Линия пола под малышом — низ ступней.
+  double get floorY => origin.dy + BabyBody.sitFeet * unit;
 
   /// Бёдра — откуда выходит старый подгузник и куда ложится свежий.
   Offset get hips => body(BathBaby.hips);
 
-  /// Середина и полуоси облака пара над телом.
+  /// Середина и полуоси облака пара на теле.
   Offset get steamCentre => body(BathBaby.steamCentre);
   Size get steamRadii => BathBaby.steamRadii * unit;
 
-  /// Мордочка с капюшоном на сцене — туда не заходят ни пар, ни искорки,
-  /// ни предметы.
+  /// Голова с капюшоном и ушками на сцене — туда не заходят ни пар, ни
+  /// искорки, ни предметы.
   Rect get faceZone => Rect.fromPoints(
     body(BathBaby.faceZone.topLeft),
     body(BathBaby.faceZone.bottomRight),
@@ -202,8 +155,8 @@ class BathBabyPlace {
   double get freshWidth => BathBaby.freshWidth * unit;
   double get oldWidth => BathBaby.oldWidth * unit;
 
-  /// Старый: из пара у бёдер дугой вправо-вверх, по голубой стене над
-  /// бачком, за край экрана.
+  /// Старый: из пара у бёдер дугой вправо — под мордочкой, над унитазом —
+  /// и вверх, за правый край экрана.
   DiaperPath get oldPath {
     final from = hips;
     return (
@@ -216,14 +169,19 @@ class BathBabyPlace {
     );
   }
 
-  /// Свежий: из-под нижней полки с полотенцами дугой над ванной в облако.
-  /// На высоких планшетах полка уходит под шапку — тогда он появляется
-  /// сразу под кольцами ухода.
+  /// Свежий: из-под правого края нижней полки с полотенцами дугой справа
+  /// от мордочки, над правым краем ванны — в облако у бёдер. На высоких
+  /// планшетах полка уходит под шапку — тогда он появляется сразу под
+  /// кольцами ухода (и не левее мордочки с запасом на поворот).
   DiaperPath get freshPath {
     final shelf = frame(BathBaby.shelfSpot);
     // с запасом на поворот: предмет шире, чем выше
     final half = freshWidth * 0.55;
-    final from = Offset(shelf.dx, math.max(shelf.dy, topReserve + half));
+    var from = Offset(shelf.dx, math.max(shelf.dy, topReserve + half));
+    final face = faceZone;
+    if (from.dy + half > face.top) {
+      from = Offset(math.max(from.dx, face.right + freshWidth * 0.7), from.dy);
+    }
     final via = frame(BathBaby.freshVia);
     return (
       from: from,
@@ -241,29 +199,32 @@ class BathBabyPlace {
 
 /// Малыш в ванной (заказчик 01.12: по ТЗ у новорождённого — сон, бутылочка,
 /// смена подгузника; «подгузник — сразу следом за бутылочкой»; приём
-/// согласован: предметы рисуем сами, малыш лёжа, подгузник меняется под
-/// облачком пара, малыш радуется).
+/// согласован: предметы рисуем сами, подгузник меняется под облачком пара,
+/// малыш радуется).
 ///
 /// Сам малыш — тот же [NurseryBaby], что в игровой (голова Rive-мишка без
 /// тела, под ней тело из листа D), того же роста: [BabyBody.headScale] от
-/// «ребёнка» этой комнаты. Новорождённый ([BabyLook.lying]) лежит на
-/// мордочке коврика ([BathBabyPlace]); малыш стадии 2 ([BabyLook.sitting])
-/// сидит на линии стоп «ребёнка». «Ребёнка» рисует прежняя сцена купания
-/// (`BathScene`) — она не меняется.
+/// «ребёнка» этой комнаты. Новорождённый ([BabyLook.newborn]) и малыш
+/// стадии 2 ([BabyLook.sitting]) сидят анфас на линии стоп «ребёнка» —
+/// там же, где в игровой (заказчик 06.12: мишка не лежит на полу нигде).
+/// «Ребёнка» рисует прежняя сцена купания (`BathScene`) — она не меняется.
 ///
 /// «Подгузник» ([diaper] вырос) — около 4,6 с:
 ///
-/// 1. [DiaperStep.steamIn], [steamInTime]: над телом нарастает облачко пара
-///    ([BathFx.cloud]); голова видна и своих движений не начинает
+/// 1. [DiaperStep.steamIn], [steamInTime]: на теле нарастает облачко пара
+///    ([BathFx.cloud]) — от кофты до ступней; голова видна и своих движений
+///    не начинает
 ///    ([RiveBearTrial.holdStill]), касаний малыш не ловит;
 /// 2. [DiaperStep.off], [offTime]: свёрнутый старый подгузник выходит из
-///    пара у бёдер и дугой улетает вправо-вверх за край экрана
-///    ([BathBabyPlace.oldPath]); пар «подкипает»;
-/// 3. [DiaperStep.on], [onTime]: свежий появляется под полкой с полотенцами
-///    и дугой над ванной слетает в облако ([BathBabyPlace.freshPath]);
+///    пара у бёдер и дугой улетает вправо-вверх за край экрана, под
+///    мордочкой ([BathBabyPlace.oldPath]); пар «подкипает»;
+/// 3. [DiaperStep.on], [onTime]: свежий появляется под правым краем полки с
+///    полотенцами и дугой справа от мордочки слетает в облако
+///    ([BathBabyPlace.freshPath]);
 /// 4. свежий на месте — [onDiaperChanged]: гигиена, ровно один раз;
-/// 5. [DiaperStep.steamOut], [steamOutTime]: пар расходится, вокруг тела
-///    вспыхивают искорки чистоты (не на мордочке), через [smileAt] —
+/// 5. [DiaperStep.steamOut], [steamOutTime]: пар расходится, по бокам и
+///    под телом и по нему вспыхивают искорки чистоты (не на мордочке),
+///    через [smileAt] —
 ///    тихая «Улыбка» (`emo_smile`);
 /// 6. [DiaperStep.glad]: доулыбается — по настоящему концу клипа
 ///    ([RiveBearTrial.onDone]), страховка [gladLimit]; затем
@@ -289,8 +250,6 @@ class BathBaby extends StatefulWidget {
     required this.cue,
     required this.mood,
     required this.trait,
-    this.buttonsTop,
-    this.pawTop,
     this.topReserve = 0,
     this.diaper = 0,
     this.onDiaperChanged,
@@ -300,7 +259,8 @@ class BathBaby extends StatefulWidget {
     this.onStep,
   }) : assert(look != BabyLook.child);
 
-  /// Новорождённый лежит, малыш стадии 2 сидит.
+  /// Новорождённый или малыш стадии 2 (оба сидят; подгузник меняют только
+  /// новорождённому).
   final BabyLook look;
 
   /// Кадр ванной на сцене.
@@ -310,11 +270,7 @@ class BathBaby extends StatefulWidget {
   final BearMood mood;
   final BearTrait trait;
 
-  /// Верх ряда кнопок ванной и верх лапы на сцене: лежащий — над ними
-  /// ([buttonsGap], [pawGap]); низ шапки с кольцами ухода — свежий
-  /// подгузник появляется под ним.
-  final double? buttonsTop;
-  final double? pawTop;
+  /// Низ шапки с кольцами ухода — свежий подгузник появляется под ним.
   final double topReserve;
 
   /// Счётчик «Подгузник»: вырос — смена. Пока она идёт, новые нажатия не
@@ -337,42 +293,26 @@ class BathBaby extends StatefulWidget {
   /// Шаг сменился — для проверок.
   final ValueChanged<DiaperStep>? onStep;
 
-  // --- Место лежащего -------------------------------------------------------
-
-  /// Линия бока лежащего — мордочка коврика, y кадра 941 × 1672 (мордочка
-  /// — y 1330–1510, её середина по глубине ближе к нам).
-  static const double lieLine = 1470;
-
-  /// Самый низ тени лежащего и низ его ножек с их тенью (правая треть — то,
-  /// что по ширине достаёт до лапы) — ед. артборда головы, замер по
-  /// картинкам `baby_lie.png` и `baby_lie_shadow.png` (бок — 672).
-  static const double lieShadowBottom = 700;
-  static const double lieLegsBottom = 668;
-
-  /// Сколько держать между тенью и рядом кнопок, между ножками и лапой.
-  static const double buttonsGap = 12;
-  static const double pawGap = 8;
-
-  /// Лапа занимает столько от правого края сцены (круг 70 и отступ 16).
-  static const double pawReach = 86;
-
   // --- Смена подгузника -----------------------------------------------------
-  // Точки тела — ед. артборда головы до её поворота: голова слева (макушка
-  // — x 100), шея — x 600, ножки — до x 1109, бок на полу — y 672.
+  // Точки малыша — ед. артборда головы (сидит анфас): голова с капюшоном и
+  // ушками — сверху (рот — (513; 502), низ капюшона — y 558–562), кофта —
+  // от y 565, шорты — y 760–900, ступни — до y 941.
 
-  /// Бёдра: шорты малыша.
-  static const Offset hips = Offset(944, 423);
+  /// Бёдра: шорты малыша между ножками.
+  static const Offset hips = Offset(515, 835);
 
-  /// Облако пара над телом: середина и полуоси. Левее шеи плотный пар не
-  /// заходит: подбородок — x ≈ 660.
-  static const Offset steamCentre = Offset(915, 425);
-  static const Size steamRadii = Size(205, 200);
+  /// Облако пара на теле: середина и полуоси. Плотная часть клубов — ниже
+  /// подбородка, прозрачный край — ниже рта; по ширине — обе ножки
+  /// (x 290–770), низ — у ступней.
+  static const Offset steamCentre = Offset(525, 760);
+  static const Size steamRadii = Size(250, 120);
 
-  /// Капюшон с мордочкой лежащего: рот — (601; 419), подбородок — x ≈ 660.
-  static const Rect faceZone = Rect.fromLTRB(90, 150, 680, 690);
+  /// Голова с капюшоном и ушками — туда не заходят ни пар, ни искорки, ни
+  /// предметы.
+  static const Rect faceZone = Rect.fromLTRB(250, 20, 780, 565);
 
-  /// Ширина предметов (вся картинка с полями ореола), ед.: свежий на
-  /// бёдрах — в ширину шортиков.
+  /// Ширина предметов (вся картинка с полями ореола), ед.: свежий — в
+  /// ширину шортиков лежащего малыша сбоку (размер прежний).
   static const double freshWidth = 207;
   static const double oldWidth = 184;
 
@@ -381,17 +321,19 @@ class BathBaby extends StatefulWidget {
   static const String oldAsset = 'assets/rooms/bath/diaper_old.png';
   static const Size itemSize = Size(286, 238);
 
-  /// Откуда появляется свежий: под нижней полкой с полотенцами, и через
-  /// что летит — над правым краем ванны (px кадра).
-  static const Offset shelfSpot = Offset(520, 575);
-  static const Offset freshVia = Offset(750, 700);
+  /// Откуда появляется свежий: под правым краем нижней полки с
+  /// полотенцами, и через что летит — справа от мордочки, у правого края
+  /// ванны (px кадра): голова сидящего — между полкой и бёдрами, дуга её
+  /// обходит.
+  static const Offset shelfSpot = Offset(720, 575);
+  static const Offset freshVia = Offset(940, 1345);
 
   /// Старый: вершина дуги от бёдер и на сколько выше бёдер он уходит за
-  /// край (px кадра). Взлетает над унитазом и уходит по голубой стене у
-  /// правого края, над держателем бумаги: на белом унитазе и на ванне
-  /// белый свёрток читается хуже (кадры 01.12).
-  static const Offset oldVia = Offset(40, -400);
-  static const double oldRise = -370;
+  /// край (px кадра). Сначала вправо — под мордочкой (голова сидящего прямо
+  /// над бёдрами), потом вверх над унитазом за правый край; белый свёрток
+  /// виден на белом по голубому ореолу.
+  static const Offset oldVia = Offset(380, -20);
+  static const double oldRise = -450;
 
   /// Шаги, с.
   static const double steamInTime = 0.4;
@@ -470,7 +412,7 @@ class BathBaby extends StatefulWidget {
     );
   }
 
-  /// Слои для проверок: малыш со сдвигом в ванную и предметы.
+  /// Слои для проверок: малыш и предметы.
   static const Key babyKey = ValueKey('bath-baby-place');
   static const Key oldKey = ValueKey('bath-diaper-old');
   static const Key freshKey = ValueKey('bath-diaper-fresh');
@@ -520,13 +462,8 @@ class BathBabyState extends State<BathBaby>
 
   bool get _busy => _step != DiaperStep.idle;
 
-  BathBabyPlace get _place => BathBabyPlace.of(
-    widget.frame,
-    widget.look,
-    buttonsTop: widget.buttonsTop,
-    pawTop: widget.pawTop,
-    topReserve: widget.topReserve,
-  );
+  BathBabyPlace get _place =>
+      BathBabyPlace.of(widget.frame, topReserve: widget.topReserve);
 
   @override
   void initState() {
@@ -545,7 +482,7 @@ class BathBabyState extends State<BathBaby>
     super.didUpdateWidget(oldWidget);
     if (widget.diaper != oldWidget.diaper &&
         !_busy &&
-        widget.look == BabyLook.lying) {
+        widget.look == BabyLook.newborn) {
       _start();
     }
   }
@@ -673,8 +610,9 @@ class BathBabyState extends State<BathBaby>
     }
   }
 
-  /// Искорки чистоты: над телом и по нему, одна за другой; на мордочку, под
-  /// кнопки и за край экрана не попадают.
+  /// Искорки чистоты: венцом по бокам и под телом и по самому телу, одна за
+  /// другой; на мордочку (она над телом), под кнопки и за край экрана не
+  /// попадают.
   void _sparkle() {
     if (_still) return;
     final place = _place;
@@ -682,13 +620,14 @@ class BathBabyState extends State<BathBaby>
     final c = place.steamCentre;
     final radii = place.steamRadii;
     final face = place.faceZone;
-    final floor = place.sideY;
+    final floor = place.floorY;
     for (var i = 0; i < BathBaby.sparks; i++) {
       final size = (16 + r.nextDouble() * 20) * place.unit;
-      // две из трёх — венцом над телом, остальные — по самому телу
+      // две из трёх — венцом вокруг тела (бока и низ: над телом — голова),
+      // остальные — по самому телу
       final Offset p;
       if (i % 3 != 2) {
-        final a = -math.pi * (0.12 + 0.76 * r.nextDouble());
+        final a = math.pi * (-0.2 + 1.4 * r.nextDouble());
         final k = 0.85 + 0.3 * r.nextDouble();
         p =
             c +
@@ -703,11 +642,12 @@ class BathBabyState extends State<BathBaby>
       final reach = size * 1.2;
       // от воротника — ещё на ладошку: искорка у самого подбородка читалась
       // бы «на лице»
-      final left = face.right + reach + 40 * place.unit;
+      final top = face.bottom + reach + 40 * place.unit;
+      final right = place.scene.width - reach - 4;
       _fx.spark(
         Offset(
-          p.dx.clamp(left, math.max(left, place.scene.width - reach - 4)),
-          math.min(p.dy, floor - reach),
+          p.dx.clamp(reach + 4, math.max(reach + 4, right)),
+          p.dy.clamp(top, math.max(top, floor - reach)),
         ),
         r: size,
         delay:
@@ -728,18 +668,15 @@ class BathBabyState extends State<BathBaby>
             // пока идёт смена, малыш касаний не ловит: реакция на тап
             // перебила бы «Улыбку»
             ignoring: _busy,
-            child: Transform.translate(
+            child: NurseryBaby(
               key: BathBaby.babyKey,
-              offset: place.shift,
-              child: NurseryBaby(
-                look: widget.look,
-                frame: widget.frame,
-                cue: widget.cue,
-                mood: widget.mood,
-                trait: widget.trait,
-                holdStill: _busy,
-                onDone: _bearDone,
-              ),
+              look: widget.look,
+              frame: widget.frame,
+              cue: widget.cue,
+              mood: widget.mood,
+              trait: widget.trait,
+              holdStill: _busy,
+              onDone: _bearDone,
             ),
           ),
         ),
