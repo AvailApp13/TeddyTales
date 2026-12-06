@@ -142,11 +142,13 @@ void main() {
     late int elsewhere;
     late DishArc arc;
     late int closed;
+    late int gapTouches;
 
     setUp(() {
       bought = [];
       elsewhere = 0;
       closed = 0;
+      gapTouches = 0;
     });
 
     tearDown(() => arc.dispose());
@@ -190,6 +192,7 @@ void main() {
                         onBuy: bought.add,
                         onTapElsewhere: () => elsewhere++,
                         onClose: () => closed++,
+                        onGapTouch: () => gapTouches++,
                         spinTo: spinTo,
                       ),
                     ),
@@ -523,6 +526,44 @@ void main() {
         tester.getRect(find.byKey(key)).center.dx,
         closeTo(frame.width * DishArcGeometry.centerX, 1),
       );
+    });
+
+    // Тест 06.12, U-55: следующее блюдо въезжает, когда мишка доел. Пока
+    // место съеденного пустует, табло следующего не видно, а касание стола
+    // не покупает и не крутит дугу — торопит следующее блюдо.
+    testWidgets('место съеденного пустует — касание торопит следующее', (
+      tester,
+    ) async {
+      await pump(tester);
+      final next = dishes[pasta + 1].id;
+      arc
+        ..reset(count: dishes.length, current: pasta + 1)
+        ..gap = 1;
+      await tester.pump();
+      expect(find.byKey(ValueKey('dish-board-$next')), findsNothing);
+
+      await tester.tapAt(centerDish());
+      await tester.pump();
+      await tester.tapAt(sideDish(1));
+      await tester.pump();
+      expect(gapTouches, 2);
+      expect(bought, isEmpty);
+      expect(arc.offset, pasta + 1);
+      await tester.drag(
+        find.byKey(const ValueKey('dish-carousel-band')),
+        const Offset(-80, 0),
+      );
+      await tester.pump();
+      expect(arc.offset, pasta + 1);
+      expect(gapTouches, greaterThan(2));
+
+      // въехало — табло на месте, нажатие снова покупает
+      arc.gap = 0;
+      await tester.pump();
+      expect(find.byKey(ValueKey('dish-board-$next')), findsOneWidget);
+      await tester.tapAt(centerDish());
+      await tester.pump();
+      expect(bought.map((d) => d.id), [next]);
     });
 
     testWidgets('по кругу: с последнего блюда на первое', (tester) async {

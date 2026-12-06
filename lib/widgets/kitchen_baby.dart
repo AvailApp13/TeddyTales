@@ -59,8 +59,13 @@ class KitchenBaby extends StatefulWidget {
     this.onTap,
     this.onBottleAway,
     this.onBottleDone,
+    this.onAte,
     this.probe = '',
   });
+
+  /// Малыш стадии 2 доел блюдо ([meal]) — дожевал: стол подаёт следующее
+  /// (тест 06.12, U-55), как у «ребёнка» ([KitchenBear.onAte]).
+  final VoidCallback? onAte;
 
   final BearFaceCue cue;
   final BearMood mood;
@@ -225,6 +230,15 @@ class _KitchenBabyState extends State<KitchenBaby>
   bool _eating = false;
   final List<BearFace> _next = [];
 
+  /// Про это блюдо «доел» уже сказано.
+  bool _ateSent = true;
+
+  void _ate() {
+    if (_ateSent) return;
+    _ateSent = true;
+    widget.onAte?.call();
+  }
+
   // --- Бутылочка (стадия 1) -----------------------------------------------
   _Feed _feed = _Feed.none;
 
@@ -312,6 +326,7 @@ class _KitchenBabyState extends State<KitchenBaby>
   void _eat(KitchenMood mood) {
     _cancelLater();
     _eating = true;
+    _ateSent = false;
     _next
       ..clear()
       ..addAll(switch (mood) {
@@ -320,9 +335,12 @@ class _KitchenBabyState extends State<KitchenBaby>
         KitchenMood.happy => const [BearFace.treat],
       });
     widget.cue.show(BearFace.chew);
+    // дожевал — доел (U-55); «Жуёт» — тот же клип, что у «ребёнка»
+    _after(const Duration(milliseconds: KitchenBear.chewMs), _ate);
     _after(const Duration(seconds: 20), () {
       _next.clear();
       _eating = false;
+      _ate();
     });
   }
 

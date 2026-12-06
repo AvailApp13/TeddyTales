@@ -32,9 +32,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get appTitle => 'TeddyTales';
 
   @override
-  String get bathActionToilet => '上厕所';
-
-  @override
   String get bathActionWash => '洗澡';
 
   @override
@@ -62,9 +59,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get bathWashSoon => '宝宝还太小，暂时不洗澡——长大一点就可以啦';
-
-  @override
-  String get bathToiletSoon => '马桶功能还在制作中';
 
   @override
   String bearRigMissingHint(String path) {
@@ -2172,13 +2166,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get kitchenBottle => '奶瓶';
 
   @override
-  String get kitchenBottleSoon => '奶瓶喂奶即将上线——等待宝宝动画';
-
-  @override
   String get bathActionDiaper => '尿布';
-
-  @override
-  String get bathDiaperSoon => '换尿布即将上线——等待宝宝动画';
 
   @override
   String get dishFish => '鱼';
@@ -2426,4 +2414,34 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get growthUnlockForever => '游戏无限制继续';
+
+  @override
+  String bonusTaskDone(int coins) {
+    return '今日任务已完成 +$coins';
+  }
+
+  @override
+  String bonusWeekDone(int coins) {
+    return '本周任务已完成 +$coins';
+  }
+
+  @override
+  String bonusBreakfast(int coins) {
+    return '按时吃早餐 +$coins';
+  }
+
+  @override
+  String bonusLunch(int coins) {
+    return '按时吃午餐 +$coins';
+  }
+
+  @override
+  String bonusDinner(int coins) {
+    return '按时吃晚餐 +$coins';
+  }
+
+  @override
+  String bonusBedtime(int coins) {
+    return '按时睡觉 +$coins';
+  }
 }

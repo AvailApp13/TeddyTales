@@ -25,6 +25,7 @@ import '../game/room_kind.dart';
 import '../game/room_slots.dart';
 import '../game/shop_items.dart';
 import '../l10n/catalog_l10n.dart';
+import '../l10n/coin_bonus_l10n.dart';
 import '../l10n/food_l10n.dart';
 import '../l10n/l10n.dart';
 import '../l10n/sections_l10n.dart' show petDisplayName, stageTitle;
@@ -55,6 +56,7 @@ import '../widgets/feed_burst.dart';
 import '../widgets/furnish_bar.dart';
 import '../widgets/growth_scene.dart';
 import '../widgets/paw_menu.dart';
+import '../widgets/paw_zone.dart';
 import '../widgets/pet_header.dart';
 import '../widgets/pet_speech_bubble.dart';
 import '../widgets/tablet_scale.dart';
@@ -598,10 +600,6 @@ class _HomeScreenState extends State<HomeScreen>
     showSlotSheet(context: context, game: widget.game, slot: slot);
   }
 
-  /// Горшок в ванной. Механики в КП нет — кнопка стоит, чтобы заказчик
-  /// видел состав ванной целиком, и честно говорит, что её ещё нет.
-  void _toilet() => _soon(context.l10n.bathToiletSoon);
-
   /// Купание (заказчик 01.12, ТЗ `act_wash`): мишка в облачке пара
   /// переносится в ванну, трёт лапками капюшон и хихикает, встряхивает
   /// головой, снова пар — и на коврике отряхивается ([BathScene]). Когда
@@ -610,8 +608,9 @@ class _HomeScreenState extends State<HomeScreen>
   /// «Чиним душ» (заказчик 20.09): цифра росла без самого купания.
   ///
   /// Новорождённого не купают (решение 01.12 по ТЗ аниматора: `act_wash` —
-  /// со стадии 2): кнопка честно говорит «когда подрастёт»; у него — смена
-  /// подгузника ([_changeDiaper]). Стадия — та же, что у кнопок
+  /// со стадии 2): с 06.12 кнопки «Искупаться» у него нет (U-48), у него —
+  /// смена подгузника ([_changeDiaper]). Девочка на стадиях 1–2 купается
+  /// «ребёнком» (U-02). Стадия — та же, что у кнопок
   /// ([buttonStage]): с проверочной плиткой «Новорождённый» не купают и на
   /// аккаунте другой стадии. Малыша стадии 2 — пока тоже (⚠ ждёт
   /// согласования, [washReply]).
@@ -682,15 +681,14 @@ class _HomeScreenState extends State<HomeScreen>
   /// Кнопка видна только у новорождённого (стадия сервера или плитка), и с
   /// 05.12 у мальчика это всегда малыш (`kBabyByStage`): подсказка «где
   /// посмотреть» нужна, только если флаг снова выключат — тогда на экране
-  /// «ребёнок». У девочки малыша нет (⚠ ждёт набора девочки) — прежнее
-  /// «скоро».
+  /// «ребёнок». У девочки малыша нет (⚠ ждёт набора девочки) — у неё и
+  /// кнопки нет: с 06.12 у неё на стадиях 1–2 кнопки «ребёнка» (U-02,
+  /// [buttonStage]); прежнее «скоро: ждём анимацию малыша» игроку больше не
+  /// показывается (U-15).
   void _bottle() {
     final state = widget.controller.state;
     final hero = _faceCue.heroOr(state.skin);
-    if (hero == BearSkin.girl) {
-      _soon(context.l10n.kitchenBottleSoon);
-      return;
-    }
+    if (hero == BearSkin.girl) return;
     final look = babyLook(
       hero: hero,
       server: state.stage,
@@ -715,16 +713,13 @@ class _HomeScreenState extends State<HomeScreen>
   ///
   /// Как у бутылочки: с 05.12 (`kBabyByStage`) у мальчика-новорождённого на
   /// экране всегда малыш, подсказка «где посмотреть» — только если флаг
-  /// снова выключат. У девочки малыша нет (⚠ ждёт набора девочки) —
-  /// прежнее «скоро».
+  /// снова выключат. У девочки малыша нет (⚠ ждёт набора девочки) — нет и
+  /// кнопки: у неё купание «ребёнка» (06.12, U-02, U-15).
   void _changeDiaper() {
     if (_asleep || _bath.busy) return;
     final state = widget.controller.state;
     final hero = _faceCue.heroOr(state.skin);
-    if (hero == BearSkin.girl) {
-      _soon(context.l10n.bathDiaperSoon);
-      return;
-    }
+    if (hero == BearSkin.girl) return;
     final look = babyLook(
       hero: hero,
       server: state.stage,
@@ -1051,6 +1046,23 @@ class _HomeScreenState extends State<HomeScreen>
       );
     }
     _maybePlayGrowth();
+    _toastBonuses();
+  }
+
+  /// Монеты-бонус пришли с сервера — короткой плашкой сверху, откуда они:
+  /// «Задание дня выполнено +10», «Завтрак вовремя +5» (заказчик 06.12,
+  /// U-57). Несколько — по очереди ([TopToasts]).
+  void _toastBonuses() {
+    final bonuses = widget.game.takeBonuses();
+    if (bonuses.isEmpty) return;
+    final l10n = context.l10n;
+    for (final bonus in bonuses) {
+      showTopToast(
+        context,
+        coinBonusText(l10n, bonus),
+        icon: Icons.monetization_on_rounded,
+      );
+    }
   }
 
   /// Стадия на ступень раньше (сервер не сказал, откуда подрос).
@@ -1290,6 +1302,7 @@ class _HomeScreenState extends State<HomeScreen>
   void dispose() {
     widget.game.removeListener(_onGame);
     _activity.dispose();
+    _gapTimer?.cancel();
     _closeGap.dispose();
     _hungerTimer?.cancel();
     _lifeTimer?.cancel();
@@ -1344,8 +1357,33 @@ class _HomeScreenState extends State<HomeScreen>
     });
     if (eatenCenter && _dishesShown && after.isNotEmpty) {
       _dishArc.gap = 1;
-      _closeGap.forward(from: 0);
+      _holdGap();
     }
+  }
+
+  /// Съели блюдо перед мишкой — его место пустует, пока мишка ест: следующее
+  /// блюдо въезжает, когда он доел (тест 06.12, U-55: раньше въезжало через
+  /// 0,4 с, и мишка жевал уже перед ним). «Доел» приходит от мишки
+  /// ([KitchenBear.onAte]); коснулись стола раньше — следующее въезжает
+  /// сразу ([DishCarousel.onGapTouch]); не пришло ничего (мишка не
+  /// доиграл) — через [_gapHoldMax].
+  bool _gapHeld = false;
+  Timer? _gapTimer;
+  static const Duration _gapHoldMax = Duration(seconds: 12);
+
+  void _holdGap() {
+    _gapHeld = true;
+    _gapTimer?.cancel();
+    _gapTimer = Timer(_gapHoldMax, _releaseGap);
+  }
+
+  /// Подать следующее блюдо на место съеденного — плавно, за 650 мс.
+  void _releaseGap() {
+    _gapTimer?.cancel();
+    _gapTimer = null;
+    if (!_gapHeld || !mounted) return;
+    _gapHeld = false;
+    _closeGap.forward(from: 0);
   }
 
   /// Сдвиг блюд на место съеденного — плавно, с торможением, в тон
@@ -1370,6 +1408,13 @@ class _HomeScreenState extends State<HomeScreen>
       _dishesShown = !_dishesShown;
       // На столе что-то одно: готовые блюда или готовка.
       if (_dishesShown) {
+        // Стол убирали, пока место съеденного пустовало, — теперь блюда
+        // стоят сомкнуто.
+        if (_gapHeld) {
+          _gapHeld = false;
+          _gapTimer?.cancel();
+          _closeGap.value = 1;
+        }
         // Мишка просит одно из любимых блюд — каждый раз случайное (КП 8.1,
         // 7.4; заказчик 01.10).
         _craving = pickCraving(
@@ -1494,6 +1539,10 @@ class _HomeScreenState extends State<HomeScreen>
     // когда блюд не осталось. Иначе можно сразу выбрать следующее.
     final full = widget.controller.stats.food >= 99.5;
     setState(() {
+      // Съели то, что мишка просил, — просьба над кнопками уходит
+      // (заказчик 06.12, U-56: «…хочу большую тарелку пасты!» висела и
+      // после пасты). Тает за 260 мс ([_KitchenHint]).
+      if (_craving == dish.id) _craving = null;
       if (full || _table.isEmpty) _dishesShown = false;
       _meal = KitchenMeal(
         id: ++_meals,
@@ -1615,7 +1664,6 @@ class _HomeScreenState extends State<HomeScreen>
                     onBathSoaked: _bath.soak,
                     onBathWashed: _bathDone,
                     onBathAborted: _bathAborted,
-                    onToilet: _toilet,
                     onBottle: _bottle,
                     bottles: _bottles,
                     onBottleAway: _bottleAway,
@@ -1631,6 +1679,7 @@ class _HomeScreenState extends State<HomeScreen>
                     growthArms: _growthArms,
                     onGrowTest: _growTest,
                     onBearDone: _life.bearDone,
+                    onServeNext: _releaseGap,
                     onOpenCare: () => _open(
                       CareScreen(
                         controller: widget.controller,
@@ -1877,7 +1926,6 @@ class _RoomScene extends StatelessWidget {
     this.onBathSoaked,
     this.onBathWashed,
     this.onBathAborted,
-    required this.onToilet,
     required this.onBottle,
     this.bottles = 0,
     this.onBottleAway,
@@ -1893,6 +1941,7 @@ class _RoomScene extends StatelessWidget {
     this.growthArms,
     this.onGrowTest,
     this.onBearDone,
+    this.onServeNext,
   });
 
   final BearController controller;
@@ -1988,10 +2037,9 @@ class _RoomScene extends StatelessWidget {
   final ValueChanged<Recipe> onStartCooking;
   final CookCallbacks cookCallbacks;
 
-  /// Купание ([BathScene]) и горшок. Горшка в ТЗ нет — кнопка честно
-  /// говорит «скоро».
+  /// Купание ([BathScene]). Кнопки «В туалет» нет: туалета в ТЗ нет
+  /// (заказчик 06.12, U-26).
   final VoidCallback onWash;
-  final VoidCallback onToilet;
 
   /// Купание: счётчик нажатий, идёт ли оно, мишка сел в ванну, купание
   /// кончилось, сцену сняли посреди купания.
@@ -2032,6 +2080,11 @@ class _RoomScene extends StatelessWidget {
   /// Мишка игровой доиграл ([RiveBearTrial.onDone]) — по нему `BearLife`
   /// ведёт цепочку: «Угощение» → «Облизнулся», «Потянулся» → «Зевает».
   final VoidCallback? onBearDone;
+
+  /// Подать на место съеденного блюда следующее: мишка на кухне доел
+  /// ([KitchenBear.onAte]) или стола коснулись, пока место пустует
+  /// (тест 06.12, U-55).
+  final VoidCallback? onServeNext;
 
   /// Открыть список действий ухода (КП 6.4). На макете это отдельный экран
   /// «Что будем делать?», но кнопки, ведущей туда, в макете не видно —
@@ -2121,13 +2174,12 @@ class _RoomScene extends StatelessWidget {
           : faceCue.stage.value,
     );
     final growthBox = _growthBox(frame, look);
-    final newborn =
-        buttonStage(
-          hero: hero,
-          server: controller.state.stage,
-          picked: faceCue.stage.value,
-        ) ==
-        BearStage.newborn;
+    final buttons = buttonStage(
+      hero: hero,
+      server: controller.state.stage,
+      picked: faceCue.stage.value,
+    );
+    final newborn = buttons == BearStage.newborn;
     final probe = hero == BearSkin.boy ? kBabyProbe : '';
     // Над панелью навигации Android-планшета с кнопками (01.12); на телефоне
     // и iPad — ноль.
@@ -2352,6 +2404,7 @@ class _RoomScene extends StatelessWidget {
                           refuse: refusals,
                           bottle: bottles,
                           onTap: controller.petBear,
+                          onAte: onServeNext,
                           onBottleAway: onBottleAway,
                           onBottleDone: onBottleDone,
                           probe: probe == 'check' ? probe : '',
@@ -2366,6 +2419,7 @@ class _RoomScene extends StatelessWidget {
                           pet: pets,
                           refuse: refusals,
                           onTap: controller.petBear,
+                          onAte: onServeNext,
                         ),
                 ),
               ),
@@ -2554,6 +2608,7 @@ class _RoomScene extends StatelessWidget {
               onBuy: onBuyDish,
               onTapElsewhere: onPet,
               onClose: onHideDishes,
+              onGapTouch: onServeNext,
             ),
           ),
         // Рецепты — на той же дуге стола, что готовые блюда; нажали на
@@ -2595,6 +2650,8 @@ class _RoomScene extends StatelessWidget {
               onServe: cookCallbacks.onServe,
               onEaten: cookCallbacks.onEaten,
               onFinished: cookCallbacks.onFinished,
+              // ряд продуктов не заходит на лапу (U-27)
+              keepClear: PawZone.rect(frame.scene, lift: navLift),
             ),
           ),
         // Подсказка от характера (КП 8.1) — над кнопками, пока на столе
@@ -2663,10 +2720,10 @@ class _RoomScene extends StatelessWidget {
             right: _pawSpace,
             bottom: 34 + navLift,
             child: _BathMenu(
+              buttons: bathButtons(buttons),
               onWash: onWash,
               washing: bathing,
-              onToilet: onToilet,
-              onDiaper: newborn ? onDiaper : null,
+              onDiaper: onDiaper,
               changing: changing,
             ),
           ),
@@ -2981,24 +3038,31 @@ class _BedroomMenu extends StatelessWidget {
   }
 }
 
-/// Две кнопки ванной: искупаться и на горшок.
+/// Кнопка ванной: «Искупаться» — или у новорождённого «Подгузник».
+///
+/// Заказчик 06.12: «В туалет» спрятана — туалета в ТЗ нет, кнопка только
+/// отвечала «скоро» (U-26); у новорождённого «Искупаться» спрятана — по ТЗ
+/// 5 купания на стадии 1 нет, кнопка только отказывала (U-48). У него в
+/// ванной одна кнопка — «Подгузник».
 class _BathMenu extends StatelessWidget {
   const _BathMenu({
+    required this.buttons,
     required this.onWash,
     this.washing = false,
-    required this.onToilet,
-    this.onDiaper,
+    required this.onDiaper,
     this.changing = false,
   });
+
+  /// Какие кнопки стоят ([bathButtons]).
+  final List<BathButton> buttons;
 
   final VoidCallback onWash;
 
   /// Купание идёт: «Искупаться» залита зелёным и не нажимается.
   final bool washing;
-  final VoidCallback onToilet;
 
-  /// Новорождённому — подгузник вместо горшка (КП 5). `null` — горшок.
-  final VoidCallback? onDiaper;
+  /// Новорождённому — подгузник вместо купания (КП 5).
+  final VoidCallback onDiaper;
 
   /// Смена подгузника идёт: «Подгузник» залита зелёным и не нажимается.
   final bool changing;
@@ -3009,29 +3073,25 @@ class _BathMenu extends StatelessWidget {
 
     return _ActionRow(
       children: [
-        _Pill(
-          key: const ValueKey('bath-wash'),
-          label: l10n.bathActionWash,
-          icon: Icons.bathtub_outlined,
-          selected: washing,
-          onTap: washing ? null : onWash,
-        ),
-        const SizedBox(width: 8),
-        if (onDiaper case final diaper?)
-          _Pill(
-            key: const ValueKey('bath-diaper'),
-            label: l10n.bathActionDiaper,
-            icon: Icons.baby_changing_station_outlined,
-            selected: changing,
-            onTap: changing ? null : diaper,
-          )
-        else
-          _Pill(
-            key: const ValueKey('bath-toilet'),
-            label: l10n.bathActionToilet,
-            icon: Icons.wc_outlined,
-            onTap: onToilet,
-          ),
+        for (final (i, button) in buttons.indexed) ...[
+          if (i > 0) const SizedBox(width: 8),
+          switch (button) {
+            BathButton.diaper => _Pill(
+              key: const ValueKey('bath-diaper'),
+              label: l10n.bathActionDiaper,
+              icon: Icons.baby_changing_station_outlined,
+              selected: changing,
+              onTap: changing ? null : onDiaper,
+            ),
+            BathButton.wash => _Pill(
+              key: const ValueKey('bath-wash'),
+              label: l10n.bathActionWash,
+              icon: Icons.bathtub_outlined,
+              selected: washing,
+              onTap: washing ? null : onWash,
+            ),
+          },
+        ],
       ],
     );
   }

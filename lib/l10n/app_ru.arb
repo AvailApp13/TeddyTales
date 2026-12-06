@@ -36,7 +36,6 @@
   },
   "ageYears": "{count, plural, one{{count} год} few{{count} года} other{{count} лет}}",
   "appTitle": "TeddyTales",
-  "bathActionToilet": "В туалет",
   "bathActionWash": "Искупаться",
   "bedroomActionSleep": "Уложить спать",
   "bedroomWakeTogether": "Давай проснёмся вместе",
@@ -53,7 +52,6 @@
   "bedroomActionWake": "Разбудить",
   "bedroomAlarmDone": "Готово",
   "bathWashSoon": "Малыша пока не купаем — искупаем, когда подрастёт",
-  "bathToiletSoon": "Горшок ещё в работе — скоро научим",
   "@bearRigMissingHint": {
     "placeholders": {
       "path": {
@@ -1438,9 +1436,7 @@
   "restorePurchasesHint": "Вернуть купленное в App Store или Google Play",
   "restorePurchasesStarted": "Проверяем покупки…",
   "kitchenBottle": "Бутылочка",
-  "kitchenBottleSoon": "Бутылочка с молоком — скоро: ждём анимацию малыша",
   "bathActionDiaper": "Подгузник",
-  "bathDiaperSoon": "Смена подгузника — скоро: ждём анимацию малыша",
   "dishFish": "Рыба",
   "dishChicken": "Курица",
   "dishDescFish": "запечённая с лимоном и овощами",
@@ -1569,5 +1565,59 @@
   "growthUnlockRoom": "Взаимодействие с комнатой",
   "growthUnlockTrait": "Проявляется характер",
   "growthUnlockAll": "Открываются все механики",
-  "growthUnlockForever": "Игра продолжается без ограничений"
+  "growthUnlockForever": "Игра продолжается без ограничений",
+  "bonusTaskDone": "Задание дня выполнено +{coins}",
+  "@bonusTaskDone": {
+    "description": "Плашка сверху: откуда пришли монеты-бонус (тест 06.12, U-57).",
+    "placeholders": {
+      "coins": {
+        "type": "int"
+      }
+    }
+  },
+  "bonusWeekDone": "Задание недели выполнено +{coins}",
+  "@bonusWeekDone": {
+    "description": "Плашка сверху: откуда пришли монеты-бонус (тест 06.12, U-57).",
+    "placeholders": {
+      "coins": {
+        "type": "int"
+      }
+    }
+  },
+  "bonusBreakfast": "Завтрак вовремя +{coins}",
+  "@bonusBreakfast": {
+    "description": "Плашка сверху: откуда пришли монеты-бонус (тест 06.12, U-57).",
+    "placeholders": {
+      "coins": {
+        "type": "int"
+      }
+    }
+  },
+  "bonusLunch": "Обед вовремя +{coins}",
+  "@bonusLunch": {
+    "description": "Плашка сверху: откуда пришли монеты-бонус (тест 06.12, U-57).",
+    "placeholders": {
+      "coins": {
+        "type": "int"
+      }
+    }
+  },
+  "bonusDinner": "Ужин вовремя +{coins}",
+  "@bonusDinner": {
+    "description": "Плашка сверху: откуда пришли монеты-бонус (тест 06.12, U-57).",
+    "placeholders": {
+      "coins": {
+        "type": "int"
+      }
+    }
+  },
+  "bonusBedtime": "Сон вовремя +{coins}",
+  "@bonusBedtime": {
+    "description": "Плашка сверху: откуда пришли монеты-бонус (тест 06.12, U-57).",
+    "placeholders": {
+      "coins": {
+        "type": "int"
+      }
+    }
+  }
 }

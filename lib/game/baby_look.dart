@@ -41,11 +41,45 @@ BabyLook babyLook({
 /// Стадия для кнопок кухни и ванной (бутылочка и подгузник —
 /// новорождённому): проверочная плитка, если выбрана, иначе стадия
 /// сервера. У девочки плитка ничего не меняет.
+///
+/// Девочка на экране всегда «ребёнок» (её малыша ещё нет, ⚠ ждёт её
+/// образцов), и кнопки у неё тоже «ребёнка» (заказчик 06.12, U-02): на
+/// стадиях 1–2 — готовые блюда, «Приготовить» и обычное купание, а не
+/// бутылочка и подгузник. Поэтому её стадия кнопок — не младше
+/// [kGirlButtonStage]. Сервер принимает еду и купание на любой стадии
+/// (`feed_dish`, `complete_recipe`, `record_care` — проверено 06.12), а
+/// задания дня у неё на стадиях 1–2 — тоже «ребёнка» (миграция 0039).
 BearStage buttonStage({
   required BearSkin hero,
   required BearStage server,
   BearStage? picked,
-}) => hero == BearSkin.girl ? server : (picked ?? server);
+}) => hero == BearSkin.girl
+    ? (server.riveValue < kGirlButtonStage.riveValue
+          ? kGirlButtonStage
+          : server)
+    : (picked ?? server);
+
+/// С какой стадии кнопки «ребёнка» у девочки — она получает их и раньше,
+/// пока у неё нет своего малыша (U-02). Когда малыш девочки появится,
+/// [buttonStage] у неё станет как у мальчика.
+const BearStage kGirlButtonStage = BearStage.firstSteps;
+
+/// Кнопка ванной.
+enum BathButton {
+  /// «Искупаться» — купание «ребёнка» ([washReply]).
+  wash,
+
+  /// «Подгузник» — смена подгузника новорождённому.
+  diaper,
+}
+
+/// Кнопки ванной у стадии кнопок [stage] ([buttonStage]). Заказчик 06.12:
+/// у новорождённого только «Подгузник» — «Искупаться» у него лишь
+/// отказывала, купания на стадии 1 по ТЗ 5 нет (U-48); «В туалет» спрятана
+/// у всех — туалета в ТЗ нет (U-26). Остальным — «Искупаться».
+List<BathButton> bathButtons(BearStage stage) => stage == BearStage.newborn
+    ? const [BathButton.diaper]
+    : const [BathButton.wash];
 
 /// Что делает «Искупаться» в ванной.
 enum WashReply {

@@ -6,6 +6,7 @@ import '../bear/bear_rig_spec.dart' show BearStage;
 import '../backend/email_auth.dart' show SignUpOutcome;
 import '../backend/pet_snapshot.dart'
     show AccountInfo, DailyInfo, GrowthOutlook;
+import 'coin_bonus.dart';
 import 'learning_content.dart' show eduContent, eduLevelsPerCategory;
 import '../bear/bear_state.dart';
 import 'food.dart';
@@ -190,9 +191,23 @@ class GameState extends ChangeNotifier {
   DailyInfo _daily = const DailyInfo();
 
   void setDaily(DailyInfo daily) {
+    // Что сервер начислил сверх действия — задание, «вовремя» (U-57).
+    _bonuses.addAll(coinBonuses(_daily, daily));
     _daily = daily;
     notifyListeners();
   }
+
+  /// Бонусы монет, о которых игроку ещё не сказали ([coinBonuses]; тест
+  /// 06.12, U-57: «завтрак +5» и «задание дня +10» приходили молча).
+  /// Главный экран забирает их и показывает плашками сверху.
+  List<CoinBonus> takeBonuses() {
+    if (_bonuses.isEmpty) return const [];
+    final taken = List<CoinBonus>.of(_bonuses);
+    _bonuses.clear();
+    return taken;
+  }
+
+  final List<CoinBonus> _bonuses = [];
 
   /// Забрать подарок дня на сервере. `null` — связи с сервером нет.
   Future<bool> Function()? onClaimGift;

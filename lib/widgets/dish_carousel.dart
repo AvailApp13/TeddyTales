@@ -354,6 +354,9 @@ class _DishPlatesState<T extends TablePlate> extends State<DishPlates<T>>
                 // Табло на скатерти: название, описание и цена блюда перед
                 // мишкой (заказчик 24.09, вариант B — «как подписи комнат»).
                 // Появляется последним — когда блюдо уже на столе.
+                // Пока место съеденного блюда пустует ([DishArc.gap]),
+                // табло следующего не видно: оно выезжает вместе с самим
+                // блюдом (тест 06.12, U-55).
                 _PriceBoard(
                   key: ValueKey('$tag-price-board'),
                   arc: widget.arc,
@@ -361,7 +364,7 @@ class _DishPlatesState<T extends TablePlate> extends State<DishPlates<T>>
                   lineOf: (l10n, i) => _boardOf(l10n, dishes[i]),
                   idOf: (i) => '$tag-board-${dishes[i].id}',
                   size: size,
-                  appear: board,
+                  appear: board * (1 - widget.arc.gap),
                 ),
               ],
             );
@@ -416,10 +419,16 @@ class DishCarousel<T extends TablePlate> extends StatefulWidget {
     this.closeLabel,
     this.tag = 'dish',
     this.spinTo,
+    this.onGapTouch,
   });
 
   final DishArc arc;
   final List<T> dishes;
+
+  /// Коснулись стола, пока место съеденного блюда ещё пустует
+  /// ([DishArc.gap] > 0, мишка ест): касание не выбирает блюдо и не крутит
+  /// дугу — следующее блюдо въезжает сразу (тест 06.12, U-55).
+  final VoidCallback? onGapTouch;
 
   /// Блюдо, которое мишка просит (КП 8.1, 7.4): когда тарелки опустились
   /// на стол, дуга плавно проворачивается и ставит его перед мишкой
@@ -539,11 +548,16 @@ class _DishCarouselState<T extends TablePlate> extends State<DishCarousel<T>>
 
   void _onDragUpdate(DragUpdateDetails details, double width) {
     _spinTimer?.cancel();
+    if (_arc.gap > 0) {
+      widget.onGapTouch?.call();
+      return;
+    }
     _snap.stop();
     _arc.offset -= details.delta.dx / (width * DishArcGeometry.step);
   }
 
   void _onDragEnd(DragEndDetails details, double width) {
+    if (_arc.gap > 0) return;
     final stepPx = width * DishArcGeometry.step;
     // Скорость пальца в блюдах за секунду: блюдо продолжает движение с ней.
     final velocity = -details.velocity.pixelsPerSecond.dx / stepPx;
@@ -560,6 +574,10 @@ class _DishCarouselState<T extends TablePlate> extends State<DishCarousel<T>>
 
   void _onTap(Offset local, Size size) {
     _spinTimer?.cancel();
+    if (_arc.gap > 0) {
+      widget.onGapTouch?.call();
+      return;
+    }
     if (widget.dishes.isEmpty) {
       widget.onTapElsewhere?.call();
       return;

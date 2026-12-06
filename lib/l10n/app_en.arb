@@ -5,7 +5,6 @@
   "ageMonthsDays": "{months, plural, one{{months} month} other{{months} months}} {days, plural, one{{days} day} other{{days} days}}",
   "ageYears": "{count, plural, one{{count} year} other{{count} years}}",
   "appTitle": "TeddyTales",
-  "bathActionToilet": "Potty",
   "bathActionWash": "Take a bath",
   "bedroomActionSleep": "Put to bed",
   "bedroomWakeTogether": "Let's wake up together",
@@ -15,7 +14,6 @@
   "bedroomActionWake": "Wake up",
   "bedroomAlarmDone": "Done",
   "bathWashSoon": "No baths for the baby yet — bath time comes when the cub grows up a little",
-  "bathToiletSoon": "The potty is still in the works",
   "bearRigMissingHint": "Add {path} to the app",
   "bearRigMissingTitle": "The rig isn’t hooked up yet",
   "birthCueAwakening": "The little one opens their eyes and looks around.",
@@ -771,9 +769,7 @@
   "restorePurchasesHint": "Bring back what you bought in the App Store or Google Play",
   "restorePurchasesStarted": "Checking your purchases…",
   "kitchenBottle": "Bottle",
-  "kitchenBottleSoon": "Milk bottle is coming soon — waiting for the baby animation",
   "bathActionDiaper": "Diaper",
-  "bathDiaperSoon": "Diaper change is coming soon — waiting for the baby animation",
   "dishFish": "Fish",
   "dishChicken": "Chicken",
   "dishDescFish": "baked with lemon and vegetables",
@@ -859,5 +855,53 @@
   "growthUnlockRoom": "Playing with the room",
   "growthUnlockTrait": "Personality shows",
   "growthUnlockAll": "Everything in the game opens up",
-  "growthUnlockForever": "Play on without limits"
+  "growthUnlockForever": "Play on without limits",
+  "bonusTaskDone": "Daily task done +{coins}",
+  "@bonusTaskDone": {
+    "placeholders": {
+      "coins": {
+        "type": "int"
+      }
+    }
+  },
+  "bonusWeekDone": "Weekly task done +{coins}",
+  "@bonusWeekDone": {
+    "placeholders": {
+      "coins": {
+        "type": "int"
+      }
+    }
+  },
+  "bonusBreakfast": "Breakfast on time +{coins}",
+  "@bonusBreakfast": {
+    "placeholders": {
+      "coins": {
+        "type": "int"
+      }
+    }
+  },
+  "bonusLunch": "Lunch on time +{coins}",
+  "@bonusLunch": {
+    "placeholders": {
+      "coins": {
+        "type": "int"
+      }
+    }
+  },
+  "bonusDinner": "Dinner on time +{coins}",
+  "@bonusDinner": {
+    "placeholders": {
+      "coins": {
+        "type": "int"
+      }
+    }
+  },
+  "bonusBedtime": "Bedtime on time +{coins}",
+  "@bonusBedtime": {
+    "placeholders": {
+      "coins": {
+        "type": "int"
+      }
+    }
+  }
 }

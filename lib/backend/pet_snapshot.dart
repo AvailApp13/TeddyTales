@@ -373,6 +373,8 @@ class DailyInfo {
     this.lastCoins = 0,
     this.canRestore = false,
     this.restorePrice = 0,
+    this.day,
+    this.rhythm = const [],
   });
 
   factory DailyInfo.fromJson(Map<String, dynamic> json) {
@@ -409,6 +411,16 @@ class DailyInfo {
       lastCoins: number(PetSnapshot._map(gift['last'])['coins'], 0),
       canRestore: gift['can_restore'] == true,
       restorePrice: number(gift['restore_price'], 0),
+      day: json['day'] is String ? json['day'] as String : null,
+      rhythm: [
+        for (final r
+            in (json['rhythm'] is List ? json['rhythm'] as List : const []))
+          if (r is Map && r['window'] is String)
+            RhythmBonus(
+              window: r['window'] as String,
+              coins: number(r['coins'], 0),
+            ),
+      ],
     );
   }
 
@@ -438,6 +450,15 @@ class DailyInfo {
   final bool canRestore;
   final int restorePrice;
 
+  /// День игрока по его часам (`2026-12-06`), к которому относятся задания и
+  /// бонусы. `null` — старый ответ или старый кеш.
+  final String? day;
+
+  /// Бонусы «вовремя», уже начисленные сегодня (миграция 0039): завтрак,
+  /// обед, ужин, сон. По их появлению приложение говорит игроку, откуда
+  /// монеты (тест 06.12, U-57). Старый сервер их не присылает — пусто.
+  final List<RhythmBonus> rhythm;
+
   bool get isEmpty => giftRewards.isEmpty && tasks.isEmpty;
 
   Map<String, dynamic> toJson() => {
@@ -466,7 +487,21 @@ class DailyInfo {
       'reward': weeklyReward,
       'claimed': weeklyClaimed,
     },
+    if (day != null) 'day': day,
+    'rhythm': [
+      for (final r in rhythm) {'window': r.window, 'coins': r.coins},
+    ],
   };
+}
+
+/// Бонус «вовремя» (распорядок дня, миграция 0016): в каком окне и сколько
+/// монет.
+class RhythmBonus {
+  const RhythmBonus({required this.window, required this.coins});
+
+  /// `breakfast`, `lunch`, `dinner` или `bedtime`.
+  final String window;
+  final int coins;
 }
 
 /// Одно задание дня: сколько нужно, сколько сделано, награда.

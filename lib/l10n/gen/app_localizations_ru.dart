@@ -67,9 +67,6 @@ class AppLocalizationsRu extends AppLocalizations {
   String get appTitle => 'TeddyTales';
 
   @override
-  String get bathActionToilet => 'В туалет';
-
-  @override
   String get bathActionWash => 'Искупаться';
 
   @override
@@ -98,9 +95,6 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get bathWashSoon =>
       'Малыша пока не купаем — искупаем, когда подрастёт';
-
-  @override
-  String get bathToiletSoon => 'Горшок ещё в работе — скоро научим';
 
   @override
   String bearRigMissingHint(String path) {
@@ -2303,14 +2297,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get kitchenBottle => 'Бутылочка';
 
   @override
-  String get kitchenBottleSoon =>
-      'Бутылочка с молоком — скоро: ждём анимацию малыша';
-
-  @override
   String get bathActionDiaper => 'Подгузник';
-
-  @override
-  String get bathDiaperSoon => 'Смена подгузника — скоро: ждём анимацию малыша';
 
   @override
   String get dishFish => 'Рыба';
@@ -2582,4 +2569,34 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get growthUnlockForever => 'Игра продолжается без ограничений';
+
+  @override
+  String bonusTaskDone(int coins) {
+    return 'Задание дня выполнено +$coins';
+  }
+
+  @override
+  String bonusWeekDone(int coins) {
+    return 'Задание недели выполнено +$coins';
+  }
+
+  @override
+  String bonusBreakfast(int coins) {
+    return 'Завтрак вовремя +$coins';
+  }
+
+  @override
+  String bonusLunch(int coins) {
+    return 'Обед вовремя +$coins';
+  }
+
+  @override
+  String bonusDinner(int coins) {
+    return 'Ужин вовремя +$coins';
+  }
+
+  @override
+  String bonusBedtime(int coins) {
+    return 'Сон вовремя +$coins';
+  }
 }

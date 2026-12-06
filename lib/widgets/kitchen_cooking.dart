@@ -8,6 +8,7 @@ import '../game/food.dart';
 import '../l10n/food_l10n.dart';
 import '../l10n/l10n.dart';
 import 'dish_carousel.dart';
+import 'paw_zone.dart';
 import 'scene_label.dart';
 
 /// Готовка прямо на кухне, без шторки (вариант A, утверждён заказчиком
@@ -46,10 +47,17 @@ class KitchenCooking extends StatefulWidget {
     this.onEaten,
     this.onFinished,
     this.random,
+    this.keepClear,
   });
 
   /// Кадр кухни в координатах этого слоя.
   final Rect frame;
+
+  /// Что ряду продуктов задевать нельзя — лапа ([PawZone.rect]) в
+  /// координатах этого слоя. Если ряд с подписями доходит до неё по высоте
+  /// (маленький телефон), он кончается левее неё (тест 06.12, U-27:
+  /// восьмой продукт заходил на лапу). `null` — ряд во всю ширину.
+  final Rect? keepClear;
   final Recipe recipe;
 
   /// Крестик под табло — бросить готовку.
@@ -325,8 +333,37 @@ class _KitchenCookingState extends State<KitchenCooking>
   static const double _labelY = 0.856;
 
   /// Больше семи продуктов в ряд не помещаются с подписями: тогда подписи
-  /// через одну опускаются на строчку ниже.
+  /// через одну опускаются на строчку ниже. Так же — если подписи соседей
+  /// не помещаются в одну строку или ряд сужен у лапы.
   static const int _oneLine = 7;
+
+  /// Кегль подписи продукта — не мельче этого (тест 06.12, U-27: на
+  /// маленьком телефоне подпись была около 7 точек). Длинное название, если
+  /// не помещается в своё место, уменьшается ровно настолько, чтобы
+  /// поместиться, — без многоточия.
+  static const double _labelMin = 10.5;
+
+  /// Поле для пальца продолжается под подписью на столько точек.
+  static const double _tapBelow = 3;
+
+  /// Подпись продукта: её стиль и ширина капсулы (как у [SceneLabel]).
+  static TextStyle _labelStyle(double size) => TextStyle(
+    fontFamily: 'Nunito',
+    fontSize: size,
+    height: 1.25,
+    fontVariations: const [FontVariation('wght', 750)],
+  );
+
+  static double _labelWidth(String text, double size, double padX) {
+    final painter = TextPainter(
+      text: TextSpan(text: text, style: _labelStyle(size)),
+      textDirection: TextDirection.ltr,
+      maxLines: 1,
+    )..layout();
+    final width = painter.width + 2 * padX;
+    painter.dispose();
+    return width;
+  }
 
   List<Widget> _row(
     BuildContext context,
@@ -337,13 +374,67 @@ class _KitchenCookingState extends State<KitchenCooking>
   ) {
     final l10n = context.l10n;
     final n = _order.length;
-    final span = screen.width * 0.94;
-    final left = (screen.width - span) / 2;
-    final slot = span / n;
+    final left = screen.width * 0.03;
     final floor = frame.top + frame.height * _floor;
     final labelY = frame.top + frame.height * _labelY;
+    final labelSize = math.max(8.5 * scale, _labelMin);
+    final padX = 6 * scale;
+    final padY = 1.5 * scale;
+    final labelHeight = labelSize * 1.25 + 2 * padY;
+    // Нижняя строчка подписей — ниже верхней на высоту подписи: капсулы
+    // соседей не ложатся друг на друга.
+    final drop = labelHeight + 2;
+
+    // Лапа (U-27): ряд с подписями доходит до неё по высоте — кончается
+    // левее неё с зазором. Иначе — во всю ширину, как было.
+    var right = screen.width - left;
+    var narrowed = false;
+    if (widget.keepClear case final keep?) {
+      final rowTop = floor - 50 * scale;
+      final rowBottom = labelY + drop + labelHeight / 2 + _tapBelow;
+      if (keep.top - PawZone.gap < rowBottom &&
+          keep.bottom > rowTop &&
+          keep.left - PawZone.gap < right) {
+        right = keep.left - PawZone.gap;
+        narrowed = true;
+      }
+    }
+    final slot = (right - left) / n;
     final box = math.min(40 * scale, slot * 0.86);
-    final zigzag = n > _oneLine;
+    final names = [
+      for (final i in _order) ingredientName(l10n, _choices[i]),
+    ];
+    final widths = [
+      for (final name in names) _labelWidth(name, labelSize, padX),
+    ];
+    // В одну строку подписи соседей не помещаются — через одну ниже.
+    var crowded = false;
+    for (var k = 0; k + 1 < n; k++) {
+      if ((widths[k] + widths[k + 1]) / 2 + 4 > slot) crowded = true;
+    }
+    final zigzag = n > _oneLine || narrowed || crowded;
+    // Где встанет каждая подпись: по центру под продуктом, не за край
+    // экрана и не на лапу; соседи по строчке не налезают друг на друга —
+    // где места мало, подпись уменьшается ровно до своего места.
+    final labelRight = narrowed ? right : screen.width - 4;
+    final cap = zigzag ? 2 * slot - 4 : 2 * slot;
+    final labelLefts = List<double>.filled(n, 0);
+    final labelWidths = List<double>.filled(n, 0);
+    for (var k = 0; k < n; k++) {
+      final cx = left + slot * (k + 0.5);
+      final w = math.min(math.min(widths[k], cap), labelRight - 4);
+      labelWidths[k] = w;
+      labelLefts[k] = (cx - w / 2).clamp(4.0, labelRight - w);
+    }
+    final stride = zigzag ? 2 : 1;
+    for (var k = stride; k < n; k++) {
+      final j = k - stride;
+      final overlap = labelLefts[j] + labelWidths[j] + 2 - labelLefts[k];
+      if (overlap <= 0) continue;
+      labelWidths[j] = math.max(0.0, labelWidths[j] - overlap / 2);
+      labelLefts[k] += overlap / 2;
+      labelWidths[k] = math.max(0.0, labelWidths[k] - overlap / 2);
+    }
     final next = _serving ? null : _step;
 
     final widgets = <Widget>[];
@@ -385,8 +476,8 @@ class _KitchenCookingState extends State<KitchenCooking>
         grow = 1 + 0.06 * w;
       }
 
-      final labelDrop = zigzag && k.isOdd ? 17 * scale : 0.0;
-      final name = ingredientName(l10n, ingredient);
+      final labelDrop = zigzag && k.isOdd ? drop : 0.0;
+      final name = names[k];
 
       // Тень на полу — на месте, пока продукт в прыжке.
       widgets.add(
@@ -422,7 +513,13 @@ class _KitchenCookingState extends State<KitchenCooking>
           left: cx - slot / 2,
           top: floor - box - 10 * scale,
           width: slot,
-          height: box + 10 * scale + (labelY - floor) + labelDrop + 12 * scale,
+          height:
+              box +
+              10 * scale +
+              (labelY - floor) +
+              labelDrop +
+              labelHeight / 2 +
+              _tapBelow,
           child: Semantics(
             button: true,
             label: l10n.cookIngredient(name),
@@ -487,10 +584,11 @@ class _KitchenCookingState extends State<KitchenCooking>
 
       widgets.add(
         Positioned(
-          left: cx - slot,
-          top: labelY + labelDrop - 8 * scale,
-          width: slot * 2,
-          height: 16 * scale,
+          key: ValueKey('cook-label-${ingredient.id}'),
+          left: labelLefts[k],
+          top: labelY + labelDrop - labelHeight / 2,
+          width: labelWidths[k],
+          height: labelHeight,
           child: IgnorePointer(
             child: Opacity(
               opacity: (alpha * (hopping && _hopRight ? fade : 1)).clamp(
@@ -498,13 +596,16 @@ class _KitchenCookingState extends State<KitchenCooking>
                 1.0,
               ),
               child: Center(
-                child: SceneLabel(
-                  text: name,
-                  size: 8.5 * scale,
-                  weight: 750,
-                  padding: EdgeInsets.symmetric(
-                    horizontal: 6 * scale,
-                    vertical: 1.5 * scale,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: SceneLabel(
+                    text: name,
+                    size: labelSize,
+                    weight: 750,
+                    padding: EdgeInsets.symmetric(
+                      horizontal: padX,
+                      vertical: padY,
+                    ),
                   ),
                 ),
               ),

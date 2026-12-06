@@ -34,22 +34,27 @@ void main() {
   });
   tearDown(() => cue.dispose());
 
-  Widget kitchen({KitchenMeal? meal, int pet = 0, math.Random? random}) =>
-      MaterialApp(
-        home: SizedBox(
-          width: 400,
-          height: 700,
-          child: KitchenBear(
-            cue: cue,
-            mood: BearMood.normal,
-            trait: BearTrait.active,
-            meal: meal,
-            pet: pet,
-            // по умолчанию — первый способ: сразу «Жуёт»
-            random: random ?? _Ways(const [false]),
-          ),
-        ),
-      );
+  Widget kitchen({
+    KitchenMeal? meal,
+    int pet = 0,
+    math.Random? random,
+    VoidCallback? onAte,
+  }) => MaterialApp(
+    home: SizedBox(
+      width: 400,
+      height: 700,
+      child: KitchenBear(
+        cue: cue,
+        mood: BearMood.normal,
+        trait: BearTrait.active,
+        meal: meal,
+        pet: pet,
+        onAte: onAte,
+        // по умолчанию — первый способ: сразу «Жуёт»
+        random: random ?? _Ways(const [false]),
+      ),
+    ),
+  );
 
   /// Мишка на кухне доиграл то, что играл.
   void bearDone(WidgetTester tester) =>
@@ -101,6 +106,70 @@ void main() {
       kitchen(meal: const KitchenMeal(id: 1, mood: KitchenMood.love), pet: 2),
     );
     expect(shown, [BearFace.chew, BearFace.tenderness, BearFace.touch]);
+  });
+
+  // Тест 06.12, U-55: следующее блюдо въезжает на стол, когда мишка доел, —
+  // «доел» приходит, когда дожевал («Жуёт» — 4,1 с от своего начала).
+  testWidgets('«доел» — когда дожевал, один раз на блюдо', (tester) async {
+    var ate = 0;
+    void onAte() => ate++;
+    await tester.pumpWidget(kitchen(onAte: onAte));
+    await tester.pumpWidget(
+      kitchen(
+        meal: const KitchenMeal(id: 1, mood: KitchenMood.happy),
+        onAte: onAte,
+      ),
+    );
+    expect(cue.face, BearFace.chew);
+    await tester.pump(const Duration(milliseconds: 4000));
+    expect(ate, 0, reason: 'ещё жуёт');
+    await tester.pump(const Duration(milliseconds: 150));
+    expect(ate, 1);
+    // реакция после еды и срок еды «доел» не повторяют
+    bearDone(tester);
+    await tester.pump(const Duration(seconds: 21));
+    expect(ate, 1);
+  });
+
+  testWidgets('«доел» вторым способом — после «Смакует» и «Жуёт»', (
+    tester,
+  ) async {
+    var ate = 0;
+    final ways = _Ways(const [true]);
+    await tester.pumpWidget(kitchen(random: ways, onAte: () => ate++));
+    await tester.pumpWidget(
+      kitchen(
+        meal: const KitchenMeal(id: 1, mood: KitchenMood.happy),
+        random: ways,
+        onAte: () => ate++,
+      ),
+    );
+    expect(cue.face, BearFace.lick);
+    await tester.pump(const Duration(seconds: 5));
+    expect(ate, 0, reason: 'ещё облизывается — не начал жевать');
+    bearDone(tester);
+    expect(cue.face, BearFace.chew);
+    await tester.pump(const Duration(milliseconds: 4150));
+    expect(ate, 1);
+  });
+
+  testWidgets('мишка не доиграл «Смакует» — «доел» всё равно приходит', (
+    tester,
+  ) async {
+    var ate = 0;
+    final ways = _Ways(const [true]);
+    await tester.pumpWidget(kitchen(random: ways, onAte: () => ate++));
+    await tester.pumpWidget(
+      kitchen(
+        meal: const KitchenMeal(id: 1, mood: KitchenMood.happy),
+        random: ways,
+        onAte: () => ate++,
+      ),
+    );
+    await tester.pump(const Duration(seconds: 19));
+    expect(ate, 0);
+    await tester.pump(const Duration(seconds: 2));
+    expect(ate, 1);
   });
 
   testWidgets('приготовил сам: «Жуёт» → «Удивление» → угощение', (

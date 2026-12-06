@@ -44,17 +44,52 @@ void main() {
       expect(boy(BearStage.adult), BabyLook.child);
     });
 
-    test('девочка на стадиях 1–2 по серверу — «ребёнок», кнопки — её стадии', () {
+    test('девочка на стадиях 1–2 — «ребёнок», и кнопки у неё «ребёнка»', () {
+      // Заказчик 06.12 (U-02): пока у девочки нет своего малыша, на стадиях
+      // 1–2 у неё кнопки «ребёнка» — блюда, готовка, обычное купание, — а
+      // не «Бутылочка» и «Подгузник» с «скоро: ждём анимацию малыша».
       for (final stage in BearStage.values) {
         expect(
           babyLook(hero: BearSkin.girl, server: stage),
           BabyLook.child,
           reason: '$stage',
         );
-        // кухня и ванная у девочки — по стадии сервера: на стадии 1
-        // «Бутылочка» и «Подгузник» (у неё — прежнее «скоро»)
-        expect(buttonStage(hero: BearSkin.girl, server: stage), stage);
+        final buttons = buttonStage(hero: BearSkin.girl, server: stage);
+        expect(buttons, isNot(BearStage.newborn), reason: '$stage');
+        expect(
+          buttons,
+          stage.riveValue < kGirlButtonStage.riveValue
+              ? kGirlButtonStage
+              : stage,
+          reason: '$stage',
+        );
+        // плитка «Новорождённый» у девочки ничего не меняет
+        expect(
+          buttonStage(
+            hero: BearSkin.girl,
+            server: stage,
+            picked: BearStage.newborn,
+          ),
+          buttons,
+          reason: '$stage',
+        );
       }
+    });
+
+    test('ванная: у новорождённого только «Подгузник», «В туалет» нет', () {
+      // Заказчик 06.12: U-48 — «Искупаться» у новорождённого спрятана;
+      // U-26 — «В туалет» спрятана у всех (туалета в ТЗ нет).
+      expect(bathButtons(BearStage.newborn), [BathButton.diaper]);
+      for (final stage in BearStage.values.skip(1)) {
+        expect(bathButtons(stage), [BathButton.wash], reason: '$stage');
+      }
+      List<BathButton> of(BearSkin hero, BearStage server) =>
+          bathButtons(buttonStage(hero: hero, server: server));
+      expect(of(BearSkin.boy, BearStage.newborn), [BathButton.diaper]);
+      expect(of(BearSkin.boy, BearStage.crawling), [BathButton.wash]);
+      // девочка на стадии 1 купается «ребёнком» (U-02)
+      expect(of(BearSkin.girl, BearStage.newborn), [BathButton.wash]);
+      expect(of(BearSkin.girl, BearStage.crawling), [BathButton.wash]);
     });
 
     test('кнопки мальчика без плитки — по стадии сервера', () {
@@ -182,8 +217,9 @@ void main() {
       expect(boy(BearStage.crawling, BearStage.crawling), WashReply.tileHint);
       expect(boy(BearStage.growing, BearStage.newborn), WashReply.notYet);
       expect(boy(BearStage.crawling, BearStage.growing), WashReply.bath);
-      // девочка: вид всегда «ребёнок» — со стадии 2 купается, как раньше
-      expect(girl(BearStage.newborn), WashReply.notYet);
+      // девочка: вид всегда «ребёнок» — купается «ребёнком» и на стадии 1
+      // (заказчик 06.12, U-02)
+      expect(girl(BearStage.newborn), WashReply.bath);
       expect(girl(BearStage.crawling), WashReply.bath);
       expect(girl(BearStage.growing), WashReply.bath);
       // флаг выключен — малыш стадии 2 по серверу купается «ребёнком»
@@ -328,12 +364,14 @@ void main() {
     late List<BearFace?> shown;
     late int away;
     late int done;
+    late int ate;
 
     setUp(() {
       cue = BearFaceCue();
       shown = [];
       away = 0;
       done = 0;
+      ate = 0;
       cue.addListener(() => shown.add(cue.face));
     });
     tearDown(() => cue.dispose());
@@ -352,6 +390,7 @@ void main() {
               meal: meal,
               onBottleAway: () => away++,
               onBottleDone: () => done++,
+              onAte: () => ate++,
             ),
           ),
         );
@@ -533,6 +572,11 @@ void main() {
         ),
       );
       expect(cue.face, BearFace.chew);
+      // доел — когда дожевал: стол подаёт следующее блюдо (U-55)
+      await tester.pump(const Duration(milliseconds: 4000));
+      expect(ate, 0);
+      await tester.pump(const Duration(milliseconds: 150));
+      expect(ate, 1);
       babyDone(tester);
       expect(cue.face, BearFace.treat);
       // бутылочка у малыша стадии 2 не начинается
