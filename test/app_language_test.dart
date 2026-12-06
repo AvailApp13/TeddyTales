@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:teddy_tales/backend/local_cache.dart';
@@ -15,14 +17,32 @@ void main() {
   LanguageChoice start({
     Map<String, dynamic> settings = const {},
     AccountInfo account = const AccountInfo(),
+    String? playerId,
     String? phone,
     Future<void> Function(String locale)? saveOnServer,
+    void Function()? onStoredChanged,
   }) => LanguageChoice(
     settings: settings,
     account: account,
+    playerId: playerId,
     phone: phone,
     saveOnServer: saveOnServer,
+    onStoredChanged: onStoredChanged,
   );
+
+  // Выбор на телефоне за учёткой [owner] (так пишет `toSettings`).
+  Map<String, dynamic> own(
+    String language,
+    String owner, {
+    bool unsent = false,
+  }) => {
+    LanguageChoice.settingsKey: language,
+    LanguageChoice.ownerSettingsKey: owner,
+    if (unsent) LanguageChoice.unsentSettingsKey: true,
+  };
+
+  // Дождаться отправок в кабинет (они идут по очереди, в микрозадачах).
+  Future<void> settle() => Future<void>.delayed(Duration.zero);
 
   Future<LocalCache> freshCache() async {
     SharedPreferences.setMockInitialValues({});
@@ -52,11 +72,12 @@ void main() {
       );
     });
 
-    test('выбор на этом телефоне главнее кабинета и телефона', () {
+    test('выбор этой учётки на этом телефоне главнее кабинета и телефона', () {
       expect(
         start(
-          settings: {LanguageChoice.settingsKey: 'en'},
+          settings: own('en', 'p1'),
           account: chosenRu,
+          playerId: 'p1',
           phone: 'zh',
         ).current,
         BearLanguage.en,
@@ -116,17 +137,26 @@ void main() {
     test('уходит в кабинет на сервере и запоминается на телефоне', () async {
       final cache = await freshCache();
       final sent = <String>[];
+      var stored = 0;
       final choice = start(
         settings: cache.loadSettings(),
+        playerId: 'p1',
         phone: 'ru',
         saveOnServer: (locale) async => sent.add(locale),
+        onStoredChanged: () => stored++,
       );
       expect(choice.current, BearLanguage.ru);
       expect(choice.toSettings(), isEmpty);
 
       choice.choose(BearLanguage.zh);
       expect(choice.current, BearLanguage.zh);
+      // До ответа сервера выбор помечен неотправленным.
+      expect(choice.toSettings(), own('zh', 'p1', unsent: true));
+      await settle();
       expect(sent, ['zh']);
+      // Сервер принял — отметка снята, приложение сохраняет настройки.
+      expect(stored, 1);
+      expect(choice.toSettings(), own('zh', 'p1'));
 
       // Так сохраняет приложение (main.dart): язык рядом с уведомлениями.
       await cache.saveSettings({
@@ -137,6 +167,7 @@ void main() {
       final next = start(
         settings: cache.loadSettings(),
         account: const AccountInfo(locale: 'ru', localeChosen: true),
+        playerId: 'p1',
         phone: 'en',
       );
       expect(next.current, BearLanguage.zh);
@@ -165,25 +196,54 @@ void main() {
       expect(next.current, BearLanguage.en);
     });
 
-    test('сервер не ответил — выбор остаётся, ошибки наружу нет', () async {
-      final choice = start(
-        phone: 'ru',
-        saveOnServer: (_) async =>
-            throw const ProgressStoreException('нет сети'),
+    test(
+      'сервер не ответил — выбор остаётся неотправленным, ошибки наружу нет',
+      () async {
+        final choice = start(
+          playerId: 'p1',
+          phone: 'ru',
+          saveOnServer: (_) async =>
+              throw const ProgressStoreException('нет сети'),
+        );
+        choice.choose(BearLanguage.en);
+        await settle();
+        expect(choice.current, BearLanguage.en);
+        expect(choice.toSettings(), own('en', 'p1', unsent: true));
+      },
+    );
+
+    test('без связи (хранилище в памяти) — выбор ждёт сервера', () async {
+      // Память не делает вид, что сохранила: иначе выбор без связи
+      // считался бы принятым и терялся.
+      final store = MemoryStore();
+      await expectLater(
+        store.setLocale('zh'),
+        throwsA(isA<ProgressStoreException>()),
       );
-      choice.choose(BearLanguage.en);
-      await Future<void>.delayed(Duration.zero);
-      expect(choice.current, BearLanguage.en);
-      expect(choice.toSettings(), {LanguageChoice.settingsKey: 'en'});
+      final choice = start(
+        playerId: 'p1',
+        phone: 'ru',
+        saveOnServer: store.setLocale,
+      );
+      choice.choose(BearLanguage.zh);
+      await settle();
+      expect(choice.toSettings(), own('zh', 'p1', unsent: true));
     });
 
-    test('без сервера (хранилище в памяти) — только телефон', () async {
-      final store = MemoryStore();
-      final choice = start(phone: 'ru', saveOnServer: store.setLocale);
-      choice.choose(BearLanguage.zh);
-      await Future<void>.delayed(Duration.zero);
-      expect(choice.toSettings(), {LanguageChoice.settingsKey: 'zh'});
-    });
+    test(
+      'гость без связи (учётки нет) — выбор без id, отправлять некуда',
+      () async {
+        final sent = <String>[];
+        final choice = start(
+          phone: 'ru',
+          saveOnServer: (locale) async => sent.add(locale),
+        );
+        choice.choose(BearLanguage.zh);
+        await settle();
+        expect(sent, isEmpty);
+        expect(choice.toSettings(), {LanguageChoice.settingsKey: 'zh'});
+      },
+    );
   });
 
   group('Ключ прежних сборок на телефоне', () {
@@ -236,6 +296,7 @@ void main() {
       final choice = start(
         settings: legacy('zh'),
         account: serverRu,
+        playerId: 'p1',
         phone: 'zh',
         saveOnServer: (locale) async => sent.add(locale),
       );
@@ -274,11 +335,14 @@ void main() {
       final choice = start(
         settings: legacy('zh'),
         account: serverRu,
+        playerId: 'p1',
         phone: 'en',
         saveOnServer: save,
       );
       await choice.syncWith(serverRu);
       expect(sent, ['zh']);
+      // Закреплён за учёткой: прежний ключ больше не нужен.
+      expect(choice.toSettings(), own('zh', 'p1'));
 
       // В кабинете уже выбран язык — прежний ключ его не перезаписывает.
       sent.clear();
@@ -286,6 +350,7 @@ void main() {
       final other = start(
         settings: legacy('zh'),
         account: chosenRu,
+        playerId: 'p1',
         phone: 'en',
         saveOnServer: save,
       );
@@ -297,6 +362,7 @@ void main() {
       final frozen = start(
         settings: legacy('ru'),
         account: serverRu,
+        playerId: 'p1',
         phone: 'zh',
         saveOnServer: save,
       );
@@ -307,22 +373,39 @@ void main() {
     test('цикл через кеш: прежний выбор переезжает в новый ключ', () async {
       final cache = await freshCache();
       await cache.saveSettings(legacy('zh'));
-      final choice = start(
-        settings: cache.loadSettings(),
-        account: serverRu,
-        phone: 'en',
-      );
+      late final LanguageChoice choice;
       // Так сохраняет приложение (main.dart) при любом изменении настроек.
-      await cache.saveSettings({
+      Future<void> saveSettings() => cache.saveSettings({
         ...choice.toSettings(),
         'notifications': {'hungry': false},
         'quiet_hours': true,
       });
+      choice = start(
+        settings: cache.loadSettings(),
+        account: serverRu,
+        playerId: 'p1',
+        phone: 'en',
+        saveOnServer: (_) async {},
+        onStoredChanged: () => unawaited(saveSettings()),
+      );
+      // Без связи прежний ключ лежит как был.
+      await saveSettings();
+      expect(cache.loadSettings()[LanguageChoice.legacySettingsKey], 'zh');
+      // На связи — в кабинет и в новый ключ за этой учёткой.
+      await choice.syncWith(serverRu);
+      await settle();
       final saved = cache.loadSettings();
       expect(saved[LanguageChoice.settingsKey], 'zh');
+      expect(saved[LanguageChoice.ownerSettingsKey], 'p1');
+      expect(saved.containsKey(LanguageChoice.unsentSettingsKey), isFalse);
       expect(saved.containsKey(LanguageChoice.legacySettingsKey), isFalse);
       expect(
-        start(settings: saved, account: serverRu, phone: 'en').current,
+        start(
+          settings: saved,
+          account: serverRu,
+          playerId: 'p1',
+          phone: 'en',
+        ).current,
         BearLanguage.zh,
       );
     });
@@ -353,6 +436,15 @@ void main() {
       // Игрок выбрал сам — остаётся только новый ключ.
       choice.choose(BearLanguage.en);
       expect(choice.toSettings(), {LanguageChoice.settingsKey: 'en'});
+      final signedIn = start(
+        settings: legacy('ru'),
+        account: serverRu,
+        playerId: 'p1',
+        phone: 'zh',
+        saveOnServer: (_) async =>
+            throw const ProgressStoreException('нет сети'),
+      )..choose(BearLanguage.en);
+      expect(signedIn.toSettings(), own('en', 'p1', unsent: true));
     });
   });
 
@@ -361,6 +453,7 @@ void main() {
       var online = false;
       final sent = <String>[];
       final choice = start(
+        playerId: 'p1',
         phone: 'ru',
         saveOnServer: (locale) async {
           if (!online) throw const ProgressStoreException('нет сети');
@@ -368,23 +461,25 @@ void main() {
         },
       );
       choice.choose(BearLanguage.zh);
-      await Future<void>.delayed(Duration.zero);
+      await settle();
       expect(sent, isEmpty);
 
       online = true;
       // Кабинет выбора не знает — довозим.
       await choice.syncWith(const AccountInfo(locale: 'ru'));
       expect(sent, ['zh']);
-      // Кабинет уже знает выбор — второй раз не шлём.
+      // Сервер принял — второй раз не шлём.
       await choice.syncWith(
         const AccountInfo(locale: 'zh', localeChosen: true),
       );
       expect(sent, ['zh']);
+      expect(choice.toSettings(), own('zh', 'p1'));
     });
 
     test('без выбора на телефоне в кабинет ничего не уходит', () async {
       final sent = <String>[];
       final choice = start(
+        playerId: 'p1',
         phone: 'zh',
         saveOnServer: (locale) async => sent.add(locale),
       );
@@ -392,18 +487,255 @@ void main() {
       expect(sent, isEmpty);
     });
 
-    test('после «Пропустить» выбор с телефона — в новый кабинет', () async {
+    test(
+      'выбор гостем без связи — в первый кабинет после «Пропустить»',
+      () async {
+        final sent = <String>[];
+        // Гость без связи (учётки нет) выбрал английский.
+        final settings = {LanguageChoice.settingsKey: 'en'};
+        // Стартовая страница — на нём же (и регистрация с неё).
+        expect(start(settings: settings, phone: 'zh').current, BearLanguage.en);
+        final choice = start(
+          settings: settings,
+          // Новый кабинет: язык стартовой страницы, не выбранный.
+          account: const AccountInfo(),
+          playerId: 'new',
+          phone: 'zh',
+          saveOnServer: (locale) async => sent.add(locale),
+        );
+        expect(choice.current, BearLanguage.en);
+        await choice.syncWith(const AccountInfo());
+        expect(sent, ['en']);
+        expect(choice.toSettings(), own('en', 'new'));
+      },
+    );
+
+    test('в кабинете выбран ru, на телефоне en не дошёл — довозится', () async {
+      // Проверка 06.12 (r2): выбор без связи терялся, если в кабинете уже
+      // был выбор.
+      const chosenRu = AccountInfo(locale: 'ru', localeChosen: true);
+      final cache = await freshCache();
+      final offline = start(
+        settings: cache.loadSettings(),
+        account: chosenRu,
+        playerId: 'p1',
+        phone: 'zh',
+        saveOnServer: (_) async =>
+            throw const ProgressStoreException('нет сети'),
+      );
+      expect(offline.current, BearLanguage.ru);
+      offline.choose(BearLanguage.en);
+      await settle();
+      await cache.saveSettings(offline.toSettings());
+
+      // Следующий запуск со связью: кабинет всё ещё говорит «ru, выбран».
       final sent = <String>[];
-      final choice = start(
-        settings: {LanguageChoice.settingsKey: 'en'},
-        // Новый кабинет: язык стартовой страницы, не выбранный.
-        account: const AccountInfo(),
+      final online = start(
+        settings: cache.loadSettings(),
+        account: chosenRu,
+        playerId: 'p1',
         phone: 'zh',
         saveOnServer: (locale) async => sent.add(locale),
       );
-      expect(choice.current, BearLanguage.en);
-      await choice.syncWith(const AccountInfo());
+      expect(online.current, BearLanguage.en);
+      await online.syncWith(chosenRu);
       expect(sent, ['en']);
+      expect(online.toSettings(), own('en', 'p1'));
+      // Принятый выбор второй раз не шлётся.
+      await online.syncWith(
+        const AccountInfo(locale: 'en', localeChosen: true),
+      );
+      expect(sent, ['en']);
+    });
+
+    test('выбор с другого телефона не перезаписывается принятым', () async {
+      final sent = <String>[];
+      final choice = start(
+        settings: own('en', 'p1'),
+        account: const AccountInfo(locale: 'zh', localeChosen: true),
+        playerId: 'p1',
+        phone: 'ru',
+        saveOnServer: (locale) async => sent.add(locale),
+      );
+      await choice.syncWith(
+        const AccountInfo(locale: 'zh', localeChosen: true),
+      );
+      expect(sent, isEmpty);
+    });
+
+    test('быстрые выборы подряд — по очереди, последний остаётся', () async {
+      final sent = <String>[];
+      final gates = <Completer<void>>[];
+      final choice = start(
+        playerId: 'p1',
+        phone: 'ru',
+        saveOnServer: (locale) {
+          sent.add(locale);
+          final gate = Completer<void>();
+          gates.add(gate);
+          return gate.future;
+        },
+      );
+      choice.choose(BearLanguage.en);
+      await settle();
+      choice.choose(BearLanguage.zh);
+      await settle();
+      // Второй запрос ждёт ответа на первый.
+      expect(sent, ['en']);
+      gates.first.complete();
+      await settle();
+      // Ответ на «en» не снимает отметку с «zh».
+      expect(choice.toSettings(), own('zh', 'p1', unsent: true));
+      expect(sent, ['en', 'zh']);
+      gates.last.complete();
+      await settle();
+      expect(choice.toSettings(), own('zh', 'p1'));
+    });
+
+    test('выбор без учётки — не учётке со своим выбором в кабинете', () async {
+      // Кеш без связи говорил «не выбран», а свежий кабинет уже знает выбор.
+      final sent = <String>[];
+      final choice = start(
+        settings: {LanguageChoice.settingsKey: 'en'},
+        account: const AccountInfo(),
+        playerId: 'p1',
+        phone: 'zh',
+        saveOnServer: (locale) async => sent.add(locale),
+      );
+      await choice.syncWith(
+        const AccountInfo(locale: 'ru', localeChosen: true),
+      );
+      expect(sent, isEmpty);
+      expect(choice.toSettings(), {LanguageChoice.settingsKey: 'en'});
+    });
+  });
+
+  group('Один телефон — несколько учёток', () {
+    test('выбор другой учётки не берётся и в кабинет не уходит', () async {
+      // Проверка 06.12 (r2), сценарий 1: китайский телефон, гость A выбрал
+      // English → «Выйти» → вход в B, у которой язык не выбран.
+      final sent = <String>[];
+      final b = start(
+        settings: own('en', 'A'),
+        account: const AccountInfo(),
+        playerId: 'B',
+        phone: 'zh',
+        saveOnServer: (locale) async => sent.add(locale),
+      );
+      expect(b.current, BearLanguage.zh);
+      expect(b.chosen, isNull);
+      await b.syncWith(const AccountInfo());
+      expect(sent, isEmpty);
+      // Выбор A хранится как был.
+      expect(b.toSettings(), own('en', 'A'));
+    });
+
+    test('у другой учётки — её выбор из кабинета', () {
+      // Сценарий 2: русский телефон, гость A выбрал 中文 → «Выйти» → вход в
+      // B, у которой в кабинете выбран English.
+      final b = start(
+        settings: own('zh', 'A'),
+        account: const AccountInfo(locale: 'en', localeChosen: true),
+        playerId: 'B',
+        phone: 'ru',
+      );
+      expect(b.current, BearLanguage.en);
+    });
+
+    test('неотправленный выбор другой учётки тоже не уходит', () async {
+      final sent = <String>[];
+      final b = start(
+        settings: own('en', 'A', unsent: true),
+        account: const AccountInfo(locale: 'ru', localeChosen: true),
+        playerId: 'B',
+        phone: 'zh',
+        saveOnServer: (locale) async => sent.add(locale),
+      );
+      expect(b.current, BearLanguage.ru);
+      await b.syncWith(const AccountInfo(locale: 'ru', localeChosen: true));
+      expect(sent, isEmpty);
+      // B выбрал свой — теперь на телефоне его выбор.
+      b.choose(BearLanguage.zh);
+      await settle();
+      expect(sent, ['zh']);
+      expect(b.toSettings(), own('zh', 'B'));
+    });
+
+    test(
+      '«Выйти»: стартовая — на языке телефона, вернувшемуся — его выбор',
+      () async {
+        final cache = await freshCache();
+        await cache.saveSettings({
+          ...own('en', 'A', unsent: true),
+          'notifications': {'hungry': false},
+          'quiet_hours': true,
+        });
+        // Так чистит настройки приложение (`AppRoot._signOut`).
+        await cache.saveSettings(
+          LanguageChoice.afterSignOut(cache.loadSettings()),
+        );
+        final after = cache.loadSettings();
+        expect(after['notifications'], {'hungry': false});
+        expect(after[LanguageChoice.ownerSettingsKey], 'A');
+
+        // Стартовая страница (учётки нет): язык телефона, не выбор A.
+        final startPage = start(settings: after, phone: 'zh');
+        expect(startPage.current, BearLanguage.zh);
+
+        // A вошёл снова: его выбор, и неотправленный — в кабинет.
+        final sent = <String>[];
+        final a = start(
+          settings: after,
+          account: const AccountInfo(locale: 'ru', localeChosen: true),
+          playerId: 'A',
+          phone: 'zh',
+          saveOnServer: (locale) async => sent.add(locale),
+        );
+        expect(a.current, BearLanguage.en);
+        await a.syncWith(const AccountInfo(locale: 'ru', localeChosen: true));
+        expect(sent, ['en']);
+      },
+    );
+
+    test('«Выйти» забывает выбор без учётки и прежний ключ', () {
+      expect(
+        LanguageChoice.afterSignOut({
+          LanguageChoice.legacySettingsKey: 'en',
+          'notifications': {'hungry': true},
+          'quiet_hours': false,
+        }),
+        {
+          'notifications': {'hungry': true},
+          'quiet_hours': false,
+        },
+      );
+      expect(
+        LanguageChoice.afterSignOut({
+          LanguageChoice.settingsKey: 'zh',
+          LanguageChoice.unsentSettingsKey: true,
+          'quiet_hours': true,
+        }),
+        {'quiet_hours': true},
+      );
+      expect(
+        LanguageChoice.afterSignOut(own('zh', 'A', unsent: true)),
+        own('zh', 'A', unsent: true),
+      );
+    });
+
+    test('стартовая после «Выйти» и регистрация — один язык', () async {
+      // Китайский телефон, A выбрал English и вышел. Стартовая по-китайски
+      // (с неё же язык регистрации) — и новый гость тоже по-китайски.
+      final settings = LanguageChoice.afterSignOut(own('en', 'A'));
+      final startPage = start(settings: settings, phone: 'zh');
+      expect(startPage.current, BearLanguage.zh);
+      final guest = start(
+        settings: settings,
+        account: const AccountInfo(),
+        playerId: 'C',
+        phone: 'zh',
+      );
+      expect(guest.current, BearLanguage.zh);
     });
   });
 

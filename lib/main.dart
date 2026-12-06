@@ -135,7 +135,16 @@ class _AppRootState extends State<AppRoot> {
     await _boot.auth?.signOut();
     // Кеш — снимок прежнего человека. Следующий, кто войдёт на этом
     // телефоне, не должен увидеть чужого мишку даже на секунду.
-    await _boot.cache?.clear();
+    final cache = _boot.cache;
+    await cache?.clear();
+    // И его язык не должен достаться следующему (U-01): выбор без учётки и
+    // ключ прежних сборок забываем, выбор с id учётки следующему не
+    // достаётся и так (`LanguageChoice`).
+    if (cache != null) {
+      await cache.saveSettings(
+        LanguageChoice.afterSignOut(cache.loadSettings()),
+      );
+    }
     await _restart();
   }
 
@@ -247,11 +256,13 @@ class _TeddyTalesAppState extends State<TeddyTalesApp> {
     localOnly: !widget.boot.hasSession && !widget.boot.isOnline,
   );
 
-  /// Язык: выбранный игроком на этом телефоне, иначе выбранный им же в
-  /// кабинете (на новом телефоне, после переустановки), иначе язык
+  /// Язык: выбранный игроком этой учётки на этом телефоне, иначе выбранный
+  /// им же в кабинете (на новом телефоне, после переустановки), иначе язык
   /// телефона (U-01, решение заказчика 06.12) — `LanguageChoice`. Раньше
   /// язык кабинета шёл вторым всегда, а сервер ставил всем «ru», и после
-  /// «Пропустить» игра у китайского игрока становилась русской.
+  /// «Пропустить» игра у китайского игрока становилась русской. Выбор на
+  /// телефоне привязан к id игрока: после «Выйти» и входа в другую учётку
+  /// он ей не достаётся.
   ///
   /// Вход гостем, регистрация, вход по почте и выход пересоздают это
   /// состояние от нового снимка (`AppRoot._restart`), так что порядок
@@ -259,10 +270,15 @@ class _TeddyTalesAppState extends State<TeddyTalesApp> {
   late final LanguageChoice _languageChoice = LanguageChoice(
     settings: widget.boot.cache?.loadSettings() ?? const {},
     account: widget.boot.snapshot.account,
+    playerId: widget.boot.playerId,
     phone: WidgetsBinding.instance.platformDispatcher.locale.languageCode,
     // Хранилище берётся в момент выбора: после выхода на связь мост
-    // работает уже с сервером, а не с памятью.
+    // работает уже с сервером, а не с памятью (память бросает ошибку —
+    // выбор остаётся неотправленным).
     saveOnServer: (locale) => _sync.store.setLocale(locale),
+    // Сервер принял выбор (или выбор без учётки закреплён за ней) —
+    // отметка на телефоне меняется.
+    onStoredChanged: _saveSettings,
   );
 
   BearLanguage get _language => _languageChoice.current;
@@ -270,8 +286,9 @@ class _TeddyTalesAppState extends State<TeddyTalesApp> {
   void _setLanguage(BearLanguage value) {
     // Выбор игрока: на экран, в настройки телефона и в кабинет на сервере.
     setState(() => _languageChoice.choose(value));
-    // Регистрация после выхода из аккаунта — уже на этом языке.
-    SupabaseStore.signUpLocale = value.name;
+    // Язык регистрации здесь не меняется: после «Выйти» приложение
+    // перезапускается, и стартовая страница (и регистрация с неё) — на
+    // языке телефона, выбор этой учётки следующей не достаётся (U-01).
     // Названия каналов уведомлений в настройках Android — на новом языке.
     unawaited(widget.notifications?.setLanguage(value));
     _saveSettings();
@@ -316,6 +333,15 @@ class _TeddyTalesAppState extends State<TeddyTalesApp> {
     onResumed: () {
       _sync.retry();
       unawaited(_reconnect());
+      // Выбор языка, который сервер не принял (запрос не прошёл), — ещё
+      // раз (U-01). Нечего отправлять — запроса нет.
+      if (widget.boot.isOnline) {
+        unawaited(
+          _languageChoice.syncWith(
+            _game.account ?? widget.boot.snapshot.account,
+          ),
+        );
+      }
       // Игрок открыл приложение — напоминания ему больше не нужны, он уже
       // здесь. Оставить их значит показать «малыш проголодался» человеку,
       // который в эту секунду его кормит.
@@ -375,7 +401,8 @@ class _TeddyTalesAppState extends State<TeddyTalesApp> {
     if (await _sync.reconnect(online)) {
       _reconnectTimer?.cancel();
       _reconnectTimer = null;
-      // Язык, выбранный без связи, — в кабинет (U-01).
+      // Язык, выбранный без связи (сервер его не принял), — в кабинет
+      // (U-01).
       unawaited(
         _languageChoice.syncWith(_game.account ?? widget.boot.snapshot.account),
       );
@@ -431,9 +458,10 @@ class _TeddyTalesAppState extends State<TeddyTalesApp> {
     // «Пропустить» и регистрация по почте заводят аккаунт с языком, на
     // котором человек видит стартовую страницу (U-01).
     SupabaseStore.signUpLocale = _language.name;
-    // Выбор с этого телефона, которого нет в кабинете (прежняя сборка
-    // держала его только на телефоне, сервер не ответил, выбирали до
-    // «Пропустить»), — в кабинет (U-01).
+    // Выбор этой учётки на этом телефоне, который сервер ещё не принял
+    // (не было связи, запрос не прошёл), и выбор без учётки (гостем без
+    // связи, прежней сборкой), если в кабинете своего нет, — в кабинет
+    // (U-01). Выбор другой учётки не уходит.
     if (widget.boot.isOnline) {
       unawaited(_languageChoice.syncWith(widget.boot.snapshot.account));
     }
