@@ -864,7 +864,10 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get learnQuizWrongNote => '没答对。再试一次吧——不扣分。';
+  String get learnQuizRightNote => '答对了！';
+
+  @override
+  String get learnQuizWrongNote => '差一点！这个不对，换一个试试吧。不扣分。';
 
   @override
   String get learnTaskColorsCircle => '圆形在哪里？';

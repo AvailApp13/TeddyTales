@@ -936,7 +936,11 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get learnQuizWrongNote => 'Not quite. Try again — no penalty.';
+  String get learnQuizRightNote => 'Correct!';
+
+  @override
+  String get learnQuizWrongNote =>
+      'Almost! Not this one — pick another. No penalty.';
 
   @override
   String get learnTaskColorsCircle => 'Where is the circle?';

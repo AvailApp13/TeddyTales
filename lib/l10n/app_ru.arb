@@ -581,7 +581,14 @@
     }
   },
   "learnQuizTitle": "{category} · уровень {level}",
-  "learnQuizWrongNote": "Не угадали. Попробуйте ещё раз — штрафа нет.",
+  "learnQuizRightNote": "Верно!",
+  "@learnQuizRightNote": {
+    "description": "Под плитками задания после верного ответа, со звёздочкой перед словом (U-33, макет 06.12)"
+  },
+  "learnQuizWrongNote": "Почти! Этот не подходит — выберите другой. Штрафа нет.",
+  "@learnQuizWrongNote": {
+    "description": "Под плитками задания после неверного ответа: неверная плитка гаснет (U-33, макет 06.12)"
+  },
   "learnTaskColorsCircle": "Где круг?",
   "learnTaskColorsGreen": "Где зелёный?",
   "learnTaskColorsRed": "Где красный?",

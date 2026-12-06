@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/foundation.dart' show ValueListenable, kIsWeb;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:flutter/material.dart';
@@ -68,6 +68,8 @@ import '../widgets/baby_body.dart';
 import '../widgets/kitchen_baby.dart';
 import '../widgets/kitchen_bear.dart';
 import '../widgets/kitchen_hint.dart';
+import '../widgets/lesson_joy.dart';
+import '../widgets/lesson_lift.dart';
 import '../widgets/nursery_baby.dart';
 import '../widgets/stats_test_panel.dart';
 import '../bear/bear_life.dart';
@@ -253,6 +255,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
     // Ушли из игровой посреди анимации роста — сцена снимается (вид —
     // новый, стадия считается показанной).
     _growth.abort();
+    _lessonJoy.drop();
     // Ушли из ванной посреди купания — оно обрывается; мишка уже успел
     // сесть в ванну — купание засчитано. Смена подгузника обрывается так
     // же: свежий уже лёг — она засчитана раньше, нет — не засчитана.
@@ -520,6 +523,18 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
   /// нижние места (ковёр) не прятались под лентой (заказчик 10.10).
   double _furnishBarHeight = 0;
 
+  /// Открыт лист обучения и его высота (0 — закрыт): комната поднимается
+  /// над ним, чтобы мишка был виден весь урок ([LessonLift], U-33).
+  bool _lessonOpen = false;
+  final ValueNotifier<double> _lessonSheet = ValueNotifier(0);
+
+  /// Пока урок открыт, мишка игровой не начинает своих движений: радость
+  /// верного ответа не обрывает их скачком ([LessonStill]).
+  late final LessonStill _lessonStill = LessonStill()
+    ..addListener(() {
+      if (mounted) setState(() {});
+    });
+
   /// Выбор стен или пола в ленте обустройства. Свои и бесплатные ставятся
   /// сразу; платные сначала примеряются — комната уже в новом цвете, пока
   /// человек решает в окне покупки, — и остаются, только если купили.
@@ -614,7 +629,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
       case AppSection.shop:
         _openShop();
       case AppSection.learning:
-        _openSheet(LearningScreen(game: widget.game));
+        _openLearning();
       case AppSection.catalog:
         _openSheet(CatalogScreen(controller: widget.controller));
       case AppSection.profile:
@@ -624,6 +639,65 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
       case AppSection.home:
         break;
     }
+  }
+
+  /// Обучение — лист по содержимому под подбородком мишки, комната не
+  /// затемнена; верный ответ — «Восторг» мишки над листом (U-33, макет
+  /// 06.12, вариант А). Пока лист открыт, комната приподнята над ним ровно
+  /// настолько, чтобы голова мишки была видна: у новорождённого и малыша
+  /// она ниже, чем у «ребёнка» на макете ([LessonLift]).
+  Future<void> _openLearning() async {
+    setState(() => _lessonOpen = true);
+    _lessonStill.open();
+    await showSectionSheet<void>(
+      context: context,
+      fitContent: true,
+      onHeight: (height) {
+        if (_lessonOpen) _lessonSheet.value = height;
+      },
+      builder: (_) => LearningScreen(game: widget.game, onCorrect: _learnJoy),
+    );
+    // урок закрыт — отложенная радость не играет на другом экране
+    _lessonJoy.drop();
+    if (!mounted) return;
+    _lessonStill.close();
+    _lessonSheet.value = 0;
+    setState(() => _lessonOpen = false);
+  }
+
+  /// Номер выражения мишка, которым началась последняя радость урока: стал
+  /// другим — лицо мишка взял кто-то ещё ([LessonJoy.stillOurs]).
+  int _learnJoySerial = -1;
+
+  /// Верный ответ в обучении (КП 9.3, U-33): мишка над листом — «Восторг»
+  /// (`emo_delight`, 3 с) на каждый верный ответ. Пока прежний не доиграл,
+  /// новый ждёт его конца: перезапуск клипа с начала — скачок в покой
+  /// посреди радости ([LessonJoy]). Начинается после ближайшего кадра, а не
+  /// в касании: кадр с ответом бывает долгим, и вход клипа проскакивал бы
+  /// за него (голова и рот прыгали, проверка 06.12, четвёртый круг).
+  late final LessonJoy _lessonJoy = LessonJoy(
+    length: Duration(milliseconds: (GrowthDirector.joyLength * 1000).round()),
+    start: () {
+      if (!mounted) return;
+      _faceCue.show(BearFace.delight);
+      _learnJoySerial = _faceCue.serial;
+      _lessonStill.joyStarted();
+    },
+    nextFrame: (run) {
+      WidgetsBinding.instance
+        ..addPostFrameCallback((_) => run())
+        ..ensureVisualUpdate();
+    },
+    stillOurs: () => _faceCue.serial == _learnJoySerial && !_growth.busy,
+  );
+
+  void _learnJoy() => _lessonJoy.correct();
+
+  /// Мишка доиграл (`RiveBearTrial.onDone`): цепочки «живого мишки» и
+  /// покой на время урока ([LessonStill]).
+  void _bearDone() {
+    _lessonStill.bearDone();
+    _life.bearDone();
   }
 
   /// Магазин — стеклянной панелью на полэкрана (заказчик 10.10): над ней
@@ -1341,6 +1415,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
       case GrowthEvent.begin:
         // своё «живой мишка» не показывает — сцена ведёт мишку сама
         _life.muted = true;
+        _lessonJoy.drop();
       case GrowthEvent.react:
         // «Удивление» у всех, и у новорождённого: он сидит, как малыш, и на
         // вспышке остаётся тем же экземпляром рига — «Зевок» (3,6 с) не
@@ -1516,6 +1591,9 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
       ..dispose();
     _faceCue.dispose();
     _roomSwap.dispose();
+    _lessonSheet.dispose();
+    _lessonJoy.dispose();
+    _lessonStill.dispose();
     super.dispose();
   }
 
@@ -1808,240 +1886,244 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
           body: _RoomReadyGate(
             ready: _roomReady,
             child: Listener(
-            behavior: HitTestBehavior.translucent,
-            onPointerDown: (_) => _activity.ping(),
-            // StackFit.expand обязателен: слой управления — колонка по высоте
-            // содержимого, и без него стек сжался бы до её высоты, а комната
-            // вместе с ним.
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                Positioned.fill(
-                  // Смена комнаты — гаснет и проявляется (U-46).
-                  child: FadeTransition(
-                    opacity: _roomSwap.opacity,
-                    child: _RoomScene(
-                      controller: widget.controller,
-                      mood: _life.mood,
-                      forgotten: _life.forgotten,
-                      // Пока идут окна запуска, мишка молчит (U-07):
-                      // приветствие — когда закрыто последнее.
-                      showBubble: _showSpeechBubble && !hold,
-                      language: widget.language,
-                      onAcceptInitiative: (a) =>
-                          _runAction(a, fromBubble: true),
-                      riveAssetPath: widget.riveAssetPath,
-                      game: widget.game,
-                      onSlotTap: _furnishing ? _useSlot : _openSlotSheet,
-                      furnishing: _furnishing,
-                      slotHints: _furnishing && !_surfaceTab,
-                      furnishBarHeight: _furnishing && !_surfaceTab
-                          ? _furnishBarHeight
-                          : 0,
-                      shopSlot: _shopSlot,
-                      shopCover: _shopCover,
-                      picked: _picked,
-                      surfacePreview: _surfacePreview,
-                      room: _room,
-                      onRoomChanged: _showRoom,
-                      asleep: _asleep,
-                      meal: _meal,
-                      pets: _pets,
-                      onPet: _petBear,
-                      onPutToBed: _putToBed,
-                      onWake: _wake,
-                      alarm: _alarm,
-                      onPickAlarm: _pickAlarm,
-                      onOpenFeed: _openFeed,
-                      dishesShown: _dishesShown,
-                      craving: _craving,
-                      dishArc: _dishArc,
-                      dishes: _table,
-                      onToggleDishes: _toggleDishes,
-                      onHideDishes: _hideDishes,
-                      onBuyDish: _buyDish,
-                      recipesShown: _recipesShown,
-                      recipeArc: _recipeArc,
-                      cooking: _cooking,
-                      cookRun: _cookRun,
-                      refusals: _refusals,
-                      onToggleRecipes: _toggleRecipes,
-                      onHideRecipes: _hideRecipes,
-                      onStartCooking: _startCooking,
-                      cookCallbacks: (
-                        onClose: _stopCooking,
-                        onWrong: _wrongIngredient,
-                        onCooked: _cooked,
-                        onServe: _serveCooked,
-                        onEaten: _cookEaten,
-                        onFinished: _finishCooking,
-                      ),
-                      onWash: _wash,
-                      bathRun: _bath.run,
-                      bathing: _bath.busy,
-                      onBathSoaked: _bath.soak,
-                      onBathWashed: _bathDone,
-                      onBathAborted: _bathAborted,
-                      onBottle: _bottle,
-                      bottles: _bottles,
-                      onBottleAway: _bottleAway,
-                      onBottleDone: _bottleDone,
-                      onDiaper: _changeDiaper,
-                      diaperRun: _diaper.run,
-                      changing: _diaper.busy,
-                      onDiaperChanged: _diaperChanged,
-                      onDiaperDone: _diaperDone,
-                      onDiaperAborted: _diaperAborted,
-                      faceCue: _faceCue,
-                      growth: _growth,
-                      growthArms: _growthArms,
-                      onGrowTest: _growTest,
-                      onBearDone: _life.bearDone,
-                      onServeNext: _releaseGap,
-                      onOpenCare: () => _open(
-                        CareScreen(
-                          controller: widget.controller,
-                          onOpenFeed: () => _openSheet(
-                            FeedScreen(
-                              controller: widget.controller,
-                              game: widget.game,
+              behavior: HitTestBehavior.translucent,
+              onPointerDown: (_) => _activity.ping(),
+              // StackFit.expand обязателен: слой управления — колонка по высоте
+              // содержимого, и без него стек сжался бы до её высоты, а комната
+              // вместе с ним.
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  Positioned.fill(
+                    // Смена комнаты — гаснет и проявляется (U-46).
+                    child: FadeTransition(
+                      opacity: _roomSwap.opacity,
+                      child: _RoomScene(
+                        controller: widget.controller,
+                        mood: _life.mood,
+                        forgotten: _life.forgotten,
+                        // Пока идут окна запуска, мишка молчит (U-07):
+                        // приветствие — когда закрыто последнее.
+                        showBubble: _showSpeechBubble && !hold,
+                        language: widget.language,
+                        onAcceptInitiative: (a) =>
+                            _runAction(a, fromBubble: true),
+                        riveAssetPath: widget.riveAssetPath,
+                        game: widget.game,
+                        onSlotTap: _furnishing ? _useSlot : _openSlotSheet,
+                        furnishing: _furnishing,
+                        slotHints: _furnishing && !_surfaceTab,
+                        furnishBarHeight: _furnishing && !_surfaceTab
+                            ? _furnishBarHeight
+                            : 0,
+                        lessonOpen: _lessonOpen,
+                        lessonHold: _lessonStill.hold,
+                        lessonSheet: _lessonSheet,
+                        shopSlot: _shopSlot,
+                        shopCover: _shopCover,
+                        picked: _picked,
+                        surfacePreview: _surfacePreview,
+                        room: _room,
+                        onRoomChanged: _showRoom,
+                        asleep: _asleep,
+                        meal: _meal,
+                        pets: _pets,
+                        onPet: _petBear,
+                        onPutToBed: _putToBed,
+                        onWake: _wake,
+                        alarm: _alarm,
+                        onPickAlarm: _pickAlarm,
+                        onOpenFeed: _openFeed,
+                        dishesShown: _dishesShown,
+                        craving: _craving,
+                        dishArc: _dishArc,
+                        dishes: _table,
+                        onToggleDishes: _toggleDishes,
+                        onHideDishes: _hideDishes,
+                        onBuyDish: _buyDish,
+                        recipesShown: _recipesShown,
+                        recipeArc: _recipeArc,
+                        cooking: _cooking,
+                        cookRun: _cookRun,
+                        refusals: _refusals,
+                        onToggleRecipes: _toggleRecipes,
+                        onHideRecipes: _hideRecipes,
+                        onStartCooking: _startCooking,
+                        cookCallbacks: (
+                          onClose: _stopCooking,
+                          onWrong: _wrongIngredient,
+                          onCooked: _cooked,
+                          onServe: _serveCooked,
+                          onEaten: _cookEaten,
+                          onFinished: _finishCooking,
+                        ),
+                        onWash: _wash,
+                        bathRun: _bath.run,
+                        bathing: _bath.busy,
+                        onBathSoaked: _bath.soak,
+                        onBathWashed: _bathDone,
+                        onBathAborted: _bathAborted,
+                        onBottle: _bottle,
+                        bottles: _bottles,
+                        onBottleAway: _bottleAway,
+                        onBottleDone: _bottleDone,
+                        onDiaper: _changeDiaper,
+                        diaperRun: _diaper.run,
+                        changing: _diaper.busy,
+                        onDiaperChanged: _diaperChanged,
+                        onDiaperDone: _diaperDone,
+                        onDiaperAborted: _diaperAborted,
+                        faceCue: _faceCue,
+                        growth: _growth,
+                        growthArms: _growthArms,
+                        onGrowTest: _growTest,
+                        onBearDone: _bearDone,
+                        onServeNext: _releaseGap,
+                        onOpenCare: () => _open(
+                          CareScreen(
+                            controller: widget.controller,
+                            onOpenFeed: () => _openSheet(
+                              FeedScreen(
+                                controller: widget.controller,
+                                game: widget.game,
+                              ),
                             ),
                           ),
                         ),
                       ),
                     ),
                   ),
-                ),
-                // Слой управления: шапка и кольца показателей вверху, над
-                // потолком. Пустота под ними касания не ловит — погладить
-                // мишку можно прямо через неё.
-                //
-                // В режиме обустройства его не видно: комната должна быть
-                // видна целиком, иначе не разглядеть, что получается.
-                if (!_furnishing)
-                  SafeArea(
-                    bottom: false,
-                    child: Padding(
-                      padding: const EdgeInsets.only(top: 8),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Padding(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: AppDimens.pagePadding,
-                            ),
-                            // На планшете шапка ещё крупнее (заказчик 17.11).
-                            child: TabletBoost(
-                              minWidth: TabletBoost.headerMinWidth,
-                              child: PetHeader(
-                                profile: profile,
-                                // герой на экране — с плиткой «Мальчик /
-                                // Девочка»: у девочки стадия в женском роде
-                                // (U-14) и тёмная лапка профиля (U-44)
-                                hero: _faceCue.heroOr(state.skin),
-                                age: age,
-                                stage: state.stage,
-                                fx: _fx,
-                                onOpenProfile: () =>
-                                    _openGlass(_profileScreen()),
-                                onShare: () => showShareCard(
-                                  context,
-                                  game: widget.game,
+                  // Слой управления: шапка и кольца показателей вверху, над
+                  // потолком. Пустота под ними касания не ловит — погладить
+                  // мишку можно прямо через неё.
+                  //
+                  // В режиме обустройства его не видно: комната должна быть
+                  // видна целиком, иначе не разглядеть, что получается.
+                  if (!_furnishing)
+                    SafeArea(
+                      bottom: false,
+                      child: Padding(
+                        padding: const EdgeInsets.only(top: 8),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: AppDimens.pagePadding,
+                              ),
+                              // На планшете шапка ещё крупнее (заказчик 17.11).
+                              child: TabletBoost(
+                                minWidth: TabletBoost.headerMinWidth,
+                                child: PetHeader(
+                                  profile: profile,
+                                  // герой на экране — с плиткой «Мальчик /
+                                  // Девочка»: у девочки стадия в женском роде
+                                  // (U-14) и тёмная лапка профиля (U-44)
+                                  hero: _faceCue.heroOr(state.skin),
+                                  age: age,
                                   stage: state.stage,
+                                  fx: _fx,
+                                  onOpenProfile: () =>
+                                      _openGlass(_profileScreen()),
+                                  onShare: () => showShareCard(
+                                    context,
+                                    game: widget.game,
+                                    stage: state.stage,
+                                  ),
                                 ),
                               ),
                             ),
-                          ),
-                          const SizedBox(height: 14),
-                          // Во всю ширину: свёрнутый круг уезжает к самому краю
-                          // экрана «язычком» и должен нажиматься и там.
-                          CareStatsPanel(
-                            stats: state.stats,
-                            stage: state.stage,
-                            onAction: _runAction,
-                            fx: _fx,
-                            activity: _activity,
-                            // Вошли в комнату — ряд показан, через 3 с
-                            // спрячется (заказчик 10.10). Искупали или
-                            // сменили подгузник — тоже: видно, как выросла
-                            // «Гигиена» (01.12).
-                            revealKey: (_room, _bath.washes, _diaper.changes),
-                            // анимация роста началась — ряд сворачивается
-                            collapseKey: _growth.serial,
-                            edgePadding: AppDimens.pagePadding,
-                            // Окна запуска открыты — ряд ждёт (U-12).
-                            hold: hold,
-                          ),
-                          const SizedBox(height: 10),
-                          // Реплика идёт следом за кольцами в одной колонке, а
-                          // не висит на своей высоте поверх них. Раньше высота
-                          // была числом (178), а подписи колец занимают разное
-                          // место: на телефоне с высоким вырезом пузырь ложился
-                          // прямо на «Еда» и «Гигиена» — заказчик 20.09: «здесь
-                          // у нас идут наложения, это никак не катит».
-                          //
-                          // Справа оставлено место под кнопку профиля и лапу.
-                          //
-                          // В спальне реплики нет вовсе: заказчик 22.09 — «во
-                          // время сна они не должны присутствовать, убрать с
-                          // комнаты сон». Нужна ли она там потом и в каком
-                          // виде — решение отдельное.
-                          //
-                          // Заказчик 26.09: реплику пока убрать из всех
-                          // комнат — вернём, когда решим, с какой логикой.
-                          // С 27.09 пузырь — над головой мишки, в сцене
-                          // (`_RoomScene`), не здесь.
-                        ],
+                            const SizedBox(height: 14),
+                            // Во всю ширину: свёрнутый круг уезжает к самому краю
+                            // экрана «язычком» и должен нажиматься и там.
+                            CareStatsPanel(
+                              stats: state.stats,
+                              stage: state.stage,
+                              onAction: _runAction,
+                              fx: _fx,
+                              activity: _activity,
+                              // Вошли в комнату — ряд показан, через 3 с
+                              // спрячется (заказчик 10.10). Искупали или
+                              // сменили подгузник — тоже: видно, как выросла
+                              // «Гигиена» (01.12).
+                              revealKey: (_room, _bath.washes, _diaper.changes),
+                              // анимация роста началась — ряд сворачивается
+                              collapseKey: _growth.serial,
+                              edgePadding: AppDimens.pagePadding,
+                              // Окна запуска открыты — ряд ждёт (U-12).
+                              hold: hold,
+                            ),
+                            const SizedBox(height: 10),
+                            // Реплика идёт следом за кольцами в одной колонке, а
+                            // не висит на своей высоте поверх них. Раньше высота
+                            // была числом (178), а подписи колец занимают разное
+                            // место: на телефоне с высоким вырезом пузырь ложился
+                            // прямо на «Еда» и «Гигиена» — заказчик 20.09: «здесь
+                            // у нас идут наложения, это никак не катит».
+                            //
+                            // Справа оставлено место под кнопку профиля и лапу.
+                            //
+                            // В спальне реплики нет вовсе: заказчик 22.09 — «во
+                            // время сна они не должны присутствовать, убрать с
+                            // комнаты сон». Нужна ли она там потом и в каком
+                            // виде — решение отдельное.
+                            //
+                            // Заказчик 26.09: реплику пока убрать из всех
+                            // комнат — вернём, когда решим, с какой логикой.
+                            // С 27.09 пузырь — над головой мишки, в сцене
+                            // (`_RoomScene`), не здесь.
+                          ],
+                        ),
+                      ),
+                    ),
+                  // Пузырь сытости летит над комнатой и кольцами. Касаний не
+                  // ловит.
+                  Positioned.fill(
+                    child: IgnorePointer(
+                      child: FeedBurstLayer(
+                        fx: _fx,
+                        liveFood: () => widget.controller.stats.food,
+                        liveCoins: () => widget.game.profile.coins,
                       ),
                     ),
                   ),
-                // Пузырь сытости летит над комнатой и кольцами. Касаний не
-                // ловит.
-                Positioned.fill(
-                  child: IgnorePointer(
-                    child: FeedBurstLayer(
-                      fx: _fx,
-                      liveFood: () => widget.controller.stats.food,
-                      liveCoins: () => widget.game.profile.coins,
+                  // Разделы. Лежат выше всего: разлетевшиеся кружки должны
+                  // перекрывать и комнату, и кольца показателей.
+                  // Дуга меню — выше проверочной ленты эмоций (тест 06.12,
+                  // U-13): лента ниже кружков во всех комнатах, чтобы кружки
+                  // стояли на одном месте. Ленту уберут перед выпуском — тогда
+                  // и [PawMenu.clearance] убрать.
+                  if (!_furnishing)
+                    PawMenu(
+                      stage: state.stage,
+                      onSelected: _openSection,
+                      clearance: _RoomScene.stripTopOf(context),
+                      girl: _faceCue.heroOr(state.skin) == BearSkin.girl,
                     ),
-                  ),
-                ),
-                // Разделы. Лежат выше всего: разлетевшиеся кружки должны
-                // перекрывать и комнату, и кольца показателей.
-                // Дуга меню — выше проверочной ленты эмоций (тест 06.12,
-                // U-13): лента ниже кружков во всех комнатах, чтобы кружки
-                // стояли на одном месте. Ленту уберут перед выпуском — тогда
-                // и [PawMenu.clearance] убрать.
-                if (!_furnishing)
-                  PawMenu(
-                    stage: state.stage,
-                    onSelected: _openSection,
-                    clearance: _RoomScene.stripTopOf(context),
-                    girl: _faceCue.heroOr(state.skin) == BearSkin.girl,
-                  ),
-                if (_furnishing)
-                  Align(
-                    alignment: Alignment.bottomCenter,
-                    child: _HeightReport(
-                      onHeight: (h) {
-                        if ((h - _furnishBarHeight).abs() < 0.5) return;
-                        setState(() => _furnishBarHeight = h);
-                      },
-                      child: FurnishBar(
-                        game: widget.game,
-                        room: _room,
-                        picked: _picked,
-                        onPick: (item) => setState(() => _picked = item),
-                        onSurface: _pickSurface,
-                        onSurfaceTab: (on) => setState(() => _surfaceTab = on),
-                        onShop: _shopFromFurnish,
-                        onDone: _stopFurnishing,
+                  if (_furnishing)
+                    Align(
+                      alignment: Alignment.bottomCenter,
+                      child: _HeightReport(
+                        onHeight: (h) {
+                          if ((h - _furnishBarHeight).abs() < 0.5) return;
+                          setState(() => _furnishBarHeight = h);
+                        },
+                        child: FurnishBar(
+                          game: widget.game,
+                          room: _room,
+                          picked: _picked,
+                          onPick: (item) => setState(() => _picked = item),
+                          onSurface: _pickSurface,
+                          onSurfaceTab: (on) =>
+                              setState(() => _surfaceTab = on),
+                          onShop: _shopFromFurnish,
+                          onDone: _stopFurnishing,
+                        ),
                       ),
                     ),
-                  ),
-              ],
+                ],
+              ),
             ),
-          ),
           ),
           // Дев-панель уехала влево: справа внизу теперь лапа.
           floatingActionButtonLocation: FloatingActionButtonLocation.startFloat,
@@ -2147,6 +2229,9 @@ class _RoomScene extends StatelessWidget {
     this.furnishBarHeight = 0,
     this.shopSlot,
     this.shopCover = 0,
+    required this.lessonOpen,
+    this.lessonHold = false,
+    required this.lessonSheet,
     required this.picked,
     this.surfacePreview,
     required this.room,
@@ -2238,6 +2323,15 @@ class _RoomScene extends StatelessWidget {
   /// приподнимается, чтобы вещь была видна над панелью (U-23).
   final RoomSlot? shopSlot;
   final double shopCover;
+
+  /// Открыт лист обучения ([lessonOpen]) и его высота снизу экрана
+  /// ([lessonSheet], 0 — закрыт): комната приподнимается над ним так, чтобы
+  /// голова мишки была видна весь урок ([LessonLift], U-33).
+  final bool lessonOpen;
+  final ValueListenable<double> lessonSheet;
+
+  /// Урок открыт — мишка игровой своих движений не начинает ([LessonStill]).
+  final bool lessonHold;
 
   /// Вещь в руках: подсвечиваются только те места, куда она встанет.
   final ShopItem? picked;
@@ -2415,13 +2509,20 @@ class _RoomScene extends StatelessWidget {
             curve: Curves.easeOutCubic,
             builder: (context, dy, child) =>
                 Transform.translate(offset: Offset(0, -dy), child: child),
-            child: _build(
-              context,
-              frame,
-              // комнату приподняли над магазином — лента эмоций не едет
-              // вместе с ней поверх купленного (U-23)
-              shopLift: furnishBarHeight <= 0 && lift > 0,
-              slotBottom: slotBottom,
+            child: LessonLift(
+              sheet: lessonSheet,
+              topReserve:
+                  _headerBottom(context, c.maxWidth) +
+                  14 +
+                  CareStatsPanel.height,
+              child: _build(
+                context,
+                frame,
+                // комнату приподняли над магазином — лента эмоций не едет
+                // вместе с ней поверх купленного (U-23)
+                shopLift: furnishBarHeight <= 0 && lift > 0,
+                slotBottom: slotBottom,
+              ),
             ),
           ),
         );
@@ -2504,8 +2605,12 @@ class _RoomScene extends StatelessWidget {
     // Комната приподнята над панелью магазина (U-23): лента ехала бы вверх
     // вместе с комнатой и ложилась на купленный ковёр — пока магазин
     // открыт, она тает и на телефоне (под панелью её и так не видно).
+    // Открыт урок (U-33) — тоже: комната над листом приподнята, лента —
+    // нет ([LessonLiftSteady]): гаснет на месте, лист её накрывает.
     final stripShown =
-        !shopLift && (!tablet || ModalRoute.isCurrentOf(context) != false);
+        !shopLift &&
+        !lessonOpen &&
+        (!tablet || ModalRoute.isCurrentOf(context) != false);
     return Stack(
       children: [
         // Потолок — всё, что выше кадра комнаты. Рисуется кодом, пока нет
@@ -2827,7 +2932,7 @@ class _RoomScene extends StatelessWidget {
                         mood: mood,
                         onTap: controller.petBear,
                         onDone: onBearDone,
-                        holdStill: growth.busy,
+                        holdStill: growth.busy || lessonHold,
                         probe: probe,
                       )
                     : Stack(
@@ -2845,8 +2950,9 @@ class _RoomScene extends StatelessWidget {
                               trait: controller.state.trait,
                               mood: mood,
                               skin: controller.state.skin,
-                              // в сцене роста — без своих разбивок и эмоций
-                              holdStill: growth.busy,
+                              // в сцене роста и на уроке — без своих
+                              // разбивок и эмоций
+                              holdStill: growth.busy || lessonHold,
                               arms: growthArms,
                               onTap: controller.petBear,
                               onDone: onBearDone,
@@ -3084,19 +3190,24 @@ class _RoomScene extends StatelessWidget {
             bottom: stripBottom,
             // Пока идёт сцена роста, плитки ждут: касание ленты пропускает
             // сцену (на карточке — закрывает её).
-            child: _GrowthGate(
-              director: growth,
-              child: IgnorePointer(
-                ignoring: !stripShown,
-                child: AnimatedOpacity(
-                  opacity: stripShown ? 1 : 0,
-                  duration: const Duration(milliseconds: 250),
-                  child: EmotionTestStrip(
-                    cue: faceCue,
-                    skin: controller.state.skin,
-                    serverStage: controller.state.stage,
-                    growth: growth,
-                    onGrow: onGrowTest,
+            //
+            // Комната поднимается над листом урока, а лента — нет: гаснет
+            // на своём месте над лапой, и лист её накрывает (U-33).
+            child: LessonLiftSteady(
+              child: _GrowthGate(
+                director: growth,
+                child: IgnorePointer(
+                  ignoring: !stripShown,
+                  child: AnimatedOpacity(
+                    opacity: stripShown ? 1 : 0,
+                    duration: const Duration(milliseconds: 250),
+                    child: EmotionTestStrip(
+                      cue: faceCue,
+                      skin: controller.state.skin,
+                      serverStage: controller.state.stage,
+                      growth: growth,
+                      onGrow: onGrowTest,
+                    ),
                   ),
                 ),
               ),
