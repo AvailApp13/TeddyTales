@@ -1284,6 +1284,7 @@ class GrowthCard extends StatelessWidget {
     super.key,
     required this.name,
     required this.girl,
+    this.girlStage = false,
     required this.steps,
     this.heightCm,
     this.coins,
@@ -1292,7 +1293,13 @@ class GrowthCard extends StatelessWidget {
   });
 
   final String name;
+
+  /// Глагол по имени: «Тедди подросла!» ([girlVerb]).
   final bool girl;
+
+  /// Девочка — стадия в женском роде, «Подрастающая» (U-14), при любом
+  /// имени.
+  final bool girlStage;
   final List<GrowthStep> steps;
 
   /// Рост на новой стадии (с сервера, КП 2.2); `null` — строки нет.
@@ -1325,7 +1332,7 @@ class GrowthCard extends StatelessWidget {
             ),
             const SizedBox(height: 2),
             Text(
-              stageTitle(l10n, stage),
+              stageTitle(l10n, stage, girl: girlStage),
               textAlign: TextAlign.center,
               style: glassText(25, 900, color: ink),
             ),

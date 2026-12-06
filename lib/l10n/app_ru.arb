@@ -39,7 +39,7 @@
   "bathActionToilet": "В туалет",
   "bathActionWash": "Искупаться",
   "bedroomActionSleep": "Уложить спать",
-  "bedroomWakeTogether": "Давай проснёмся вместе",
+  "bedroomWakeTogether": "Давайте проснёмся вместе",
   "bedroomAlarmQuestion": "В какое время поставить будильник?",
   "@bedroomAlarmSet": {
     "placeholders": {
@@ -67,8 +67,8 @@
   "birthCueCradle": "Тёплая кроватка. Кто-то тихо дышит под одеялом…",
   "birthCueFinale": "Он успокоился. Здравствуй, малыш.",
   "birthCueFirstBreath": "Первый вдох…",
-  "birthCueFirstCry": "Первый плач — он зовёт тебя.",
-  "birthCueFirstCryGirl": "Первый плач — она зовёт тебя.",
+  "birthCueFirstCry": "Первый плач — он зовёт вас.",
+  "birthCueFirstCryGirl": "Первый плач — она зовёт вас.",
   "birthCueFinaleGirl": "Она успокоилась. Здравствуй, малышка.",
   "@birthCueFirstCryGirl": {
     "description": "Субтитр рождения для героини-девочки"
@@ -100,8 +100,8 @@
   "catalogBuyOnSite": "Купить на сайте TeddyTales",
   "catalogComingSoon": "Скоро здесь появятся мишки TeddyTales",
   "catalogEmpty": "Каталог загрузится, когда появится интернет",
-  "catalogGrownSubtitle": "и готов отправиться к тебе домой",
-  "catalogGrownTitle": "Твой малыш вырос",
+  "catalogGrownSubtitle": "и готов отправиться к вам домой",
+  "catalogGrownTitle": "Ваш малыш вырос",
   "catalogOpenFailed": "Не получилось открыть сайт TeddyTales",
   "catalogOpenSite": "Открыть сайт TeddyTales",
   "@catalogPriceFrom": {
@@ -234,7 +234,7 @@
   "@dishDescPie": {
     "description": "Короткое описание блюда на табло под столом кухни (заказчик 24.09)."
   },
-  "feedCookHint": "Добавляй продукты по порядку. Ошибёшься — просто попробуем ещё раз.",
+  "feedCookHint": "Добавляйте продукты по порядку. Ошибётесь — просто попробуем ещё раз.",
   "@feedCookResult": {
     "placeholders": {
       "recipe": {
@@ -308,7 +308,7 @@
       }
     }
   },
-  "feedWrongStep": "Не то. Сейчас нужно: {ingredient}. Попробуй ещё раз — штрафа нет.",
+  "feedWrongStep": "Не то. Сейчас нужно: {ingredient}. Попробуйте ещё раз — штрафа нет.",
   "@game2048Hint": {
     "placeholders": {
       "target": {
@@ -556,7 +556,6 @@
   "@learnCorrectRepeatToast": {
     "description": "Тост после верного ответа на уже пройденном уровне: монеты не начисляются"
   },
-  "learnGamesTitle": "Игры",
   "@learnLevelDoneToast": {
     "placeholders": {
       "coins": {
@@ -802,8 +801,8 @@
   "shopGroupLater": "Пригодится, когда подрастёт",
   "shopGroupNow": "Малышу сейчас",
   "shopNotEnoughCoins": "Не хватает монет",
-  "furnishPickItem": "Выбери предмет интерьера",
-  "furnishPickSlot": "Теперь выбери место",
+  "furnishPickItem": "Выберите предмет интерьера",
+  "furnishPickSlot": "Теперь выберите место",
   "furnishDone": "Готово",
   "furnishBuyMore": "Купить ещё",
   "furnishPlaced": "{name} на месте",
@@ -865,7 +864,7 @@
     }
   },
   "signInSoonTitle": "Данная функция ещё в разработке",
-  "signInTagline": "Плюшевый малыш, который растёт вместе с тобой",
+  "signInTagline": "Плюшевый малыш, который растёт вместе с вами",
   "loadingBear": "Загружаем мишку…",
   "birthNeedsInternet": "Для рождения малыша нужен интернет",
   "@birthNeedsInternet": {
@@ -905,7 +904,7 @@
   "zodiacInfluenceGemini": "Любопытный и общительный: тянется ко всему новому обеими лапами.",
   "zodiacInfluenceLeo": "Тёплый и артистичный: обожает внимание и щедро отвечает лаской.",
   "zodiacInfluenceLibra": "Дружелюбный миротворец: ценит красоту, компанию и мягкий тон.",
-  "zodiacInfluencePisces": "Мечтательный и чуткий: тонко чувствует твоё настроение.",
+  "zodiacInfluencePisces": "Мечтательный и чуткий: тонко чувствует ваше настроение.",
   "zodiacInfluenceSagittarius": "Весёлый искатель приключений: игры и прогулки — его стихия.",
   "zodiacInfluenceScorpio": "Глубокий и преданный: привязывается всерьёз и надолго.",
   "zodiacInfluenceTaurus": "Спокойный и основательный: любит уют, вкусную еду и свой распорядок.",
@@ -960,7 +959,7 @@
       }
     }
   },
-  "wakeAlarmBody": "{name} уже не спит и ждёт тебя",
+  "wakeAlarmBody": "{name} уже не спит и ждёт вас",
   "wakeAlarmStop": "Проснулись",
   "@wakeAlarmClock": {
     "placeholders": {
@@ -1130,7 +1129,7 @@
     }
   },
   "buyNotEnoughOk": "Понятно",
-  "welcomeBackGrandma": "{name} гостил у бабушки, пока тебя не было: сыт, умыт и очень соскучился. Бабушка передала монетки в подарок!",
+  "welcomeBackGrandma": "{name} гостил у бабушки, пока вас не было: сыт, умыт и очень соскучился. Бабушка передала монетки в подарок!",
   "@welcomeBackGrandma": {
     "placeholders": {
       "name": {
@@ -1144,14 +1143,14 @@
   "dailyTasksTitle": "Задания дня",
   "dailyWeeklyDone": "Задание недели выполнено!",
   "dailyOffline": "Подарки и задания появятся, когда будет связь с сервером",
-  "dailyTaskPet": "Погладь мишку",
-  "dailyTaskPlay": "Поиграй с мишкой",
-  "dailyTaskWash": "Искупай мишку",
-  "dailyTaskFeed": "Накорми готовым блюдом",
-  "dailyTaskCook": "Приготовь блюдо",
-  "dailyTaskLearn": "Пройди урок",
-  "dailyTaskMealOnTime": "Покорми вовремя: завтрак, обед или ужин",
-  "dailyTaskBedtime": "Уложи спать вовремя (20:00–23:00)",
+  "dailyTaskPet": "Погладьте мишку",
+  "dailyTaskPlay": "Поиграйте с мишкой",
+  "dailyTaskWash": "Искупайте мишку",
+  "dailyTaskFeed": "Накормите готовым блюдом",
+  "dailyTaskCook": "Приготовьте блюдо",
+  "dailyTaskLearn": "Пройдите урок",
+  "dailyTaskMealOnTime": "Покормите вовремя: завтрак, обед или ужин",
+  "dailyTaskBedtime": "Уложите спать вовремя (20:00–23:00)",
   "profileLinkDaily": "Подарок и задания дня",
   "profileLinkDailySubtitle": "календарь на 7 дней и задания",
   "dailyGiftDay": "День {n}",
@@ -1195,8 +1194,8 @@
       }
     }
   },
-  "giftEnvelopeTap": "Нажми на конверт, чтобы открыть",
-  "giftBoxTap": "Нажми на коробку — там сюрприз!",
+  "giftEnvelopeTap": "Нажмите на конверт, чтобы открыть",
+  "giftBoxTap": "Нажмите на коробку — там сюрприз!",
   "giftBoxDay7": "ДЕНЬ 7 · БОЛЬШОЙ ПОДАРОК",
   "giftCollect": "Забрать",
   "giftCoinsCaption": "+{coins} монет!",
@@ -1241,8 +1240,8 @@
       }
     }
   },
-  "shareFailed": "Не получилось поделиться. Попробуй ещё раз.",
-  "inviteLead": "Друг ставит TeddyTales и вводит твой код — вам обоим по {coins} монет.",
+  "shareFailed": "Не получилось поделиться. Попробуйте ещё раз.",
+  "inviteLead": "Друг ставит TeddyTales и вводит ваш код — вам обоим по {coins} монет.",
   "@inviteLead": {
     "placeholders": {
       "coins": {
@@ -1250,9 +1249,9 @@
       }
     }
   },
-  "inviteYourCode": "Твой код",
+  "inviteYourCode": "Ваш код",
   "inviteCopied": "Код скопирован",
-  "inviteShareText": "Заведи мишку в TeddyTales! Введи мой код {code} в профиле — нам обоим по {coins} монет. {link}",
+  "inviteShareText": "Заведите мишку в TeddyTales! Введите мой код {code} в профиле — нам обоим по {coins} монет. {link}",
   "@inviteShareText": {
     "placeholders": {
       "code": {
@@ -1268,7 +1267,7 @@
   },
   "inviteHaveCode": "Есть код друга?",
   "inviteRedeem": "Ввести",
-  "inviteDone": "+{coins} монет — тебе и другу!",
+  "inviteDone": "+{coins} монет — вам и другу!",
   "@inviteDone": {
     "placeholders": {
       "coins": {
@@ -1276,12 +1275,12 @@
       }
     }
   },
-  "inviteNotFound": "Такого кода нет. Проверь буквы.",
-  "inviteOwn": "Это твой собственный код.",
+  "inviteNotFound": "Такого кода нет. Проверьте буквы.",
+  "inviteOwn": "Это ваш собственный код.",
   "inviteUsed": "Код друга уже введён.",
   "inviteLate": "Код друга вводят в первую неделю.",
   "inviteFull": "У друга закончились приглашения.",
-  "inviteOffline": "Нет связи с сервером. Попробуй позже.",
+  "inviteOffline": "Нет связи с сервером. Попробуйте позже.",
   "dailyStreakBroken": "Вчера пропущен день — серия прервалась.",
   "dailyStreakRestore": "Вернуть за {price}",
   "@dailyStreakRestore": {
@@ -1308,7 +1307,7 @@
     }
   },
   "inviteLadderDone": "Все бонусы за друзей получены!",
-  "friendCodeTitle": "Тебя пригласил друг?",
+  "friendCodeTitle": "Вас пригласил друг?",
   "friendCodeFound": "Нашли код друга {code}. Вам обоим — по {coins} монет.",
   "@friendCodeFound": {
     "placeholders": {
@@ -1320,7 +1319,7 @@
       }
     }
   },
-  "friendCodeAsk": "Введи код друга — вам обоим по {coins} монет.",
+  "friendCodeAsk": "Введите код друга — вам обоим по {coins} монет.",
   "@friendCodeAsk": {
     "placeholders": {
       "coins": {
@@ -1338,7 +1337,7 @@
   },
   "friendCodeSkip": "Пропустить",
   "rewardFromFriend": "Подарок от друга — и другу тоже!",
-  "rewardInviter": "Друг пришёл по твоему коду!",
+  "rewardInviter": "Друг пришёл по вашему коду!",
   "sleepAwayTitle": "Мишка спит",
   "sleepAwayLead": "Сладко посапывает в спальне.",
   "sleepAwayWakeBreakfast": "Разбудить и позвать завтракать",
@@ -1470,15 +1469,15 @@
   "cravingActivePasta": "Сегодня столько бегали — хочу большую тарелку пасты!",
   "cravingActiveChicken": "Курица с картошкой — вот что вернёт мне силы!",
   "cravingActiveOmelette": "Омлет! Быстро съем — и снова играть.",
-  "cravingCuriousFish": "Интересно, какая на вкус рыба с лимоном? Давай попробуем!",
-  "cravingCuriousSalad": "Ой, в салате кукуруза! Хрустящий огурчик, сладкая кукуруза — давай возьмём?",
-  "cravingCuriousOmelette": "Пышный омлет с зелёным луком! Давай возьмём, пока горячий.",
-  "cravingAffectionateCookie": "Шоколадное печенье в форме мишек! Возьмём — одно мне, одно тебе?",
-  "cravingAffectionateFruit": "Давай фрукты пополам: тебе клубничку, мне клубничку.",
-  "cravingAffectionatePorridge": "Тёплая каша, как дома… Посидишь со мной, пока я ем?",
+  "cravingCuriousFish": "Интересно, какая на вкус рыба с лимоном? Давайте попробуем!",
+  "cravingCuriousSalad": "Ой, в салате кукуруза! Хрустящий огурчик, сладкая кукуруза — давайте возьмём?",
+  "cravingCuriousOmelette": "Пышный омлет с зелёным луком! Давайте возьмём, пока горячий.",
+  "cravingAffectionateCookie": "Шоколадное печенье в форме мишек! Возьмём — одно мне, одно вам?",
+  "cravingAffectionateFruit": "Давайте фрукты пополам: вам клубничку, мне клубничку.",
+  "cravingAffectionatePorridge": "Тёплая каша, как дома… Посидите со мной, пока я ем?",
   "cravingCalmSoup": "Горячий суп с морковкой и горошком — вот бы сейчас тарелочку!",
   "cravingCalmPorridge": "Каша на завтрак — и день начинается без спешки.",
-  "cravingCalmFish": "Рыба, запечённая с лимоном, — пахнет на всю кухню! Давай её?",
+  "cravingCalmFish": "Рыба, запечённая с лимоном, — пахнет на всю кухню! Давайте её?",
   "cravingIndependentSandwich": "Я выбираю сэндвич с сыром и ветчиной! Берём?",
   "cravingIndependentChicken": "Сегодня хочу курицу. Как взрослые.",
   "cravingIndependentPasta": "Сегодня хочу пасту с томатным соусом. Решено — берём!",
@@ -1508,8 +1507,8 @@
   "furnishTabItems": "Интерьер",
   "furnishTabWalls": "Стены",
   "furnishTabFloor": "Пол",
-  "furnishPickWall": "Выбери стены",
-  "furnishPickFloor": "Выбери пол",
+  "furnishPickWall": "Выберите стены",
+  "furnishPickFloor": "Выберите пол",
   "furnishFree": "Бесплатно",
   "furnishCurrent": "Сейчас",
   "furnishTabCurtains": "Тюль",
@@ -1574,5 +1573,84 @@
   "growthUnlockRoom": "Взаимодействие с комнатой",
   "growthUnlockTrait": "Проявляется характер",
   "growthUnlockAll": "Открываются все механики",
-  "growthUnlockForever": "Игра продолжается без ограничений"
+  "growthUnlockForever": "Игра продолжается без ограничений",
+  "stageNewbornGirl": "Новорождённая",
+  "@stageNewbornGirl": {
+    "description": "Тест 06.12, U-14: женский род для девочки (героиня JOY). В английском и китайском рода нет — текст как у основы."
+  },
+  "stageCrawlingGirl": "Ползающая малышка",
+  "@stageCrawlingGirl": {
+    "description": "Тест 06.12, U-14: женский род для девочки (героиня JOY). В английском и китайском рода нет — текст как у основы."
+  },
+  "stageGrowingGirl": "Подрастающая",
+  "@stageGrowingGirl": {
+    "description": "Тест 06.12, U-14: женский род для девочки (героиня JOY). В английском и китайском рода нет — текст как у основы."
+  },
+  "stageAdultGirl": "Взрослая",
+  "@stageAdultGirl": {
+    "description": "Тест 06.12, U-14: женский род для девочки (героиня JOY). В английском и китайском рода нет — текст как у основы."
+  },
+  "stageUpCelebrateGirl": "{name} подросла! Теперь — «{stage}». Подарок: монетки",
+  "@stageUpCelebrateGirl": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "stage": {
+        "type": "String"
+      }
+    },
+    "description": "Тест 06.12, U-14: женский род для девочки (героиня JOY). В английском и китайском рода нет — текст как у основы."
+  },
+  "shareGrownGirl": "{name} подросла!",
+  "@shareGrownGirl": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    },
+    "description": "Тест 06.12, U-14: женский род для девочки (героиня JOY). В английском и китайском рода нет — текст как у основы."
+  },
+  "sleepAwayTiredGirl": "Ещё не выспалась — Сон {pct} %",
+  "@sleepAwayTiredGirl": {
+    "placeholders": {
+      "pct": {
+        "type": "int"
+      }
+    },
+    "description": "Тест 06.12, U-14: женский род для девочки (героиня JOY). В английском и китайском рода нет — текст как у основы."
+  },
+  "welcomeBackGrandmaGirl": "{name} гостила у бабушки, пока вас не было: сыта, умыта и очень соскучилась. Бабушка передала монетки в подарок!",
+  "@welcomeBackGrandmaGirl": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    },
+    "description": "Тест 06.12, U-14: женский род для девочки (героиня JOY). В английском и китайском рода нет — текст как у основы."
+  },
+  "traitActiveGirl": "Активная",
+  "@traitActiveGirl": {
+    "description": "Тест 06.12, U-14: женский род для девочки (героиня JOY). В английском и китайском рода нет — текст как у основы."
+  },
+  "traitCuriousGirl": "Любознательная",
+  "@traitCuriousGirl": {
+    "description": "Тест 06.12, U-14: женский род для девочки (героиня JOY). В английском и китайском рода нет — текст как у основы."
+  },
+  "traitAffectionateGirl": "Ласковая",
+  "@traitAffectionateGirl": {
+    "description": "Тест 06.12, U-14: женский род для девочки (героиня JOY). В английском и китайском рода нет — текст как у основы."
+  },
+  "traitCalmGirl": "Спокойная",
+  "@traitCalmGirl": {
+    "description": "Тест 06.12, U-14: женский род для девочки (героиня JOY). В английском и китайском рода нет — текст как у основы."
+  },
+  "traitIndependentGirl": "Самостоятельная",
+  "@traitIndependentGirl": {
+    "description": "Тест 06.12, U-14: женский род для девочки (героиня JOY). В английском и китайском рода нет — текст как у основы."
+  },
+  "traitReservedGirl": "Замкнутая",
+  "@traitReservedGirl": {
+    "description": "Тест 06.12, U-14: женский род для девочки (героиня JOY). В английском и китайском рода нет — текст как у основы."
+  }
 }

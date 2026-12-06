@@ -4,6 +4,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 
 import '../theme/app_colors.dart';
+import '../theme/app_theme.dart' show cjkFallbackFor;
 import 'tablet_scale.dart';
 
 /// Во сколько раз окна первого запуска («Родился малыш!», имя, «Сегодня»)
@@ -233,6 +234,8 @@ class GlassPanel extends StatelessWidget {
 TextStyle glassText(double size, double weight, {Color color = Colors.white}) =>
     TextStyle(
       fontFamily: 'Nunito',
+      // жирные иероглифы у заголовков и кнопок (U-40)
+      fontFamilyFallback: cjkFallbackFor(weight),
       fontSize: size,
       height: 1.2,
       fontVariations: [FontVariation('wght', weight)],

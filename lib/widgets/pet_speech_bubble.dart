@@ -39,7 +39,7 @@ class PetSpeechBubble extends StatefulWidget {
   final BearMood mood;
   final BearInitiative? initiative;
 
-  /// Нужда ниже 15 — реплика «Ты про меня забыл?» (`BearLife.forgotten`).
+  /// Нужда ниже 15 — реплика «Вы про меня забыли?» (`BearLife.forgotten`).
   final bool forgotten;
 
   /// Повод от события — покормили, погладили, вырос (КП 13.3,
@@ -245,26 +245,11 @@ class _PetSpeechBubbleState extends State<PetSpeechBubble>
                   child: Padding(
                     // Бугорки облака по краям — текст держится внутри.
                     padding: const EdgeInsets.fromLTRB(16, 15, 16, 15),
-                    // Размер — по полной реплике, чтобы облачко не росло
-                    // вместе с буквами; напечатанное — поверх.
-                    child: Stack(
-                      children: [
-                        Opacity(
-                          opacity: 0,
-                          child: Text(
-                            text,
-                            style: style,
-                            textAlign: TextAlign.center,
-                          ),
-                        ),
-                        Positioned.fill(
-                          child: Text(
-                            text.substring(0, shown) + (typing ? '▏' : ''),
-                            style: style,
-                            textAlign: TextAlign.center,
-                          ),
-                        ),
-                      ],
+                    child: TypedText(
+                      text: text,
+                      shown: shown,
+                      caret: typing,
+                      style: style,
                     ),
                   ),
                 ),
@@ -275,6 +260,111 @@ class _PetSpeechBubbleState extends State<PetSpeechBubble>
       },
     );
   }
+}
+
+/// Реплика, напечатанная до [shown] букв, с курсором после последней.
+///
+/// Тест 06.12, U-45: перед концом фразы слово вместе с курсором на миг
+/// уходило на скрытую вторую строку («Я тебя люб▏» → «Я тебя» → «Я тебя
+/// люблю.»): напечатанный кусок с курсором раскладывался заново и
+/// переносился иначе, чем вся фраза. Решение заказчика — облачко сразу под
+/// всю фразу. Теперь раскладывается всегда вся фраза: ещё не напечатанное —
+/// прозрачным, поэтому строки, переносы и размер облачка с первой буквы
+/// такие же, как у готовой реплики, и слово с места не прыгает. Курсор не
+/// буква в тексте (буква сдвигала бы строку), а черта, нарисованная поверх
+/// в точке после последней напечатанной буквы.
+class TypedText extends StatelessWidget {
+  const TypedText({
+    super.key,
+    required this.text,
+    required this.shown,
+    required this.style,
+    this.caret = false,
+    this.textAlign = TextAlign.center,
+  });
+
+  final String text;
+
+  /// Сколько букв уже напечатано.
+  final int shown;
+  final TextStyle style;
+
+  /// Показывать ли курсор — пока печатается.
+  final bool caret;
+  final TextAlign textAlign;
+
+  @override
+  Widget build(BuildContext context) {
+    final count = shown.clamp(0, text.length);
+    final span = TextSpan(
+      children: [
+        TextSpan(text: text.substring(0, count)),
+        TextSpan(
+          text: text.substring(count),
+          style: const TextStyle(color: Color(0x00000000)),
+        ),
+      ],
+    );
+    final body = Text.rich(span, style: style, textAlign: textAlign);
+    if (!caret) return body;
+    final effective = DefaultTextStyle.of(context).style.merge(style);
+    return CustomPaint(
+      foregroundPainter: _CaretPainter(
+        text: TextSpan(style: effective, text: text),
+        offset: count,
+        textAlign: textAlign,
+        textDirection: Directionality.of(context),
+        textScaler: MediaQuery.textScalerOf(context),
+        color: effective.color ?? AppColors.textPrimary,
+      ),
+      child: body,
+    );
+  }
+}
+
+/// Курсор печати: тонкая черта высотой в строку там, где кончается
+/// напечатанное. Положение — по раскладке той же фразы целиком.
+class _CaretPainter extends CustomPainter {
+  _CaretPainter({
+    required this.text,
+    required this.offset,
+    required this.textAlign,
+    required this.textDirection,
+    required this.textScaler,
+    required this.color,
+  });
+
+  final TextSpan text;
+  final int offset;
+  final TextAlign textAlign;
+  final TextDirection textDirection;
+  final TextScaler textScaler;
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final painter = TextPainter(
+      text: text,
+      textAlign: textAlign,
+      textDirection: textDirection,
+      textScaler: textScaler,
+    )..layout(minWidth: size.width, maxWidth: size.width);
+    final position = TextPosition(offset: offset);
+    final at = painter.getOffsetForCaret(position, Rect.zero);
+    final height = painter.getFullHeightForCaret(position, Rect.zero);
+    painter.dispose();
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        Rect.fromLTWH(at.dx, at.dy + height * 0.12, 1.6, height * 0.76),
+        const Radius.circular(0.8),
+      ),
+      Paint()..color = color,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_CaretPainter old) =>
+      old.offset != offset || old.text != text || old.color != color;
 }
 
 /// Облачко: округлая середина в бугорках, мягкая тень, тонкая кромка и

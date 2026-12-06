@@ -845,9 +845,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get learnCorrectRepeatToast => '答对了！此关已通过，新关卡才有金币';
 
   @override
-  String get learnGamesTitle => '游戏';
-
-  @override
   String learnLevelDoneToast(int coins) {
     String _temp0 = intl.Intl.pluralLogic(
       coins,
@@ -2432,4 +2429,54 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get growthUnlockForever => '游戏无限制继续';
+
+  @override
+  String get stageNewbornGirl => '新生';
+
+  @override
+  String get stageCrawlingGirl => '爬行宝宝';
+
+  @override
+  String get stageGrowingGirl => '成长期';
+
+  @override
+  String get stageAdultGirl => '成年';
+
+  @override
+  String stageUpCelebrateGirl(String name, String stage) {
+    return '$name长大了！现在是「$stage」。奖励金币';
+  }
+
+  @override
+  String shareGrownGirl(String name) {
+    return '$name长大了！';
+  }
+
+  @override
+  String sleepAwayTiredGirl(int pct) {
+    return '还没睡够——睡眠 $pct%';
+  }
+
+  @override
+  String welcomeBackGrandmaGirl(String name) {
+    return '你不在的时候，$name去奶奶家住了：吃饱了、洗干净了，很想你。奶奶还送来了金币！';
+  }
+
+  @override
+  String get traitActiveGirl => '活泼';
+
+  @override
+  String get traitCuriousGirl => '好奇';
+
+  @override
+  String get traitAffectionateGirl => '亲昵';
+
+  @override
+  String get traitCalmGirl => '文静';
+
+  @override
+  String get traitIndependentGirl => '独立';
+
+  @override
+  String get traitReservedGirl => '内敛';
 }

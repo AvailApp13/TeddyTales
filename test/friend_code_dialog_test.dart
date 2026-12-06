@@ -9,7 +9,7 @@ import 'package:teddy_tales/game/referral_info.dart';
 import 'package:teddy_tales/l10n/l10n.dart';
 import 'package:teddy_tales/widgets/friend_code_dialog.dart';
 
-/// «Тебя пригласил друг?» после имени (заказчик 26.09).
+/// «Вас пригласил друг?» после имени (заказчик 26.09).
 void main() {
   String? clipboard;
   setUp(() {
@@ -82,7 +82,7 @@ void main() {
       return RedeemResult.ok;
     };
     await open(tester, game);
-    expect(find.text('Тебя пригласил друг?'), findsOneWidget);
+    expect(find.text('Вас пригласил друг?'), findsOneWidget);
     expect(find.textContaining('ZP65BM'), findsOneWidget);
     expect(find.byKey(const ValueKey('friend-code-field')), findsNothing);
     await tester.tap(find.byKey(const ValueKey('friend-code-claim')));
@@ -90,7 +90,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
     await tester.pump(const Duration(milliseconds: 900));
     expect(redeemed, 'ZP65BM');
-    expect(find.text('Тебя пригласил друг?'), findsNothing);
+    expect(find.text('Вас пригласил друг?'), findsNothing);
     // Праздник монет на экране.
     expect(find.byKey(const ValueKey('coin-reward')), findsOneWidget);
     expect(find.text('+100'), findsOneWidget);
@@ -105,12 +105,12 @@ void main() {
     expect(find.byKey(const ValueKey('friend-code-field')), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('friend-code-skip')));
     await tester.pumpAndSettle();
-    expect(find.text('Тебя пригласил друг?'), findsNothing);
+    expect(find.text('Вас пригласил друг?'), findsNothing);
   });
 
   testWidgets('вводить уже поздно — окна нет', (tester) async {
     clipboard = 'TEDDY-ZP65BM';
     await open(tester, game0(canRedeem: false));
-    expect(find.text('Тебя пригласил друг?'), findsNothing);
+    expect(find.text('Вас пригласил друг?'), findsNothing);
   });
 }

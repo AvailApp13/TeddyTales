@@ -18,6 +18,7 @@ class SleepingElsewhere extends StatelessWidget {
     required this.onWake,
     required this.onLetSleep,
     this.now,
+    this.girl = false,
   });
 
   final RoomKind room;
@@ -30,6 +31,9 @@ class SleepingElsewhere extends StatelessWidget {
   /// Который час — для завтрака/обеда/ужина и «сейчас ночь». По умолчанию
   /// время телефона.
   final DateTime? now;
+
+  /// Девочка — «Ещё не выспалась» (тест 06.12, U-14).
+  final bool girl;
 
   /// Ниже этого — «ещё не выспался».
   static const double rested = 80;
@@ -58,7 +62,7 @@ class SleepingElsewhere extends StatelessWidget {
     final warning = night
         ? l10n.sleepAwayNight
         : sleep < rested
-        ? l10n.sleepAwayTired(sleep.round())
+        ? (girl ? l10n.sleepAwayTiredGirl : l10n.sleepAwayTired)(sleep.round())
         : null;
 
     return TweenAnimationBuilder<double>(

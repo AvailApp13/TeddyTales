@@ -235,7 +235,11 @@ class ProfileScreen extends StatelessWidget {
                           rows: [
                             _InfoRow(
                               l10n.profileTraitNowLabel,
-                              traitTitle(l10n, state.trait),
+                              traitTitle(
+                                l10n,
+                                state.trait,
+                                girl: skin == BearSkin.girl,
+                              ),
                             ),
                             // КП 7.3: характер складывается из совокупности
                             // действий за период, а не из одного действия.
@@ -250,7 +254,11 @@ class ProfileScreen extends StatelessWidget {
                         ),
 
                         GlassSectionTitle(l10n.profileSectionHistory),
-                        _StageTimeline(history: history, current: state.stage),
+                        _StageTimeline(
+                          history: history,
+                          current: state.stage,
+                          girl: skin == BearSkin.girl,
+                        ),
 
                         GlassSectionTitle(l10n.profileSectionLinks),
                         _LinkTile(
@@ -523,7 +531,14 @@ class _StubBadge extends StatelessWidget {
 
 /// История переходов между стадиями (КП 14.1): точки на вертикальной линии.
 class _StageTimeline extends StatelessWidget {
-  const _StageTimeline({required this.history, required this.current});
+  const _StageTimeline({
+    required this.history,
+    required this.current,
+    this.girl = false,
+  });
+
+  /// Девочка — стадии в женском роде (U-14).
+  final bool girl;
 
   final List<BearStage> history;
   final BearStage current;
@@ -578,7 +593,7 @@ class _StageTimeline extends StatelessWidget {
                       children: [
                         Expanded(
                           child: Text(
-                            stageTitle(context.l10n, stage),
+                            stageTitle(context.l10n, stage, girl: girl),
                             style: theme.textTheme.bodySmall?.copyWith(
                               fontWeight: FontWeight.w600,
                             ),

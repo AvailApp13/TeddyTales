@@ -19,7 +19,6 @@ import '../game/food.dart';
 import '../game/game_state.dart';
 import '../game/growth_steps.dart';
 import '../game/pet_name.dart';
-import '../game/pet_profile.dart';
 import '../game/test_stubs.dart';
 import '../game/room_kind.dart';
 import '../game/room_slots.dart';
@@ -27,10 +26,11 @@ import '../game/shop_items.dart';
 import '../l10n/catalog_l10n.dart';
 import '../l10n/food_l10n.dart';
 import '../l10n/l10n.dart';
-import '../l10n/sections_l10n.dart' show petDisplayName, stageTitle;
+import '../l10n/sections_l10n.dart' show girlVerb, petDisplayName, stageTitle;
 import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
 import '../widgets/emotion_test_strip.dart';
+import '../widgets/fade_swap.dart';
 import '../widgets/alarm_sheet.dart';
 import '../widgets/bath_baby.dart';
 import '../widgets/bath_room.dart';
@@ -63,6 +63,7 @@ import '../widgets/tablet_scale.dart';
 import '../widgets/baby_body.dart';
 import '../widgets/kitchen_baby.dart';
 import '../widgets/kitchen_bear.dart';
+import '../widgets/kitchen_hint.dart';
 import '../widgets/nursery_baby.dart';
 import '../widgets/stats_test_panel.dart';
 import '../bear/bear_life.dart';
@@ -229,7 +230,23 @@ class _HomeScreenState extends State<HomeScreen>
   /// Картинки спальни раскодированы заранее — один раз на экран.
   bool _bedroomWarm = false;
 
-  void _showRoom(RoomKind room) {
+  /// Смена комнаты — мягким переходом (тест 06.12, U-46, решение
+  /// заказчика: «мягкий переход 0,25 с — комната гаснет и проявляется,
+  /// двух мишек сразу нет»). Раньше комната менялась за один кадр.
+  /// Гаснет только сама комната — шапка, кольца и лапа на месте; в каждый
+  /// миг на экране одна комната и один мишка ([FadeSwap]).
+  late final FadeSwap<RoomKind> _roomSwap = FadeSwap(
+    vsync: this,
+    current: () => _room,
+    onSwap: (room) {
+      if (mounted) _swapRoom(room);
+    },
+  );
+
+  void _showRoom(RoomKind room) =>
+      _roomSwap.go(room, instant: MediaQuery.disableAnimationsOf(context));
+
+  void _swapRoom(RoomKind room) {
     if (room == _room) return;
     // Ушли из игровой посреди анимации роста — сцена снимается (вид —
     // новый, стадия считается показанной).
@@ -1058,11 +1075,13 @@ class _HomeScreenState extends State<HomeScreen>
   void _maybeWelcomeBack() {
     if (!widget.game.welcomeBack) return;
     widget.game.welcomeBack = false;
-    _soon(
-      context.l10n.welcomeBackGrandma(
-        petDisplayName(context.l10n, widget.game.profile.name),
-      ),
-    );
+    final l10n = context.l10n;
+    final name = widget.game.profile.name;
+    // У девочки — «гостила», «соскучилась» (U-14).
+    final text = girlVerb(_faceCue.heroOr(widget.controller.state.skin), name)
+        ? l10n.welcomeBackGrandmaGirl
+        : l10n.welcomeBackGrandma;
+    _soon(text(petDisplayName(l10n, name)));
   }
 
   /// Сон пришёл с сервера (уложили на другом устройстве, выспался сам,
@@ -1096,10 +1115,16 @@ class _HomeScreenState extends State<HomeScreen>
         stage,
         toast: () {
           final l10n = context.l10n;
+          final name = widget.game.profile.name;
+          final hero = _faceCue.heroOr(widget.controller.state.skin);
+          // У девочки — «подросла!» и стадия в женском роде (U-14).
+          final celebrate = girlVerb(hero, name)
+              ? l10n.stageUpCelebrateGirl
+              : l10n.stageUpCelebrate;
           _soon(
-            l10n.stageUpCelebrate(
-              petDisplayName(l10n, widget.game.profile.name),
-              stageTitle(l10n, stage),
+            celebrate(
+              petDisplayName(l10n, name),
+              stageTitle(l10n, stage, girl: hero == BearSkin.girl),
             ),
             // Сверх ТЗ (заказчик 25.09): «подрос!» — карточкой в соцсети.
             actionLabel: l10n.shareAction,
@@ -1388,6 +1413,7 @@ class _HomeScreenState extends State<HomeScreen>
       ..onEvent = null
       ..dispose();
     _faceCue.dispose();
+    _roomSwap.dispose();
     super.dispose();
   }
 
@@ -1646,88 +1672,93 @@ class _HomeScreenState extends State<HomeScreen>
               fit: StackFit.expand,
               children: [
                 Positioned.fill(
-                  child: _RoomScene(
-                    controller: widget.controller,
-                    mood: _life.mood,
-                    forgotten: _life.forgotten,
-                    // Пока идут окна запуска, мишка молчит (U-07):
-                    // приветствие — когда закрыто последнее.
-                    showBubble: _showSpeechBubble && !hold,
-                    language: widget.language,
-                    onAcceptInitiative: (a) => _runAction(a, fromBubble: true),
-                    riveAssetPath: widget.riveAssetPath,
-                    game: widget.game,
-                    onSlotTap: _furnishing ? _useSlot : _openSlotSheet,
-                    furnishing: _furnishing,
-                    slotHints: _furnishing && !_surfaceTab,
-                    furnishBarHeight: _furnishing && !_surfaceTab
-                        ? _furnishBarHeight
-                        : 0,
-                    picked: _picked,
-                    surfacePreview: _surfacePreview,
-                    room: _room,
-                    onRoomChanged: _showRoom,
-                    asleep: _asleep,
-                    meal: _meal,
-                    pets: _pets,
-                    onPet: _petBear,
-                    onPutToBed: _putToBed,
-                    onWake: _wake,
-                    alarm: _alarm,
-                    onPickAlarm: _pickAlarm,
-                    onOpenFeed: _openFeed,
-                    dishesShown: _dishesShown,
-                    craving: _craving,
-                    dishArc: _dishArc,
-                    dishes: _table,
-                    onToggleDishes: _toggleDishes,
-                    onHideDishes: _hideDishes,
-                    onBuyDish: _buyDish,
-                    recipesShown: _recipesShown,
-                    recipeArc: _recipeArc,
-                    cooking: _cooking,
-                    cookRun: _cookRun,
-                    refusals: _refusals,
-                    onToggleRecipes: _toggleRecipes,
-                    onHideRecipes: _hideRecipes,
-                    onStartCooking: _startCooking,
-                    cookCallbacks: (
-                      onClose: _stopCooking,
-                      onWrong: _wrongIngredient,
-                      onCooked: _cooked,
-                      onServe: _serveCooked,
-                      onEaten: _cookEaten,
-                      onFinished: _finishCooking,
-                    ),
-                    onWash: _wash,
-                    bathRun: _bath.run,
-                    bathing: _bath.busy,
-                    onBathSoaked: _bath.soak,
-                    onBathWashed: _bathDone,
-                    onBathAborted: _bathAborted,
-                    onToilet: _toilet,
-                    onBottle: _bottle,
-                    bottles: _bottles,
-                    onBottleAway: _bottleAway,
-                    onBottleDone: _bottleDone,
-                    onDiaper: _changeDiaper,
-                    diaperRun: _diaper.run,
-                    changing: _diaper.busy,
-                    onDiaperChanged: _diaperChanged,
-                    onDiaperDone: _diaperDone,
-                    onDiaperAborted: _diaperAborted,
-                    faceCue: _faceCue,
-                    growth: _growth,
-                    growthArms: _growthArms,
-                    onGrowTest: _growTest,
-                    onBearDone: _life.bearDone,
-                    onOpenCare: () => _open(
-                      CareScreen(
-                        controller: widget.controller,
-                        onOpenFeed: () => _openSheet(
-                          FeedScreen(
-                            controller: widget.controller,
-                            game: widget.game,
+                  // Смена комнаты — гаснет и проявляется (U-46).
+                  child: FadeTransition(
+                    opacity: _roomSwap.opacity,
+                    child: _RoomScene(
+                      controller: widget.controller,
+                      mood: _life.mood,
+                      forgotten: _life.forgotten,
+                      // Пока идут окна запуска, мишка молчит (U-07):
+                      // приветствие — когда закрыто последнее.
+                      showBubble: _showSpeechBubble && !hold,
+                      language: widget.language,
+                      onAcceptInitiative: (a) =>
+                          _runAction(a, fromBubble: true),
+                      riveAssetPath: widget.riveAssetPath,
+                      game: widget.game,
+                      onSlotTap: _furnishing ? _useSlot : _openSlotSheet,
+                      furnishing: _furnishing,
+                      slotHints: _furnishing && !_surfaceTab,
+                      furnishBarHeight: _furnishing && !_surfaceTab
+                          ? _furnishBarHeight
+                          : 0,
+                      picked: _picked,
+                      surfacePreview: _surfacePreview,
+                      room: _room,
+                      onRoomChanged: _showRoom,
+                      asleep: _asleep,
+                      meal: _meal,
+                      pets: _pets,
+                      onPet: _petBear,
+                      onPutToBed: _putToBed,
+                      onWake: _wake,
+                      alarm: _alarm,
+                      onPickAlarm: _pickAlarm,
+                      onOpenFeed: _openFeed,
+                      dishesShown: _dishesShown,
+                      craving: _craving,
+                      dishArc: _dishArc,
+                      dishes: _table,
+                      onToggleDishes: _toggleDishes,
+                      onHideDishes: _hideDishes,
+                      onBuyDish: _buyDish,
+                      recipesShown: _recipesShown,
+                      recipeArc: _recipeArc,
+                      cooking: _cooking,
+                      cookRun: _cookRun,
+                      refusals: _refusals,
+                      onToggleRecipes: _toggleRecipes,
+                      onHideRecipes: _hideRecipes,
+                      onStartCooking: _startCooking,
+                      cookCallbacks: (
+                        onClose: _stopCooking,
+                        onWrong: _wrongIngredient,
+                        onCooked: _cooked,
+                        onServe: _serveCooked,
+                        onEaten: _cookEaten,
+                        onFinished: _finishCooking,
+                      ),
+                      onWash: _wash,
+                      bathRun: _bath.run,
+                      bathing: _bath.busy,
+                      onBathSoaked: _bath.soak,
+                      onBathWashed: _bathDone,
+                      onBathAborted: _bathAborted,
+                      onToilet: _toilet,
+                      onBottle: _bottle,
+                      bottles: _bottles,
+                      onBottleAway: _bottleAway,
+                      onBottleDone: _bottleDone,
+                      onDiaper: _changeDiaper,
+                      diaperRun: _diaper.run,
+                      changing: _diaper.busy,
+                      onDiaperChanged: _diaperChanged,
+                      onDiaperDone: _diaperDone,
+                      onDiaperAborted: _diaperAborted,
+                      faceCue: _faceCue,
+                      growth: _growth,
+                      growthArms: _growthArms,
+                      onGrowTest: _growTest,
+                      onBearDone: _life.bearDone,
+                      onOpenCare: () => _open(
+                        CareScreen(
+                          controller: widget.controller,
+                          onOpenFeed: () => _openSheet(
+                            FeedScreen(
+                              controller: widget.controller,
+                              game: widget.game,
+                            ),
                           ),
                         ),
                       ),
@@ -1757,6 +1788,10 @@ class _HomeScreenState extends State<HomeScreen>
                               minWidth: TabletBoost.headerMinWidth,
                               child: PetHeader(
                                 profile: profile,
+                                // герой на экране — с плиткой «Мальчик /
+                                // Девочка»: у девочки стадия в женском роде
+                                // (U-14) и тёмная лапка профиля (U-44)
+                                hero: _faceCue.heroOr(state.skin),
                                 age: age,
                                 stage: state.stage,
                                 fx: _fx,
@@ -1826,8 +1861,17 @@ class _HomeScreenState extends State<HomeScreen>
                 ),
                 // Разделы. Лежат выше всего: разлетевшиеся кружки должны
                 // перекрывать и комнату, и кольца показателей.
+                // Дуга меню — выше проверочной ленты эмоций (тест 06.12,
+                // U-13): лента ниже кружков во всех комнатах, чтобы кружки
+                // стояли на одном месте. Ленту уберут перед выпуском — тогда
+                // и [PawMenu.clearance] убрать.
                 if (!_furnishing)
-                  PawMenu(stage: state.stage, onSelected: _openSection),
+                  PawMenu(
+                    stage: state.stage,
+                    onSelected: _openSection,
+                    clearance: _RoomScene.stripTopOf(context),
+                    girl: _faceCue.heroOr(state.skin) == BearSkin.girl,
+                  ),
                 if (_furnishing)
                   Align(
                     alignment: Alignment.bottomCenter,
@@ -2015,7 +2059,7 @@ class _RoomScene extends StatelessWidget {
   /// Состояние покоя мишки по показателям (`BearLife`).
   final BearMood mood;
 
-  /// Нужда ниже 15 — «Ты про меня забыл?».
+  /// Нужда ниже 15 — «Вы про меня забыли?».
   final bool forgotten;
 
   /// Облачко-реплика слева от мишки (заказчик 27.09, место — 10.10).
@@ -2255,12 +2299,7 @@ class _RoomScene extends StatelessWidget {
     // полосой «домой» с тем же зазором 4, что у лапы. На телефоне — над
     // лапой, как была.
     final tablet = frame.tablet;
-    final stripBottom = tablet
-        ? math.max(
-            _stripBottomTablet,
-            MediaQuery.viewPaddingOf(context).bottom + 4,
-          )
-        : _stripBottom + navLift;
+    final stripBottom = stripBottomOf(context, tablet: tablet);
     // На планшете лента в нижнем ряду, и окна профиля, настроек и диалоги
     // ложились бы стеклом прямо на неё: «Выйти» внизу профиля стояло на
     // плитках (второй осмотр 01.12). Пока поверх главного экрана открыто
@@ -2723,7 +2762,7 @@ class _RoomScene extends StatelessWidget {
               child: AnimatedSwitcher(
                 duration: const Duration(milliseconds: 260),
                 child: switch (dishesShown ? craving : null) {
-                  final dish? => _KitchenHint(
+                  final dish? => KitchenHint(
                     key: ValueKey('kitchen-hint-$dish'),
                     text:
                         cravingText(
@@ -2863,6 +2902,7 @@ class _RoomScene extends StatelessWidget {
               child: SleepingElsewhere(
                 room: room,
                 sleep: controller.stats.sleep,
+                girl: faceCue.heroOr(controller.state.skin) == BearSkin.girl,
                 onWake: onWake,
                 onLetSleep: () => onRoomChanged(RoomKind.bedroom),
               ),
@@ -2981,8 +3021,8 @@ class _RoomScene extends StatelessWidget {
       name: petDisplayName(context.l10n, game.profile.name),
       // имя по умолчанию «Мой малыш» — глагол по нему: «Мой малыш подрос!»
       // и у девочки (не «Мой малыш подросла!»)
-      girl:
-          hero == BearSkin.girl && game.profile.name != PetProfile.defaultName,
+      girl: girlVerb(hero, game.profile.name),
+      girlStage: hero == BearSkin.girl,
       steps: steps,
       heightCm: game.profile.heightAt(last),
       coins: StageRewards.total(steps),
@@ -3000,6 +3040,23 @@ class _RoomScene extends StatelessWidget {
   /// Высота ряда кнопок комнаты с запасом (кнопка — 38): над ним встают
   /// подсказка кухни и лежащий малыш в ванной.
   static const double _actionRowHeight = 44;
+
+  /// Низ проверочной ленты эмоций от низа экрана: на телефоне — над лапой
+  /// (и над панелью навигации планшета), на планшете — в нижнем ряду, над
+  /// полосой «домой».
+  static double stripBottomOf(BuildContext context, {required bool tablet}) =>
+      tablet
+      ? math.max(
+          _stripBottomTablet,
+          MediaQuery.viewPaddingOf(context).bottom + 4,
+        )
+      : _stripBottom + TabletScale.bottomLift(context);
+
+  /// Верх проверочной ленты эмоций от низа экрана — выше него раскрывается
+  /// меню лапы (U-13).
+  static double stripTopOf(BuildContext context) =>
+      stripBottomOf(context, tablet: TabletScale.isTablet(context)) +
+      EmotionTestStrip.height;
 
   /// Низ проверочной ленты эмоций: над лапой в правом нижнем углу. Числа
   /// — в [HomeZones]: по ним окна знают, докуда им можно опускаться (U-11).
@@ -3299,48 +3356,6 @@ class _KitchenMenu extends StatelessWidget {
           ),
         ],
       ],
-    );
-  }
-}
-
-/// Подсказка от характера на кухне (КП 8.1): реплика мишки о еде в
-/// плашке того же вида, что кнопки под ней.
-class _KitchenHint extends StatelessWidget {
-  const _KitchenHint({super.key, required this.text});
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    return Align(
-      alignment: Alignment.centerLeft,
-      child: Material(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(AppDimens.radiusPill),
-        elevation: 3,
-        shadowColor: AppColors.textPrimary.withValues(alpha: 0.3),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(10, 7, 14, 7),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Text('🧸', style: TextStyle(fontSize: 16)),
-              const SizedBox(width: 7),
-              Flexible(
-                child: Text(
-                  text,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.textPrimary,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
     );
   }
 }

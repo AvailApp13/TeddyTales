@@ -39,6 +39,8 @@ class PawMenu extends StatefulWidget {
       AppSection.catalog,
     ],
     this.idleTimeout = const Duration(seconds: 5),
+    this.clearance = 0,
+    this.girl = false,
   });
 
   /// Стадия роста: по ней разделы под замком (КП 3.5).
@@ -57,6 +59,29 @@ class PawMenu extends StatefulWidget {
   /// под занесённым пальцем, читается как поломка.
   final Duration idleTimeout;
 
+  /// Сколько точек от низа экрана кружкам не занимать: там лента эмоций.
+  ///
+  /// Тест 06.12, U-13: раскрытое меню ложилось на проверочную ленту —
+  /// «Мишки» и край «Обучения» стояли на плитках, на планшете подпись
+  /// «Мишки» закрывала «листайте влево-вправо» и верх плитки «2 Смех».
+  /// Решение заказчика: поднять дугу выше ленты (пока лента не убрана
+  /// перед выпуском). Дуга та же, только целиком выше этой высоты; кружки
+  /// по-прежнему вылетают из лапы. Ноль — дуга на прежнем месте.
+  final double clearance;
+
+  /// Девочка — стадия в пояснении к замку в женском роде (U-14).
+  final bool girl;
+
+  /// Сколько длится раскрытие (тест 06.12, U-43: было 0,46 с, норма
+  /// заказчика — 0,2–0,35 с; решение — 0,3–0,35 с, пружинку оставить).
+  static const Duration openDuration = Duration(milliseconds: 330);
+
+  /// Сколько длится сбор.
+  static const Duration closeDuration = Duration(milliseconds: 260);
+
+  /// Зазор между нижним кружком и [clearance].
+  static const double clearanceGap = 8;
+
   @override
   State<PawMenu> createState() => _PawMenuState();
 }
@@ -64,8 +89,8 @@ class PawMenu extends StatefulWidget {
 class _PawMenuState extends State<PawMenu> with SingleTickerProviderStateMixin {
   late final AnimationController _fly = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 460),
-    reverseDuration: const Duration(milliseconds: 260),
+    duration: PawMenu.openDuration,
+    reverseDuration: PawMenu.closeDuration,
   );
 
   Timer? _idle;
@@ -134,7 +159,7 @@ class _PawMenuState extends State<PawMenu> with SingleTickerProviderStateMixin {
     showTopToast(
       context,
       '${sectionTitle(l10n, section)}. '
-      '${sectionLockReason(l10n, section)}',
+      '${sectionLockReason(l10n, section, girl: widget.girl)}',
     );
   }
 
@@ -193,15 +218,15 @@ class _PawMenuState extends State<PawMenu> with SingleTickerProviderStateMixin {
         ? Curves.easeInCubic.transform(local)
         : Curves.easeOutBack.transform(local);
 
-    final angle =
-        (_fromDeg + (_toDeg - _fromDeg) * index / (count - 1)) * math.pi / 180;
-    final distance = _radius * eased;
     // Вместе с лапой — над панелью навигации Android-планшета.
     final lift = TabletScale.bottomLift(context);
+    // Куда кружок прилетает — от лапы; летит по прямой из неё, с тем же
+    // перелётом.
+    final target = _target(index, count, lift);
 
     return Positioned(
-      right: 16 + 35 - 29 - math.cos(angle) * distance,
-      bottom: 24 + lift + 35 - 29 + math.sin(angle) * -distance,
+      right: 16 + 35 - 29 + target.dx * eased,
+      bottom: 24 + lift + 35 - 29 + target.dy * eased,
       child: IgnorePointer(
         ignoring: local < 0.35,
         child: Opacity(
@@ -217,6 +242,32 @@ class _PawMenuState extends State<PawMenu> with SingleTickerProviderStateMixin {
         ),
       ),
     );
+  }
+
+  /// Место кружка [index] на дуге: сдвиг от лапы влево ([Offset.dx]) и
+  /// вверх ([Offset.dy]), в точках.
+  ///
+  /// Дуга — прежняя (радиус [_radius] вокруг лапы, от [_fromDeg] до
+  /// [_toDeg]), но поднята целиком так, чтобы низ нижнего кружка был над
+  /// [PawMenu.clearance] (U-13).
+  Offset _target(int index, int count, double lift) {
+    Offset at(int i) {
+      final angle =
+          (_fromDeg + (_toDeg - _fromDeg) * i / (count - 1)) * math.pi / 180;
+      return Offset(-math.cos(angle) * _radius, -math.sin(angle) * _radius);
+    }
+
+    var lowest = double.infinity;
+    for (var i = 0; i < count; i++) {
+      lowest = math.min(lowest, at(i).dy);
+    }
+    // Низ кружка с подписью — от низа экрана.
+    final bottom = 24 + lift + 35 - 29 + lowest;
+    final need = widget.clearance > 0
+        ? widget.clearance + PawMenu.clearanceGap
+        : 0.0;
+    final raise = math.max(0.0, need - bottom);
+    return at(index) + Offset(0, raise);
   }
 
   /// Сама лапа.

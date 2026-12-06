@@ -140,9 +140,23 @@ flutter:
     # Иероглифы для локали zh: сабсет под реально используемые символы,
     # пересборка — tool/subset_cjk.py, проверка, что ничего не пропущено, —
     # tool/check_cjk_font.py. Полный CJK-шрифт весил бы десятки МБ.
+    #
+    # Жирное начертание иероглифов (тест 06.12, U-40: китайские заголовки и
+    # кнопки были тонкими и бледными рядом с жирными русскими) — подмножество
+    # Noto Sans CJK SC Bold под те же знаки, 170 КБ: `tool/subset_cjk.py
+    # --bold`, лицензия OFL — assets/fonts/NotoSansCJK_LICENSE.txt. В CJK оно
+    # весом 700 — его берёт жирный текст темы (FontWeight.w600 и толще); то
+    # же семейство отдельно, CJKBold, — запасной шрифт надписей на Nunito
+    # весом от 700 (`glassText`, `sceneText`, `SceneLabel`): там жирность
+    # задана осью шрифта, а не FontWeight, и CJK сам жирным не стал бы.
     - family: CJK
       fonts:
         - asset: assets/fonts/CJK-Subset.ttf
+        - asset: assets/fonts/CJK-Bold-Subset.otf
+          weight: 700
+    - family: CJKBold
+      fonts:
+        - asset: assets/fonts/CJK-Bold-Subset.otf
     - family: NotoColorEmoji
       fonts:
         - asset: assets/fonts/NotoColorEmoji-Subset.ttf

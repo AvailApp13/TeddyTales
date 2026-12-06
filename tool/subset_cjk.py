@@ -36,6 +36,19 @@
 Требует fonttools и исходный шрифт WenQuanYi Zen Hei (лицензия GPL с
 font-embedding exception — встраивание в приложение разрешено явно).
 В Debian/Ubuntu — пакет fonts-wqy-zenhei.
+
+Жирное начертание (тест 06.12, U-40: китайские заголовки и кнопки были
+тонкими и бледными рядом с жирными русскими) — тот же набор знаков из
+Noto Sans CJK SC Bold (лицензия SIL OFL 1.1, assets/fonts/NotoSansCJK_LICENSE.txt):
+
+    python3 tool/subset_cjk.py --bold --source <путь>/NotoSansCJK-Bold.ttc
+
+Файл — пакет fonts-noto-cjk (Debian/Ubuntu: `apt-get download
+fonts-noto-cjk`, достать NotoSansCJK-Bold.ttc через `dpkg-deb -x`). Из
+коллекции берётся начертание «Noto Sans CJK SC». Набор знаков у жирного и
+обычного одинаковый: если в жирном знака нет, запасной шрифт его не
+подхватит — получится квадрат. После пополнения китайских текстов
+пересобирать оба файла.
 """
 
 from __future__ import annotations
@@ -49,6 +62,8 @@ from urllib.parse import unquote, urlparse
 
 DEFAULT_SOURCE = Path('/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc')
 DEFAULT_OUT = Path('assets/fonts/CJK-Subset.ttf')
+BOLD_OUT = Path('assets/fonts/CJK-Bold-Subset.otf')
+BOLD_FAMILY = 'Noto Sans CJK SC'
 ROBOTO = Path('assets/fonts/Roboto-Regular.ttf')
 EMOJI = Path('assets/fonts/NotoColorEmoji-Subset.ttf')
 
@@ -185,12 +200,32 @@ def collect(root: Path) -> set[int]:
     return set(needed(collect_sources(root), covered_elsewhere(root)))
 
 
+def face_index(source: Path, family: str | None) -> int:
+    """Номер начертания в коллекции .ttc: по имени семейства или первое."""
+    if family is None or source.suffix.lower() != '.ttc':
+        return 0
+    from fontTools.ttLib import TTCollection
+
+    for i, font in enumerate(TTCollection(str(source)).fonts):
+        if font['name'].getDebugName(1) == family:
+            return i
+    raise SystemExit(f'В {source} нет начертания {family!r}')
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument('--root', default=Path('.'), type=Path)
-    ap.add_argument('--source', default=DEFAULT_SOURCE, type=Path)
-    ap.add_argument('--out', default=DEFAULT_OUT, type=Path)
+    ap.add_argument('--source', default=None, type=Path)
+    ap.add_argument('--out', default=None, type=Path)
+    ap.add_argument('--bold', action='store_true',
+                    help='жирное начертание из Noto Sans CJK SC Bold')
     args = ap.parse_args()
+    if args.bold and args.source is None:
+        print('Для --bold укажите --source …/NotoSansCJK-Bold.ttc',
+              file=sys.stderr)
+        return 1
+    source_path = args.source or DEFAULT_SOURCE
+    out = args.out or (BOLD_OUT if args.bold else DEFAULT_OUT)
 
     try:
         from fontTools import subset
@@ -199,11 +234,12 @@ def main() -> int:
         print('Нужен fonttools: pip install fonttools', file=sys.stderr)
         return 1
 
-    if not args.source.exists():
-        print(f'Нет исходного шрифта: {args.source}', file=sys.stderr)
+    if not source_path.exists():
+        print(f'Нет исходного шрифта: {source_path}', file=sys.stderr)
         return 1
 
-    available = set(TTFont(str(args.source), fontNumber=0).getBestCmap())
+    index = face_index(source_path, BOLD_FAMILY if args.bold else None)
+    available = set(TTFont(str(source_path), fontNumber=index).getBestCmap())
     codepoints = collect(args.root)
     if not codepoints:
         print('Иероглифов не найдено — сабсет не нужен.')
@@ -216,29 +252,36 @@ def main() -> int:
         return 1
 
     print(f'Найдено символов: {len(codepoints)}')
-    args.out.parent.mkdir(parents=True, exist_ok=True)
+    out.parent.mkdir(parents=True, exist_ok=True)
 
-    # .ttc — коллекция из трёх начертаний; вынимаем первое в отдельный ttf,
+    # .ttc — коллекция начертаний; вынимаем нужное в отдельный файл,
     # subset с коллекциями не работает.
-    source = args.source
+    source = source_path
+    single = None
     if source.suffix.lower() == '.ttc':
-        single = args.out.parent / '_cjk_face0.ttf'
-        TTFont(str(source), fontNumber=0).save(str(single))
+        single = out.parent / f'_cjk_face{index}{out.suffix}'
+        TTFont(str(source), fontNumber=index).save(str(single))
         source = single
 
+    # Жирному — без таблиц подстановок и вертикальной раскладки: без них
+    # вдвое меньше (170 КБ вместо 311), а горизонтальному китайскому тексту
+    # Flutter они не нужны — подстановки там добавляли вертикальные и
+    # региональные варианты знаков.
+    lean = ['--layout-features=', '--drop-tables+=vhea,vmtx,VORG,BASE']
     subset.main([
         str(source),
         '--unicodes=' + ','.join(f'U+{c:04X}' for c in sorted(codepoints)),
-        '--output-file=' + str(args.out),
+        '--output-file=' + str(out),
         '--drop-tables+=DSIG',
         '--no-hinting',
+        *(lean if args.bold else []),
     ])
 
-    if source.name == '_cjk_face0.ttf':
-        source.unlink()
+    if single is not None:
+        single.unlink()
 
-    size = args.out.stat().st_size
-    print(f'Готово: {args.out} — {size / 1024:.0f} КБ')
+    size = out.stat().st_size
+    print(f'Готово: {out} — {size / 1024:.0f} КБ')
     return 0
 
 

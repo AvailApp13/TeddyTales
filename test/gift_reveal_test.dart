@@ -55,7 +55,7 @@ void main() {
     );
     await tester.tap(find.text('open'));
     await tester.pump(const Duration(milliseconds: 300));
-    expect(find.text('Нажми на конверт, чтобы открыть'), findsOneWidget);
+    expect(find.text('Нажмите на конверт, чтобы открыть'), findsOneWidget);
     expect(claims, 0, reason: 'подарок забирается касанием, не открытием окна');
 
     await openAndRun(tester);
@@ -85,7 +85,7 @@ void main() {
     );
     await tester.tap(find.text('open'));
     await tester.pump(const Duration(milliseconds: 300));
-    expect(find.text('Нажми на коробку — там сюрприз!'), findsOneWidget);
+    expect(find.text('Нажмите на коробку — там сюрприз!'), findsOneWidget);
     await openAndRun(tester);
     expect(find.text('+70 монет!'), findsOneWidget);
     expect(find.text('+70'), findsOneWidget);

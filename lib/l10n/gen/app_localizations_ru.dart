@@ -76,7 +76,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get bedroomActionSleep => 'Уложить спать';
 
   @override
-  String get bedroomWakeTogether => 'Давай проснёмся вместе';
+  String get bedroomWakeTogether => 'Давайте проснёмся вместе';
 
   @override
   String get bedroomAlarmQuestion => 'В какое время поставить будильник?';
@@ -124,10 +124,10 @@ class AppLocalizationsRu extends AppLocalizations {
   String get birthCueFirstBreath => 'Первый вдох…';
 
   @override
-  String get birthCueFirstCry => 'Первый плач — он зовёт тебя.';
+  String get birthCueFirstCry => 'Первый плач — он зовёт вас.';
 
   @override
-  String get birthCueFirstCryGirl => 'Первый плач — она зовёт тебя.';
+  String get birthCueFirstCryGirl => 'Первый плач — она зовёт вас.';
 
   @override
   String get birthCueFinaleGirl => 'Она успокоилась. Здравствуй, малышка.';
@@ -187,10 +187,10 @@ class AppLocalizationsRu extends AppLocalizations {
   String get catalogEmpty => 'Каталог загрузится, когда появится интернет';
 
   @override
-  String get catalogGrownSubtitle => 'и готов отправиться к тебе домой';
+  String get catalogGrownSubtitle => 'и готов отправиться к вам домой';
 
   @override
-  String get catalogGrownTitle => 'Твой малыш вырос';
+  String get catalogGrownTitle => 'Ваш малыш вырос';
 
   @override
   String get catalogOpenFailed => 'Не получилось открыть сайт TeddyTales';
@@ -381,7 +381,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get feedCookHint =>
-      'Добавляй продукты по порядку. Ошибёшься — просто попробуем ещё раз.';
+      'Добавляйте продукты по порядку. Ошибётесь — просто попробуем ещё раз.';
 
   @override
   String feedCookResult(String recipe, int reward, int gain) {
@@ -453,7 +453,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String feedWrongStep(String ingredient) {
-    return 'Не то. Сейчас нужно: $ingredient. Попробуй ещё раз — штрафа нет.';
+    return 'Не то. Сейчас нужно: $ingredient. Попробуйте ещё раз — штрафа нет.';
   }
 
   @override
@@ -924,9 +924,6 @@ class AppLocalizationsRu extends AppLocalizations {
       'Верно! Уровень уже пройден — монеты даются за новый';
 
   @override
-  String get learnGamesTitle => 'Игры';
-
-  @override
   String learnLevelDoneToast(int coins) {
     String _temp0 = intl.Intl.pluralLogic(
       coins,
@@ -1343,10 +1340,10 @@ class AppLocalizationsRu extends AppLocalizations {
   String get shopNotEnoughCoins => 'Не хватает монет';
 
   @override
-  String get furnishPickItem => 'Выбери предмет интерьера';
+  String get furnishPickItem => 'Выберите предмет интерьера';
 
   @override
-  String get furnishPickSlot => 'Теперь выбери место';
+  String get furnishPickSlot => 'Теперь выберите место';
 
   @override
   String get furnishDone => 'Готово';
@@ -1444,7 +1441,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get signInSoonTitle => 'Данная функция ещё в разработке';
 
   @override
-  String get signInTagline => 'Плюшевый малыш, который растёт вместе с тобой';
+  String get signInTagline => 'Плюшевый малыш, который растёт вместе с вами';
 
   @override
   String get loadingBear => 'Загружаем мишку…';
@@ -1563,7 +1560,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get zodiacInfluencePisces =>
-      'Мечтательный и чуткий: тонко чувствует твоё настроение.';
+      'Мечтательный и чуткий: тонко чувствует ваше настроение.';
 
   @override
   String get zodiacInfluenceSagittarius =>
@@ -1693,7 +1690,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String wakeAlarmBody(String name) {
-    return '$name уже не спит и ждёт тебя';
+    return '$name уже не спит и ждёт вас';
   }
 
   @override
@@ -1911,7 +1908,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String welcomeBackGrandma(String name) {
-    return '$name гостил у бабушки, пока тебя не было: сыт, умыт и очень соскучился. Бабушка передала монетки в подарок!';
+    return '$name гостил у бабушки, пока вас не было: сыт, умыт и очень соскучился. Бабушка передала монетки в подарок!';
   }
 
   @override
@@ -1935,28 +1932,28 @@ class AppLocalizationsRu extends AppLocalizations {
       'Подарки и задания появятся, когда будет связь с сервером';
 
   @override
-  String get dailyTaskPet => 'Погладь мишку';
+  String get dailyTaskPet => 'Погладьте мишку';
 
   @override
-  String get dailyTaskPlay => 'Поиграй с мишкой';
+  String get dailyTaskPlay => 'Поиграйте с мишкой';
 
   @override
-  String get dailyTaskWash => 'Искупай мишку';
+  String get dailyTaskWash => 'Искупайте мишку';
 
   @override
-  String get dailyTaskFeed => 'Накорми готовым блюдом';
+  String get dailyTaskFeed => 'Накормите готовым блюдом';
 
   @override
-  String get dailyTaskCook => 'Приготовь блюдо';
+  String get dailyTaskCook => 'Приготовьте блюдо';
 
   @override
-  String get dailyTaskLearn => 'Пройди урок';
+  String get dailyTaskLearn => 'Пройдите урок';
 
   @override
-  String get dailyTaskMealOnTime => 'Покорми вовремя: завтрак, обед или ужин';
+  String get dailyTaskMealOnTime => 'Покормите вовремя: завтрак, обед или ужин';
 
   @override
-  String get dailyTaskBedtime => 'Уложи спать вовремя (20:00–23:00)';
+  String get dailyTaskBedtime => 'Уложите спать вовремя (20:00–23:00)';
 
   @override
   String get profileLinkDaily => 'Подарок и задания дня';
@@ -1985,10 +1982,10 @@ class AppLocalizationsRu extends AppLocalizations {
   }
 
   @override
-  String get giftEnvelopeTap => 'Нажми на конверт, чтобы открыть';
+  String get giftEnvelopeTap => 'Нажмите на конверт, чтобы открыть';
 
   @override
-  String get giftBoxTap => 'Нажми на коробку — там сюрприз!';
+  String get giftBoxTap => 'Нажмите на коробку — там сюрприз!';
 
   @override
   String get giftBoxDay7 => 'ДЕНЬ 7 · БОЛЬШОЙ ПОДАРОК';
@@ -2028,22 +2025,22 @@ class AppLocalizationsRu extends AppLocalizations {
   }
 
   @override
-  String get shareFailed => 'Не получилось поделиться. Попробуй ещё раз.';
+  String get shareFailed => 'Не получилось поделиться. Попробуйте ещё раз.';
 
   @override
   String inviteLead(int coins) {
-    return 'Друг ставит TeddyTales и вводит твой код — вам обоим по $coins монет.';
+    return 'Друг ставит TeddyTales и вводит ваш код — вам обоим по $coins монет.';
   }
 
   @override
-  String get inviteYourCode => 'Твой код';
+  String get inviteYourCode => 'Ваш код';
 
   @override
   String get inviteCopied => 'Код скопирован';
 
   @override
   String inviteShareText(String code, int coins, String link) {
-    return 'Заведи мишку в TeddyTales! Введи мой код $code в профиле — нам обоим по $coins монет. $link';
+    return 'Заведите мишку в TeddyTales! Введите мой код $code в профиле — нам обоим по $coins монет. $link';
   }
 
   @override
@@ -2054,14 +2051,14 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String inviteDone(int coins) {
-    return '+$coins монет — тебе и другу!';
+    return '+$coins монет — вам и другу!';
   }
 
   @override
-  String get inviteNotFound => 'Такого кода нет. Проверь буквы.';
+  String get inviteNotFound => 'Такого кода нет. Проверьте буквы.';
 
   @override
-  String get inviteOwn => 'Это твой собственный код.';
+  String get inviteOwn => 'Это ваш собственный код.';
 
   @override
   String get inviteUsed => 'Код друга уже введён.';
@@ -2073,7 +2070,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get inviteFull => 'У друга закончились приглашения.';
 
   @override
-  String get inviteOffline => 'Нет связи с сервером. Попробуй позже.';
+  String get inviteOffline => 'Нет связи с сервером. Попробуйте позже.';
 
   @override
   String get dailyStreakBroken => 'Вчера пропущен день — серия прервалась.';
@@ -2107,7 +2104,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get inviteLadderDone => 'Все бонусы за друзей получены!';
 
   @override
-  String get friendCodeTitle => 'Тебя пригласил друг?';
+  String get friendCodeTitle => 'Вас пригласил друг?';
 
   @override
   String friendCodeFound(String code, int coins) {
@@ -2116,7 +2113,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String friendCodeAsk(int coins) {
-    return 'Введи код друга — вам обоим по $coins монет.';
+    return 'Введите код друга — вам обоим по $coins монет.';
   }
 
   @override
@@ -2131,7 +2128,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get rewardFromFriend => 'Подарок от друга — и другу тоже!';
 
   @override
-  String get rewardInviter => 'Друг пришёл по твоему коду!';
+  String get rewardInviter => 'Друг пришёл по вашему коду!';
 
   @override
   String get sleepAwayTitle => 'Мишка спит';
@@ -2367,27 +2364,27 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get cravingCuriousFish =>
-      'Интересно, какая на вкус рыба с лимоном? Давай попробуем!';
+      'Интересно, какая на вкус рыба с лимоном? Давайте попробуем!';
 
   @override
   String get cravingCuriousSalad =>
-      'Ой, в салате кукуруза! Хрустящий огурчик, сладкая кукуруза — давай возьмём?';
+      'Ой, в салате кукуруза! Хрустящий огурчик, сладкая кукуруза — давайте возьмём?';
 
   @override
   String get cravingCuriousOmelette =>
-      'Пышный омлет с зелёным луком! Давай возьмём, пока горячий.';
+      'Пышный омлет с зелёным луком! Давайте возьмём, пока горячий.';
 
   @override
   String get cravingAffectionateCookie =>
-      'Шоколадное печенье в форме мишек! Возьмём — одно мне, одно тебе?';
+      'Шоколадное печенье в форме мишек! Возьмём — одно мне, одно вам?';
 
   @override
   String get cravingAffectionateFruit =>
-      'Давай фрукты пополам: тебе клубничку, мне клубничку.';
+      'Давайте фрукты пополам: вам клубничку, мне клубничку.';
 
   @override
   String get cravingAffectionatePorridge =>
-      'Тёплая каша, как дома… Посидишь со мной, пока я ем?';
+      'Тёплая каша, как дома… Посидите со мной, пока я ем?';
 
   @override
   String get cravingCalmSoup =>
@@ -2399,7 +2396,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get cravingCalmFish =>
-      'Рыба, запечённая с лимоном, — пахнет на всю кухню! Давай её?';
+      'Рыба, запечённая с лимоном, — пахнет на всю кухню! Давайте её?';
 
   @override
   String get cravingIndependentSandwich =>
@@ -2494,10 +2491,10 @@ class AppLocalizationsRu extends AppLocalizations {
   String get furnishTabFloor => 'Пол';
 
   @override
-  String get furnishPickWall => 'Выбери стены';
+  String get furnishPickWall => 'Выберите стены';
 
   @override
-  String get furnishPickFloor => 'Выбери пол';
+  String get furnishPickFloor => 'Выберите пол';
 
   @override
   String get furnishFree => 'Бесплатно';
@@ -2588,4 +2585,54 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get growthUnlockForever => 'Игра продолжается без ограничений';
+
+  @override
+  String get stageNewbornGirl => 'Новорождённая';
+
+  @override
+  String get stageCrawlingGirl => 'Ползающая малышка';
+
+  @override
+  String get stageGrowingGirl => 'Подрастающая';
+
+  @override
+  String get stageAdultGirl => 'Взрослая';
+
+  @override
+  String stageUpCelebrateGirl(String name, String stage) {
+    return '$name подросла! Теперь — «$stage». Подарок: монетки';
+  }
+
+  @override
+  String shareGrownGirl(String name) {
+    return '$name подросла!';
+  }
+
+  @override
+  String sleepAwayTiredGirl(int pct) {
+    return 'Ещё не выспалась — Сон $pct %';
+  }
+
+  @override
+  String welcomeBackGrandmaGirl(String name) {
+    return '$name гостила у бабушки, пока вас не было: сыта, умыта и очень соскучилась. Бабушка передала монетки в подарок!';
+  }
+
+  @override
+  String get traitActiveGirl => 'Активная';
+
+  @override
+  String get traitCuriousGirl => 'Любознательная';
+
+  @override
+  String get traitAffectionateGirl => 'Ласковая';
+
+  @override
+  String get traitCalmGirl => 'Спокойная';
+
+  @override
+  String get traitIndependentGirl => 'Самостоятельная';
+
+  @override
+  String get traitReservedGirl => 'Замкнутая';
 }

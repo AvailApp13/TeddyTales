@@ -177,7 +177,7 @@ ALSO_RIGHT = {
 # Вопросы: ключ -> тексты на трёх языках. Собраны здесь, а не рядом с
 # генератором, чтобы переводчику был виден весь список сразу.
 Q = {
-    'find_colour': ('Найди {thing}', 'Find the {thing} one', '找出{thing}的'),
+    'find_colour': ('Найдите {thing}', 'Find the {thing} one', '找出{thing}的'),
     'thing_colour': ('Какого цвета {thing}?', 'What colour is {thing}?',
                      '{thing}是什么颜色？'),
     'find_shape': ('Где {thing}?', 'Where is {thing}?', '哪个是{thing}？'),

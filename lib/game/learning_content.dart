@@ -41,55 +41,55 @@ const int eduLevelsPerCategory = 10;
 const List<List<EduTask>> _colorsTasks = [
   // Уровень 1
   [
-    EduTask('Найди красный', 'Find the red one', '找出红色的', [
+    EduTask('Найдите красный', 'Find the red one', '找出红色的', [
       '🟡',
       '⚫️',
       '🟣',
       '🔴',
     ], 3),
-    EduTask('Найди зелёный', 'Find the green one', '找出绿色的', [
+    EduTask('Найдите зелёный', 'Find the green one', '找出绿色的', [
       '🔴',
       '🟤',
       '🟣',
       '🟢',
     ], 3),
-    EduTask('Найди синий', 'Find the blue one', '找出蓝色的', [
+    EduTask('Найдите синий', 'Find the blue one', '找出蓝色的', [
       '⚪️',
       '🟡',
       '🔴',
       '🔵',
     ], 3),
-    EduTask('Найди жёлтый', 'Find the yellow one', '找出黄色的', [
+    EduTask('Найдите жёлтый', 'Find the yellow one', '找出黄色的', [
       '🟡',
       '⚫️',
       '🔵',
       '🔴',
     ], 0),
-    EduTask('Найди оранжевый', 'Find the orange one', '找出橙色的', [
+    EduTask('Найдите оранжевый', 'Find the orange one', '找出橙色的', [
       '🟣',
       '⚫️',
       '🟢',
       '🟠',
     ], 3),
-    EduTask('Найди фиолетовый', 'Find the purple one', '找出紫色的', [
+    EduTask('Найдите фиолетовый', 'Find the purple one', '找出紫色的', [
       '🟢',
       '🔵',
       '🟣',
       '🟡',
     ], 2),
-    EduTask('Найди коричневый', 'Find the brown one', '找出棕色的', [
+    EduTask('Найдите коричневый', 'Find the brown one', '找出棕色的', [
       '🔵',
       '🟤',
       '⚫️',
       '🟡',
     ], 1),
-    EduTask('Найди чёрный', 'Find the black one', '找出黑色的', [
+    EduTask('Найдите чёрный', 'Find the black one', '找出黑色的', [
       '🟠',
       '🔵',
       '⚫️',
       '🔴',
     ], 2),
-    EduTask('Найди белый', 'Find the white one', '找出白色的', [
+    EduTask('Найдите белый', 'Find the white one', '找出白色的', [
       '🟣',
       '🔴',
       '🟢',
@@ -212,19 +212,19 @@ const List<List<EduTask>> _colorsTasks = [
       '🔺',
       '❤️',
     ], 0),
-    EduTask('Найди белый', 'Find the white one', '找出白色的', [
+    EduTask('Найдите белый', 'Find the white one', '找出白色的', [
       '🟢',
       '🟤',
       '⚪️',
       '🟠',
     ], 2),
-    EduTask('Найди фиолетовый', 'Find the purple one', '找出紫色的', [
+    EduTask('Найдите фиолетовый', 'Find the purple one', '找出紫色的', [
       '🟢',
       '🔵',
       '🟠',
       '🟣',
     ], 3),
-    EduTask('Найди синий', 'Find the blue one', '找出蓝色的', [
+    EduTask('Найдите синий', 'Find the blue one', '找出蓝色的', [
       '🔵',
       '🔴',
       '🟣',
@@ -233,61 +233,61 @@ const List<List<EduTask>> _colorsTasks = [
   ],
   // Уровень 4
   [
-    EduTask('Найди чёрный', 'Find the black one', '找出黑色的', [
+    EduTask('Найдите чёрный', 'Find the black one', '找出黑色的', [
       '⚫️',
       '🟣',
       '🟡',
       '⚪️',
     ], 0),
-    EduTask('Найди коричневый', 'Find the brown one', '找出棕色的', [
+    EduTask('Найдите коричневый', 'Find the brown one', '找出棕色的', [
       '🟢',
       '🔵',
       '⚫️',
       '🟤',
     ], 3),
-    EduTask('Найди чёрный', 'Find the black one', '找出黑色的', [
+    EduTask('Найдите чёрный', 'Find the black one', '找出黑色的', [
       '🟢',
       '🟣',
       '⚫️',
       '🟠',
     ], 2),
-    EduTask('Найди фиолетовый', 'Find the purple one', '找出紫色的', [
+    EduTask('Найдите фиолетовый', 'Find the purple one', '找出紫色的', [
       '🟣',
       '🔵',
       '🟤',
       '🟠',
     ], 0),
-    EduTask('Найди белый', 'Find the white one', '找出白色的', [
+    EduTask('Найдите белый', 'Find the white one', '找出白色的', [
       '🟣',
       '🔴',
       '⚪️',
       '🟡',
     ], 2),
-    EduTask('Найди красный', 'Find the red one', '找出红色的', [
+    EduTask('Найдите красный', 'Find the red one', '找出红色的', [
       '🟤',
       '⚫️',
       '🟠',
       '🔴',
     ], 3),
-    EduTask('Найди жёлтый', 'Find the yellow one', '找出黄色的', [
+    EduTask('Найдите жёлтый', 'Find the yellow one', '找出黄色的', [
       '🟡',
       '🔴',
       '🟤',
       '⚫️',
     ], 0),
-    EduTask('Найди коричневый', 'Find the brown one', '找出棕色的', [
+    EduTask('Найдите коричневый', 'Find the brown one', '找出棕色的', [
       '⚪️',
       '🟤',
       '🔵',
       '🟢',
     ], 1),
-    EduTask('Найди белый', 'Find the white one', '找出白色的', [
+    EduTask('Найдите белый', 'Find the white one', '找出白色的', [
       '🟤',
       '🔵',
       '⚪️',
       '⚫️',
     ], 2),
-    EduTask('Найди жёлтый', 'Find the yellow one', '找出黄色的', [
+    EduTask('Найдите жёлтый', 'Find the yellow one', '找出黄色的', [
       '🔵',
       '🟡',
       '⚫️',
@@ -296,61 +296,61 @@ const List<List<EduTask>> _colorsTasks = [
   ],
   // Уровень 5
   [
-    EduTask('Найди фиолетовый', 'Find the purple one', '找出紫色的', [
+    EduTask('Найдите фиолетовый', 'Find the purple one', '找出紫色的', [
       '🟢',
       '🟣',
       '⚪️',
       '🟤',
     ], 1),
-    EduTask('Найди жёлтый', 'Find the yellow one', '找出黄色的', [
+    EduTask('Найдите жёлтый', 'Find the yellow one', '找出黄色的', [
       '🟡',
       '🟠',
       '🟤',
       '🟣',
     ], 0),
-    EduTask('Найди чёрный', 'Find the black one', '找出黑色的', [
+    EduTask('Найдите чёрный', 'Find the black one', '找出黑色的', [
       '🔵',
       '⚫️',
       '🟠',
       '🟡',
     ], 1),
-    EduTask('Найди синий', 'Find the blue one', '找出蓝色的', [
+    EduTask('Найдите синий', 'Find the blue one', '找出蓝色的', [
       '🔴',
       '🔵',
       '🟤',
       '⚫️',
     ], 1),
-    EduTask('Найди зелёный', 'Find the green one', '找出绿色的', [
+    EduTask('Найдите зелёный', 'Find the green one', '找出绿色的', [
       '🟤',
       '🟢',
       '🟣',
       '🔵',
     ], 1),
-    EduTask('Найди синий', 'Find the blue one', '找出蓝色的', [
+    EduTask('Найдите синий', 'Find the blue one', '找出蓝色的', [
       '🟠',
       '🔵',
       '⚪️',
       '🟢',
     ], 1),
-    EduTask('Найди чёрный', 'Find the black one', '找出黑色的', [
+    EduTask('Найдите чёрный', 'Find the black one', '找出黑色的', [
       '⚫️',
       '🟠',
       '🟣',
       '🟡',
     ], 0),
-    EduTask('Найди зелёный', 'Find the green one', '找出绿色的', [
+    EduTask('Найдите зелёный', 'Find the green one', '找出绿色的', [
       '🔴',
       '⚫️',
       '🟢',
       '🟡',
     ], 2),
-    EduTask('Найди белый', 'Find the white one', '找出白色的', [
+    EduTask('Найдите белый', 'Find the white one', '找出白色的', [
       '⚫️',
       '⚪️',
       '🔴',
       '🟡',
     ], 1),
-    EduTask('Найди чёрный', 'Find the black one', '找出黑色的', [
+    EduTask('Найдите чёрный', 'Find the black one', '找出黑色的', [
       '⚫️',
       '🟡',
       '🟢',
@@ -359,61 +359,61 @@ const List<List<EduTask>> _colorsTasks = [
   ],
   // Уровень 6
   [
-    EduTask('Найди фиолетовый', 'Find the purple one', '找出紫色的', [
+    EduTask('Найдите фиолетовый', 'Find the purple one', '找出紫色的', [
       '🔵',
       '🟣',
       '🔴',
       '🟤',
     ], 1),
-    EduTask('Найди коричневый', 'Find the brown one', '找出棕色的', [
+    EduTask('Найдите коричневый', 'Find the brown one', '找出棕色的', [
       '🔵',
       '🟢',
       '⚫️',
       '🟤',
     ], 3),
-    EduTask('Найди чёрный', 'Find the black one', '找出黑色的', [
+    EduTask('Найдите чёрный', 'Find the black one', '找出黑色的', [
       '🔴',
       '⚫️',
       '⚪️',
       '🟠',
     ], 1),
-    EduTask('Найди чёрный', 'Find the black one', '找出黑色的', [
+    EduTask('Найдите чёрный', 'Find the black one', '找出黑色的', [
       '⚪️',
       '🟠',
       '🟣',
       '⚫️',
     ], 3),
-    EduTask('Найди белый', 'Find the white one', '找出白色的', [
+    EduTask('Найдите белый', 'Find the white one', '找出白色的', [
       '🔴',
       '🟠',
       '🟣',
       '⚪️',
     ], 3),
-    EduTask('Найди зелёный', 'Find the green one', '找出绿色的', [
+    EduTask('Найдите зелёный', 'Find the green one', '找出绿色的', [
       '⚪️',
       '🟢',
       '⚫️',
       '🟠',
     ], 1),
-    EduTask('Найди жёлтый', 'Find the yellow one', '找出黄色的', [
+    EduTask('Найдите жёлтый', 'Find the yellow one', '找出黄色的', [
       '🟡',
       '🟠',
       '⚪️',
       '🔵',
     ], 0),
-    EduTask('Найди оранжевый', 'Find the orange one', '找出橙色的', [
+    EduTask('Найдите оранжевый', 'Find the orange one', '找出橙色的', [
       '🟤',
       '🟢',
       '🟣',
       '🟠',
     ], 3),
-    EduTask('Найди синий', 'Find the blue one', '找出蓝色的', [
+    EduTask('Найдите синий', 'Find the blue one', '找出蓝色的', [
       '🔵',
       '⚪️',
       '🔴',
       '⚫️',
     ], 0),
-    EduTask('Найди зелёный', 'Find the green one', '找出绿色的', [
+    EduTask('Найдите зелёный', 'Find the green one', '找出绿色的', [
       '🟣',
       '🔴',
       '🟢',
@@ -422,61 +422,61 @@ const List<List<EduTask>> _colorsTasks = [
   ],
   // Уровень 7
   [
-    EduTask('Найди белый', 'Find the white one', '找出白色的', [
+    EduTask('Найдите белый', 'Find the white one', '找出白色的', [
       '⚪️',
       '🟡',
       '🟢',
       '🟤',
     ], 0),
-    EduTask('Найди коричневый', 'Find the brown one', '找出棕色的', [
+    EduTask('Найдите коричневый', 'Find the brown one', '找出棕色的', [
       '🟣',
       '🔴',
       '🟤',
       '🟠',
     ], 2),
-    EduTask('Найди красный', 'Find the red one', '找出红色的', [
+    EduTask('Найдите красный', 'Find the red one', '找出红色的', [
       '🔵',
       '🟢',
       '🟤',
       '🔴',
     ], 3),
-    EduTask('Найди фиолетовый', 'Find the purple one', '找出紫色的', [
+    EduTask('Найдите фиолетовый', 'Find the purple one', '找出紫色的', [
       '⚫️',
       '🟣',
       '🟡',
       '🟤',
     ], 1),
-    EduTask('Найди зелёный', 'Find the green one', '找出绿色的', [
+    EduTask('Найдите зелёный', 'Find the green one', '找出绿色的', [
       '🟤',
       '⚪️',
       '🟢',
       '🔴',
     ], 2),
-    EduTask('Найди фиолетовый', 'Find the purple one', '找出紫色的', [
+    EduTask('Найдите фиолетовый', 'Find the purple one', '找出紫色的', [
       '🟤',
       '🟢',
       '🔵',
       '🟣',
     ], 3),
-    EduTask('Найди жёлтый', 'Find the yellow one', '找出黄色的', [
+    EduTask('Найдите жёлтый', 'Find the yellow one', '找出黄色的', [
       '🟡',
       '🔴',
       '⚫️',
       '🟠',
     ], 0),
-    EduTask('Найди оранжевый', 'Find the orange one', '找出橙色的', [
+    EduTask('Найдите оранжевый', 'Find the orange one', '找出橙色的', [
       '🟠',
       '⚪️',
       '🔴',
       '🟤',
     ], 0),
-    EduTask('Найди жёлтый', 'Find the yellow one', '找出黄色的', [
+    EduTask('Найдите жёлтый', 'Find the yellow one', '找出黄色的', [
       '🟡',
       '🟤',
       '🟠',
       '🔴',
     ], 0),
-    EduTask('Найди фиолетовый', 'Find the purple one', '找出紫色的', [
+    EduTask('Найдите фиолетовый', 'Find the purple one', '找出紫色的', [
       '🔵',
       '⚪️',
       '🟤',
@@ -485,61 +485,61 @@ const List<List<EduTask>> _colorsTasks = [
   ],
   // Уровень 8
   [
-    EduTask('Найди фиолетовый', 'Find the purple one', '找出紫色的', [
+    EduTask('Найдите фиолетовый', 'Find the purple one', '找出紫色的', [
       '🟢',
       '🟣',
       '🔵',
       '🟤',
     ], 1),
-    EduTask('Найди фиолетовый', 'Find the purple one', '找出紫色的', [
+    EduTask('Найдите фиолетовый', 'Find the purple one', '找出紫色的', [
       '🟢',
       '🔴',
       '🟣',
       '⚫️',
     ], 2),
-    EduTask('Найди фиолетовый', 'Find the purple one', '找出紫色的', [
+    EduTask('Найдите фиолетовый', 'Find the purple one', '找出紫色的', [
       '🟣',
       '🟡',
       '🟤',
       '🟠',
     ], 0),
-    EduTask('Найди фиолетовый', 'Find the purple one', '找出紫色的', [
+    EduTask('Найдите фиолетовый', 'Find the purple one', '找出紫色的', [
       '⚪️',
       '🟢',
       '🔴',
       '🟣',
     ], 3),
-    EduTask('Найди фиолетовый', 'Find the purple one', '找出紫色的', [
+    EduTask('Найдите фиолетовый', 'Find the purple one', '找出紫色的', [
       '🟣',
       '🔴',
       '🟡',
       '🔵',
     ], 0),
-    EduTask('Найди белый', 'Find the white one', '找出白色的', [
+    EduTask('Найдите белый', 'Find the white one', '找出白色的', [
       '🔴',
       '⚪️',
       '🟢',
       '🔵',
     ], 1),
-    EduTask('Найди фиолетовый', 'Find the purple one', '找出紫色的', [
+    EduTask('Найдите фиолетовый', 'Find the purple one', '找出紫色的', [
       '⚫️',
       '🟤',
       '🔵',
       '🟣',
     ], 3),
-    EduTask('Найди красный', 'Find the red one', '找出红色的', [
+    EduTask('Найдите красный', 'Find the red one', '找出红色的', [
       '🔵',
       '🔴',
       '⚪️',
       '🟠',
     ], 1),
-    EduTask('Найди синий', 'Find the blue one', '找出蓝色的', [
+    EduTask('Найдите синий', 'Find the blue one', '找出蓝色的', [
       '🟡',
       '🟢',
       '⚫️',
       '🔵',
     ], 3),
-    EduTask('Найди синий', 'Find the blue one', '找出蓝色的', [
+    EduTask('Найдите синий', 'Find the blue one', '找出蓝色的', [
       '🟡',
       '🔵',
       '🔴',
@@ -548,61 +548,61 @@ const List<List<EduTask>> _colorsTasks = [
   ],
   // Уровень 9
   [
-    EduTask('Найди коричневый', 'Find the brown one', '找出棕色的', [
+    EduTask('Найдите коричневый', 'Find the brown one', '找出棕色的', [
       '🟠',
       '🟢',
       '🔴',
       '🟤',
     ], 3),
-    EduTask('Найди белый', 'Find the white one', '找出白色的', [
+    EduTask('Найдите белый', 'Find the white one', '找出白色的', [
       '🟣',
       '🔴',
       '⚪️',
       '🔵',
     ], 2),
-    EduTask('Найди белый', 'Find the white one', '找出白色的', [
+    EduTask('Найдите белый', 'Find the white one', '找出白色的', [
       '⚪️',
       '🟢',
       '🟤',
       '🟣',
     ], 0),
-    EduTask('Найди фиолетовый', 'Find the purple one', '找出紫色的', [
+    EduTask('Найдите фиолетовый', 'Find the purple one', '找出紫色的', [
       '🟣',
       '🟡',
       '🔵',
       '⚪️',
     ], 0),
-    EduTask('Найди красный', 'Find the red one', '找出红色的', [
+    EduTask('Найдите красный', 'Find the red one', '找出红色的', [
       '🔵',
       '🔴',
       '🟣',
       '🟡',
     ], 1),
-    EduTask('Найди чёрный', 'Find the black one', '找出黑色的', [
+    EduTask('Найдите чёрный', 'Find the black one', '找出黑色的', [
       '🟤',
       '🟣',
       '⚫️',
       '🔵',
     ], 2),
-    EduTask('Найди коричневый', 'Find the brown one', '找出棕色的', [
+    EduTask('Найдите коричневый', 'Find the brown one', '找出棕色的', [
       '🔵',
       '⚪️',
       '🟤',
       '🟡',
     ], 2),
-    EduTask('Найди синий', 'Find the blue one', '找出蓝色的', [
+    EduTask('Найдите синий', 'Find the blue one', '找出蓝色的', [
       '🟠',
       '🔴',
       '🔵',
       '🟣',
     ], 2),
-    EduTask('Найди оранжевый', 'Find the orange one', '找出橙色的', [
+    EduTask('Найдите оранжевый', 'Find the orange one', '找出橙色的', [
       '🟠',
       '🔴',
       '🔵',
       '🟢',
     ], 0),
-    EduTask('Найди зелёный', 'Find the green one', '找出绿色的', [
+    EduTask('Найдите зелёный', 'Find the green one', '找出绿色的', [
       '🟢',
       '🔵',
       '🟠',
@@ -611,61 +611,61 @@ const List<List<EduTask>> _colorsTasks = [
   ],
   // Уровень 10
   [
-    EduTask('Найди белый', 'Find the white one', '找出白色的', [
+    EduTask('Найдите белый', 'Find the white one', '找出白色的', [
       '🟢',
       '⚪️',
       '🟤',
       '🔵',
     ], 1),
-    EduTask('Найди жёлтый', 'Find the yellow one', '找出黄色的', [
+    EduTask('Найдите жёлтый', 'Find the yellow one', '找出黄色的', [
       '🔴',
       '⚫️',
       '🟣',
       '🟡',
     ], 3),
-    EduTask('Найди жёлтый', 'Find the yellow one', '找出黄色的', [
+    EduTask('Найдите жёлтый', 'Find the yellow one', '找出黄色的', [
       '⚫️',
       '🟤',
       '🟢',
       '🟡',
     ], 3),
-    EduTask('Найди коричневый', 'Find the brown one', '找出棕色的', [
+    EduTask('Найдите коричневый', 'Find the brown one', '找出棕色的', [
       '⚪️',
       '🟤',
       '🔴',
       '🟢',
     ], 1),
-    EduTask('Найди жёлтый', 'Find the yellow one', '找出黄色的', [
+    EduTask('Найдите жёлтый', 'Find the yellow one', '找出黄色的', [
       '🟤',
       '🟣',
       '⚪️',
       '🟡',
     ], 3),
-    EduTask('Найди оранжевый', 'Find the orange one', '找出橙色的', [
+    EduTask('Найдите оранжевый', 'Find the orange one', '找出橙色的', [
       '⚫️',
       '🟠',
       '🟤',
       '⚪️',
     ], 1),
-    EduTask('Найди оранжевый', 'Find the orange one', '找出橙色的', [
+    EduTask('Найдите оранжевый', 'Find the orange one', '找出橙色的', [
       '🟠',
       '🔵',
       '🟡',
       '🔴',
     ], 0),
-    EduTask('Найди оранжевый', 'Find the orange one', '找出橙色的', [
+    EduTask('Найдите оранжевый', 'Find the orange one', '找出橙色的', [
       '🟣',
       '🟡',
       '🟠',
       '🔵',
     ], 2),
-    EduTask('Найди зелёный', 'Find the green one', '找出绿色的', [
+    EduTask('Найдите зелёный', 'Find the green one', '找出绿色的', [
       '🟣',
       '⚪️',
       '🟢',
       '🟡',
     ], 2),
-    EduTask('Найди зелёный', 'Find the green one', '找出绿色的', [
+    EduTask('Найдите зелёный', 'Find the green one', '找出绿色的', [
       '🟢',
       '🟤',
       '⚪️',

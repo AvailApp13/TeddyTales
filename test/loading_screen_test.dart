@@ -15,7 +15,7 @@ void main() {
     expect(find.byType(CircularProgressIndicator), findsOneWidget);
     expect(find.text('Загружаем мишку…'), findsOneWidget);
     expect(
-      find.text('Плюшевый малыш, который растёт вместе с тобой'),
+      find.text('Плюшевый малыш, который растёт вместе с вами'),
       findsOneWidget,
     );
     expect(
