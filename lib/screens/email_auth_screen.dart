@@ -4,10 +4,35 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../backend/email_auth.dart';
+import '../game/game_state.dart';
 import '../l10n/l10n.dart';
 import '../theme/app_colors.dart';
+import '../widgets/glass_panel.dart' show GlassScreenHeader;
 import '../widgets/tablet_scale.dart';
 import '../widgets/top_toast.dart';
+
+/// Гость привязывает почту (КП 1.3): экран почты в режиме привязки, почта
+/// встала — экран закрывается, сверху «мишка сохранён». Открывается из
+/// настроек и из окна выхода гостя (тест 06.12, U-58).
+Future<void> openLinkEmail(BuildContext context, GameState game) async {
+  final link = game.onLinkEmail;
+  if (link == null) return;
+  final toasts = topToasts(context);
+  final l10n = context.l10n;
+  final navigator = Navigator.of(context);
+  await navigator.push(
+    MaterialPageRoute<void>(
+      builder: (_) => EmailAuthScreen(
+        auth: null,
+        link: link,
+        onSignedIn: () async {
+          navigator.pop();
+          toasts.show(l10n.linkEmailDone);
+        },
+      ),
+    ),
+  );
+}
 
 /// Регистрация и вход по почте (КП 1.3).
 ///
@@ -224,23 +249,33 @@ class _EmailAuthScreenState extends State<EmailAuthScreen> {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
 
+    // Тест 06.12, U-59: шапка — как у экранов профиля (круглая «Назад» и
+    // заголовок округлым шрифтом), а не тонкая стрелка; у привязки
+    // заголовок короткий — «Сохранить мишку» («Сохранить мишку через п…»
+    // обрезался); форма сразу под шапкой, без пустоты сверху.
     return Scaffold(
       backgroundColor: AppColors.background,
-      appBar: AppBar(
-        title: Text(_linking ? l10n.linkEmail : l10n.emailTitle),
-        backgroundColor: AppColors.background,
-        foregroundColor: AppColors.textPrimary,
-        elevation: 0,
-      ),
       body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 420),
-              child: _sentTo == null ? _form(l10n) : _sent(l10n, _sentTo!),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            GlassScreenHeader(
+              title: _linking ? l10n.linkEmailTitle : l10n.emailTitle,
             ),
-          ),
+            Expanded(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(24, 4, 24, 24),
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 420),
+                    child: _sentTo == null
+                        ? _form(l10n)
+                        : _sent(l10n, _sentTo!),
+                  ),
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     );

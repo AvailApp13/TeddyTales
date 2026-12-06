@@ -376,7 +376,7 @@
   "growthDurationAdult": "дальше без ограничений",
   "growthDurationCrawling": "~2 дня",
   "growthDurationFirstSteps": "1–2 дня",
-  "growthDurationGrowing": "до ~14 дня",
+  "growthDurationGrowing": "до 14-го дня",
   "growthDurationNewborn": "1 день",
   "growthGrowUp": "Повзрослеть",
   "growthMarkNow": "сейчас",
@@ -1247,7 +1247,7 @@
   },
   "inviteYourCode": "Твой код",
   "inviteCopied": "Код скопирован",
-  "inviteShareText": "Заведи мишку в TeddyTales! Введи мой код {code} в профиле — нам обоим по {coins} монет. {link}",
+  "inviteShareText": "Заведи мишку в TeddyTales! Введи мой код {code} в окне «Поделиться» — нам обоим по {coins} монет. {link}",
   "@inviteShareText": {
     "placeholders": {
       "code": {
@@ -1414,6 +1414,14 @@
   },
   "linkAppleDone": "Готово: мишка сохранён в вашем Apple ID.",
   "linkEmail": "Сохранить мишку через почту",
+  "linkEmailTitle": "Сохранить мишку",
+  "@linkEmailTitle": {
+    "description": "Заголовок экрана привязки почты гостем (тест 06.12, U-59: «Сохранить мишку через почту» в шапке обрезался)"
+  },
+  "signOutSaveEmail": "Сохранить через почту",
+  "@signOutSaveEmail": {
+    "description": "Главная кнопка в окне выхода гостя — открывает привязку почты (тест 06.12, U-58)"
+  },
   "linkEmailHint": "Мишка, монеты и вещи останутся, а войти можно будет и с другого телефона",
   "linkEmailHintTablet": "Мишка, монеты и вещи останутся, а войти можно будет и с другого планшета",
   "@linkEmailHintTablet": {

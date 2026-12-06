@@ -98,9 +98,14 @@ class _FakeStore implements ProgressStore {
     return answer;
   }
 
+  /// Имя и язык, с которыми просили переименовать (тест 06.12, U-61).
+  final List<(String, String)> renamed = [];
+
   @override
-  Future<PetSnapshot> renamePet(String name, {String locale = 'ru'}) async =>
-      answer;
+  Future<PetSnapshot> renamePet(String name, {String locale = 'ru'}) async {
+    renamed.add((name, locale));
+    return answer;
+  }
 
   @override
   Future<void> setPlaced(String itemId, {required bool placed, String? slot}) async {
@@ -180,6 +185,19 @@ void main() {
       it.bear.petBear();
       await Future<void>.delayed(Duration.zero);
       expect(it.store.care, [BearAction.pet]);
+    });
+
+    test('имя уходит на проверку с языком игры (тест 06.12, U-61)', () async {
+      final it = _setUp();
+      expect(await it.sync.rename('泰迪', locale: 'zh'), isNull);
+      expect(await it.sync.rename('Teddy', locale: 'en'), isNull);
+      // Без языка — прежнее «ru», как у сервера по умолчанию.
+      expect(await it.sync.rename('Тедди'), isNull);
+      expect(it.store.renamed, [
+        ('泰迪', 'zh'),
+        ('Teddy', 'en'),
+        ('Тедди', 'ru'),
+      ]);
     });
 
     test('порядок действий сохраняется', () async {

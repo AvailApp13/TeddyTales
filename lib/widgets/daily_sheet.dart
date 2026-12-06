@@ -19,13 +19,20 @@ import 'top_toast.dart';
 ///
 /// Заказчик 26.09: не лист снизу, а окно из матового стекла посреди
 /// комнаты, в стиле главного экрана.
-Future<void> showDailySheet(BuildContext context, GameState game) =>
-    showGlassPanel<void>(
-      context: context,
-      center: const Offset(0.5, 0.55),
-      width: 360,
-      builder: (_) => DailySheet(game: game),
-    );
+///
+/// [solid] — из профиля: окно на плотной подложке, сквозь стекло не
+/// читаются строки профиля (заказчик 06.12, тест U-29).
+Future<void> showDailySheet(
+  BuildContext context,
+  GameState game, {
+  bool solid = false,
+}) => showGlassPanel<void>(
+  context: context,
+  barrierColor: solid ? AppColors.background : null,
+  center: const Offset(0.5, 0.55),
+  width: 360,
+  builder: (_) => DailySheet(game: game),
+);
 
 class DailySheet extends StatefulWidget {
   const DailySheet({super.key, required this.game});

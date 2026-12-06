@@ -52,7 +52,17 @@ Install & Authorize. После этого claude.ai подключён к GitHu
 
 - Ссылка «поделиться» в приложении — `https://availapp13.github.io/TeddyTales/`
   (`lib/main.dart:561`, тест `test/share_card_test.dart`) — правка кода,
-  только по команде заказчика.
+  только по команде заказчика. **06.12 решено** (тест U-32): страница
+  приглашения — на GitHub TeddyTales,
+  `https://teddytales.github.io/TeddyTales/invite.html` (файл
+  `web/invite.html`; ссылка демо-режима в `lib/main.dart` уже новая).
+  Ключ сервера `game_config.referral.link` — запрос готов в
+  `supabase/migrations/0038_referral_link_teddytales.sql`, **не выполнен**:
+  сначала Pages у `TeddyTales/TeddyTales` (закрытый репозиторий — нужен
+  GitHub Pro или открытый репозиторий), ветка `gh-pages` с веб-сборкой,
+  проверить, что страница открывается, — и только потом запрос, по «да»
+  заказчика. Для материкового Китая — вопрос Ирине про страницу на
+  teddytales.com.
 - Веб-версия и панель администратора на GitHub Pages (ветка `gh-pages`):
   у закрытого репозитория на бесплатном личном аккаунте Pages не работает
   (нужен GitHub Pro) — решить, где держать панель.

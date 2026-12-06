@@ -603,7 +603,8 @@ class _TeddyTalesAppState extends State<TeddyTalesApp> {
           code: 'ZP65BM',
           invited: 2,
           coins: 100,
-          link: 'https://availapp13.github.io/TeddyTales/',
+          // Страница приглашения на GitHub TeddyTales (тест 06.12, U-32).
+          link: 'https://teddytales.github.io/TeddyTales/invite.html',
           canRedeem: !_demoRedeemed,
           earned: 250,
           milestones: const [
@@ -821,7 +822,9 @@ class _TeddyTalesAppState extends State<TeddyTalesApp> {
   /// говорит про `check_violation`. Здесь только разбираем, отказали нам
   /// из-за имени или не достучались вовсе, — переводит экран.
   Future<PetNameError?> _rename(String name) async {
-    final error = await _sync.rename(name);
+    // С именем — язык игры (тест 06.12, U-61): проверяющий видит, что
+    // «泰迪» — китайское имя, а не русское.
+    final error = await _sync.rename(name, locale: _language.name);
     if (error == null) return null;
 
     return error.contains('check_violation') || error.contains('запрещ')

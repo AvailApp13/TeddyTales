@@ -524,7 +524,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get growthDurationFirstSteps => '1–2 дня';
 
   @override
-  String get growthDurationGrowing => 'до ~14 дня';
+  String get growthDurationGrowing => 'до 14-го дня';
 
   @override
   String get growthDurationNewborn => '1 день';
@@ -2037,7 +2037,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String inviteShareText(String code, int coins, String link) {
-    return 'Заведи мишку в TeddyTales! Введи мой код $code в профиле — нам обоим по $coins монет. $link';
+    return 'Заведи мишку в TeddyTales! Введи мой код $code в окне «Поделиться» — нам обоим по $coins монет. $link';
   }
 
   @override
@@ -2260,6 +2260,12 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get linkEmail => 'Сохранить мишку через почту';
+
+  @override
+  String get linkEmailTitle => 'Сохранить мишку';
+
+  @override
+  String get signOutSaveEmail => 'Сохранить через почту';
 
   @override
   String get linkEmailHint =>

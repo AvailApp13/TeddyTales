@@ -137,12 +137,12 @@ void main() {
       code: 'ZP65BM',
       invited: 0,
       coins: 100,
-      link: 'https://availapp13.github.io/TeddyTales/',
+      link: 'https://teddytales.github.io/TeddyTales/invite.html',
       canRedeem: true,
     );
     expect(
       info.inviteLink,
-      'https://availapp13.github.io/TeddyTales/?ref=ZP65BM',
+      'https://teddytales.github.io/TeddyTales/invite.html?ref=ZP65BM',
     );
   });
 
