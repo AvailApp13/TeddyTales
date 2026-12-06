@@ -177,8 +177,7 @@ class HomeScreen extends StatefulWidget {
   State<HomeScreen> createState() => _HomeScreenState();
 }
 
-class _HomeScreenState extends State<HomeScreen>
-    with TickerProviderStateMixin {
+class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
   /// Открытая комната. Живёт в памяти экрана: это не прогресс, а взгляд —
   /// куда человек сейчас смотрит. Уходить на сервер здесь нечему.
   RoomKind _room = RoomKind.nursery;
@@ -2212,9 +2211,9 @@ class _RoomScene extends StatelessWidget {
     // плитках (второй осмотр 01.12). Пока поверх главного экрана открыто
     // что-то ещё, лента на планшете тает.
     //
-    // Открыт урок (U-33): комната приподнята над листом обучения, и лента
-    // ехала бы вверх вместе с ней и выглядывала над листом — пока урок
-    // открыт, она тает и на телефоне (под листом её и так не видно).
+    // Открыт урок (U-33): пока урок открыт, лента тает и на телефоне (под
+    // листом её и так не видно). Комната над листом приподнята, лента —
+    // нет ([LessonLiftSteady]): гаснет на месте, лист её накрывает.
     final stripShown =
         !lessonOpen && (!tablet || ModalRoute.isCurrentOf(context) != false);
     return Stack(
@@ -2779,19 +2778,24 @@ class _RoomScene extends StatelessWidget {
             bottom: stripBottom,
             // Пока идёт сцена роста, плитки ждут: касание ленты пропускает
             // сцену (на карточке — закрывает её).
-            child: _GrowthGate(
-              director: growth,
-              child: IgnorePointer(
-                ignoring: !stripShown,
-                child: AnimatedOpacity(
-                  opacity: stripShown ? 1 : 0,
-                  duration: const Duration(milliseconds: 250),
-                  child: EmotionTestStrip(
-                    cue: faceCue,
-                    skin: controller.state.skin,
-                    serverStage: controller.state.stage,
-                    growth: growth,
-                    onGrow: onGrowTest,
+            //
+            // Комната поднимается над листом урока, а лента — нет: гаснет
+            // на своём месте над лапой, и лист её накрывает (U-33).
+            child: LessonLiftSteady(
+              child: _GrowthGate(
+                director: growth,
+                child: IgnorePointer(
+                  ignoring: !stripShown,
+                  child: AnimatedOpacity(
+                    opacity: stripShown ? 1 : 0,
+                    duration: const Duration(milliseconds: 250),
+                    child: EmotionTestStrip(
+                      cue: faceCue,
+                      skin: controller.state.skin,
+                      serverStage: controller.state.stage,
+                      growth: growth,
+                      onGrow: onGrowTest,
+                    ),
                   ),
                 ),
               ),

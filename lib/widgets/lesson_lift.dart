@@ -164,8 +164,43 @@ class _LessonLiftState extends State<LessonLift> {
     tween: Tween(end: _lift),
     duration: const Duration(milliseconds: 300),
     curve: Curves.easeOutCubic,
-    builder: (context, dy, child) =>
-        Transform.translate(offset: Offset(0, -dy), child: child),
+    builder: (context, dy, child) => _LiftScope(
+      dy: dy,
+      child: Transform.translate(offset: Offset(0, -dy), child: child),
+    ),
     child: KeyedSubtree(key: _scene, child: widget.child),
   );
+}
+
+/// Сколько точек комната приподнята в этом кадре — для [LessonLiftSteady].
+class _LiftScope extends InheritedWidget {
+  const _LiftScope({required this.dy, required super.child});
+
+  final double dy;
+
+  @override
+  bool updateShouldNotify(_LiftScope old) => old.dy != dy;
+}
+
+/// То, что лежит на сцене, но принадлежит экрану, а не комнате, —
+/// проверочная лента эмоций над лапой: пока комната поднимается над листом
+/// обучения ([LessonLift]), оно остаётся на своём месте экрана.
+///
+/// Иначе лента ехала бы вверх вместе с комнатой быстрее, чем выезжает лист,
+/// и первые 0,1–0,25 с урока у новорождённого и малыша была видна над его
+/// краем поверх комнаты (проверка 06.12, второй круг). Теперь она гаснет на
+/// месте, а лист её накрывает — как у «ребёнка», где подъёма нет.
+///
+/// Сдвиг возвращается в каждом кадре подъёма, а обёртка всегда одна и та
+/// же — состояние ленты (прокрутка, нажатая плитка) не теряется.
+class LessonLiftSteady extends StatelessWidget {
+  const LessonLiftSteady({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final dy = context.dependOnInheritedWidgetOfExactType<_LiftScope>()?.dy;
+    return Transform.translate(offset: Offset(0, dy ?? 0), child: child);
+  }
 }

@@ -11,6 +11,7 @@ import 'package:teddy_tales/game/room_kind.dart';
 import 'package:teddy_tales/l10n/l10n.dart';
 import 'package:teddy_tales/screens/learning_screen.dart';
 import 'package:teddy_tales/widgets/care_stats_panel.dart';
+import 'package:teddy_tales/widgets/emotion_test_strip.dart';
 import 'package:teddy_tales/widgets/lesson_lift.dart';
 import 'package:teddy_tales/widgets/nursery_baby.dart';
 import 'package:teddy_tales/widgets/pet_header.dart';
@@ -34,6 +35,14 @@ void main() {
   late GameState game;
   late BearFaceCue cue;
   late ValueNotifier<double> sheet;
+
+  /// Проверочная лента эмоций над лапой — там же, где на главном экране
+  /// телефона (низ 102, высота ленты), в поднимаемой сцене, но в
+  /// [LessonLiftSteady]; рядом — такая же полоса комнаты без него.
+  const stripKey = ValueKey('strip');
+  const floorKey = ValueKey('floor');
+  const stripBottom = 102.0;
+  const stripHeight = EmotionTestStrip.height;
 
   /// Игровая с мишкой [look] (`null` — «ребёнок») на экране [screen], как
   /// на главном экране: «ребёнок» — в рамке 1,2 × рост, малыш —
@@ -115,6 +124,22 @@ void main() {
                                 trait: BearTrait.active,
                               ),
                             ),
+                          const Positioned(
+                            left: 0,
+                            width: 40,
+                            bottom: stripBottom,
+                            height: stripHeight,
+                            child: SizedBox(key: floorKey),
+                          ),
+                          const Positioned(
+                            left: 40,
+                            right: 0,
+                            bottom: stripBottom,
+                            height: stripHeight,
+                            child: LessonLiftSteady(
+                              child: _Strip(key: stripKey),
+                            ),
+                          ),
                         ],
                       ),
                     ),
@@ -226,6 +251,58 @@ void main() {
         await tester.pumpAndSettle();
         expect(lift(tester), 0);
       });
+
+      // Проверка 06.12, второй круг: лента лежала в поднимаемой сцене и
+      // первые 0,15–0,25 с урока ехала вверх с комнатой — над краем
+      // выезжающего листа были видны «Эмоции 1–13» и плитки.
+      testWidgets('$name: ${look.name} — лента эмоций не едет с комнатой', (
+        tester,
+      ) async {
+        await pumpRoom(tester, screen, look);
+        final strip = tester.getRect(find.byKey(stripKey));
+        final floor = tester.getRect(find.byKey(floorKey));
+        final state = tester.state(find.byKey(stripKey));
+        var lifted = 0.0;
+
+        /// Кадр за кадром (по 20 мс, 0,6 с): комната может подниматься,
+        /// лента — ни на точку.
+        Future<void> frames() async {
+          for (var i = 0; i < 30; i++) {
+            await tester.pump(const Duration(milliseconds: 20));
+            expect(
+              tester.getRect(find.byKey(stripKey)),
+              rectMoreOrLessEquals(strip, epsilon: 0.01),
+            );
+            final up = floor.top - tester.getRect(find.byKey(floorKey)).top;
+            if (up > lifted) lifted = up;
+          }
+        }
+
+        await tester.tap(find.text('Открыть'));
+        await frames();
+        await tester.tap(find.text('Цвета и формы'));
+        await frames();
+        await tester.tap(find.text('1'));
+        await frames();
+        expect(find.text('Задание 1 из 10'), findsOneWidget);
+
+        // На 375×667 комната поднята у обоих малышей (на больших экранах
+        // сидящему подъём не нужен), а лента на месте и под листом.
+        if (screen == small) {
+          expect(lifted, greaterThan(20));
+          expect(lift(tester), greaterThan(0));
+        }
+        expect(strip.top, greaterThanOrEqualTo(sheetTop(tester)));
+
+        // Закрыли — комната опускается, лента и тут стоит на месте.
+        Navigator.of(tester.element(find.byType(LearningScreen))).pop();
+        await frames();
+        await tester.pumpAndSettle();
+        expect(lift(tester), 0);
+        expect(tester.getRect(find.byKey(floorKey)), floor);
+        // та же лента: прокрутка и нажатая плитка не сбросились
+        expect(tester.state(find.byKey(stripKey)), same(state));
+      });
     }
   }
 
@@ -236,4 +313,18 @@ void main() {
     // высоты не хватает — макушка остаётся под шапкой
     expect(LessonLift.liftFor(head, sheetTop: 200, topReserve: 120), 180);
   });
+}
+
+/// Заглушка ленты эмоций — со своим состоянием, чтобы видеть, что обёртка
+/// [LessonLiftSteady] его не пересоздаёт.
+class _Strip extends StatefulWidget {
+  const _Strip({super.key});
+
+  @override
+  State<_Strip> createState() => _StripState();
+}
+
+class _StripState extends State<_Strip> {
+  @override
+  Widget build(BuildContext context) => const SizedBox.expand();
 }
