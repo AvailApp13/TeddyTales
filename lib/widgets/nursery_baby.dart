@@ -5,7 +5,9 @@ import 'package:flutter/material.dart';
 import '../bear/bear_rig_spec.dart';
 import '../bear/rive_bear_trial.dart';
 import '../game/baby_look.dart';
+import '../game/bear_figure.dart';
 import 'baby_body.dart';
+import 'figure_hit.dart';
 import 'room_scene_backdrop.dart';
 
 /// Малыш в игровой (заказчик 01.12, показ Ирине; ТЗ аниматора: стадия 1 —
@@ -20,8 +22,9 @@ import 'room_scene_backdrop.dart';
 ///
 /// Слои: тень на полу → тело (вырезка, дышит от вдоха самого рига,
 /// [RiveBearTrial.breath]) → голова Rive-мишка без тела. Касания ловит
-/// голова (тап — реакция, ласка, щекотка — как у «ребёнка»); тело их не
-/// ловит — тап по нему идёт в слой «погладить» под сценой.
+/// голова (тап — реакция, ласка, щекотка — как у «ребёнка») и тело —
+/// только по своей фигуре (U-22, заказчик 06.12): тап по телу — та же
+/// реакция и «погладить», мимо малыша — к вещам под ним.
 class NurseryBaby extends StatefulWidget {
   const NurseryBaby({
     super.key,
@@ -138,6 +141,15 @@ class _NurseryBabyState extends State<NurseryBaby> {
   /// появлялся бы на миг без головы (проверка 01.12).
   bool _headReady = false;
 
+  /// Тап по нарисованному телу: голова отвечает той же реакцией, что на
+  /// тап по ней самой ([RiveBearTrial.touch]).
+  final ValueNotifier<int> _touch = ValueNotifier(0);
+
+  void _touchBody() {
+    _touch.value++;
+    widget.onTap?.call();
+  }
+
   @override
   void initState() {
     super.initState();
@@ -152,6 +164,7 @@ class _NurseryBabyState extends State<NurseryBaby> {
   @override
   void dispose() {
     _breath.dispose();
+    _touch.dispose();
     super.dispose();
   }
 
@@ -176,6 +189,8 @@ class _NurseryBabyState extends State<NurseryBaby> {
     breath: _breath,
     onTap: widget.onTap,
     onDone: widget.onDone,
+    hitFigureOnly: true,
+    touch: _touch,
   );
 
   /// Тело и тень проявляются, когда голова готова ([_headReady]).
@@ -218,16 +233,21 @@ class _NurseryBabyState extends State<NurseryBaby> {
             ),
             Positioned.fromRect(
               rect: rect,
-              child: IgnorePointer(
-                child: _withHead(
-                  ValueListenableBuilder<double>(
-                    valueListenable: _breath,
-                    builder: (context, b, child) => lying
-                        ? BabyBody.lieBody(breath: b, child: child!)
-                        : BabyBody.sitBody(breath: b, child: child!),
-                    child: Image.asset(
-                      lying ? BabyBody.lieAsset : BabyBody.sitAsset,
-                      fit: BoxFit.fill,
+              child: FigureHit.mask(
+                mask: lying ? babyLieFigure : babySitFigure,
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: _touchBody,
+                  child: _withHead(
+                    ValueListenableBuilder<double>(
+                      valueListenable: _breath,
+                      builder: (context, b, child) => lying
+                          ? BabyBody.lieBody(breath: b, child: child!)
+                          : BabyBody.sitBody(breath: b, child: child!),
+                      child: Image.asset(
+                        lying ? BabyBody.lieAsset : BabyBody.sitAsset,
+                        fit: BoxFit.fill,
+                      ),
                     ),
                   ),
                 ),

@@ -79,31 +79,132 @@ SlotBox slotBoxIn(GameState game, RoomSlot slot) {
   return item == null ? boxOfHint(slot) : boxOf(slot, item);
 }
 
-/// На сколько точек приподнять комнату в обустройстве, чтобы места [slots]
-/// вышли из-под ленты.
+/// Какие места обведены пунктиром: в обустройстве ([hint]) — все пустые,
+/// пока вещь не выбрана, а с вещью в руках — все места, куда она встанет
+/// (занятые — пунктиром поверх стоящей вещи: тап заменит одно другим).
+Set<RoomSlot> framedSlots(
+  GameState game,
+  RoomKind room, {
+  required bool hint,
+  ShopItem? picked,
+}) {
+  if (!hint) return const {};
+  return {
+    for (final slot in slotsOf(room))
+      if (picked == null
+          ? game.itemInSlot(slot.id) == null
+          : slot.takes(picked))
+        slot,
+  };
+}
+
+/// Зазор между пунктирными рамками соседних мест, доля кадра.
+const double _frameGap = 0.006;
+
+/// Где места видны на кадре (доли кадра): занятое — вещь, пустое — его
+/// рамка; рамки пустых мест из [framed] не налезают ни друг на друга, ни
+/// на обведённые вещи.
+///
+/// Заказчик 06.12 (U-51): в «Обставить» рамка ковра лежала под рамками
+/// игрушек (игрушки стоят на ковре), комод — под рамкой угла, кресло —
+/// под рамкой игрушки слева. Рамка — подсказка «сюда можно», размер она
+/// обещает, а не форму (см. [boxOfHint]), поэтому большая рамка уступает
+/// меньшей: от неё остаётся самая большая часть, свободная от соседей.
+/// Стоящая вещь стоит на линии пола — её рамка снизу почти не режется
+/// (не больше 15 % высоты); ковёр и стена режутся с любой стороны.
+Map<RoomSlot, SlotBox> shownSlotBoxes(
+  GameState game,
+  RoomKind room, {
+  Set<RoomSlot> framed = const {},
+}) {
+  final slots = slotsOf(room);
+  final boxes = {for (final slot in slots) slot: slotBoxIn(game, slot)};
+  // Обведённая вещь не двигается — рамки уступают ей.
+  final placed = <SlotBox>[
+    for (final slot in framed)
+      if (_standing(game, slot) != null) boxes[slot]!,
+  ];
+  final empty = [
+    for (final slot in slots)
+      if (framed.contains(slot) && _standing(game, slot) == null) slot,
+  ]..sort((a, b) => _area(boxes[a]!).compareTo(_area(boxes[b]!)));
+  for (final slot in empty) {
+    final box = _clear(boxes[slot]!, placed, floor: slot.fit == ItemFit.floor);
+    boxes[slot] = box;
+    placed.add(box);
+  }
+  return boxes;
+}
+
+double _area(SlotBox b) => b.width * b.height;
+
+bool _overlap(SlotBox a, SlotBox b) =>
+    a.left < b.left + b.width - 1e-9 &&
+    b.left < a.left + a.width - 1e-9 &&
+    a.top < b.top + b.height - 1e-9 &&
+    b.top < a.top + a.height - 1e-9;
+
+/// Самая большая часть рамки [a], свободная от [others] (с зазором).
+SlotBox _clear(SlotBox a, List<SlotBox> others, {required bool floor}) {
+  final hits = [
+    for (final b in others)
+      if (_overlap(a, b)) b,
+  ];
+  if (hits.isEmpty) return a;
+  final aRight = a.left + a.width;
+  final aBottom = a.top + a.height;
+  final lefts = {a.left, for (final b in hits) b.left + b.width + _frameGap};
+  final rights = {aRight, for (final b in hits) b.left - _frameGap};
+  final tops = {a.top, for (final b in hits) b.top + b.height + _frameGap};
+  final bottoms = {aBottom, for (final b in hits) b.top - _frameGap};
+  SlotBox? best;
+  var bestArea = 0.0;
+  for (final l in lefts) {
+    for (final r in rights) {
+      for (final t in tops) {
+        for (final bt in bottoms) {
+          if (l < a.left || r > aRight || t < a.top || bt > aBottom) continue;
+          if (r - l <= 0 || bt - t <= 0) continue;
+          if (floor && bt < aBottom - 0.15 * a.height) continue;
+          final c = (left: l, top: t, width: r - l, height: bt - t);
+          if (hits.any((b) => _overlap(c, b))) continue;
+          if (_area(c) > bestArea) {
+            best = c;
+            bestArea = _area(c);
+          }
+        }
+      }
+    }
+  }
+  return best ?? a;
+}
+
+/// На сколько точек приподнять комнату, чтобы прямоугольники [boxes] (доли
+/// кадра, см. [shownSlotBoxes]) были видны целиком над краем [barTop] —
+/// лентой обустройства или панелью магазина.
 ///
 /// Заказчик 10.10: место ковра лежит внизу, под лентой обустройства, — ни
-/// рамки, ни самого ковра не видно, и заменить ковёр было нечем. Теперь
-/// середина каждого нужного места с запасом [margin] стоит над лентой
-/// ([barTop]); но самое верхнее не уходит под статус-бар ([topInset]) —
-/// если на всё сразу высоты не хватает, верх важнее: картины и полку
-/// снизу не достать вовсе, а ковёр и наполовину виден. [frame] — кадр
-/// комнаты на экране.
+/// рамки, ни самого ковра не видно, и заменить ковёр было нечем. Тогда
+/// над лентой поднималась середина места; 06.12 (U-51) — нижняя треть
+/// ковра всё ещё под лентой: теперь место видно целиком, с запасом
+/// [margin]. То же для покупки в магазине (U-23): ковёр и игрушки вставали
+/// под панелью. Самое верхнее не уходит под статус-бар ([topInset]) — если
+/// на всё сразу высоты не хватает, верх важнее: картины и полку снизу не
+/// достать вовсе. [frame] — кадр комнаты на экране.
 double furnishLift({
-  required GameState game,
-  required Iterable<RoomSlot> slots,
+  required Iterable<SlotBox> boxes,
   required Rect frame,
   required double barTop,
   required double topInset,
-  double margin = 28,
+  double margin = 8,
 }) {
   var need = 0.0;
   var room = double.infinity;
-  for (final slot in slots) {
-    final box = slotBoxIn(game, slot);
-    final y = frame.top + (box.top + box.height / 2) * frame.height;
-    need = math.max(need, y + margin - barTop);
-    room = math.min(room, y - margin - topInset);
+  for (final box in boxes) {
+    final top = frame.top + box.top * frame.height;
+    final bottom = frame.top + (box.top + box.height) * frame.height;
+    need = math.max(need, bottom + margin - barTop);
+    room = math.min(room, top - margin - topInset);
   }
   if (room == double.infinity) return 0;
   // Комнату только приподнимают, никогда не опускают: сцена обрезана по
@@ -193,6 +294,10 @@ class RoomSlotLayer extends StatelessWidget {
     // видеть все места сразу. Лимит был про подсказку «попробуй сюда» на
     // обычном экране, а это другой разговор.
     final hinted = hint ? empty.toSet() : empty.take(hintLimit).toSet();
+    // Рамки — те же, что считает подъём комнаты ([furnishLift]): не
+    // налезают друг на друга (U-51).
+    final framed = framedSlots(game, room, hint: hint, picked: picked);
+    final boxes = shownSlotBoxes(game, room, framed: framed);
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -205,6 +310,7 @@ class RoomSlotLayer extends StatelessWidget {
               if (slotDepth(slot) == depth)
                 _positioned(
                   slot: slot,
+                  box: boxes[slot]!,
                   width: width,
                   height: height,
                   game: game,
@@ -239,6 +345,7 @@ class RoomSlotLayer extends StatelessWidget {
 
   static Widget _positioned({
     required RoomSlot slot,
+    required SlotBox box,
     required double width,
     required double height,
     required GameState game,
@@ -249,7 +356,6 @@ class RoomSlotLayer extends StatelessWidget {
   }) {
     final item = _standing(game, slot);
     final render = item == null ? null : roomRenderOf(slot.id, item.id);
-    final box = slotBoxIn(game, slot);
 
     return Positioned(
       left: box.left * width,

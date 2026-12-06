@@ -3,6 +3,8 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart' hide Animation;
 import 'package:rive/rive.dart';
 
+import '../game/bear_figure.dart';
+import '../widgets/figure_hit.dart';
 import 'bear_arms.dart';
 import 'bear_file_cache.dart';
 import 'bear_idle_schedule.dart';
@@ -457,7 +459,21 @@ class RiveBearTrial extends StatefulWidget {
     this.onDone,
     this.skin = BearSkin.boy,
     this.arms,
+    this.hitFigureOnly = false,
+    this.touch,
   });
+
+  /// Нажатие ловится только по фигуре мишка, а не во всём его квадрате
+  /// (U-22, заказчик 06.12): рядом стоящая мебель и пустая стена касание
+  /// получают сами. Фигура — снимок рига ([childBoyFigure],
+  /// [childGirlFigure]; у головы без тела — [babyHeadFigure]),
+  /// `tool/bear_figure.py`.
+  final bool hitFigureOnly;
+
+  /// Касание пришло не в саму голову, а в нарисованное тело вокруг неё
+  /// (малыш в игровой, `NurseryBaby`): каждый сигнал — та же реакция на
+  /// касание, что и тап по голове.
+  final Listenable? touch;
 
   /// Руки сидящего укорочены и почти не повёрнуты — уходят под край одеяла
   /// («Сон», 11.10). `null` — как [seated]. В ванне мишка сидит (спокойное
@@ -703,9 +719,12 @@ class _RiveBearTrialState extends State<RiveBearTrial>
     _painter.setTrait(widget.trait, real: true);
     _painter.setMood('mood_${widget.mood.name}', real: true);
     widget.cue.hero.addListener(_load);
+    widget.touch?.addListener(_onTouch);
     _painter.setArms(widget.arms);
     _load();
   }
+
+  void _onTouch() => _react(BearFace.touch);
 
   /// Файл героя на экране; сменился герой — грузится его файл, прежний
   /// показывается, пока новый не готов. Файл берётся у общего кэша
@@ -760,6 +779,10 @@ class _RiveBearTrialState extends State<RiveBearTrial>
       oldWidget.cue.hero.removeListener(_load);
       widget.cue.hero.addListener(_load);
     }
+    if (oldWidget.touch != widget.touch) {
+      oldWidget.touch?.removeListener(_onTouch);
+      widget.touch?.addListener(_onTouch);
+    }
     if (oldWidget.skin != widget.skin || oldWidget.cue != widget.cue) _load();
     if (oldWidget.trait != widget.trait) {
       _painter.setTrait(widget.trait, real: true);
@@ -785,6 +808,7 @@ class _RiveBearTrialState extends State<RiveBearTrial>
   void dispose() {
     widget.cue.removeListener(_onCue);
     widget.cue.hero.removeListener(_load);
+    widget.touch?.removeListener(_onTouch);
     _body.dispose();
     _painter.dispose();
     _pending?.release();
@@ -796,6 +820,30 @@ class _RiveBearTrialState extends State<RiveBearTrial>
   Widget build(BuildContext context) {
     final file = _file;
     if (file == null) return const SizedBox.shrink();
+    final figure = !widget.hitFigureOnly
+        ? null
+        : widget.headOnly
+        ? babyHeadFigure
+        : _fileSkin == BearSkin.girl
+        ? childGirlFigure
+        : childBoyFigure;
+    final bear = _gestures(file);
+    if (figure == null) return bear;
+    return FigureHit(
+      // Артборд вписан по меньшей стороне и прижат к низу — как в
+      // [_toArtboard].
+      contains: (p, size) {
+        final s = math.min(size.width, size.height) / 1024;
+        if (s <= 0) return false;
+        final ox = (size.width - 1024 * s) / 2;
+        final oy = size.height - 1024 * s;
+        return figure.contains((p.dx - ox) / s / 1024, (p.dy - oy) / s / 1024);
+      },
+      child: bear,
+    );
+  }
+
+  Widget _gestures(File file) {
     return GestureDetector(
       key: const ValueKey('rive-bear-trial'),
       behavior: HitTestBehavior.opaque,

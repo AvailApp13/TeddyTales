@@ -91,7 +91,9 @@ class RoomSlot {
   final Set<ItemGroup>? groups;
 
   /// Встанет ли вещь сюда: держится так же, не шире места и своего рода.
+  /// Снятая вещь ([ShopItem.withdrawn], кроватка с 06.12) — никуда.
   bool takes(ShopItem item) {
+    if (item.withdrawn) return false;
     final size = metricsOf(item.id);
     if (size == null) return false;
     if (groups != null && !groups!.contains(item.group)) return false;

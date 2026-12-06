@@ -359,7 +359,7 @@ FLOORS = {
     'floor_carpet': ('carpet', '#E3D8CA'),
     'floor_puzzle': ('puzzle', ['#BFE3D0', '#F3C9D0', '#F6E3A6', '#BFD9F0']),
     'floor_powder': ('planks', '#EBD8D2', {}),         # П7
-    'floor_light': ('planks', '#F1E3CD', {}),          # П2, беленый дуб
+    'floor_light': ('planks', '#F1E3CD', {}),          # П2, белёный дуб
 }
 
 
@@ -519,7 +519,7 @@ def demo(r, out):
         ('Мятная + медовое дерево', r.wall_layer(flat((191, 220, 207))), floor((217, 180, 140))),
         ('Обои «Облака» + тёмный дуб', r.wall_layer(tile(tiles / 'wall-clouds.webp', 0.95)),
          floor((156, 118, 86))),
-        ('Лавандовая + беленый дуб', r.wall_layer(flat((203, 191, 221))), floor((241, 227, 205))),
+        ('Лавандовая + белёный дуб', r.wall_layer(flat((203, 191, 221))), floor((241, 227, 205))),
         ('Обои «Лесные звери» + светлое дерево', r.wall_layer(tile(tiles / 'wall-forest.webp', 1.15)),
          floor((236, 186, 148))),
     ]

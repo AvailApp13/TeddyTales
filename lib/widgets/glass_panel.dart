@@ -12,12 +12,18 @@ import '../theme/app_colors.dart';
 /// [center] — где центр панели, в долях экрана (по умолчанию — на
 /// одеяле/столе, в нижней трети). Появляется с пружинкой, уходит
 /// растворяясь.
+///
+/// [keepBottom] — сколько точек снизу экрана панель не занимает: под ней
+/// лапа и проверочная лента эмоций, их не закрывает ничего, кроме
+/// магазина (заказчик 10.10; окно вещи — 06.12, U-25). Панель встаёт выше
+/// и, если не помещается, сжимает то, что умеет сжиматься (список).
 Future<T?> showGlassPanel<T>({
   required BuildContext context,
   required WidgetBuilder builder,
   Offset center = const Offset(0.5, 0.66),
   double width = 300,
   bool dismissible = true,
+  double keepBottom = 0,
 }) {
   return showGeneralDialog<T>(
     context: context,
@@ -29,11 +35,14 @@ Future<T?> showGlassPanel<T>({
       final size = MediaQuery.sizeOf(context);
       final w = width.clamp(0.0, size.width - 32);
       // Клавиатура поднимает панель над собой, а не прячет её.
+      final keyboard = MediaQuery.viewInsetsOf(context).bottom;
       return Padding(
         padding: EdgeInsets.only(
-          bottom: MediaQuery.viewInsetsOf(context).bottom,
+          bottom: keyboard > keepBottom ? keyboard : keepBottom,
         ),
         child: SafeArea(
+          // Нижний отступ уже внутри [keepBottom] — он мерится от края экрана.
+          bottom: keepBottom <= 0,
           child: CustomSingleChildLayout(
             delegate: _PanelLayout(center: center),
             child: SizedBox(
