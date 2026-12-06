@@ -57,9 +57,19 @@ class KitchenBear extends StatefulWidget {
     this.pet = 0,
     this.refuse = 0,
     this.onTap,
+    this.onAte,
     this.skin = BearSkin.boy,
     this.random,
   });
+
+  /// Мишка доел — дожевал блюдо ([meal]). По нему стол подаёт следующее
+  /// блюдо: раньше оно въезжало через 0,4 с, и мишка жевал уже перед ним
+  /// (тест 06.12, U-55). Не доиграл (риг не загрузился) — всё равно
+  /// приходит, по сроку еды.
+  final VoidCallback? onAte;
+
+  /// Сколько длится «Жуёт»: от его начала до «доел» ([onAte]).
+  static const int chewMs = 4100;
 
   /// Чем выбирать способ поесть ([_KitchenBearState._eat]); `null` —
   /// обычный случайный. Тесты дают свой, чтобы выбор был предсказуем.
@@ -246,6 +256,15 @@ class _KitchenBearState extends State<KitchenBear>
   /// вся цепочка — 10–13 с («Смакует» 3 с + «Жуёт» 4,1 с + реакции).
   static const int _eatingLimitMs = 20000;
 
+  /// Про это блюдо «доел» уже сказано.
+  bool _ateSent = true;
+
+  void _ate() {
+    if (_ateSent) return;
+    _ateSent = true;
+    widget.onAte?.call();
+  }
+
   @override
   void didUpdateWidget(KitchenBear old) {
     super.didUpdateWidget(old);
@@ -276,6 +295,7 @@ class _KitchenBearState extends State<KitchenBear>
     }
     _later.clear();
     _eating = true;
+    _ateSent = false;
     // Второй способ поесть (ТЗ аниматора 5.6, `act_eat_s45_b`; заказчик:
     // «делай»): наугад поровну — сразу «Жуёт» или сначала «Смакует»
     // (утверждённый клип игровой), потом «Жуёт». Новых клипов нет.
@@ -304,6 +324,7 @@ class _KitchenBearState extends State<KitchenBear>
     _after(_eatingLimitMs, () {
       _next.clear();
       _eating = false;
+      _ate();
     });
   }
 
@@ -315,6 +336,8 @@ class _KitchenBearState extends State<KitchenBear>
     Sounds.play(Sfx.chew);
     // «Жуёт» — 4,1 с
     _after(4000, () => Sounds.stop(Sfx.chew));
+    // дожевал — доел (U-55)
+    _after(KitchenBear.chewMs, _ate);
   }
 
   /// Мишка доиграл — следующий шаг цепочки еды; доиграл последний — еда

@@ -4,9 +4,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:teddy_tales/game/food.dart';
+import 'package:teddy_tales/game/room_kind.dart';
 import 'package:teddy_tales/l10n/l10n.dart';
 import 'package:teddy_tales/widgets/dish_carousel.dart';
 import 'package:teddy_tales/widgets/kitchen_cooking.dart';
+import 'package:teddy_tales/widgets/paw_zone.dart';
+import 'package:teddy_tales/widgets/room_scene_backdrop.dart';
+import 'package:teddy_tales/widgets/scene_label.dart';
 
 /// Готовка прямо на кухне (вариант A, заказчик 24.09): рецепт выбирается
 /// на столе, продукты стоят под столом, нужный растворяется и закрашивает
@@ -305,6 +309,78 @@ void main() {
       expect(filled(tester), recipe.steps.length);
       await tester.pumpWidget(const SizedBox());
     });
+
+    // Тест 06.12, U-27: на маленьком телефоне восьмой продукт заходил на
+    // лапу, подписи были около 7 точек. Решение заказчика: ряд уже или выше
+    // лапы, подписи крупнее.
+    for (final (name, size) in [
+      ('маленький телефон', const Size(375, 667)),
+      ('большой телефон', const Size(430, 932)),
+    ]) {
+      for (final recipe in FoodCatalog.recipes) {
+        testWidgets('$name, ${recipe.id}: ряд не заходит на лапу, подписи '
+            'крупнее и не налезают', (tester) async {
+          tester.view.physicalSize = size;
+          tester.view.devicePixelRatio = 1;
+          addTearDown(tester.view.reset);
+          final kitchen = RoomFrame.of(size, RoomKind.kitchen).rect;
+          final paw = PawZone.rect(size);
+          await tester.pumpWidget(
+            app(
+              KitchenCooking(
+                frame: kitchen,
+                recipe: recipe,
+                random: math.Random(3),
+                onClose: () {},
+                keepClear: paw,
+              ),
+            ),
+          );
+          await tester.pump();
+          final keep = paw.inflate(PawZone.gap - 0.5);
+          final labelRects = <Rect>[];
+          for (final ingredient in recipe.allChoices) {
+            final box = tester.getRect(item(ingredient.id));
+            final label = tester.getRect(
+              find.byKey(ValueKey('cook-label-${ingredient.id}')),
+            );
+            expect(box.overlaps(keep), isFalse, reason: ingredient.id);
+            expect(label.overlaps(keep), isFalse, reason: ingredient.id);
+            expect(label.left, greaterThanOrEqualTo(0));
+            expect(label.right, lessThanOrEqualTo(size.width));
+            // кегль подписи — не мельче 10,5 (было 8,5 · масштаб кадра)
+            final scene = tester.widget<SceneLabel>(
+              find.descendant(
+                of: find.byKey(ValueKey('cook-label-${ingredient.id}')),
+                matching: find.byType(SceneLabel),
+              ),
+            );
+            expect(scene.size, greaterThanOrEqualTo(10.5));
+            // капсула подписи — в отведённом ей месте (длинное название
+            // уменьшается, а не вылезает и не обрезается многоточием)
+            final capsule = tester.getRect(
+              find.descendant(
+                of: find.byKey(ValueKey('cook-label-${ingredient.id}')),
+                matching: find.byType(SceneLabel),
+              ),
+            );
+            expect(capsule.left, greaterThanOrEqualTo(label.left - 0.5));
+            expect(capsule.right, lessThanOrEqualTo(label.right + 0.5));
+            labelRects.add(capsule);
+          }
+          for (var i = 0; i < labelRects.length; i++) {
+            for (var j = i + 1; j < labelRects.length; j++) {
+              expect(
+                labelRects[i].deflate(0.5).overlaps(labelRects[j].deflate(0.5)),
+                isFalse,
+                reason: 'подписи $i и $j налезают',
+              );
+            }
+          }
+          await tester.pumpWidget(const SizedBox());
+        });
+      }
+    }
 
     testWidgets('крестик бросает готовку', (tester) async {
       await pump(tester, FoodCatalog.recipeById('fruit_salad'));

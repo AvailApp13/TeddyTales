@@ -1,9 +1,13 @@
+import 'dart:math' as math;
+
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
 import '../l10n/l10n.dart';
 import '../theme/app_colors.dart';
 import 'glass_panel.dart';
+import 'paw_zone.dart';
+import 'tablet_scale.dart';
 
 /// Выбор времени будильника «проснёмся вместе». Заказчик 22.09: «скролл,
 /// как на айфоне»; 26.09: не лист снизу, а компактное окно из матового
@@ -12,23 +16,146 @@ import 'glass_panel.dart';
 /// Формат времени пока 24-часовой для всех: к региону привяжем при
 /// регистрации, это отдельное решение заказчика. Возвращает выбранное
 /// время или `null`, если закрыли без «Готово».
+///
+/// Окно лапу не задевает (тест 06.12, U-28: на маленьком телефоне низ окна
+/// и «Готово» лежали на лапе): где места мало, барабан ниже, а окно чуть
+/// выше — ровно настолько, чтобы его низ был над лапой ([AlarmPlace]).
 Future<TimeOfDay?> showAlarmSheet({
   required BuildContext context,
   required TimeOfDay initial,
 }) {
+  final screen = MediaQuery.sizeOf(context);
+  final place = AlarmPlace.of(
+    screen: screen,
+    padding: MediaQuery.paddingOf(context),
+    lift: TabletScale.bottomLift(context),
+    header: AlarmPanelSize.header(
+      context.l10n.bedroomAlarmHelp,
+      panelWidth: math.min(AlarmPanelSize.width, screen.width - 32),
+      textScaler: MediaQuery.textScalerOf(context),
+    ),
+  );
   return showGlassPanel<TimeOfDay>(
     context: context,
     // На одеяле, под мишкой.
-    center: const Offset(0.5, 0.71),
-    width: 292,
-    builder: (context) => _AlarmPanel(initial: initial),
+    center: Offset(0.5, place.centerY),
+    width: AlarmPanelSize.width,
+    builder: (context) => _AlarmPanel(initial: initial, compact: place.compact),
   );
 }
 
+/// Где встаёт окно будильника и какой высоты барабан.
+class AlarmPlace {
+  const AlarmPlace({required this.centerY, required this.compact});
+
+  /// Где центр окна, в долях высоты безопасной зоны.
+  final double centerY;
+
+  /// Барабан ниже ([AlarmPanelSize.wheelCompact]): на маленьком экране окно
+  /// в полную высоту легло бы на лапу или закрыло бы мишку.
+  final bool compact;
+
+  /// Как всегда — на одеяле, под мишкой.
+  static const double usualCenter = 0.71;
+
+  /// Место окна на экране [screen] с безопасными полями [padding]; [lift] —
+  /// подъём лапы над панелью навигации планшета; [header] — высота строки
+  /// заголовка ([AlarmPanelSize.header]). Окно раскладывается внутри
+  /// безопасной зоны ([showGlassPanel]), лапа стоит от низа экрана.
+  factory AlarmPlace.of({
+    required Size screen,
+    EdgeInsets padding = EdgeInsets.zero,
+    double lift = 0,
+    double header = AlarmPanelSize.headerMin,
+  }) {
+    final height = screen.height - padding.vertical;
+    if (height <= 0) {
+      return const AlarmPlace(centerY: usualCenter, compact: false);
+    }
+    // Низ окна — не ниже верха лапы с зазором (в точках безопасной зоны).
+    final floor =
+        PawZone.rect(screen, lift: lift).top - PawZone.gap - padding.top;
+    final usual = usualCenter * height;
+    final full = AlarmPanelSize.height(header: header, compact: false);
+    if (usual + full / 2 <= floor) {
+      return const AlarmPlace(centerY: usualCenter, compact: false);
+    }
+    final compact = AlarmPanelSize.height(header: header, compact: true);
+    final y = math.min(usual, floor - compact / 2);
+    return AlarmPlace(centerY: y / height, compact: true);
+  }
+}
+
+/// Размеры окна будильника: стеклянные поля и рамка, заголовок, барабан,
+/// кнопки.
+abstract final class AlarmPanelSize {
+  /// Ширина окна (на узком экране — по экрану без полей 16).
+  static const double width = 292;
+
+  /// Поля стекла ([GlassPanel]: 14 сверху, 16 снизу, 16 по бокам) и его
+  /// рамка 1,2.
+  static const double _padTop = 14;
+  static const double _padBottom = 16;
+  static const double _padSide = 16;
+  static const double _border = 1.2;
+
+  /// Строка заголовка — не ниже кружка с будильником.
+  static const double headerMin = 34;
+
+  /// Кружок с будильником и отступ до текста.
+  static const double _badge = 34 + 10;
+
+  /// Кнопки «Отмена» и «Готово» ([GlassButton]).
+  static const double _buttons = 46;
+
+  /// Барабан в полную высоту: видны три строки.
+  static const double wheel = 132;
+
+  /// Барабан маленького экрана: выбранная строка и края соседних.
+  static const double wheelCompact = 104;
+
+  /// Отступы между заголовком, барабаном и кнопками.
+  static const double gapAbove = 10;
+  static const double gapBelow = 12;
+  static const double gapAboveCompact = 8;
+  static const double gapBelowCompact = 10;
+
+  /// Высота строки заголовка с текстом [text] в окне шириной [panelWidth]:
+  /// длинный текст переносится на вторую строку.
+  static double header(
+    String text, {
+    double panelWidth = width,
+    TextScaler textScaler = TextScaler.noScaling,
+  }) {
+    final painter = TextPainter(
+      text: TextSpan(text: text, style: glassText(17, 800)),
+      textDirection: TextDirection.ltr,
+      textScaler: textScaler,
+    )..layout(maxWidth: panelWidth - 2 * (_padSide + _border) - _badge);
+    final height = painter.height;
+    painter.dispose();
+    return math.max(headerMin, height);
+  }
+
+  /// Высота всего окна.
+  static double height({required double header, required bool compact}) =>
+      2 * _border +
+      _padTop +
+      header +
+      (compact ? gapAboveCompact : gapAbove) +
+      (compact ? wheelCompact : wheel) +
+      (compact ? gapBelowCompact : gapBelow) +
+      _buttons +
+      _padBottom;
+}
+
 class _AlarmPanel extends StatefulWidget {
-  const _AlarmPanel({required this.initial});
+  const _AlarmPanel({required this.initial, this.compact = false});
 
   final TimeOfDay initial;
+
+  /// Маленький экран — барабан ниже ([AlarmPlace]).
+  final bool compact;
 
   @override
   State<_AlarmPanel> createState() => _AlarmPanelState();
@@ -72,9 +199,15 @@ class _AlarmPanelState extends State<_AlarmPanel> {
             ),
           ],
         ),
-        const SizedBox(height: 10),
         SizedBox(
-          height: 132,
+          height: widget.compact
+              ? AlarmPanelSize.gapAboveCompact
+              : AlarmPanelSize.gapAbove,
+        ),
+        SizedBox(
+          height: widget.compact
+              ? AlarmPanelSize.wheelCompact
+              : AlarmPanelSize.wheel,
           child: Stack(
             alignment: Alignment.center,
             children: [
@@ -122,7 +255,11 @@ class _AlarmPanelState extends State<_AlarmPanel> {
             ],
           ),
         ),
-        const SizedBox(height: 12),
+        SizedBox(
+          height: widget.compact
+              ? AlarmPanelSize.gapBelowCompact
+              : AlarmPanelSize.gapBelow,
+        ),
         Row(
           children: [
             Expanded(

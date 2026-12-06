@@ -130,12 +130,6 @@ abstract class AppLocalizations {
   /// **'TeddyTales'**
   String get appTitle;
 
-  /// No description provided for @bathActionToilet.
-  ///
-  /// In ru, this message translates to:
-  /// **'В туалет'**
-  String get bathActionToilet;
-
   /// No description provided for @bathActionWash.
   ///
   /// In ru, this message translates to:
@@ -189,12 +183,6 @@ abstract class AppLocalizations {
   /// In ru, this message translates to:
   /// **'Малыша пока не купаем — искупаем, когда подрастёт'**
   String get bathWashSoon;
-
-  /// No description provided for @bathToiletSoon.
-  ///
-  /// In ru, this message translates to:
-  /// **'Горшок ещё в работе — скоро научим'**
-  String get bathToiletSoon;
 
   /// No description provided for @bearRigMissingHint.
   ///
@@ -4018,23 +4006,11 @@ abstract class AppLocalizations {
   /// **'Бутылочка'**
   String get kitchenBottle;
 
-  /// No description provided for @kitchenBottleSoon.
-  ///
-  /// In ru, this message translates to:
-  /// **'Бутылочка с молоком — скоро: ждём анимацию малыша'**
-  String get kitchenBottleSoon;
-
   /// No description provided for @bathActionDiaper.
   ///
   /// In ru, this message translates to:
   /// **'Подгузник'**
   String get bathActionDiaper;
-
-  /// No description provided for @bathDiaperSoon.
-  ///
-  /// In ru, this message translates to:
-  /// **'Смена подгузника — скоро: ждём анимацию малыша'**
-  String get bathDiaperSoon;
 
   /// No description provided for @dishFish.
   ///
@@ -4593,6 +4569,42 @@ abstract class AppLocalizations {
   /// In ru, this message translates to:
   /// **'Замкнутая'**
   String get traitReservedGirl;
+
+  /// Плашка сверху: откуда пришли монеты-бонус (тест 06.12, U-57).
+  ///
+  /// In ru, this message translates to:
+  /// **'Задание дня выполнено +{coins}'**
+  String bonusTaskDone(int coins);
+
+  /// Плашка сверху: откуда пришли монеты-бонус (тест 06.12, U-57).
+  ///
+  /// In ru, this message translates to:
+  /// **'Задание недели выполнено +{coins}'**
+  String bonusWeekDone(int coins);
+
+  /// Плашка сверху: откуда пришли монеты-бонус (тест 06.12, U-57).
+  ///
+  /// In ru, this message translates to:
+  /// **'Завтрак вовремя +{coins}'**
+  String bonusBreakfast(int coins);
+
+  /// Плашка сверху: откуда пришли монеты-бонус (тест 06.12, U-57).
+  ///
+  /// In ru, this message translates to:
+  /// **'Обед вовремя +{coins}'**
+  String bonusLunch(int coins);
+
+  /// Плашка сверху: откуда пришли монеты-бонус (тест 06.12, U-57).
+  ///
+  /// In ru, this message translates to:
+  /// **'Ужин вовремя +{coins}'**
+  String bonusDinner(int coins);
+
+  /// Плашка сверху: откуда пришли монеты-бонус (тест 06.12, U-57).
+  ///
+  /// In ru, this message translates to:
+  /// **'Сон вовремя +{coins}'**
+  String bonusBedtime(int coins);
 }
 
 class _AppLocalizationsDelegate

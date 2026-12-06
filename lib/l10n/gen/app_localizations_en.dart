@@ -62,9 +62,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get appTitle => 'TeddyTales';
 
   @override
-  String get bathActionToilet => 'Potty';
-
-  @override
   String get bathActionWash => 'Take a bath';
 
   @override
@@ -93,9 +90,6 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get bathWashSoon =>
       'No baths for the baby yet — bath time comes when the cub grows up a little';
-
-  @override
-  String get bathToiletSoon => 'The potty is still in the works';
 
   @override
   String bearRigMissingHint(String path) {
@@ -2296,15 +2290,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get kitchenBottle => 'Bottle';
 
   @override
-  String get kitchenBottleSoon =>
-      'Milk bottle is coming soon — waiting for the baby animation';
-
-  @override
   String get bathActionDiaper => 'Diaper';
-
-  @override
-  String get bathDiaperSoon =>
-      'Diaper change is coming soon — waiting for the baby animation';
 
   @override
   String get dishFish => 'Fish';
@@ -2626,4 +2612,34 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get traitReservedGirl => 'Reserved';
+
+  @override
+  String bonusTaskDone(int coins) {
+    return 'Daily task done +$coins';
+  }
+
+  @override
+  String bonusWeekDone(int coins) {
+    return 'Weekly task done +$coins';
+  }
+
+  @override
+  String bonusBreakfast(int coins) {
+    return 'Breakfast on time +$coins';
+  }
+
+  @override
+  String bonusLunch(int coins) {
+    return 'Lunch on time +$coins';
+  }
+
+  @override
+  String bonusDinner(int coins) {
+    return 'Dinner on time +$coins';
+  }
+
+  @override
+  String bonusBedtime(int coins) {
+    return 'Bedtime on time +$coins';
+  }
 }
