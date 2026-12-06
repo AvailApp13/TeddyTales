@@ -97,11 +97,19 @@ abstract final class NotificationTexts {
     'hungry': ['Малыш проголодался', 'Кажется, пора перекусить.', 'Your little one is hungry', 'Looks like it is time for a snack.', '宝宝饿了', '好像该吃点东西了。'],
     'play': ['Малыш зовёт играть', 'Ему скучно одному.', 'Your little one wants to play', 'It is dull all alone.', '宝宝想玩', '一个人有点无聊。'],
     'sleep': ['Пора спать', 'Малыш зевает и трёт глаза.', 'Time for bed', 'Your little one is yawning.', '该睡觉了', '宝宝在打哈欠。'],
-    'task': ['Новое задание', 'Загляни в раздел обучения.', 'A new task', 'Take a look at the learning section.', '有新任务', '去学习区看看吧。'],
+    'task': ['Новое задание', 'Загляните в раздел обучения.', 'A new task', 'Take a look at the learning section.', '有新任务', '去学习区看看吧。'],
     'gift': ['Подарок ждёт', 'Кто-то приготовил сюрприз.', 'A gift is waiting', 'Someone left a surprise.', '有礼物', '有人给你准备了惊喜。'],
     'stage': ['Малыш подрос', 'Открылось что-то новое.', 'Your little one grew up', 'Something new has opened.', '宝宝长大了', '有新内容解锁了。'],
-    'event': ['Сегодня особенный день', 'Заходи, расскажу.', 'Today is special', 'Come in, I will tell you.', '今天很特别', '快来，我告诉你。'],
+    'event': ['Сегодня особенный день', 'Заходите, расскажу.', 'Today is special', 'Come in, I will tell you.', '今天很特别', '快来，我告诉你。'],
     'shop': ['Новинки в магазине', 'Появились новые вещи.', 'New in the shop', 'Fresh things have arrived.', '商店上新', '有新东西啦。'],
+  };
+
+  /// Стартовые тексты до 06.12, на «ты» (тест 06.12, U-39: по-русски — на
+  /// «вы»). На сервере их заменила миграция 0036; пока где-то лежат
+  /// прежние, их тоже не считаем правкой панели.
+  static const Map<String, (String, String)> _legacySeedRu = {
+    'task': ('Новое задание', 'Загляни в раздел обучения.'),
+    'event': ('Сегодня особенный день', 'Заходи, расскажу.'),
   };
 
   /// Взять строки панели `{kind, title_ru, body_ru, title_en, …}`.
@@ -118,6 +126,11 @@ abstract final class NotificationTexts {
         if (title is! String || body is! String) continue;
         if (title.trim().isEmpty || body.trim().isEmpty) continue;
         if (seed != null && seed[2 * i] == title && seed[2 * i + 1] == body) {
+          continue;
+        }
+        // Прежний стартовый текст на «ты» — тоже не правка панели.
+        final legacy = lang == BearLanguage.ru ? _legacySeedRu[kind] : null;
+        if (legacy != null && legacy.$1 == title && legacy.$2 == body) {
           continue;
         }
         (out[kind] ??= {})[lang] = SmartCopy(title, body);
@@ -170,7 +183,7 @@ SmartCopy _compose(
 String _fill(String text, String name) => text.replaceAll('{name}', name);
 
 const _bundleTitle = {
-  BearLanguage.ru: '{name} зовёт тебя',
+  BearLanguage.ru: '{name} зовёт вас',
   BearLanguage.en: '{name} is calling you',
   BearLanguage.zh: '{name}在叫你',
 };
@@ -215,32 +228,35 @@ const Map<BearLanguage, Map<String, List<(String, String)>>> _variants = {
     'hungry': [
       ('{name} проголодался', 'Кажется, пора перекусить.'),
       ('Животик урчит', '{name} заглядывает на кухню.'),
-      ('Время еды', '{name} ждёт тебя за столом.'),
+      ('Время еды', '{name} ждёт вас за столом.'),
     ],
     'play': [
       ('{name} зовёт играть', 'Одному скучно.'),
       ('Поиграем?', '{name} принёс игрушку.'),
-      ('{name} заскучал', 'Хочет повеселиться с тобой.'),
+      ('{name} заскучал', 'Хочет повеселиться с вами.'),
     ],
     'sleep': [
       ('Пора спать', '{name} зевает и трёт глазки.'),
-      ('{name} клюёт носом', 'Уложишь в кроватку?'),
+      ('{name} клюёт носом', 'Уложите в кроватку?'),
     ],
     'task': [
-      ('Задания дня', '{name} приготовил для тебя три задания.'),
+      ('Задания дня', '{name} приготовил для вас три задания.'),
       ('Новый урок', '{name} хочет узнать что-то новое.'),
     ],
     'gift': [
-      ('Подарок ждёт', '{name} нашёл сегодняшний подарок — открой его.'),
-      ('Сюрприз дня', 'Загляни: для тебя подарок от {name}.'),
+      (
+        'Подарок ждёт',
+        '{name} нашёл сегодняшний подарок — откройте его.',
+      ),
+      ('Сюрприз дня', 'Загляните: для вас подарок от {name}.'),
     ],
-    'stage': [('{name} подрос!', 'Посмотри, каким он стал.')],
-    'miss': [('{name} скучает', 'Загляни хоть на минутку.')],
-    'away': [('{name} ждёт тебя', 'Гостит у бабушки и приготовил подарок.')],
+    'stage': [('{name} подрос!', 'Посмотрите, каким он стал.')],
+    'miss': [('{name} скучает', 'Загляните хоть на минутку.')],
+    'away': [('{name} ждёт вас', 'Гостит у бабушки и приготовил подарок.')],
     'week': [
-      ('{name} очень скучает', 'Возвращайся — у бабушки для тебя подарок.'),
+      ('{name} очень скучает', 'Возвращайтесь — у бабушки для вас подарок.'),
     ],
-    'event': [('Сегодня особенный день', 'Заходи, {name} расскажет.')],
+    'event': [('Сегодня особенный день', 'Заходите, {name} расскажет.')],
   },
   BearLanguage.en: {
     'hungry': [
@@ -300,12 +316,12 @@ const Map<BearLanguage, Map<String, List<(String, String)>>> _variants = {
 /// «Скучает» по характеру (КП 7.4: характер влияет на подсказки).
 const Map<BearLanguage, Map<BearTrait, String>> _missByTrait = {
   BearLanguage.ru: {
-    BearTrait.active: '{name} уже всё перебегал без тебя. Поиграем?',
+    BearTrait.active: '{name} уже всё перебегал без вас. Поиграем?',
     BearTrait.curious: '{name} нашёл что-то интересное и ждёт, чтобы показать.',
     BearTrait.affectionate: '{name} очень скучает и хочет обнимашек.',
-    BearTrait.calm: '{name} тихонько ждёт тебя у окошка.',
-    BearTrait.independent: '{name} справляется сам, но с тобой веселее.',
-    BearTrait.reserved: '{name} ничего не говорит, но ждёт тебя.',
+    BearTrait.calm: '{name} тихонько ждёт вас у окошка.',
+    BearTrait.independent: '{name} справляется сам, но с вами веселее.',
+    BearTrait.reserved: '{name} ничего не говорит, но ждёт вас.',
   },
   BearLanguage.en: {
     BearTrait.active: '{name} has run all around without you. Let\'s play?',

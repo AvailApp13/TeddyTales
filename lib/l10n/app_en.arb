@@ -276,7 +276,6 @@
   "learnCatWorldTitle": "The World Around",
   "learnCorrectToast": "{coins, plural, one{Correct! +{coins} coin} other{Correct! +{coins} coins}}",
   "learnCorrectRepeatToast": "Correct! Level already done — coins are for new levels",
-  "learnGamesTitle": "Games",
   "learnLevelDoneToast": "{coins, plural, one{Level complete! +{coins} coin} other{Level complete! +{coins} coins}}",
   "learnLevelsCount": "{count, plural, one{{count} level} other{{count} levels}}",
   "learnQuizTitle": "{category} · level {level}",
@@ -859,5 +858,61 @@
   "growthUnlockRoom": "Playing with the room",
   "growthUnlockTrait": "Personality shows",
   "growthUnlockAll": "Everything in the game opens up",
-  "growthUnlockForever": "Play on without limits"
+  "growthUnlockForever": "Play on without limits",
+  "stageNewbornGirl": "Newborn",
+  "@stageNewbornGirl": {
+    "description": "Тест 06.12, U-14: женский род для девочки (героиня JOY). В английском и китайском рода нет — текст как у основы."
+  },
+  "stageCrawlingGirl": "Crawling baby",
+  "@stageCrawlingGirl": {
+    "description": "Тест 06.12, U-14: женский род для девочки (героиня JOY). В английском и китайском рода нет — текст как у основы."
+  },
+  "stageGrowingGirl": "Growing up",
+  "@stageGrowingGirl": {
+    "description": "Тест 06.12, U-14: женский род для девочки (героиня JOY). В английском и китайском рода нет — текст как у основы."
+  },
+  "stageAdultGirl": "Grown-up",
+  "@stageAdultGirl": {
+    "description": "Тест 06.12, U-14: женский род для девочки (героиня JOY). В английском и китайском рода нет — текст как у основы."
+  },
+  "stageUpCelebrateGirl": "{name} has grown! Now: “{stage}”. A gift of coins",
+  "@stageUpCelebrateGirl": {
+    "description": "Тест 06.12, U-14: женский род для девочки (героиня JOY). В английском и китайском рода нет — текст как у основы."
+  },
+  "shareGrownGirl": "{name} has grown!",
+  "@shareGrownGirl": {
+    "description": "Тест 06.12, U-14: женский род для девочки (героиня JOY). В английском и китайском рода нет — текст как у основы."
+  },
+  "sleepAwayTiredGirl": "Not rested yet — Sleep {pct}%",
+  "@sleepAwayTiredGirl": {
+    "description": "Тест 06.12, U-14: женский род для девочки (героиня JOY). В английском и китайском рода нет — текст как у основы."
+  },
+  "welcomeBackGrandmaGirl": "{name} stayed with grandma while you were away: fed, washed and missing you a lot. Grandma sent some coins as a gift!",
+  "@welcomeBackGrandmaGirl": {
+    "description": "Тест 06.12, U-14: женский род для девочки (героиня JOY). В английском и китайском рода нет — текст как у основы."
+  },
+  "traitActiveGirl": "Active",
+  "@traitActiveGirl": {
+    "description": "Тест 06.12, U-14: женский род для девочки (героиня JOY). В английском и китайском рода нет — текст как у основы."
+  },
+  "traitCuriousGirl": "Curious",
+  "@traitCuriousGirl": {
+    "description": "Тест 06.12, U-14: женский род для девочки (героиня JOY). В английском и китайском рода нет — текст как у основы."
+  },
+  "traitAffectionateGirl": "Affectionate",
+  "@traitAffectionateGirl": {
+    "description": "Тест 06.12, U-14: женский род для девочки (героиня JOY). В английском и китайском рода нет — текст как у основы."
+  },
+  "traitCalmGirl": "Calm",
+  "@traitCalmGirl": {
+    "description": "Тест 06.12, U-14: женский род для девочки (героиня JOY). В английском и китайском рода нет — текст как у основы."
+  },
+  "traitIndependentGirl": "Independent",
+  "@traitIndependentGirl": {
+    "description": "Тест 06.12, U-14: женский род для девочки (героиня JOY). В английском и китайском рода нет — текст как у основы."
+  },
+  "traitReservedGirl": "Reserved",
+  "@traitReservedGirl": {
+    "description": "Тест 06.12, U-14: женский род для девочки (героиня JOY). В английском и китайском рода нет — текст как у основы."
+  }
 }

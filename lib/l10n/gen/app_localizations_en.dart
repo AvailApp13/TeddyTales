@@ -915,9 +915,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'Correct! Level already done — coins are for new levels';
 
   @override
-  String get learnGamesTitle => 'Games';
-
-  @override
   String learnLevelDoneToast(int coins) {
     String _temp0 = intl.Intl.pluralLogic(
       coins,
@@ -2572,4 +2569,54 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get growthUnlockForever => 'Play on without limits';
+
+  @override
+  String get stageNewbornGirl => 'Newborn';
+
+  @override
+  String get stageCrawlingGirl => 'Crawling baby';
+
+  @override
+  String get stageGrowingGirl => 'Growing up';
+
+  @override
+  String get stageAdultGirl => 'Grown-up';
+
+  @override
+  String stageUpCelebrateGirl(String name, String stage) {
+    return '$name has grown! Now: “$stage”. A gift of coins';
+  }
+
+  @override
+  String shareGrownGirl(String name) {
+    return '$name has grown!';
+  }
+
+  @override
+  String sleepAwayTiredGirl(int pct) {
+    return 'Not rested yet — Sleep $pct%';
+  }
+
+  @override
+  String welcomeBackGrandmaGirl(String name) {
+    return '$name stayed with grandma while you were away: fed, washed and missing you a lot. Grandma sent some coins as a gift!';
+  }
+
+  @override
+  String get traitActiveGirl => 'Active';
+
+  @override
+  String get traitCuriousGirl => 'Curious';
+
+  @override
+  String get traitAffectionateGirl => 'Affectionate';
+
+  @override
+  String get traitCalmGirl => 'Calm';
+
+  @override
+  String get traitIndependentGirl => 'Independent';
+
+  @override
+  String get traitReservedGirl => 'Reserved';
 }

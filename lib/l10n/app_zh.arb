@@ -276,7 +276,6 @@
   "learnCatWorldTitle": "认识世界",
   "learnCorrectToast": "{coins, plural, other{答对了！+{coins}金币}}",
   "learnCorrectRepeatToast": "答对了！此关已通过，新关卡才有金币",
-  "learnGamesTitle": "游戏",
   "learnLevelDoneToast": "{coins, plural, other{通关啦！+{coins}金币}}",
   "learnLevelsCount": "{count, plural, other{{count}个关卡}}",
   "learnQuizTitle": "{category} · 第{level}关",
@@ -913,5 +912,61 @@
   "growthUnlockForever": "游戏无限制继续",
   "@growthUnlockForever": {
     "description": "⚠ Вычитка носителем китайского языка перед выпуском (анимация роста, 05.12)."
+  },
+  "stageNewbornGirl": "新生",
+  "@stageNewbornGirl": {
+    "description": "Тест 06.12, U-14: женский род для девочки (героиня JOY). В английском и китайском рода нет — текст как у основы."
+  },
+  "stageCrawlingGirl": "爬行宝宝",
+  "@stageCrawlingGirl": {
+    "description": "Тест 06.12, U-14: женский род для девочки (героиня JOY). В английском и китайском рода нет — текст как у основы."
+  },
+  "stageGrowingGirl": "成长期",
+  "@stageGrowingGirl": {
+    "description": "Тест 06.12, U-14: женский род для девочки (героиня JOY). В английском и китайском рода нет — текст как у основы."
+  },
+  "stageAdultGirl": "成年",
+  "@stageAdultGirl": {
+    "description": "Тест 06.12, U-14: женский род для девочки (героиня JOY). В английском и китайском рода нет — текст как у основы."
+  },
+  "stageUpCelebrateGirl": "{name}长大了！现在是「{stage}」。奖励金币",
+  "@stageUpCelebrateGirl": {
+    "description": "Тест 06.12, U-14: женский род для девочки (героиня JOY). В английском и китайском рода нет — текст как у основы."
+  },
+  "shareGrownGirl": "{name}长大了！",
+  "@shareGrownGirl": {
+    "description": "Тест 06.12, U-14: женский род для девочки (героиня JOY). В английском и китайском рода нет — текст как у основы."
+  },
+  "sleepAwayTiredGirl": "还没睡够——睡眠 {pct}%",
+  "@sleepAwayTiredGirl": {
+    "description": "Тест 06.12, U-14: женский род для девочки (героиня JOY). В английском и китайском рода нет — текст как у основы."
+  },
+  "welcomeBackGrandmaGirl": "你不在的时候，{name}去奶奶家住了：吃饱了、洗干净了，很想你。奶奶还送来了金币！",
+  "@welcomeBackGrandmaGirl": {
+    "description": "Тест 06.12, U-14: женский род для девочки (героиня JOY). В английском и китайском рода нет — текст как у основы."
+  },
+  "traitActiveGirl": "活泼",
+  "@traitActiveGirl": {
+    "description": "Тест 06.12, U-14: женский род для девочки (героиня JOY). В английском и китайском рода нет — текст как у основы."
+  },
+  "traitCuriousGirl": "好奇",
+  "@traitCuriousGirl": {
+    "description": "Тест 06.12, U-14: женский род для девочки (героиня JOY). В английском и китайском рода нет — текст как у основы."
+  },
+  "traitAffectionateGirl": "亲昵",
+  "@traitAffectionateGirl": {
+    "description": "Тест 06.12, U-14: женский род для девочки (героиня JOY). В английском и китайском рода нет — текст как у основы."
+  },
+  "traitCalmGirl": "文静",
+  "@traitCalmGirl": {
+    "description": "Тест 06.12, U-14: женский род для девочки (героиня JOY). В английском и китайском рода нет — текст как у основы."
+  },
+  "traitIndependentGirl": "独立",
+  "@traitIndependentGirl": {
+    "description": "Тест 06.12, U-14: женский род для девочки (героиня JOY). В английском и китайском рода нет — текст как у основы."
+  },
+  "traitReservedGirl": "内敛",
+  "@traitReservedGirl": {
+    "description": "Тест 06.12, U-14: женский род для девочки (героиня JOY). В английском и китайском рода нет — текст как у основы."
   }
 }

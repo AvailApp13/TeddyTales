@@ -95,15 +95,27 @@ class _ToastQueue {
   final Queue<_ToastData> _pending = Queue();
   OverlayEntry? _current;
 
+  /// Что сейчас на экране и не уходит. Уходящая плашка (свайп, конец
+  /// срока) уже не считается: новое нажатие после неё — новый ответ.
+  _ToastData? _shown;
+
   /// Ждут ли своей очереди другие: тогда текущая плашка уходит раньше.
   bool get busy => _pending.isNotEmpty;
 
   void add(_ToastData data) {
-    // То же самое подряд не копим: второе «Куплено: …» в очереди — шум.
-    final last = _pending.isNotEmpty ? _pending.last : null;
-    if (last != null && last.message == data.message) return;
+    // Текст, который уже на экране, повторно не выходит (тест 06.12, U-53,
+    // решение заказчика): двойное нажатие «Тюль» давало ту же плашку
+    // второй раз сразу после первой, три быстрых — больше 6 с плашек.
+    if (_shown?.message == data.message) return;
+    // То же самое в очереди не копим: второе «Куплено: …» — шум.
+    if (_pending.any((waiting) => waiting.message == data.message)) return;
     _pending.add(data);
     if (_current == null) _next();
+  }
+
+  /// Плашка с [data] начала уходить.
+  void leaving(_ToastData data) {
+    if (identical(_shown, data)) _shown = null;
   }
 
   void _next() {
@@ -112,12 +124,14 @@ class _ToastQueue {
       return;
     }
     final data = _pending.removeFirst();
+    _shown = data;
     late final OverlayEntry entry;
     entry = OverlayEntry(
       builder: (_) => _TopToast(
         data: data,
         queue: this,
         onDone: () {
+          leaving(data);
           if (entry.mounted) entry.remove();
           if (identical(_current, entry)) _current = null;
           _next();
@@ -187,6 +201,7 @@ class _TopToastState extends State<_TopToast>
   void _leave() {
     if (_leaving) return;
     _leaving = true;
+    widget.queue.leaving(widget.data);
     _hold?.cancel();
     _slide.reverse();
   }

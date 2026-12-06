@@ -347,7 +347,7 @@ class _LearningScreenState extends State<LearningScreen> {
     return Column(
       children: [
         _SheetHead(
-          title: l10n.learnGamesTitle,
+          title: l10n.learnTitle,
           coins: widget.game.coins,
           onBack: () => Navigator.maybePop(context),
         ),
@@ -402,7 +402,7 @@ class _LearningScreenState extends State<LearningScreen> {
     return Column(
       children: [
         _SheetHead(
-          title: context.l10n.learnGamesTitle,
+          title: context.l10n.learnTitle,
           coins: widget.game.coins,
           onBack: () => Navigator.maybePop(context),
         ),
@@ -515,6 +515,7 @@ class _LearningScreenState extends State<LearningScreen> {
                   category: category,
                   done: widget.game.eduProgress(category.id),
                   stage: widget.game.bear.state.stage,
+                  girl: widget.game.profile.skin == BearSkin.girl,
                   onTap: () => _openCategory(category),
                 ),
                 const SizedBox(height: 8),
@@ -802,10 +803,14 @@ class _CategoryTile extends StatelessWidget {
     required this.done,
     required this.stage,
     required this.onTap,
+    this.girl = false,
   });
 
   final _EduCategory category;
   final int done;
+
+  /// Девочка — стадия замка в женском роде (U-14).
+  final bool girl;
 
   /// Стадия питомца: от неё зависит, открыта ли категория.
   final BearStage stage;
@@ -862,7 +867,7 @@ class _CategoryTile extends StatelessWidget {
                       unlocked
                           ? l10n.learnLevelsCount(_levelsPerCategory)
                           : l10n.learnCatLocked(
-                              stageTitle(l10n, category.minStage),
+                              stageTitle(l10n, category.minStage, girl: girl),
                             ),
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: AppColors.textSecondary,
@@ -897,7 +902,7 @@ class _CategoryTile extends StatelessWidget {
     final l10n = context.l10n;
     showTopToast(
       context,
-      l10n.learnCatLocked(stageTitle(l10n, category.minStage)),
+      l10n.learnCatLocked(stageTitle(l10n, category.minStage, girl: girl)),
     );
   }
 }

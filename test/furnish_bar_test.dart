@@ -154,6 +154,6 @@ void main() {
     await tester.pump();
     expect(find.text('Тюль — в следующем обновлении'), findsOneWidget);
     // Лента не переключилась: по-прежнему интерьер.
-    expect(find.text('Выбери предмет интерьера'), findsOneWidget);
+    expect(find.text('Выберите предмет интерьера'), findsOneWidget);
   });
 }

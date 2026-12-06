@@ -151,7 +151,7 @@ abstract class AppLocalizations {
   /// No description provided for @bedroomWakeTogether.
   ///
   /// In ru, this message translates to:
-  /// **'Давай проснёмся вместе'**
+  /// **'Давайте проснёмся вместе'**
   String get bedroomWakeTogether;
 
   /// No description provided for @bedroomAlarmQuestion.
@@ -235,13 +235,13 @@ abstract class AppLocalizations {
   /// No description provided for @birthCueFirstCry.
   ///
   /// In ru, this message translates to:
-  /// **'Первый плач — он зовёт тебя.'**
+  /// **'Первый плач — он зовёт вас.'**
   String get birthCueFirstCry;
 
   /// Субтитр рождения для героини-девочки
   ///
   /// In ru, this message translates to:
-  /// **'Первый плач — она зовёт тебя.'**
+  /// **'Первый плач — она зовёт вас.'**
   String get birthCueFirstCryGirl;
 
   /// Субтитр рождения для героини-девочки
@@ -355,13 +355,13 @@ abstract class AppLocalizations {
   /// No description provided for @catalogGrownSubtitle.
   ///
   /// In ru, this message translates to:
-  /// **'и готов отправиться к тебе домой'**
+  /// **'и готов отправиться к вам домой'**
   String get catalogGrownSubtitle;
 
   /// No description provided for @catalogGrownTitle.
   ///
   /// In ru, this message translates to:
-  /// **'Твой малыш вырос'**
+  /// **'Ваш малыш вырос'**
   String get catalogGrownTitle;
 
   /// No description provided for @catalogOpenFailed.
@@ -703,7 +703,7 @@ abstract class AppLocalizations {
   /// No description provided for @feedCookHint.
   ///
   /// In ru, this message translates to:
-  /// **'Добавляй продукты по порядку. Ошибёшься — просто попробуем ещё раз.'**
+  /// **'Добавляйте продукты по порядку. Ошибётесь — просто попробуем ещё раз.'**
   String get feedCookHint;
 
   /// No description provided for @feedCookResult.
@@ -769,7 +769,7 @@ abstract class AppLocalizations {
   /// No description provided for @feedWrongStep.
   ///
   /// In ru, this message translates to:
-  /// **'Не то. Сейчас нужно: {ingredient}. Попробуй ещё раз — штрафа нет.'**
+  /// **'Не то. Сейчас нужно: {ingredient}. Попробуйте ещё раз — штрафа нет.'**
   String feedWrongStep(String ingredient);
 
   /// No description provided for @game2048Hint.
@@ -1618,12 +1618,6 @@ abstract class AppLocalizations {
   /// **'Верно! Уровень уже пройден — монеты даются за новый'**
   String get learnCorrectRepeatToast;
 
-  /// No description provided for @learnGamesTitle.
-  ///
-  /// In ru, this message translates to:
-  /// **'Игры'**
-  String get learnGamesTitle;
-
   /// No description provided for @learnLevelDoneToast.
   ///
   /// In ru, this message translates to:
@@ -2359,13 +2353,13 @@ abstract class AppLocalizations {
   /// No description provided for @furnishPickItem.
   ///
   /// In ru, this message translates to:
-  /// **'Выбери предмет интерьера'**
+  /// **'Выберите предмет интерьера'**
   String get furnishPickItem;
 
   /// No description provided for @furnishPickSlot.
   ///
   /// In ru, this message translates to:
-  /// **'Теперь выбери место'**
+  /// **'Теперь выберите место'**
   String get furnishPickSlot;
 
   /// No description provided for @furnishDone.
@@ -2527,7 +2521,7 @@ abstract class AppLocalizations {
   /// No description provided for @signInTagline.
   ///
   /// In ru, this message translates to:
-  /// **'Плюшевый малыш, который растёт вместе с тобой'**
+  /// **'Плюшевый малыш, который растёт вместе с вами'**
   String get signInTagline;
 
   /// No description provided for @loadingBear.
@@ -2737,7 +2731,7 @@ abstract class AppLocalizations {
   /// No description provided for @zodiacInfluencePisces.
   ///
   /// In ru, this message translates to:
-  /// **'Мечтательный и чуткий: тонко чувствует твоё настроение.'**
+  /// **'Мечтательный и чуткий: тонко чувствует ваше настроение.'**
   String get zodiacInfluencePisces;
 
   /// No description provided for @zodiacInfluenceSagittarius.
@@ -2983,7 +2977,7 @@ abstract class AppLocalizations {
   /// No description provided for @wakeAlarmBody.
   ///
   /// In ru, this message translates to:
-  /// **'{name} уже не спит и ждёт тебя'**
+  /// **'{name} уже не спит и ждёт вас'**
   String wakeAlarmBody(String name);
 
   /// No description provided for @wakeAlarmStop.
@@ -3331,7 +3325,7 @@ abstract class AppLocalizations {
   /// No description provided for @welcomeBackGrandma.
   ///
   /// In ru, this message translates to:
-  /// **'{name} гостил у бабушки, пока тебя не было: сыт, умыт и очень соскучился. Бабушка передала монетки в подарок!'**
+  /// **'{name} гостил у бабушки, пока вас не было: сыт, умыт и очень соскучился. Бабушка передала монетки в подарок!'**
   String welcomeBackGrandma(String name);
 
   /// No description provided for @dailyTitle.
@@ -3373,49 +3367,49 @@ abstract class AppLocalizations {
   /// No description provided for @dailyTaskPet.
   ///
   /// In ru, this message translates to:
-  /// **'Погладь мишку'**
+  /// **'Погладьте мишку'**
   String get dailyTaskPet;
 
   /// No description provided for @dailyTaskPlay.
   ///
   /// In ru, this message translates to:
-  /// **'Поиграй с мишкой'**
+  /// **'Поиграйте с мишкой'**
   String get dailyTaskPlay;
 
   /// No description provided for @dailyTaskWash.
   ///
   /// In ru, this message translates to:
-  /// **'Искупай мишку'**
+  /// **'Искупайте мишку'**
   String get dailyTaskWash;
 
   /// No description provided for @dailyTaskFeed.
   ///
   /// In ru, this message translates to:
-  /// **'Накорми готовым блюдом'**
+  /// **'Накормите готовым блюдом'**
   String get dailyTaskFeed;
 
   /// No description provided for @dailyTaskCook.
   ///
   /// In ru, this message translates to:
-  /// **'Приготовь блюдо'**
+  /// **'Приготовьте блюдо'**
   String get dailyTaskCook;
 
   /// No description provided for @dailyTaskLearn.
   ///
   /// In ru, this message translates to:
-  /// **'Пройди урок'**
+  /// **'Пройдите урок'**
   String get dailyTaskLearn;
 
   /// No description provided for @dailyTaskMealOnTime.
   ///
   /// In ru, this message translates to:
-  /// **'Покорми вовремя: завтрак, обед или ужин'**
+  /// **'Покормите вовремя: завтрак, обед или ужин'**
   String get dailyTaskMealOnTime;
 
   /// No description provided for @dailyTaskBedtime.
   ///
   /// In ru, this message translates to:
-  /// **'Уложи спать вовремя (20:00–23:00)'**
+  /// **'Уложите спать вовремя (20:00–23:00)'**
   String get dailyTaskBedtime;
 
   /// No description provided for @profileLinkDaily.
@@ -3457,13 +3451,13 @@ abstract class AppLocalizations {
   /// No description provided for @giftEnvelopeTap.
   ///
   /// In ru, this message translates to:
-  /// **'Нажми на конверт, чтобы открыть'**
+  /// **'Нажмите на конверт, чтобы открыть'**
   String get giftEnvelopeTap;
 
   /// No description provided for @giftBoxTap.
   ///
   /// In ru, this message translates to:
-  /// **'Нажми на коробку — там сюрприз!'**
+  /// **'Нажмите на коробку — там сюрприз!'**
   String get giftBoxTap;
 
   /// No description provided for @giftBoxDay7.
@@ -3523,19 +3517,19 @@ abstract class AppLocalizations {
   /// No description provided for @shareFailed.
   ///
   /// In ru, this message translates to:
-  /// **'Не получилось поделиться. Попробуй ещё раз.'**
+  /// **'Не получилось поделиться. Попробуйте ещё раз.'**
   String get shareFailed;
 
   /// No description provided for @inviteLead.
   ///
   /// In ru, this message translates to:
-  /// **'Друг ставит TeddyTales и вводит твой код — вам обоим по {coins} монет.'**
+  /// **'Друг ставит TeddyTales и вводит ваш код — вам обоим по {coins} монет.'**
   String inviteLead(int coins);
 
   /// No description provided for @inviteYourCode.
   ///
   /// In ru, this message translates to:
-  /// **'Твой код'**
+  /// **'Ваш код'**
   String get inviteYourCode;
 
   /// No description provided for @inviteCopied.
@@ -3547,7 +3541,7 @@ abstract class AppLocalizations {
   /// No description provided for @inviteShareText.
   ///
   /// In ru, this message translates to:
-  /// **'Заведи мишку в TeddyTales! Введи мой код {code} в профиле — нам обоим по {coins} монет. {link}'**
+  /// **'Заведите мишку в TeddyTales! Введите мой код {code} в профиле — нам обоим по {coins} монет. {link}'**
   String inviteShareText(String code, int coins, String link);
 
   /// No description provided for @inviteHaveCode.
@@ -3565,19 +3559,19 @@ abstract class AppLocalizations {
   /// No description provided for @inviteDone.
   ///
   /// In ru, this message translates to:
-  /// **'+{coins} монет — тебе и другу!'**
+  /// **'+{coins} монет — вам и другу!'**
   String inviteDone(int coins);
 
   /// No description provided for @inviteNotFound.
   ///
   /// In ru, this message translates to:
-  /// **'Такого кода нет. Проверь буквы.'**
+  /// **'Такого кода нет. Проверьте буквы.'**
   String get inviteNotFound;
 
   /// No description provided for @inviteOwn.
   ///
   /// In ru, this message translates to:
-  /// **'Это твой собственный код.'**
+  /// **'Это ваш собственный код.'**
   String get inviteOwn;
 
   /// No description provided for @inviteUsed.
@@ -3601,7 +3595,7 @@ abstract class AppLocalizations {
   /// No description provided for @inviteOffline.
   ///
   /// In ru, this message translates to:
-  /// **'Нет связи с сервером. Попробуй позже.'**
+  /// **'Нет связи с сервером. Попробуйте позже.'**
   String get inviteOffline;
 
   /// No description provided for @dailyStreakBroken.
@@ -3661,7 +3655,7 @@ abstract class AppLocalizations {
   /// No description provided for @friendCodeTitle.
   ///
   /// In ru, this message translates to:
-  /// **'Тебя пригласил друг?'**
+  /// **'Вас пригласил друг?'**
   String get friendCodeTitle;
 
   /// No description provided for @friendCodeFound.
@@ -3673,7 +3667,7 @@ abstract class AppLocalizations {
   /// No description provided for @friendCodeAsk.
   ///
   /// In ru, this message translates to:
-  /// **'Введи код друга — вам обоим по {coins} монет.'**
+  /// **'Введите код друга — вам обоим по {coins} монет.'**
   String friendCodeAsk(int coins);
 
   /// No description provided for @friendCodeClaim.
@@ -3697,7 +3691,7 @@ abstract class AppLocalizations {
   /// No description provided for @rewardInviter.
   ///
   /// In ru, this message translates to:
-  /// **'Друг пришёл по твоему коду!'**
+  /// **'Друг пришёл по вашему коду!'**
   String get rewardInviter;
 
   /// No description provided for @sleepAwayTitle.
@@ -4123,37 +4117,37 @@ abstract class AppLocalizations {
   /// No description provided for @cravingCuriousFish.
   ///
   /// In ru, this message translates to:
-  /// **'Интересно, какая на вкус рыба с лимоном? Давай попробуем!'**
+  /// **'Интересно, какая на вкус рыба с лимоном? Давайте попробуем!'**
   String get cravingCuriousFish;
 
   /// No description provided for @cravingCuriousSalad.
   ///
   /// In ru, this message translates to:
-  /// **'Ой, в салате кукуруза! Хрустящий огурчик, сладкая кукуруза — давай возьмём?'**
+  /// **'Ой, в салате кукуруза! Хрустящий огурчик, сладкая кукуруза — давайте возьмём?'**
   String get cravingCuriousSalad;
 
   /// No description provided for @cravingCuriousOmelette.
   ///
   /// In ru, this message translates to:
-  /// **'Пышный омлет с зелёным луком! Давай возьмём, пока горячий.'**
+  /// **'Пышный омлет с зелёным луком! Давайте возьмём, пока горячий.'**
   String get cravingCuriousOmelette;
 
   /// No description provided for @cravingAffectionateCookie.
   ///
   /// In ru, this message translates to:
-  /// **'Шоколадное печенье в форме мишек! Возьмём — одно мне, одно тебе?'**
+  /// **'Шоколадное печенье в форме мишек! Возьмём — одно мне, одно вам?'**
   String get cravingAffectionateCookie;
 
   /// No description provided for @cravingAffectionateFruit.
   ///
   /// In ru, this message translates to:
-  /// **'Давай фрукты пополам: тебе клубничку, мне клубничку.'**
+  /// **'Давайте фрукты пополам: вам клубничку, мне клубничку.'**
   String get cravingAffectionateFruit;
 
   /// No description provided for @cravingAffectionatePorridge.
   ///
   /// In ru, this message translates to:
-  /// **'Тёплая каша, как дома… Посидишь со мной, пока я ем?'**
+  /// **'Тёплая каша, как дома… Посидите со мной, пока я ем?'**
   String get cravingAffectionatePorridge;
 
   /// No description provided for @cravingCalmSoup.
@@ -4171,7 +4165,7 @@ abstract class AppLocalizations {
   /// No description provided for @cravingCalmFish.
   ///
   /// In ru, this message translates to:
-  /// **'Рыба, запечённая с лимоном, — пахнет на всю кухню! Давай её?'**
+  /// **'Рыба, запечённая с лимоном, — пахнет на всю кухню! Давайте её?'**
   String get cravingCalmFish;
 
   /// No description provided for @cravingIndependentSandwich.
@@ -4351,13 +4345,13 @@ abstract class AppLocalizations {
   /// No description provided for @furnishPickWall.
   ///
   /// In ru, this message translates to:
-  /// **'Выбери стены'**
+  /// **'Выберите стены'**
   String get furnishPickWall;
 
   /// No description provided for @furnishPickFloor.
   ///
   /// In ru, this message translates to:
-  /// **'Выбери пол'**
+  /// **'Выберите пол'**
   String get furnishPickFloor;
 
   /// No description provided for @furnishFree.
@@ -4503,6 +4497,90 @@ abstract class AppLocalizations {
   /// In ru, this message translates to:
   /// **'Игра продолжается без ограничений'**
   String get growthUnlockForever;
+
+  /// Тест 06.12, U-14: женский род для девочки (героиня JOY). В английском и китайском рода нет — текст как у основы.
+  ///
+  /// In ru, this message translates to:
+  /// **'Новорождённая'**
+  String get stageNewbornGirl;
+
+  /// Тест 06.12, U-14: женский род для девочки (героиня JOY). В английском и китайском рода нет — текст как у основы.
+  ///
+  /// In ru, this message translates to:
+  /// **'Ползающая малышка'**
+  String get stageCrawlingGirl;
+
+  /// Тест 06.12, U-14: женский род для девочки (героиня JOY). В английском и китайском рода нет — текст как у основы.
+  ///
+  /// In ru, this message translates to:
+  /// **'Подрастающая'**
+  String get stageGrowingGirl;
+
+  /// Тест 06.12, U-14: женский род для девочки (героиня JOY). В английском и китайском рода нет — текст как у основы.
+  ///
+  /// In ru, this message translates to:
+  /// **'Взрослая'**
+  String get stageAdultGirl;
+
+  /// Тест 06.12, U-14: женский род для девочки (героиня JOY). В английском и китайском рода нет — текст как у основы.
+  ///
+  /// In ru, this message translates to:
+  /// **'{name} подросла! Теперь — «{stage}». Подарок: монетки'**
+  String stageUpCelebrateGirl(String name, String stage);
+
+  /// Тест 06.12, U-14: женский род для девочки (героиня JOY). В английском и китайском рода нет — текст как у основы.
+  ///
+  /// In ru, this message translates to:
+  /// **'{name} подросла!'**
+  String shareGrownGirl(String name);
+
+  /// Тест 06.12, U-14: женский род для девочки (героиня JOY). В английском и китайском рода нет — текст как у основы.
+  ///
+  /// In ru, this message translates to:
+  /// **'Ещё не выспалась — Сон {pct} %'**
+  String sleepAwayTiredGirl(int pct);
+
+  /// Тест 06.12, U-14: женский род для девочки (героиня JOY). В английском и китайском рода нет — текст как у основы.
+  ///
+  /// In ru, this message translates to:
+  /// **'{name} гостила у бабушки, пока вас не было: сыта, умыта и очень соскучилась. Бабушка передала монетки в подарок!'**
+  String welcomeBackGrandmaGirl(String name);
+
+  /// Тест 06.12, U-14: женский род для девочки (героиня JOY). В английском и китайском рода нет — текст как у основы.
+  ///
+  /// In ru, this message translates to:
+  /// **'Активная'**
+  String get traitActiveGirl;
+
+  /// Тест 06.12, U-14: женский род для девочки (героиня JOY). В английском и китайском рода нет — текст как у основы.
+  ///
+  /// In ru, this message translates to:
+  /// **'Любознательная'**
+  String get traitCuriousGirl;
+
+  /// Тест 06.12, U-14: женский род для девочки (героиня JOY). В английском и китайском рода нет — текст как у основы.
+  ///
+  /// In ru, this message translates to:
+  /// **'Ласковая'**
+  String get traitAffectionateGirl;
+
+  /// Тест 06.12, U-14: женский род для девочки (героиня JOY). В английском и китайском рода нет — текст как у основы.
+  ///
+  /// In ru, this message translates to:
+  /// **'Спокойная'**
+  String get traitCalmGirl;
+
+  /// Тест 06.12, U-14: женский род для девочки (героиня JOY). В английском и китайском рода нет — текст как у основы.
+  ///
+  /// In ru, this message translates to:
+  /// **'Самостоятельная'**
+  String get traitIndependentGirl;
+
+  /// Тест 06.12, U-14: женский род для девочки (героиня JOY). В английском и китайском рода нет — текст как у основы.
+  ///
+  /// In ru, this message translates to:
+  /// **'Замкнутая'**
+  String get traitReservedGirl;
 }
 
 class _AppLocalizationsDelegate

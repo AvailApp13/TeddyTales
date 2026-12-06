@@ -28,7 +28,7 @@ import 'rive_bear_trial.dart';
 ///
 /// Уровни пузыря по процентам: ниже 40 — просьба (её даёт
 /// `BearInitiativePolicy`), ниже 30 — та же просьба и покой нужды, ниже 15
-/// — «Ты про меня забыл?» ([BearLife.forgotten]).
+/// — «Вы про меня забыли?» ([BearLife.forgotten]).
 class BearLifePolicy {
   const BearLifePolicy({
     this.low = 30,
@@ -183,7 +183,7 @@ class BearLife extends ChangeNotifier {
   /// Состояние покоя с гистерезисом.
   BearMood get mood => _mood;
 
-  /// Ниже 15 по нужде — «Ты про меня забыл?».
+  /// Ниже 15 по нужде — «Вы про меня забыли?».
   bool get forgotten =>
       _mood.isNeed && BearLifePolicy.needOf(_stats, _mood) < policy.forgotten;
 

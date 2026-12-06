@@ -87,7 +87,10 @@ class BirthIntro extends StatelessWidget {
           l10n.profileZodiacLabel,
           '${zodiac.symbol} ${zodiacTitle(l10n, zodiac)}',
         ),
-      (l10n.birthIntroTrait, traitTitle(l10n, trait)),
+      (
+        l10n.birthIntroTrait,
+        traitTitle(l10n, trait, girl: skin == BearSkin.girl),
+      ),
     ];
 
     return ConstrainedBox(

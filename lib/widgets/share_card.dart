@@ -429,7 +429,12 @@ class PetShareCard extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    grown ? l10n.shareGrown(name) : l10n.shareMeet(name),
+                    // У девочки — «подросла!» (U-14).
+                    grown
+                        ? (girlVerb(profile.skin, profile.name)
+                              ? l10n.shareGrownGirl(name)
+                              : l10n.shareGrown(name))
+                        : l10n.shareMeet(name),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
@@ -440,7 +445,7 @@ class PetShareCard extends StatelessWidget {
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    '${stageTitle(l10n, stage)} · '
+                    '${stageTitle(l10n, stage, girl: profile.skin == BearSkin.girl)} · '
                     '${formatAge(l10n, calendar.ageAt(profile.birthAt))}',
                     style: const TextStyle(
                       color: AppColors.textSecondary,

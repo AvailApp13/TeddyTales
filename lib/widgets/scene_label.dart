@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../theme/app_colors.dart';
+import '../theme/app_theme.dart' show cjkFallbackFor;
 
 /// Надпись поверх комнаты: тёмная капсула, белые буквы, округлый шрифт.
 ///
@@ -46,15 +47,51 @@ class SceneLabel extends StatelessWidget {
   /// стадия и возраст под именем в шапке (КП 3.3).
   final String? subtitle;
 
+  /// Ширина первой строки надписи — текста с припиской — без полей
+  /// капсулы: тем же стилем, каким её нарисует [SceneLabel] (с запасными
+  /// шрифтами и масштабом текста телефона). По ней подписи колец ухода
+  /// получают один кегль на всех (U-52).
+  static double textWidth(
+    BuildContext context, {
+    required String text,
+    String? trailing,
+    double size = 11,
+    double weight = 700,
+  }) {
+    final label = SceneLabel(
+      text: text,
+      trailing: trailing,
+      size: size,
+      weight: weight,
+    );
+    final base = label._base();
+    final painter = TextPainter(
+      text: TextSpan(
+        style: DefaultTextStyle.of(context).style.merge(base),
+        children: [label._span(base)],
+      ),
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+      maxLines: 1,
+    )..layout();
+    final width = painter.width;
+    painter.dispose();
+    return width;
+  }
+
+  TextStyle _base() => TextStyle(
+    fontFamily: 'Nunito',
+    // жирные иероглифы (U-40)
+    fontFamilyFallback: cjkFallbackFor(weight),
+    fontSize: size,
+    height: 1.25,
+    fontVariations: [FontVariation('wght', weight)],
+    color: Colors.white,
+  );
+
   @override
   Widget build(BuildContext context) {
-    final base = TextStyle(
-      fontFamily: 'Nunito',
-      fontSize: size,
-      height: 1.25,
-      fontVariations: [FontVariation('wght', weight)],
-      color: Colors.white,
-    );
+    final base = _base();
 
     return Container(
       padding: padding,
@@ -91,20 +128,22 @@ class SceneLabel extends StatelessWidget {
     );
   }
 
-  Widget _main(TextStyle base) => Text.rich(
-    TextSpan(
-      text: text,
-      children: [
-        if (trailing != null)
-          TextSpan(
-            text: '  $trailing',
-            style: base.copyWith(
-              color: trailingColor ?? Colors.white.withValues(alpha: 0.75),
-              fontVariations: [FontVariation('wght', weight - 100)],
-            ),
+  TextSpan _span(TextStyle base) => TextSpan(
+    text: text,
+    children: [
+      if (trailing != null)
+        TextSpan(
+          text: '  $trailing',
+          style: base.copyWith(
+            color: trailingColor ?? Colors.white.withValues(alpha: 0.75),
+            fontVariations: [FontVariation('wght', weight - 100)],
           ),
-      ],
-    ),
+        ),
+    ],
+  );
+
+  Widget _main(TextStyle base) => Text.rich(
+    _span(base),
     maxLines: 1,
     overflow: TextOverflow.ellipsis,
     textAlign: TextAlign.center,
@@ -121,6 +160,8 @@ TextStyle sceneText({
   double height = 1.2,
 }) => TextStyle(
   fontFamily: 'Nunito',
+  // жирные иероглифы (U-40)
+  fontFamilyFallback: cjkFallbackFor(weight),
   fontSize: size,
   height: height,
   color: color,

@@ -13,6 +13,9 @@ Material/Cupertino и даты Flutter на китайском), и смотри
 
 Код выхода 0 — всё покрыто; 1 — список недостающих знаков с
 источником каждого (тогда запустить python3 tool/subset_cjk.py).
+
+Без --font проверяются оба файла: обычный CJK-Subset.ttf и жирный
+CJK-Bold-Subset.otf (тест 06.12, U-40) — набор знаков у них один.
 """
 
 from __future__ import annotations
@@ -24,6 +27,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from subset_cjk import (  # noqa: E402
+    BOLD_OUT,
     DEFAULT_OUT,
     collect_sources,
     covered_elsewhere,
@@ -39,23 +43,30 @@ def main() -> int:
 
     from fontTools.ttLib import TTFont
 
-    font = args.font or args.root / DEFAULT_OUT
-    cmap = set(TTFont(str(font)).getBestCmap())
+    fonts = [args.font] if args.font else [
+        args.root / DEFAULT_OUT,
+        args.root / BOLD_OUT,
+    ]
     sources = collect_sources(args.root)
     want = needed(sources, covered_elsewhere(args.root))
-
-    missing = {code: name for code, name in want.items() if code not in cmap}
-    print(f'Шрифт: {font} — {len(cmap)} знаков')
-    print(f'Нужно китайским текстам: {len(want)} знаков')
-    if not missing:
-        print('Все знаки на месте.')
-        return 0
-
-    print(f'Не хватает {len(missing)}:', file=sys.stderr)
-    for code, name in sorted(missing.items(), key=lambda kv: (kv[1], kv[0])):
-        print(f'  {chr(code)} U+{code:04X} — {name}', file=sys.stderr)
-    print('Пересобрать: python3 tool/subset_cjk.py', file=sys.stderr)
-    return 1
+    failed = False
+    for font in fonts:
+        cmap = set(TTFont(str(font)).getBestCmap())
+        missing = {code: name for code, name in want.items() if code not in cmap}
+        print(f'Шрифт: {font} — {len(cmap)} знаков')
+        print(f'Нужно китайским текстам: {len(want)} знаков')
+        if not missing:
+            print('Все знаки на месте.')
+            continue
+        failed = True
+        print(f'Не хватает {len(missing)}:', file=sys.stderr)
+        for code, name in sorted(missing.items(), key=lambda kv: (kv[1], kv[0])):
+            print(f'  {chr(code)} U+{code:04X} — {name}', file=sys.stderr)
+    if failed:
+        print('Пересобрать: python3 tool/subset_cjk.py (и с --bold)',
+              file=sys.stderr)
+        return 1
+    return 0
 
 
 if __name__ == '__main__':

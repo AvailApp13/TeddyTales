@@ -74,7 +74,11 @@ class GrowthScreen extends StatelessWidget {
     showTopToast(
       context,
       context.l10n.growthNewStage(
-        stageTitle(context.l10n, controller.state.stage),
+        stageTitle(
+          context.l10n,
+          controller.state.stage,
+          girl: controller.state.skin == BearSkin.girl,
+        ),
       ),
     );
   }
@@ -107,7 +111,11 @@ class GrowthScreen extends StatelessWidget {
                     child: GlassStagger(
                       children: [
                         for (final item in BearStage.values) ...[
-                          _StageRow(stage: item, current: stage),
+                          _StageRow(
+                            stage: item,
+                            current: stage,
+                            girl: controller.state.skin == BearSkin.girl,
+                          ),
                           const SizedBox(height: 8),
                         ],
                         if (profile case final p?)
@@ -173,7 +181,14 @@ class GrowthScreen extends StatelessWidget {
 
 /// Строка одной стадии: картинка, название с длительностью, отметка справа.
 class _StageRow extends StatelessWidget {
-  const _StageRow({required this.stage, required this.current});
+  const _StageRow({
+    required this.stage,
+    required this.current,
+    this.girl = false,
+  });
+
+  /// Девочка — стадии в женском роде (U-14).
+  final bool girl;
 
   final BearStage stage;
 
@@ -221,7 +236,7 @@ class _StageRow extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 Text(
-                  stageTitle(context.l10n, stage),
+                  stageTitle(context.l10n, stage, girl: girl),
                   style: theme.textTheme.titleSmall?.copyWith(
                     fontWeight: FontWeight.w700,
                   ),

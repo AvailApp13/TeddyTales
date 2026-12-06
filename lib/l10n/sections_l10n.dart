@@ -27,18 +27,38 @@ String sectionTitle(AppLocalizations l10n, AppSection s) => switch (s) {
   AppSection.profile => l10n.navSectionProfile,
 };
 
-/// Пояснение к замку раздела: «Откроется на стадии …».
-String sectionLockReason(AppLocalizations l10n, AppSection s) =>
-    l10n.navLockReason(stageTitle(l10n, s.minStage));
+/// Пояснение к замку раздела: «Откроется на стадии …». [girl] — стадия
+/// девочки в женском роде (U-14).
+String sectionLockReason(
+  AppLocalizations l10n,
+  AppSection s, {
+  bool girl = false,
+}) => l10n.navLockReason(stageTitle(l10n, s.minStage, girl: girl));
 
 /// Название стадии роста.
-String stageTitle(AppLocalizations l10n, BearStage stage) => switch (stage) {
-  BearStage.newborn => l10n.stageNewborn,
-  BearStage.crawling => l10n.stageCrawling,
+///
+/// [girl] — героиня JOY: по-русски в женском роде, «Новорождённая»,
+/// «Подрастающая» (тест 06.12, U-14, решение заказчика: «женский род
+/// девочке»). «Первые шаги» рода не имеют. В английском и китайском рода
+/// нет — там те же слова.
+String stageTitle(
+  AppLocalizations l10n,
+  BearStage stage, {
+  bool girl = false,
+}) => switch (stage) {
+  BearStage.newborn => girl ? l10n.stageNewbornGirl : l10n.stageNewborn,
+  BearStage.crawling => girl ? l10n.stageCrawlingGirl : l10n.stageCrawling,
   BearStage.firstSteps => l10n.stageFirstSteps,
-  BearStage.growing => l10n.stageGrowing,
-  BearStage.adult => l10n.stageAdult,
+  BearStage.growing => girl ? l10n.stageGrowingGirl : l10n.stageGrowing,
+  BearStage.adult => girl ? l10n.stageAdultGirl : l10n.stageAdult,
 };
+
+/// Глагол о мишке рядом с его именем — в женском роде у девочки («Тедди
+/// подросла!», U-14). Имя по умолчанию «Мой малыш» мужского рода, и глагол
+/// согласуется с ним и у девочки: «Мой малыш подрос!», а не «подросла» —
+/// так же, как в карточке роста.
+bool girlVerb(BearSkin hero, String name) =>
+    hero == BearSkin.girl && name != PetProfile.defaultName;
 
 /// Название состояния (idle-настроения).
 String moodTitle(AppLocalizations l10n, BearMood mood) => switch (mood) {
@@ -50,14 +70,21 @@ String moodTitle(AppLocalizations l10n, BearMood mood) => switch (mood) {
   BearMood.dirty => l10n.moodDirty,
 };
 
-/// Название типа характера.
-String traitTitle(AppLocalizations l10n, BearTrait trait) => switch (trait) {
-  BearTrait.active => l10n.traitActive,
-  BearTrait.curious => l10n.traitCurious,
-  BearTrait.affectionate => l10n.traitAffectionate,
-  BearTrait.calm => l10n.traitCalm,
-  BearTrait.independent => l10n.traitIndependent,
-  BearTrait.reserved => l10n.traitReserved,
+/// Название типа характера. [girl] — о девочке в женском роде: «Ласковая»
+/// (U-14).
+String traitTitle(
+  AppLocalizations l10n,
+  BearTrait trait, {
+  bool girl = false,
+}) => switch (trait) {
+  BearTrait.active => girl ? l10n.traitActiveGirl : l10n.traitActive,
+  BearTrait.curious => girl ? l10n.traitCuriousGirl : l10n.traitCurious,
+  BearTrait.affectionate =>
+    girl ? l10n.traitAffectionateGirl : l10n.traitAffectionate,
+  BearTrait.calm => girl ? l10n.traitCalmGirl : l10n.traitCalm,
+  BearTrait.independent =>
+    girl ? l10n.traitIndependentGirl : l10n.traitIndependent,
+  BearTrait.reserved => girl ? l10n.traitReservedGirl : l10n.traitReserved,
 };
 
 /// Имя героя каталога (SLOW / JOY). Бренд-имена не переводятся, но живут в

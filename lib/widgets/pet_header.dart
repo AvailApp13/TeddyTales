@@ -2,7 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
-import '../bear/bear_rig_spec.dart' show BearStage;
+import '../bear/bear_rig_spec.dart' show BearSkin, BearStage;
 import '../game/game_calendar.dart';
 import '../game/pet_profile.dart';
 import '../l10n/l10n.dart';
@@ -32,9 +32,14 @@ class PetHeader extends StatelessWidget {
     this.onOpenProfile,
     this.onShare,
     this.fx,
+    this.hero,
   });
 
   final PetProfile profile;
+
+  /// Герой на экране. `null` — по профилю; главный экран передаёт героя с
+  /// учётом проверочной плитки «Мальчик / Девочка».
+  final BearSkin? hero;
   final GameAge age;
 
   /// Стадия роста — второй строкой под именем (КП 3.3).
@@ -57,6 +62,7 @@ class PetHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final skin = hero ?? profile.skin;
     return Row(
       children: [
         if (fx case final fx?)
@@ -85,7 +91,12 @@ class PetHeader extends StatelessWidget {
                 // Первая строка — как была утверждена 20.09 (имя и возраст),
                 // стадия — второй строкой: «Новорождённый · 0 дней» в одну
                 // строку на обычном телефоне уже обрезалась многоточием.
-                subtitle: stageTitle(context.l10n, stage),
+                // У девочки — женский род: «Новорождённая» (U-14).
+                subtitle: stageTitle(
+                  context.l10n,
+                  stage,
+                  girl: skin == BearSkin.girl,
+                ),
                 size: 13.5,
                 weight: 800,
                 padding: const EdgeInsets.symmetric(
@@ -100,7 +111,7 @@ class PetHeader extends StatelessWidget {
           ShareButton(onTap: onShare),
           const SizedBox(width: 6),
         ],
-        _ProfileButton(profile: profile, onTap: onOpenProfile),
+        _ProfileButton(skin: skin, onTap: onOpenProfile),
       ],
     );
   }
@@ -108,13 +119,14 @@ class PetHeader extends StatelessWidget {
 
 /// Вход в профиль: кружок с портретом питомца.
 class _ProfileButton extends StatelessWidget {
-  const _ProfileButton({required this.profile, required this.onTap});
+  const _ProfileButton({required this.skin, required this.onTap});
 
-  final PetProfile profile;
+  final BearSkin skin;
   final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
+    final white = skin.furColor == 'White';
     return Semantics(
       button: true,
       label: context.l10n.navSectionProfile,
@@ -136,14 +148,21 @@ class _ProfileButton extends StatelessWidget {
                 decoration: BoxDecoration(
                   // Цвет кружка — по меху героя: SLOW тёплый бежевый, JOY
                   // белый.
-                  color: profile.skin.furColor == 'White'
-                      ? AppColors.cream
-                      : AppColors.tan,
+                  color: white ? AppColors.cream : AppColors.tan,
                   shape: BoxShape.circle,
                 ),
                 // Портрет питомца появится, когда будет риг: КП 3.3
                 // показывает в шапке именно мишку, а не иконку.
-                child: const Icon(Icons.pets, size: 16, color: Colors.white),
+                // Белая лапка на кремовом кружке белого меха почти не видна
+                // и кажется выключенной (тест 06.12, U-44, решение
+                // заказчика: «тёмная лапка или обводка для белого меха») —
+                // у белого меха лапка тёмная.
+                child: Icon(
+                  Icons.pets,
+                  key: const ValueKey('profile-paw'),
+                  size: 16,
+                  color: white ? AppColors.textPrimary : Colors.white,
+                ),
               ),
             ),
           ),

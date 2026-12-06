@@ -28,7 +28,7 @@ void main() {
       name: 'Тедди',
       lang: BearLanguage.ru,
     );
-    expect(ru.title, 'Тедди зовёт тебя');
+    expect(ru.title, 'Тедди зовёт вас');
     expect(ru.body, 'Тедди проголодался и хочет спать.');
     final en = composeNotification(
       'play+hungry+sleep',
@@ -98,7 +98,7 @@ void main() {
     expect(girl.title, 'Мими проголодалась');
     expect(
       composeNotification('stage', name: 'Мими', lang: BearLanguage.ru, girl: true).body,
-      'Посмотри, какой она стала.',
+      'Посмотрите, какой она стала.',
     );
     expect(
       composeNotification('hungry+gift', name: 'Мими', lang: BearLanguage.ru, girl: true).body,

@@ -66,7 +66,8 @@ void main() {
     expect(find.text('16,6 см'), findsOneWidget);
     expect(find.text('186 г'), findsOneWidget);
     expect(find.textContaining('Весы'), findsOneWidget);
-    expect(find.text('Ласковый'), findsOneWidget);
+    // У девочки черта в женском роде (тест 06.12, U-14).
+    expect(find.text('Ласковая'), findsOneWidget);
 
     await tester.ensureVisible(find.byKey(const ValueKey('birth-intro-name')));
     await tester.pumpAndSettle();

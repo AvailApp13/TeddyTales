@@ -129,6 +129,50 @@ class CareStatsPanel extends StatefulWidget {
 
   static const double _ringSize = 58;
 
+  /// Сколько длится раскрытие ряда — как у меню лапы (тест 06.12, U-43:
+  /// было 0,46 с; решение заказчика — 0,3–0,35 с, пружинку оставить).
+  static const Duration openDuration = Duration(milliseconds: 330);
+
+  /// Сколько длится сворачивание.
+  static const Duration closeDuration = Duration(milliseconds: 260);
+
+  /// Кегль подписей колец, пока все помещаются.
+  static const double labelSize = 10;
+
+  /// Поля капсулы подписи кольца по бокам.
+  static const double labelPad = 7;
+
+  /// Один кегль на все четыре подписи колец (тест 06.12, U-52, решение
+  /// заказчика: «один размер всем четырём подписям»).
+  ///
+  /// Раньше каждая подпись ужималась сама: «Hygiene 100%» в своё место не
+  /// влезала и выходила мельче и уже, чем «Play», «Food», «Sleep». Теперь
+  /// кегль считается по самой длинной подписи — с «100%», чтобы он не
+  /// прыгал вместе с процентами, — и тот же у всех четырёх. Место
+  /// подписи — ширина [slot] одного кольца в ряду.
+  static double labelSizeFor(
+    BuildContext context,
+    List<String> labels,
+    double slot,
+  ) {
+    var widest = 0.0;
+    for (final label in labels) {
+      widest = math.max(
+        widest,
+        SceneLabel.textWidth(
+          context,
+          text: label,
+          trailing: '100%',
+          size: labelSize,
+        ),
+      );
+    }
+    // Запас в 2 точки: кегль меняет ширину почти, но не строго пропорционально.
+    final room = slot - 2 * labelPad - 2;
+    if (widest <= room || widest <= 0) return labelSize;
+    return labelSize * room / widest;
+  }
+
   @override
   State<CareStatsPanel> createState() => _CareStatsPanelState();
 }
@@ -139,8 +183,8 @@ class _CareStatsPanelState extends State<CareStatsPanel>
   // анимацию такую же, чтобы как она выпрыгивала».
   late final AnimationController _slide = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 460),
-    reverseDuration: const Duration(milliseconds: 260),
+    duration: CareStatsPanel.openDuration,
+    reverseDuration: CareStatsPanel.closeDuration,
   );
 
   /// Покачивание свёрнутого круга, когда показатель низкий.
@@ -348,6 +392,9 @@ class _CareStatsPanelState extends State<CareStatsPanel>
           final pad = widget.edgePadding;
           final slot = (constraints.maxWidth - 2 * pad) / 5;
           final closed = pad + slot * 4;
+          final labelSize = CareStatsPanel.labelSizeFor(context, [
+            for (final tile in tiles) tile.label,
+          ], slot);
 
           return AnimatedBuilder(
             animation: Listenable.merge([_slide, _pulse]),
@@ -361,7 +408,7 @@ class _CareStatsPanelState extends State<CareStatsPanel>
                 children: [
                   // Кольца рисуются под кнопкой: они из-под неё и выезжают.
                   for (var i = 0; i < tiles.length; i++)
-                    ..._ring(tiles[i], i, pad, slot, closed),
+                    ..._ring(tiles[i], i, pad, slot, closed, labelSize),
                   Positioned(
                     left: closed,
                     width: slot,
@@ -403,6 +450,7 @@ class _CareStatsPanelState extends State<CareStatsPanel>
     double pad,
     double slot,
     double closed,
+    double labelSize,
   ) {
     // Почерк лапы: каждое следующее кольцо стартует чуть позже предыдущего,
     // на вылете проскакивает своё место и возвращается, на сборе — просто
@@ -430,7 +478,7 @@ class _CareStatsPanelState extends State<CareStatsPanel>
             opacity: local,
             child: Transform.scale(
               scale: 0.55 + 0.45 * local,
-              child: Center(child: _statRing(tile)),
+              child: Center(child: _statRing(tile, labelSize)),
             ),
           ),
         ),
@@ -440,7 +488,7 @@ class _CareStatsPanelState extends State<CareStatsPanel>
 }
 
 extension on _CareStatsPanelState {
-  Widget _statRing(CareStat tile) {
+  Widget _statRing(CareStat tile, double labelSize) {
     final enabled =
         widget.onAction != null &&
         (!kStageLocksOnStats || tile.action.isAvailableOn(widget.stage));
@@ -451,6 +499,7 @@ extension on _CareStatsPanelState {
         stat: tile,
         enabled: enabled,
         highlight: highlight,
+        labelSize: labelSize,
         onTap: () => _pick(tile.action),
       );
     }
@@ -468,6 +517,7 @@ extension on _CareStatsPanelState {
         ),
         enabled: enabled,
         highlight: highlight,
+        labelSize: labelSize,
         onTap: () => _pick(tile.action),
         ringKey: fx.foodRing,
         bump: fx.foodBump,
@@ -617,6 +667,7 @@ class _StatRing extends StatelessWidget {
     required this.enabled,
     required this.onTap,
     this.highlight = false,
+    this.labelSize = CareStatsPanel.labelSize,
     this.ringKey,
     this.bump,
     this.hot = false,
@@ -625,6 +676,10 @@ class _StatRing extends StatelessWidget {
   final CareStat stat;
   final bool enabled;
   final VoidCallback onTap;
+
+  /// Кегль подписи — общий для всех четырёх колец
+  /// ([CareStatsPanel.labelSizeFor]).
+  final double labelSize;
 
   /// Самый низкий показатель, когда ряд раскрыли тапом по свёрнутому
   /// кругу: мягкое свечение его цвета.
@@ -680,19 +735,17 @@ class _StatRing extends StatelessWidget {
             // просил сохранить, но мелко. Двумя строками, как было до 20.09,
             // ряд занимал треть потолка комнаты.
             // Самая длинная подпись — «Гигиена 100%» — в своё место в ряду
-            // не влезает и обрезалась многоточием. Ужимаем её целиком, а не
-            // режем: процент в ней важнее красоты кегля.
-            FittedBox(
-              fit: BoxFit.scaleDown,
-              child: SceneLabel(
-                text: stat.label,
-                trailing: '${stat.value.round()}%',
-                trailingColor: hot ? const Color(0xFFFFE3A0) : null,
-                size: 10,
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 7,
-                  vertical: 2.5,
-                ),
+            // не влезает и обрезалась многоточием. Ужимается не она одна, а
+            // кегль всех четырёх подписей разом (U-52): процент важнее
+            // красоты кегля, а разный кегль в одном ряду бросается в глаза.
+            SceneLabel(
+              text: stat.label,
+              trailing: '${stat.value.round()}%',
+              trailingColor: hot ? const Color(0xFFFFE3A0) : null,
+              size: labelSize,
+              padding: const EdgeInsets.symmetric(
+                horizontal: CareStatsPanel.labelPad,
+                vertical: 2.5,
               ),
             ),
           ],

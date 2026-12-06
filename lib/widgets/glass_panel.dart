@@ -3,6 +3,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 
 import '../theme/app_colors.dart';
+import '../theme/app_theme.dart' show cjkFallbackFor;
 
 /// Окно из матового стекла поверх комнаты (заказчик 26.09): вместо листов,
 /// выезжающих снизу, — компактная панель прямо в сцене. Комната видна
@@ -155,6 +156,8 @@ class GlassPanel extends StatelessWidget {
 TextStyle glassText(double size, double weight, {Color color = Colors.white}) =>
     TextStyle(
       fontFamily: 'Nunito',
+      // жирные иероглифы у заголовков и кнопок (U-40)
+      fontFamilyFallback: cjkFallbackFor(weight),
       fontSize: size,
       height: 1.2,
       fontVariations: [FontVariation('wght', weight)],
