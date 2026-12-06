@@ -16,7 +16,9 @@ import 'package:teddy_tales/widgets/room_scene_backdrop.dart';
 
 /// Малыш в ванной и смена подгузника (заказчик 01.12: по ТЗ у
 /// новорождённого — сон, бутылочка, смена подгузника; «подгузник — сразу
-/// следом за бутылочкой»). `docs/baby-stage.md`, «Ванная».
+/// следом за бутылочкой»). С 06.12 новорождённый сидит, как малыш стадии 2
+/// (заказчик: мишка не лежит на полу нигде). `docs/baby-stage.md`,
+/// «Ванная».
 ///
 /// Нативный Rive в тестах не поднимается: голова малыша не загружается и
 /// ничего не доигрывает — «доиграл» здесь говорит тест.
@@ -38,14 +40,18 @@ void main() {
   double pawTop(Size s) => s.height - 24 - 70;
   const topReserve = 59.0 + 8 + 40 + 14 + 78;
 
-  BathBabyPlace placeOn(Size size, bool tablet, BabyLook look) =>
-      BathBabyPlace.of(
-        RoomFrame.of(size, RoomKind.bath, tablet: tablet),
-        look,
-        buttonsTop: buttonsTop(size),
-        pawTop: pawTop(size),
-        topReserve: topReserve,
-      );
+  /// Лапа занимает столько от правого края сцены (круг 70 и отступ 16).
+  const pawReach = 86.0;
+
+  BathBabyPlace placeOn(Size size, bool tablet) => BathBabyPlace.of(
+    RoomFrame.of(size, RoomKind.bath, tablet: tablet),
+    topReserve: topReserve,
+  );
+
+  /// Рамка предмета с запасом на поворот: картинка 286 × 238, по диагонали
+  /// — 0,65 ширины от середины.
+  Rect itemBox(Offset p, double width) =>
+      Rect.fromCenter(center: p, width: width * 1.24, height: width * 1.04);
 
   group('Место малыша в ванной', () {
     for (final (size, tablet) in screens) {
@@ -61,74 +67,37 @@ void main() {
           NurseryBaby.unit(bath),
           closeTo(NurseryBaby.unit(nursery), 1e-9),
         );
-        for (final look in const [BabyLook.lying, BabyLook.sitting]) {
-          expect(placeOn(size, tablet, look).unit, NurseryBaby.unit(bath));
-        }
+        expect(placeOn(size, tablet).unit, NurseryBaby.unit(bath));
       });
 
-      test('лежащий: тень над кнопками, ножки над лапой, весь в экране: '
-          '$size', () {
+      test('сидит там же, где в игровой: на линии стоп «ребёнка», над '
+          'кнопками и левее лапы, целиком в экране — $size', () {
         final frame = RoomFrame.of(size, RoomKind.bath, tablet: tablet);
-        final place = placeOn(size, tablet, BabyLook.lying);
+        final place = placeOn(size, tablet);
+        expect(place.origin, NurseryBaby.origin(frame));
         final u = place.unit;
-        // низ тени — не ближе 12 pt к ряду кнопок
+        // ступни — на линии стоп «ребёнка», до кнопок — с запасом
+        final childFeet =
+            frame.bearTop + BabyBody.childFeet * frame.bearHeight / 1024;
+        expect(place.floorY, closeTo(childFeet, 0.01));
+        expect(place.floorY, lessThan(buttonsTop(size) - 12));
+        // от лапки до лапки — в экране и левее лапы
+        expect(place.origin.dx + 200 * u, greaterThanOrEqualTo(0));
         expect(
-          place.shadowBottom,
-          lessThanOrEqualTo(buttonsTop(size) - BathBaby.buttonsGap + 1e-6),
+          place.origin.dx + 800 * u,
+          lessThan(size.width - pawReach),
         );
-        // ножки достают до лапы по ширине — тогда они над ней
-        final right = place.origin.dx + BabyBody.lieRight * u;
-        if (right > size.width - BathBaby.pawReach) {
-          expect(
-            place.legsBottom,
-            lessThanOrEqualTo(pawTop(size) - BathBaby.pawGap + 1e-6),
-          );
-        }
-        // от макушки до ножек — в ширине экрана
-        expect(place.origin.dx + BabyBody.lieLeft * u, greaterThanOrEqualTo(0));
-        expect(right, lessThanOrEqualTo(size.width));
-        // не дальше мордочки коврика и не ближе к нам, чем край коврика
-        final line = (place.sideY - frame.rect.top) / frame.rect.height * 1672;
-        expect(line, lessThanOrEqualTo(BathBaby.lieLine + 1e-6));
-        expect(line, greaterThan(1279), reason: 'дальний край коврика');
-        // и не выше линии игровой: в ванной он ближе к нам
-        expect(place.shift.dx, 0);
-        expect(place.shift.dy, greaterThanOrEqualTo(0));
         // голова ниже шапки с кольцами
-        expect(place.body(const Offset(512, 150)).dy, greaterThan(topReserve));
-      });
-
-      test('сидящий — там же, где в игровой: на линии стоп «ребёнка»: '
-          '$size', () {
-        final frame = RoomFrame.of(size, RoomKind.bath, tablet: tablet);
-        final place = placeOn(size, tablet, BabyLook.sitting);
-        expect(place.shift, Offset.zero);
-        expect(
-          place.origin,
-          NurseryBaby.origin(frame, BabyLook.sitting, size.width),
-        );
-        final feet = place.origin.dy + BabyBody.sitFeet * place.unit;
-        expect(feet, lessThan(buttonsTop(size)));
+        expect(place.body(const Offset(512, 20)).dy, greaterThan(topReserve));
       });
     }
-
-    test('телефон 393 × 852: на мордочке коврика, до кнопок — с запасом', () {
-      final place = placeOn(phone, false, BabyLook.lying);
-      final frame = RoomFrame.of(phone, RoomKind.bath);
-      expect(
-        (place.sideY - frame.rect.top) / frame.rect.height * 1672,
-        closeTo(BathBaby.lieLine, 0.01),
-      );
-      expect(place.shift.dy, closeTo(37.5, 1));
-      expect(buttonsTop(phone) - place.shadowBottom, greaterThan(12));
-    });
   });
 
   group('Пути предметов', () {
     for (final (size, tablet) in screens) {
-      test('старый — вправо-вверх за край, мимо мордочки и выше лапы: '
+      test('старый — вправо-вверх за край, под мордочкой и выше лапы: '
           '$size', () {
-        final place = placeOn(size, tablet, BabyLook.lying);
+        final place = placeOn(size, tablet);
         final path = place.oldPath;
         final half = place.oldWidth * 0.62;
         expect(path.from, place.hips);
@@ -137,8 +106,12 @@ void main() {
           // от бёдер — только вправо и вверх
           expect(p.dx, greaterThanOrEqualTo(place.hips.dx - 1e-6));
           expect(p.dy, lessThanOrEqualTo(place.hips.dy + 1e-6));
-          // мордочка остаётся слева
-          expect(p.dx - half, greaterThan(place.faceZone.right));
+          // на мордочку не заходит ни краем (голова — прямо над бёдрами)
+          expect(
+            itemBox(p, place.oldWidth).overlaps(place.faceZone),
+            isFalse,
+            reason: 'на мордочке: $p',
+          );
           // выше лапы и кнопок
           expect(p.dy + half, lessThan(pawTop(size)));
           // и не под шапку
@@ -151,17 +124,20 @@ void main() {
         );
       });
 
-      test('свежий — из-под полки над ванной в облако, мимо мордочки: '
-          '$size', () {
-        final place = placeOn(size, tablet, BabyLook.lying);
+      test('свежий — из-под полки справа от мордочки в облако: $size', () {
+        final place = placeOn(size, tablet);
         final path = place.freshPath;
         final half = place.freshWidth * 0.62;
-        final face = place.faceZone.inflate(half * 0.5);
         expect(path.to, place.hips);
         var last = path.from.dy;
         for (var i = 0; i <= 40; i++) {
           final p = BathBabyPlace.along(path, i / 40);
-          expect(face.contains(p), isFalse, reason: 'на мордочке: $p');
+          // на мордочку не заходит ни краем — голова между полкой и бёдрами
+          expect(
+            itemBox(p, place.freshWidth).overlaps(place.faceZone),
+            isFalse,
+            reason: 'на мордочке: $p',
+          );
           // в экране, под шапкой с кольцами
           expect(p.dx - half, greaterThanOrEqualTo(0));
           expect(p.dx + half, lessThanOrEqualTo(size.width + half));
@@ -175,8 +151,28 @@ void main() {
       });
     }
 
+    test('высокий планшет: свежий под шапкой — и правее мордочки', () {
+      // шапка с кольцами ниже полки: свежий появляется под ней, сбоку от
+      // головы, а не над ушками
+      const size = Size(680, 978.5);
+      final place = BathBabyPlace.of(
+        RoomFrame.of(size, RoomKind.bath, tablet: true),
+        topReserve: 330,
+      );
+      final path = place.freshPath;
+      expect(path.from.dy, greaterThan(330));
+      for (var i = 0; i <= 40; i++) {
+        final p = BathBabyPlace.along(path, i / 40);
+        expect(
+          itemBox(p, place.freshWidth).overlaps(place.faceZone),
+          isFalse,
+          reason: 'на мордочке: $p',
+        );
+      }
+    });
+
     test('предмет проявляется и тает плавно, без скачков', () {
-      final place = placeOn(phone, false, BabyLook.lying);
+      final place = placeOn(phone, false);
       // быстрее всего — первые кадры старого (вылетает из пара, ещё не
       // виден) и середина пути свежего (слетает с полки через пол-экрана)
       for (final (pose, span, stride) in [
@@ -222,7 +218,7 @@ void main() {
   });
 
   group('Пар и искорки', () {
-    test('пар — над телом: плотная часть не доходит до подбородка', () {
+    test('пар — на теле: плотная часть ниже подбородка, край ниже рта', () {
       final fx = BathFx();
       addTearDown(fx.dispose);
       final cloud = fx.cloud(
@@ -230,30 +226,39 @@ void main() {
         w: BathBaby.steamRadii.width,
         h: BathBaby.steamRadii.height,
       );
-      // рот лежащего — x 601, подбородок — x ≈ 660 (ед. артборда головы)
-      const mouth = 601.0;
-      const chin = 660.0;
+      // рот сидящего — y 502, низ капюшона — y 558–562 (ед. артборда)
+      const mouth = 502.0;
+      const chin = 562.0;
       final size = BathBaby.steamRadii.longestSide;
       for (final lobe in cloud.lobes) {
-        final x = cloud.c.dx + lobe.reach * cloud.w * -1;
+        // клуб, поднятый к голове до предела
+        final y = cloud.c.dy - lobe.reach * cloud.h;
         final r = size * lobe.size * 1.04;
-        // плотная середина клуба (до 55 % радиуса) — правее подбородка
-        expect(x - r * 0.55, greaterThan(chin));
-        // и самый край клуба, где пар уже прозрачен, — правее рта
-        expect(x - r, greaterThan(mouth));
+        // плотная середина клуба (до 55 % радиуса) — ниже подбородка
+        expect(y - r * 0.55, greaterThan(chin));
+        // и самый край клуба, где пар уже прозрачен, — ниже рта
+        expect(y - r, greaterThan(mouth));
       }
-      // середина облака — на бёдрах: смена идёт под паром
-      expect((BathBaby.steamCentre - BathBaby.hips).distance, lessThan(60));
-      // ножки (до x 1109) накрыты
-      expect(cloud.c.dx + cloud.w, greaterThan(BabyBody.lieRight));
+      // середина облака — тоже
+      expect(cloud.c.dy - size * 0.78 * 0.55, greaterThan(chin));
+      expect(cloud.c.dy - size * 0.78, greaterThan(mouth));
+      // облако — у бёдер: смена идёт под паром
+      expect((BathBaby.steamCentre - BathBaby.hips).distance, lessThan(100));
+      // ножки (x 290…770) накрыты по ширине
+      expect(cloud.c.dx - cloud.w, lessThan(290));
+      expect(cloud.c.dx + cloud.w, greaterThan(770));
+      // низ — у ступней, не дальше: до кнопок на маленьком телефоне 24 pt
+      final reach = cloud.h * 0.8 + size * 0.56 * 1.04;
+      expect(cloud.c.dy + reach, lessThan(BabyBody.sitFeet + 70));
     });
 
-    test('мордочка — левее шеи, бёдра и пар — правее', () {
-      expect(BathBaby.faceZone.right, greaterThan(660));
-      expect(BathBaby.faceZone.right, lessThan(BathBaby.hips.dx - 150));
-      expect(BathBaby.faceZone.contains(const Offset(601, 419)), isTrue);
-      expect(BathBaby.faceZone.contains(BathBaby.hips), isFalse);
-      expect(BathBaby.faceZone.contains(BathBaby.steamCentre), isFalse);
+    test('мордочка — над телом, бёдра и пар — ниже', () {
+      final face = BathBaby.faceZone;
+      expect(face.bottom, greaterThanOrEqualTo(562));
+      expect(face.bottom, lessThan(BathBaby.hips.dy - 150));
+      expect(face.contains(const Offset(513, 502)), isTrue);
+      expect(face.contains(BathBaby.hips), isFalse);
+      expect(face.contains(BathBaby.steamCentre), isFalse);
     });
   });
 
@@ -288,7 +293,7 @@ void main() {
 
     Widget bath({
       int diaper = 0,
-      BabyLook look = BabyLook.lying,
+      BabyLook look = BabyLook.newborn,
       bool still = false,
       Size scene = phone,
     }) {
@@ -305,8 +310,6 @@ void main() {
                   cue: cue,
                   mood: BearMood.normal,
                   trait: BearTrait.active,
-                  buttonsTop: buttonsTop(scene),
-                  pawTop: pawTop(scene),
                   topReserve: topReserve,
                   diaper: diaper,
                   onDiaperChanged: () => changed++,
@@ -351,37 +354,32 @@ void main() {
       }
     }
 
-    testWidgets('новорождённый лежит на мордочке коврика, малыш сидит', (
+    testWidgets('новорождённый сидит там же, где малыш, — один экземпляр', (
       tester,
     ) async {
       await useScreen(tester);
       await tester.pumpWidget(bath());
-      final place = placeOn(phone, false, BabyLook.lying);
+      final place = placeOn(phone, false);
       expect(
         tester.widget<NurseryBaby>(find.byType(NurseryBaby)).look,
-        BabyLook.lying,
+        BabyLook.newborn,
       );
-      final shift = tester
-          .widget<Transform>(find.byKey(BathBaby.babyKey))
-          .transform
-          .getTranslation();
-      expect(Offset(shift.x, shift.y), place.shift);
+      // голова — на месте сидящего, без поворота и сдвига
+      expect(tester.getRect(find.byType(RiveBearTrial)).topLeft, place.origin);
       // голова — только голова, того же героя, что в игровой
       expect(head(tester).headOnly, isTrue);
       expect(head(tester).holdStill, isFalse);
       expect(babyIgnoresTouch(tester), isFalse);
       expect(steps, isEmpty);
+      final baby = tester.state(find.byType(NurseryBaby));
 
       await tester.pumpWidget(bath(look: BabyLook.sitting));
       expect(
         tester.widget<NurseryBaby>(find.byType(NurseryBaby)).look,
         BabyLook.sitting,
       );
-      final sit = tester
-          .widget<Transform>(find.byKey(BathBaby.babyKey))
-          .transform
-          .getTranslation();
-      expect(Offset(sit.x, sit.y), Offset.zero);
+      expect(tester.getRect(find.byType(RiveBearTrial)).topLeft, place.origin);
+      expect(tester.state(find.byType(NurseryBaby)), same(baby));
     });
 
     testWidgets('пар → старый улетел → свежий лёг → гигиена → улыбка', (
@@ -389,7 +387,7 @@ void main() {
     ) async {
       await useScreen(tester);
       await tester.pumpWidget(bath());
-      final place = placeOn(phone, false, BabyLook.lying);
+      final place = placeOn(phone, false);
       await tester.pumpWidget(bath(diaper: 1));
       expect(steps, [DiaperStep.steamIn]);
       // голова своих движений не начинает, касаний малыш не ловит
@@ -404,14 +402,15 @@ void main() {
       expect(find.byKey(BathBaby.oldKey), findsNothing);
       expect(find.byKey(BathBaby.freshKey), findsNothing);
 
-      // 0,4 с — старый выходит из пара над бёдрами
+      // 0,4 с — старый выходит из пара у бёдер, вправо — под мордочкой
       await wait(tester, 0.3);
       expect(steps.last, DiaperStep.off);
       expect(cloud.level, 1);
       final out = item(tester, BathBaby.oldKey).center;
-      expect((out.dx - place.hips.dx).abs(), lessThan(20));
+      expect(out.dx, greaterThan(place.hips.dx));
+      expect(out.dx - place.hips.dx, lessThan(place.steamRadii.width));
       expect(out.dy, lessThan(place.hips.dy));
-      expect(out.dy, greaterThan(place.hips.dy - 2 * place.steamRadii.height));
+      expect(out.dy, greaterThan(place.faceZone.bottom));
       // и улетает вправо-вверх
       await wait(tester, 0.4);
       final flying = item(tester, BathBaby.oldKey).center;
@@ -419,14 +418,15 @@ void main() {
       expect(flying.dy, lessThan(place.hips.dy - 60));
       expect(find.byKey(BathBaby.freshKey), findsNothing);
 
-      // 1,1 с — свежий под полкой с полотенцами
+      // 1,1 с — свежий под полкой с полотенцами (через 0,1 с шага — ещё
+      // у полки: сдвинулся меньше чем на полпредмета)
       await wait(tester, 0.3);
       expect(steps.last, DiaperStep.on);
       expect(find.byKey(BathBaby.oldKey), findsNothing);
       expect(
         (item(tester, BathBaby.freshKey).center - place.freshPath.from)
             .distance,
-        lessThan(12),
+        lessThan(place.freshWidth / 2),
       );
       expect(changed, 0);
 
@@ -482,19 +482,52 @@ void main() {
     ) async {
       await useScreen(tester);
       await tester.pumpWidget(bath());
-      final place = placeOn(phone, false, BabyLook.lying);
+      final place = placeOn(phone, false);
       await tester.pumpWidget(bath(diaper: 1));
       await wait(tester, BathBaby.creditAt + 0.05);
       final sparks = fx(tester).sparksNow;
       expect(sparks, hasLength(BathBaby.sparks));
       for (final s in sparks) {
         final box = Rect.fromCircle(center: s.p, radius: s.r);
-        expect(box.left, greaterThan(place.faceZone.right));
+        // ниже мордочки — она над телом
+        expect(box.top, greaterThan(place.faceZone.bottom));
+        expect(box.left, greaterThan(0));
         expect(box.right, lessThan(phone.width));
-        expect(box.bottom, lessThanOrEqualTo(place.sideY));
+        expect(box.bottom, lessThanOrEqualTo(place.floorY));
         expect(box.top, greaterThan(topReserve));
         // вспыхивают одна за другой — после зачёта, в течение секунды
         expect(-s.age, inInclusiveRange(0.0, 1.3));
+      }
+    });
+
+    testWidgets('покадрово: предметы не заходят на мордочку и под кнопки', (
+      tester,
+    ) async {
+      for (final (size, tablet) in screens.where((s) => !s.$2)) {
+        await useScreen(tester, size);
+        await tester.pumpWidget(bath(scene: size));
+        final place = placeOn(size, tablet);
+        await tester.pumpWidget(bath(scene: size, diaper: 1));
+        var seen = 0;
+        for (var i = 0; i < (BathBaby.creditAt * 60).round() + 6; i++) {
+          await tester.pump(const Duration(microseconds: 16667));
+          for (final key in [BathBaby.oldKey, BathBaby.freshKey]) {
+            if (find.byKey(key).evaluate().isEmpty) continue;
+            seen++;
+            final r = item(tester, key);
+            expect(
+              itemBox(r.center, r.width).overlaps(place.faceZone),
+              isFalse,
+              reason: '$size, кадр $i: ${r.center}',
+            );
+            expect(r.center.dy, lessThan(buttonsTop(size)));
+          }
+        }
+        // старый и свежий видны почти всю смену
+        expect(seen, greaterThan(60));
+        await tester.pumpWidget(const SizedBox());
+        await tester.pump();
+        await tester.pump();
       }
     });
 
@@ -579,7 +612,7 @@ void main() {
     ) async {
       await useScreen(tester);
       await tester.pumpWidget(bath(still: true));
-      final place = placeOn(phone, false, BabyLook.lying);
+      final place = placeOn(phone, false);
       await tester.pumpWidget(bath(still: true, diaper: 1));
       var seen = 0;
       for (var i = 0; i < 60 * 7; i++) {
@@ -660,10 +693,11 @@ void main() {
         BabyLook.child,
       );
       // мальчик без плитки: с 05.12 малыш по стадии сервера включён —
-      // на стадии 1 лежит, «Подгузник» меняют; «ребёнок» — со стадии 3
+      // на стадии 1 новорождённый (сидит), «Подгузник» меняют; «ребёнок» —
+      // со стадии 3
       expect(
         babyLook(hero: BearSkin.boy, server: BearStage.newborn),
-        BabyLook.lying,
+        BabyLook.newborn,
       );
       expect(
         babyLook(hero: BearSkin.boy, server: BearStage.firstSteps),
@@ -673,14 +707,14 @@ void main() {
       expect(kBabyWashSoonToast, contains('Ребёнок'));
     });
 
-    test('плитка «Новорождённый» — малыш лежит и кнопка «Подгузник»', () {
+    test('плитка «Новорождённый» — новорождённый и кнопка «Подгузник»', () {
       expect(
         babyLook(
           hero: BearSkin.boy,
           server: BearStage.growing,
           picked: BearStage.newborn,
         ),
-        BabyLook.lying,
+        BabyLook.newborn,
       );
       expect(
         buttonStage(

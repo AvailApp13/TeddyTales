@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
 
 /// Тело малыша под головой Rive-мишка (заказчик 01.12: «бутылка с малышом
@@ -11,24 +9,19 @@ import 'package:flutter/material.dart';
 /// капюшоном — ровный край ткани, цвет кофты и меха подогнан под риг
 /// (`tool/cut_baby_body.py`). Подробно — `docs/baby-stage.md`.
 ///
-/// Все меры — в единицах артборда головы (1024 × 1024): сидя — прямо в
-/// артборде; лёжа — артборд до поворота головы на [lieAngle] вокруг
-/// [liePivot] (голова лежит макушкой влево, тело — вправо, как на листе).
-/// Картинки скрипт кладёт ровно в эти рамки, поэтому числа здесь от
-/// замеров рига не зависят: замеры меняют только сами картинки.
+/// Малыш всегда сидит анфас (лист D, 01): и новорождённый, и малыш стадии
+/// 2 (заказчик 06.12 — мишка не лежит на полу нигде; лежачей позы листа D,
+/// 04, в приложении больше нет).
+///
+/// Все меры — в единицах артборда головы (1024 × 1024). Картинки скрипт
+/// кладёт ровно в эти рамки, поэтому числа здесь от замеров рига не
+/// зависят: замеры меняют только сами картинки.
 abstract final class BabyBody {
   static const String _dir = 'assets/rooms/nursery';
   static const String sitAsset = '$_dir/baby_sit.png';
   static const String sitShadowAsset = '$_dir/baby_sit_shadow.png';
-  static const String lieAsset = '$_dir/baby_lie.png';
-  static const String lieShadowAsset = '$_dir/baby_lie_shadow.png';
 
-  static const List<String> assets = [
-    sitAsset,
-    sitShadowAsset,
-    lieAsset,
-    lieShadowAsset,
-  ];
+  static const List<String> assets = [sitAsset, sitShadowAsset];
 
   /// Голова малыша — доля головы «ребёнка» в той же комнате (по ТЗ у
   /// малыша голова крупная относительно тела, сам он меньше). Доля одна во
@@ -43,7 +36,7 @@ abstract final class BabyBody {
   /// ленты эмоций «листайте влево-вправо» (проверка 01.12).
   static const double childFeet = 978;
 
-  // --- Сидит (стадия 2; и за кухонным столом) ------------------------------
+  // --- Сидит (стадии 1–2; и за кухонным столом) ----------------------------
 
   /// Рамка картинок сидящего (тело и тень) — артборд головы.
   static const Rect sitBox = Rect.fromLTRB(180, 430, 980, 1020);
@@ -63,36 +56,11 @@ abstract final class BabyBody {
   /// на вдохе.
   static const double sitNeck = 565;
 
-  // --- Лежит (стадия 1) ------------------------------------------------------
-
-  /// Рамка картинок лежащего — артборд головы до поворота (ед. те же).
-  static const Rect lieBox = Rect.fromLTRB(80, 150, 1300, 730);
-
-  /// Поворот головы лёжа и точка, вокруг которой поворачивается: по линии
-  /// глаз на листе (−86°, макушка влево).
-  static const double lieAngle = -86.1 * math.pi / 180;
-  static const Offset liePivot = Offset(512, 415);
-
-  /// Бок на полу — y; края малыша по x (слева — макушка капюшона, справа
-  /// — ножки; без тени) — для места в комнате.
-  static const double lieFloor = 672;
-  static const double lieLeft = 100;
-  static const double lieRight = 1109;
-
-  /// Лёжа малыш чуть дальше от нас, чем стоит «ребёнок» и сидит малыш
-  /// (на листе D лежащий тоже дальше остальных): бок на полу выше линии
-  /// стоп на столько (ед.). Место то же, что проверено по кадрам 01.12, —
-  /// бок не уходит под подпись ленты эмоций.
-  static const double lieBack = 31.5;
-
-  /// Шея лёжа (x): от неё до ножек тело тянется на вдохе.
-  static const double lieNeck = 600;
-
   // --- Дыхание ---------------------------------------------------------------
 
   /// На сколько поднимается шея рига на единицу вдоха — ед. артборда
-  /// (вдох за столом и лёжа ±0,6, `idle_calm`): тело тянется ровно на
-  /// столько, шов под капюшоном не открывается.
+  /// (вдох сидя ±0,6, `idle_calm`): тело тянется ровно на столько, шов под
+  /// капюшоном не открывается.
   static const double neckRise = 2.5;
 
   /// Растяжение тела сидя на вдохе [b] (от пола) и вширь.
@@ -104,22 +72,6 @@ abstract final class BabyBody {
     return Transform(
       alignment: Alignment(0, (sitFloor - sitBox.top) / sitBox.height * 2 - 1),
       transform: Matrix4.diagonal3Values(1 + 0.25 * k, 1 + k, 1),
-      child: child,
-    );
-  }
-
-  /// Тело лежащего: голова на вдохе уходит к макушке (влево) — тело
-  /// тянется за ней от ножек, грудь чуть поднимается от пола.
-  static Widget lieBody({required double breath, required Widget child}) {
-    final b = breath.clamp(-1.6, 1.6);
-    final kx = neckRise * b / (lieRight - lieNeck);
-    final ky = 0.006 * b;
-    return Transform(
-      alignment: Alignment(
-        (lieRight - lieBox.left) / lieBox.width * 2 - 1,
-        (lieFloor - lieBox.top) / lieBox.height * 2 - 1,
-      ),
-      transform: Matrix4.diagonal3Values(1 + kx, 1 + ky, 1),
       child: child,
     );
   }

@@ -3,14 +3,21 @@ import 'test_stubs.dart';
 
 /// Кого показывать на экране: «ребёнка» (риг целиком, как было) или малыша
 /// стадий 1–2 (заказчик 01.12: «бутылка с малышом тоже нужна… создавать…
-/// анимировать»; ТЗ: новорождённый лежит, голова крупная, глаза чаще
-/// закрыты; малыш сидит и ползает). Подробно — `docs/baby-stage.md`.
+/// анимировать»; ТЗ: голова крупная, глаза у новорождённого чаще закрыты;
+/// малыш сидит и ползает). Подробно — `docs/baby-stage.md`.
+///
+/// Заказчик 06.12 (окончательно): мишка не лежит на полу нигде —
+/// новорождённый в игровой и ванной сидит анфас, как малыш стадии 2, из
+/// готового (лист D, 01); лежачей позы больше нет. Кухня (за столом) и
+/// спальня (колыбель) — как были.
 enum BabyLook {
   /// «Ребёнок» — Rive-мишка целиком, как до малыша.
   child,
 
-  /// Новорождённый (стадия 1): лежит на спине головой влево.
-  lying,
+  /// Новорождённый (стадия 1): сидит на полу анфас, как малыш стадии 2;
+  /// глаза чаще прикрыты (сонный покой); в спальне — колыбель; кнопки —
+  /// «Бутылочка» и «Подгузник».
+  newborn,
 
   /// Малыш (стадия 2): сидит на полу анфас.
   sitting;
@@ -32,7 +39,7 @@ BabyLook babyLook({
   if (hero == BearSkin.girl) return BabyLook.child;
   final stage = picked ?? (byStage ? server : null);
   return switch (stage) {
-    BearStage.newborn => BabyLook.lying,
+    BearStage.newborn => BabyLook.newborn,
     BearStage.crawling => BabyLook.sitting,
     _ => BabyLook.child,
   };
@@ -94,14 +101,14 @@ WashReply washReply({
 /// [BearStage.growing].
 BearStage nextPickedStage(BabyLook shown) => switch (shown) {
   BabyLook.child => BearStage.newborn,
-  BabyLook.lying => BearStage.crawling,
+  BabyLook.newborn => BearStage.crawling,
   BabyLook.sitting => BearStage.growing,
 };
 
 /// Подпись плитки: кто сейчас на экране.
 String babyLookTitle(BabyLook look) => switch (look) {
   BabyLook.child => 'Ребёнок',
-  BabyLook.lying => 'Новорождённый',
+  BabyLook.newborn => 'Новорождённый',
   BabyLook.sitting => 'Малыш',
 };
 

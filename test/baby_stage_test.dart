@@ -37,7 +37,7 @@ void main() {
     test('по стадии сервера включено: мальчик 1–2 — малыш, 3+ — ребёнок', () {
       expect(kBabyByStage, isTrue);
       BabyLook boy(BearStage s) => babyLook(hero: BearSkin.boy, server: s);
-      expect(boy(BearStage.newborn), BabyLook.lying);
+      expect(boy(BearStage.newborn), BabyLook.newborn);
       expect(boy(BearStage.crawling), BabyLook.sitting);
       expect(boy(BearStage.firstSteps), BabyLook.child);
       expect(boy(BearStage.growing), BabyLook.child);
@@ -86,7 +86,7 @@ void main() {
     test('у мальчика бутылочка и подгузник видны только малышу', () {
       // Подсказки «Бутылочка — у малыша…» / «Подгузник — у малыша…»
       // (`kBottleHintToast`, `kDiaperHintToast`) выходят, когда кнопка
-      // новорождённого есть, а на экране не лежащий малыш. С включённым
+      // новорождённого есть, а на экране не новорождённый. С включённым
       // флагом такого сочетания у мальчика нет — ни по серверу, ни с
       // плиткой: настоящий игрок проверочного текста не увидит.
       for (final server in BearStage.values) {
@@ -97,7 +97,7 @@ void main() {
           if (!newborn) continue;
           expect(
             babyLook(hero: BearSkin.boy, server: server, picked: picked),
-            BabyLook.lying,
+            BabyLook.newborn,
             reason: 'сервер $server, плитка $picked',
           );
         }
@@ -111,7 +111,7 @@ void main() {
           server: BearStage.growing,
           picked: BearStage.newborn,
         ),
-        BabyLook.lying,
+        BabyLook.newborn,
       );
       // «Ребёнок» плиткой — даже на стадии 1 с включённым флагом
       expect(
@@ -199,7 +199,7 @@ void main() {
 
     test('плитка по кругу: ребёнок → новорождённый → малыш → ребёнок', () {
       expect(nextPickedStage(BabyLook.child), BearStage.newborn);
-      expect(nextPickedStage(BabyLook.lying), BearStage.crawling);
+      expect(nextPickedStage(BabyLook.newborn), BearStage.crawling);
       expect(nextPickedStage(BabyLook.sitting), BearStage.growing);
     });
   });
@@ -676,58 +676,152 @@ void main() {
 
   group('Малыш в игровой — в экране', () {
     for (final size in const [Size(393, 852), Size(820, 1180)]) {
-      for (final look in const [BabyLook.lying, BabyLook.sitting]) {
-        test('$look на $size', () {
-          final tablet = size.width >= 700;
-          final frame = RoomFrame.of(size, RoomKind.nursery, tablet: tablet);
-          final u = NurseryBaby.unit(frame);
-          final o = NurseryBaby.origin(frame, look, size.width);
-          final head = NurseryBaby.toScene(
-            frame,
-            look,
-            size.width,
-            const Offset(512, 415),
-          );
-          // голова малыша мельче, чем у «ребёнка»
-          expect(u * 1024, lessThan(frame.bearHeight));
-          // целиком в ширине экрана (лёжа — от макушки до ножек)
-          final left = look == BabyLook.lying ? 100.0 : 241.0;
-          final right = look == BabyLook.lying ? 1109.0 : 811.0;
-          expect(o.dx + left * u, greaterThanOrEqualTo(0));
-          expect(o.dx + right * u, lessThanOrEqualTo(size.width));
-          // голова над полом, ниже шапки
-          expect(head.dy, lessThan(frame.standY));
-          expect(head.dy, greaterThan(size.height * 0.3));
-        });
-      }
+      test('сидит на месте «ребёнка», целиком в экране — $size', () {
+        final tablet = size.width >= 700;
+        final frame = RoomFrame.of(size, RoomKind.nursery, tablet: tablet);
+        final u = NurseryBaby.unit(frame);
+        final o = NurseryBaby.origin(frame);
+        final head = NurseryBaby.toScene(frame, const Offset(512, 415));
+        // голова малыша мельче, чем у «ребёнка»
+        expect(u * 1024, lessThan(frame.bearHeight));
+        // целиком в ширине экрана — от лапки до лапки
+        expect(o.dx + 241 * u, greaterThanOrEqualTo(0));
+        expect(o.dx + 811 * u, lessThanOrEqualTo(size.width));
+        // голова над полом, ниже шапки, на вертикали «ребёнка»
+        expect(head.dy, lessThan(frame.standY));
+        expect(head.dy, greaterThan(size.height * 0.3));
+        expect(
+          o.dx + BabyBody.sitCenterX * u,
+          closeTo(frame.bearCenterX, 1e-9),
+        );
+      });
 
       test('сидит на линии стоп «ребёнка», не ниже — $size', () {
         final tablet = size.width >= 700;
         final frame = RoomFrame.of(size, RoomKind.nursery, tablet: tablet);
         final u = NurseryBaby.unit(frame);
-        final o = NurseryBaby.origin(frame, BabyLook.sitting, size.width);
+        final o = NurseryBaby.origin(frame);
         // стопы «ребёнка»: y 978 его артборда высотой во весь рост
         final childFeet =
             frame.bearTop + BabyBody.childFeet * frame.bearHeight / 1024;
         expect(o.dy + BabyBody.sitFeet * u, closeTo(childFeet, 0.01));
         // под подпись ленты эмоций (она ниже стоп «ребёнка») не уходит
         expect(o.dy + BabyBody.sitFeet * u, lessThan(frame.standY - 10));
-        // лежащий — чуть дальше от нас, бок выше линии стоп
-        final lie = NurseryBaby.origin(frame, BabyLook.lying, size.width);
-        expect(lie.dy + BabyBody.lieFloor * u, lessThan(childFeet));
       });
 
-      test('хвостик облачка у лежащего — над капюшоном, не на нём — $size', () {
+      test('хвостик облачка — к левому боку капюшона — $size', () {
         final tablet = size.width >= 700;
         final frame = RoomFrame.of(size, RoomKind.nursery, tablet: tablet);
-        final u = NurseryBaby.unit(frame);
-        final o = NurseryBaby.origin(frame, BabyLook.lying, size.width);
-        final tail = NurseryBaby.tailPoint(frame, BabyLook.lying, size.width);
-        // край ткани капюшона под этой точкой — y 368 сцены (замер 01.12)
-        final scene = (tail - o) / u;
-        expect(scene.dx, closeTo(230, 2));
-        expect(368 - scene.dy, greaterThan(40));
+        expect(
+          NurseryBaby.tailPoint(frame),
+          NurseryBaby.toScene(frame, const Offset(312, 246)),
+        );
       });
     }
+  });
+
+  // Заказчик 06.12 (окончательно): мишка не лежит на полу нигде — в
+  // игровой и ванной новорождённый сидит анфас, как малыш стадии 2, из
+  // готового (лист D, 01). Кухня и спальня — как были.
+  group('Новорождённый сидит, как малыш', () {
+    test('лежачей позы в приложении нет — только сидящий', () {
+      expect(BabyBody.assets, [BabyBody.sitAsset, BabyBody.sitShadowAsset]);
+      expect(BabyBody.assets.any((a) => a.contains('lie')), isFalse);
+    });
+
+    Future<BearFaceCue> pump(
+      WidgetTester tester,
+      BabyLook look, {
+      BearMood mood = BearMood.normal,
+    }) async {
+      final cue = BearFaceCue();
+      addTearDown(cue.dispose);
+      const size = Size(393, 852);
+      tester.view
+        ..physicalSize = size
+        ..devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Stack(
+            children: [
+              Positioned.fill(
+                child: NurseryBaby(
+                  key: const ValueKey('baby'),
+                  look: look,
+                  frame: RoomFrame.of(size, RoomKind.nursery),
+                  cue: cue,
+                  mood: mood,
+                  trait: BearTrait.active,
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+      return cue;
+    }
+
+    List<String> images(WidgetTester tester) => [
+      for (final image in tester.widgetList<Image>(find.byType(Image)))
+        (image.image as AssetImage).assetName,
+    ];
+
+    for (final look in const [BabyLook.newborn, BabyLook.sitting]) {
+      testWidgets('$look: тело и тень — сидящего, голова без поворота', (
+        tester,
+      ) async {
+        await pump(tester, look);
+        expect(
+          images(tester),
+          unorderedEquals([BabyBody.sitShadowAsset, BabyBody.sitAsset]),
+        );
+        // голова стоит прямо, анфас — как у малыша стадии 2
+        expect(
+          find.ancestor(
+            of: find.byType(RiveBearTrial),
+            matching: find.byWidgetPredicate(
+              (w) => w is Transform && w.transform.entry(0, 1) != 0,
+            ),
+          ),
+          findsNothing,
+        );
+        final head = tester.getRect(find.byType(RiveBearTrial));
+        final frame = RoomFrame.of(const Size(393, 852), RoomKind.nursery);
+        final o = NurseryBaby.origin(frame);
+        final u = NurseryBaby.unit(frame);
+        expect(head.topLeft, o);
+        expect(head.width, closeTo(1024 * u, 1e-9));
+        final rig = tester.widget<RiveBearTrial>(find.byType(RiveBearTrial));
+        expect(rig.headOnly, isTrue);
+      });
+    }
+
+    testWidgets('у новорождённого глаза чаще прикрыты — покой сонный', (
+      tester,
+    ) async {
+      BearMood headMood() =>
+          tester.widget<RiveBearTrial>(find.byType(RiveBearTrial)).mood;
+      await pump(tester, BabyLook.newborn);
+      expect(headMood(), BearMood.sleepy);
+      await pump(tester, BabyLook.newborn, mood: BearMood.happy);
+      expect(headMood(), BearMood.sleepy);
+      // грусть и голод — свои
+      await pump(tester, BabyLook.newborn, mood: BearMood.sad);
+      expect(headMood(), BearMood.sad);
+      // малыш стадии 2 — как «ребёнок»
+      await pump(tester, BabyLook.sitting);
+      expect(headMood(), BearMood.normal);
+    });
+
+    testWidgets('новорождённый → малыш: тот же экземпляр, меняется только '
+        'настроение', (tester) async {
+      await pump(tester, BabyLook.newborn);
+      final before = tester.state(find.byType(NurseryBaby));
+      final rig = tester.state(find.byType(RiveBearTrial));
+      await pump(tester, BabyLook.sitting);
+      expect(tester.state(find.byType(NurseryBaby)), same(before));
+      expect(tester.state(find.byType(RiveBearTrial)), same(rig));
+    });
   });
 }

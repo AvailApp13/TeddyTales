@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
 
 import '../bear/bear_rig_spec.dart';
@@ -9,14 +7,19 @@ import 'baby_body.dart';
 import 'room_scene_backdrop.dart';
 
 /// Малыш в игровой (заказчик 01.12, показ Ирине; ТЗ аниматора: стадия 1 —
-/// «лежит, голова крупная, глаза чаще закрыты, движения минимальные»,
-/// стадия 2 — «сидит и ползает»; ползание — вместе с ходьбой, задача #28).
+/// «голова крупная, глаза чаще закрыты, движения минимальные», стадия 2 —
+/// «сидит и ползает»; ползание — вместе с ходьбой, задача #28).
 ///
-/// - Новорождённый ([BabyLook.lying]) лежит на спине головой влево, как
-///   на листе D: голова рига повёрнута по линии глаз вырезки
-///   ([BabyBody.lieAngle]); глаза чаще прикрыты — в обычном и радостном
-///   настроении покой сонный (опускается только верхнее веко).
-/// - Малыш ([BabyLook.sitting]) сидит на полу анфас.
+/// Оба сидят на полу анфас (лист D, 01) на одном месте: мишка не лежит на
+/// полу нигде (заказчик 06.12, окончательно — лежачей позы больше нет).
+///
+/// - Новорождённый ([BabyLook.newborn]): глаза чаще прикрыты — в обычном
+///   и радостном настроении покой сонный (опускается только верхнее веко).
+/// - Малыш ([BabyLook.sitting]) — настроение как у «ребёнка».
+///
+/// Новорождённый и малыш — один и тот же экземпляр (у главного экрана —
+/// один ключ): при смене стадии меняется только настроение головы, без
+/// затухания двух одинаковых фигур друг в друге.
 ///
 /// Слои: тень на полу → тело (вырезка, дышит от вдоха самого рига,
 /// [RiveBearTrial.breath]) → голова Rive-мишка без тела. Касания ловит
@@ -62,63 +65,24 @@ class NurseryBaby extends StatefulWidget {
   static double floorY(RoomFrame frame) =>
       frame.standY - (1024 - BabyBody.childFeet) * frame.bearHeight / 1024;
 
-  /// Начало артборда головы на сцене шириной [sceneWidth]: сидящий — на
-  /// вертикали мишки комнаты, ступнями на линии пола; лежащий — боком чуть
-  /// дальше линии пола ([BabyBody.lieBack]), по возможности на той же
-  /// вертикали, но целиком в экране.
-  static Offset origin(RoomFrame frame, BabyLook look, double sceneWidth) {
+  /// Начало артборда головы на сцене: на вертикали мишки комнаты,
+  /// ступнями на линии пола.
+  static Offset origin(RoomFrame frame) {
     final u = unit(frame);
-    final floor = floorY(frame);
-    if (look == BabyLook.lying) {
-      final half = (BabyBody.lieRight - BabyBody.lieLeft) / 2 * u;
-      final lo = 12 + half;
-      final hi = sceneWidth - 12 - half;
-      final cx = lo <= hi ? frame.bearCenterX.clamp(lo, hi) : sceneWidth / 2;
-      final mid = (BabyBody.lieLeft + BabyBody.lieRight) / 2;
-      return Offset(
-        cx - mid * u,
-        floor - (BabyBody.lieFloor + BabyBody.lieBack) * u,
-      );
-    }
     return Offset(
       frame.bearCenterX - BabyBody.sitCenterX * u,
-      floor - BabyBody.sitFeet * u,
+      floorY(frame) - BabyBody.sitFeet * u,
     );
   }
 
-  /// Точка артборда на сцене: лёжа — с поворотом головы.
-  static Offset toScene(
-    RoomFrame frame,
-    BabyLook look,
-    double sceneWidth,
-    Offset artboard,
-  ) {
-    final u = unit(frame);
-    final o = origin(frame, look, sceneWidth);
-    var p = artboard;
-    if (look == BabyLook.lying) {
-      final d = p - BabyBody.liePivot;
-      final c = math.cos(BabyBody.lieAngle);
-      final s = math.sin(BabyBody.lieAngle);
-      p = BabyBody.liePivot + Offset(d.dx * c - d.dy * s, d.dx * s + d.dy * c);
-    }
-    return o + p * u;
-  }
+  /// Точка артборда головы на сцене.
+  static Offset toScene(RoomFrame frame, Offset artboard) =>
+      origin(frame) + artboard * unit(frame);
 
   /// Куда тянется хвостик облачка-реплики: левый бок капюшона на уровне
-  /// ушей, как у «ребёнка». У лежащего — над скатом капюшона между остриём
-  /// и макушкой, в полусотне единиц от ткани: последний кружок хвостика
-  /// остаётся на фоне, а не ложится на остриё (проверка 01.12; точка —
-  /// артборд до поворота, на сцене это (230, 315) при крае ткани y ≈ 368).
-  static Offset tailPoint(RoomFrame frame, BabyLook look, double sceneWidth) =>
-      toScene(
-        frame,
-        look,
-        sceneWidth,
-        look == BabyLook.lying
-            ? const Offset(593, 127)
-            : const Offset(312, 246),
-      );
+  /// ушей, как у «ребёнка».
+  static Offset tailPoint(RoomFrame frame) =>
+      toScene(frame, const Offset(312, 246));
 
   static Future<void> warmUp(BuildContext context) => Future.wait([
     for (final asset in BabyBody.assets)
@@ -159,7 +123,7 @@ class _NurseryBabyState extends State<NurseryBaby> {
   /// настроении — сонный покой (тяжёлые верхние веки, медленное моргание);
   /// грусть, голод, сон — свои.
   BearMood get _mood =>
-      widget.look == BabyLook.lying &&
+      widget.look == BabyLook.newborn &&
           (widget.mood == BearMood.normal || widget.mood == BearMood.happy)
       ? BearMood.sleepy
       : widget.mood;
@@ -191,12 +155,9 @@ class _NurseryBabyState extends State<NurseryBaby> {
     return LayoutBuilder(
       builder: (context, c) {
         if (widget.probe == 'head') return _probeHead(c.biggest);
-        final look = widget.look;
-        final lying = look == BabyLook.lying;
         final u = NurseryBaby.unit(widget.frame);
-        final o = NurseryBaby.origin(widget.frame, look, c.maxWidth);
-        final box = lying ? BabyBody.lieBox : BabyBody.sitBox;
-        final rect = BabyBody.place(o, u, box);
+        final o = NurseryBaby.origin(widget.frame);
+        final rect = BabyBody.place(o, u, BabyBody.sitBox);
         final head = Rect.fromLTWH(o.dx, o.dy, 1024 * u, 1024 * u);
         return Stack(
           clipBehavior: Clip.none,
@@ -209,10 +170,7 @@ class _NurseryBabyState extends State<NurseryBaby> {
               rect: rect,
               child: IgnorePointer(
                 child: _withHead(
-                  Image.asset(
-                    lying ? BabyBody.lieShadowAsset : BabyBody.sitShadowAsset,
-                    fit: BoxFit.fill,
-                  ),
+                  Image.asset(BabyBody.sitShadowAsset, fit: BoxFit.fill),
                 ),
               ),
             ),
@@ -222,28 +180,14 @@ class _NurseryBabyState extends State<NurseryBaby> {
                 child: _withHead(
                   ValueListenableBuilder<double>(
                     valueListenable: _breath,
-                    builder: (context, b, child) => lying
-                        ? BabyBody.lieBody(breath: b, child: child!)
-                        : BabyBody.sitBody(breath: b, child: child!),
-                    child: Image.asset(
-                      lying ? BabyBody.lieAsset : BabyBody.sitAsset,
-                      fit: BoxFit.fill,
-                    ),
+                    builder: (context, b, child) =>
+                        BabyBody.sitBody(breath: b, child: child!),
+                    child: Image.asset(BabyBody.sitAsset, fit: BoxFit.fill),
                   ),
                 ),
               ),
             ),
-            Positioned.fromRect(
-              rect: head,
-              child: lying
-                  ? Transform.rotate(
-                      angle: BabyBody.lieAngle,
-                      alignment: Alignment.topLeft,
-                      origin: BabyBody.liePivot * u,
-                      child: _head(),
-                    )
-                  : _head(),
-            ),
+            Positioned.fromRect(rect: head, child: _head()),
           ],
         );
       },

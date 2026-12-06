@@ -698,7 +698,7 @@ class _HomeScreenState extends State<HomeScreen>
       server: state.stage,
       picked: _faceCue.stage.value,
     );
-    if (look != BabyLook.lying) {
+    if (look != BabyLook.newborn) {
       _soon(kBottleHintToast);
       return;
     }
@@ -710,7 +710,7 @@ class _HomeScreenState extends State<HomeScreen>
   }
 
   /// Подгузник новорождённого (КП 5; заказчик 01.12: «подгузник — сразу
-  /// следом за бутылочкой»): малыш лежит на коврике ванной, под облачком
+  /// следом за бутылочкой»): малыш сидит на коврике ванной, под облачком
   /// пара старый подгузник улетает, свежий слетает с полки, малыш
   /// улыбается ([BathBaby]). Гигиена — когда свежий лёг на место
   /// ([_diaperChanged]).
@@ -732,7 +732,7 @@ class _HomeScreenState extends State<HomeScreen>
       server: state.stage,
       picked: _faceCue.stage.value,
     );
-    if (look != BabyLook.lying) {
+    if (look != BabyLook.newborn) {
       _soon(kDiaperHintToast);
       return;
     }
@@ -1081,8 +1081,10 @@ class _HomeScreenState extends State<HomeScreen>
   void _growTest() {
     if (!_growthStageReady) return;
     // Вид на экране сейчас (как его считает комната) и вид «откуда»
-    // следующего перехода: разные — в начале сцены они сменятся затуханием,
-    // и реакция подождёт его конца (не достанется гаснущему мишке).
+    // следующего перехода: «ребёнок» и малыш — в начале сцены они сменятся
+    // затуханием, и реакция подождёт его конца (не достанется гаснущему
+    // мишке). Новорождённый и малыш — один экземпляр (сидят одинаково):
+    // меняется только настроение головы, ждать нечего.
     final state = widget.controller.state;
     final hero = _faceCue.heroOr(state.skin);
     final shown = _growth.lookStage;
@@ -1096,7 +1098,10 @@ class _HomeScreenState extends State<HomeScreen>
       server: state.stage,
       picked: _growth.nextTest.from,
     );
-    _growth.playTest(reduced: _reduceMotion, swapsLook: now != from);
+    _growth.playTest(
+      reduced: _reduceMotion,
+      swapsLook: now.isBaby != from.isBaby,
+    );
   }
 
   /// Настоящий рост ждёт своей минуты: мишка в игровой и не спит.
@@ -1154,18 +1159,16 @@ class _HomeScreenState extends State<HomeScreen>
         // своё «живой мишка» не показывает — сцена ведёт мишку сама
         _life.muted = true;
       case GrowthEvent.react:
-        // новорождённый просыпается «Зевком», остальные — «Удивление»;
-        // сцена знает длину клипа и поверх него новый не начнёт
-        final yawn =
-            step.kind == GrowthKind.wake &&
-            _growthLook(step.from) == BabyLook.lying;
-        _faceCue.show(yawn ? BearFace.yawn : BearFace.surprised);
-        _growth.faceStarted(
-          yawn ? GrowthDirector.yawnLength : GrowthDirector.surpriseLength,
-        );
+        // «Удивление» у всех, и у новорождённого: он сидит, как малыш, и на
+        // вспышке остаётся тем же экземпляром рига — «Зевок» (3,6 с) не
+        // уместился бы в переход (3 с) и задержал бы радость; сцена знает
+        // длину клипа и поверх него новый не начнёт
+        _faceCue.show(BearFace.surprised);
+        _growth.faceStarted(GrowthDirector.surpriseLength);
       case GrowthEvent.look:
-        // сменился вид — на экране новый экземпляр рига, без клипа
-        if (_growthLook(step.from) != _growthLook(step.to)) {
+        // «ребёнок» ↔ малыш — на экране новый экземпляр рига, без клипа;
+        // новорождённый → малыш — тот же риг, клип идёт дальше
+        if (_growthLook(step.from).isBaby != _growthLook(step.to).isBaby) {
           _growth.faceCleared();
         }
       case GrowthEvent.joy:
@@ -2094,7 +2097,7 @@ class _RoomScene extends StatelessWidget {
           );
 
   /// Спальня новорождённого — колыбель вместо кровати (заказчик 02.12): у
-  /// лежащего малыша (стадия 1). Со стадии «малыш» — кровать, как всегда.
+  /// новорождённого (стадия 1). Со стадии «малыш» — кровать, как всегда.
   bool get _cradle =>
       room == RoomKind.bedroom &&
       babyLook(
@@ -2102,7 +2105,7 @@ class _RoomScene extends StatelessWidget {
             server: controller.state.stage,
             picked: faceCue.stage.value,
           ) ==
-          BabyLook.lying;
+          BabyLook.newborn;
 
   Widget _build(BuildContext context, RoomFrame frame) {
     // Малыш стадий 1–2 (`docs/baby-stage.md`): по стадии сервера
@@ -2268,9 +2271,11 @@ class _RoomScene extends StatelessWidget {
         // пар, ванна с пеной, брызги, пузыри, отряхивание ([BathScene]).
         // Тап по самому мишке — только его реакция на касание (риг), без
         // «Любви» и монет (⚠ см. выше).
-        // Малыш стадий 1–2 — [BathBaby]: новорождённый лежит на мордочке
-        // коврика, по «Подгузнику» — смена под облачком пара; малыш стадии
-        // 2 сидит. Смена вида — затуханием, как в игровой и на кухне.
+        // Малыш стадий 1–2 — [BathBaby]: новорождённый и малыш стадии 2
+        // сидят на коврике (заказчик 06.12: мишка не лежит на полу нигде),
+        // у новорождённого по «Подгузнику» — смена под облачком пара. Оба —
+        // один экземпляр (меняется только настроение головы); «ребёнок» ↔
+        // малыш — затуханием, как в игровой и на кухне.
         //
         // Ванна закрыта шторкой (заказчик 03.12: «ванная сама чем-то
         // перекрыта, чтобы сразу не было видно пены»): слои ванной с
@@ -2288,15 +2293,12 @@ class _RoomScene extends StatelessWidget {
               duration: const Duration(milliseconds: 300),
               child: look.isBaby
                   ? BathBaby(
-                      key: ValueKey('bath-baby-${look.name}'),
+                      key: const ValueKey('bath-baby'),
                       look: look,
                       frame: frame,
                       cue: faceCue,
                       mood: mood,
                       trait: controller.state.trait,
-                      buttonsTop:
-                          frame.scene.height - 34 - navLift - _actionRowHeight,
-                      pawTop: frame.scene.height - 24 - navLift - 70,
                       topReserve:
                           _headerBottom(context, frame.scene.width) +
                           14 +
@@ -2442,7 +2444,10 @@ class _RoomScene extends StatelessWidget {
         if (room == RoomKind.nursery && !asleep && !furnishing)
           // Малыш стадий 1–2 ([NurseryBaby]) или «ребёнок»; смена вида —
           // затуханием 300 мс (новая голова успевает загрузиться; с
-          // «уменьшить движение» в сцене роста — 0,5 с).
+          // «уменьшить движение» в сцене роста — 0,5 с). Новорождённый и
+          // малыш сидят одинаково — один экземпляр (ключ без стадии):
+          // меняется только настроение головы, двух одинаковых фигур в
+          // затухании нет.
           // Анимация роста двигает весь слой ([GrowthBearMotion]): дрожь,
           // рост к вспышке, «пружинка», подскоки — вокруг стоп.
           Positioned.fill(
@@ -2456,7 +2461,7 @@ class _RoomScene extends StatelessWidget {
                 ),
                 child: look.isBaby || probe.isNotEmpty
                     ? NurseryBaby(
-                        key: ValueKey('nursery-baby-${look.name}-$probe'),
+                        key: ValueKey('nursery-baby-$probe'),
                         look: look.isBaby ? look : BabyLook.sitting,
                         frame: frame,
                         cue: faceCue,
@@ -2789,7 +2794,7 @@ class _RoomScene extends StatelessWidget {
     // на уровне ушей. У малыша облачко на том же месте, хвостик — к его
     // голове ([NurseryBaby.tailPoint]).
     final to = look.isBaby
-        ? NurseryBaby.tailPoint(frame, look, frame.scene.width)
+        ? NurseryBaby.tailPoint(frame)
         : Offset(frame.bearCenterX - 0.195 * h, frame.bearTop + 0.24 * h);
     final tail = Offset(to.dx - (left + width), to.dy - top);
     final bubble = Align(
@@ -2844,15 +2849,14 @@ class _RoomScene extends StatelessWidget {
         frame.bearTop + 0.955 * h,
       );
     }
-    final width = frame.scene.width;
     final body = BabyBody.place(
-      NurseryBaby.origin(frame, look, width),
+      NurseryBaby.origin(frame),
       NurseryBaby.unit(frame),
-      look == BabyLook.lying ? BabyBody.lieBox : BabyBody.sitBox,
+      BabyBody.sitBox,
     );
     final head = Rect.fromPoints(
-      NurseryBaby.toScene(frame, look, width, const Offset(250, 20)),
-      NurseryBaby.toScene(frame, look, width, const Offset(780, 560)),
+      NurseryBaby.toScene(frame, const Offset(250, 20)),
+      NurseryBaby.toScene(frame, const Offset(780, 560)),
     );
     return body.expandToInclude(head);
   }
@@ -2881,10 +2885,6 @@ class _RoomScene extends StatelessWidget {
 
   /// Сколько места вдоль правого края держим свободным под лапу.
   static const double _pawSpace = 112;
-
-  /// Высота ряда кнопок комнаты с запасом (кнопка — 38): над ним встают
-  /// подсказка кухни и лежащий малыш в ванной.
-  static const double _actionRowHeight = 44;
 
   /// Низ проверочной ленты эмоций: над лапой в правом нижнем углу.
   static const double _stripBottom = 102;
