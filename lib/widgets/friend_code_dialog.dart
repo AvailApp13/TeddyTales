@@ -19,6 +19,10 @@ import 'top_toast.dart';
 /// — поле, куда его можно вставить руками, и «Пропустить».
 ///
 /// Без связи или если код вводить уже поздно — окна нет.
+///
+/// С 06.12 само не открывается (заказчик, решение 3 теста 06.12: «окно
+/// „Тебя пригласил друг?“ само не выходит — код друга вводят только в
+/// „Поделиться“ → „Есть код друга?“»). Приложение его не вызывает.
 Future<void> showFriendCodeDialog(BuildContext context, GameState game) async {
   final info = await game.referral();
   if (info == null || !info.canRedeem || !context.mounted) return;

@@ -1,6 +1,18 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 
 import 'app_colors.dart';
+
+/// Запасные шрифты для знаков, которых нет в основном: иероглифы, эмодзи,
+/// а в вебе ещё курсор печати реплики и знаки зодиака (тест 06.12, U-07 —
+/// иначе движок докачивал их с fonts.gstatic.com, и первые секунды были
+/// квадратики). На телефоне курсор и зодиак рисует система: зодиак там —
+/// цветные эмодзи, свой одноцветный шрифт их бы перебил.
+const List<String> appFontFallback = [
+  'CJK',
+  'NotoColorEmoji',
+  if (kIsWeb) 'Symbols',
+];
 
 /// Размеры и радиусы, снятые с макета.
 abstract final class AppDimens {
@@ -55,7 +67,7 @@ abstract final class AppTheme {
             displayColor: AppColors.textPrimary,
             fontFamily: 'Roboto',
           )
-          .apply(fontFamilyFallback: const ['CJK', 'NotoColorEmoji']),
+          .apply(fontFamilyFallback: appFontFallback),
       appBarTheme: const AppBarTheme(
         backgroundColor: AppColors.background,
         foregroundColor: AppColors.textPrimary,

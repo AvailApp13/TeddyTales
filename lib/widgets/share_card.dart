@@ -339,8 +339,21 @@ class _InviteBlock extends StatelessWidget {
                               value.copyWith(text: value.text.toUpperCase()),
                         ),
                       ],
+                      // Тест 06.12, U-38: подсказка бледная и другого вида,
+                      // чем набранный код (код — жирно, вразрядку), — пустое
+                      // поле не кажется заполненным.
+                      style: const TextStyle(
+                        color: AppColors.textPrimary,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 3,
+                      ),
                       decoration: InputDecoration(
                         hintText: l10n.inviteHaveCode,
+                        hintStyle: TextStyle(
+                          color: AppColors.textSecondary.withValues(alpha: 0.7),
+                          fontWeight: FontWeight.w400,
+                          letterSpacing: 0,
+                        ),
                         counterText: '',
                         isDense: true,
                         border: const OutlineInputBorder(),
@@ -357,10 +370,17 @@ class _InviteBlock extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(width: 8),
-                  FilledButton.tonal(
-                    key: const ValueKey('invite-redeem'),
-                    onPressed: busy ? null : onRedeem,
-                    child: Text(l10n.inviteRedeem),
+                  // Пока поле пустое, кнопка неактивна (U-38): раньше
+                  // нажималась и молчала.
+                  ValueListenableBuilder<TextEditingValue>(
+                    valueListenable: friend,
+                    builder: (context, value, _) => FilledButton.tonal(
+                      key: const ValueKey('invite-redeem'),
+                      onPressed: busy || value.text.trim().isEmpty
+                          ? null
+                          : onRedeem,
+                      child: Text(l10n.inviteRedeem),
+                    ),
                   ),
                 ],
               ),

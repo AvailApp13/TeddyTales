@@ -24,6 +24,7 @@ class SceneLabel extends StatelessWidget {
     this.trailingColor,
     this.padding = const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
     this.subtitle,
+    this.subtitleTrailing,
   });
 
   /// Основной текст.
@@ -45,6 +46,11 @@ class SceneLabel extends StatelessWidget {
   /// Вторая строка под основным текстом, мельче и бледнее, — например,
   /// стадия и возраст под именем в шапке (КП 3.3).
   final String? subtitle;
+
+  /// Приписка ко второй строке через « · » — возраст рядом со стадией в
+  /// шапке (тест 06.12, U-10). Не обрезается никогда: не хватает места —
+  /// многоточием сокращается [subtitle], а не она.
+  final String? subtitleTrailing;
 
   @override
   Widget build(BuildContext context) {
@@ -75,12 +81,8 @@ class SceneLabel extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 _main(base),
-                Text(
-                  subtitle!,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  textAlign: TextAlign.center,
-                  style: base.copyWith(
+                _subtitle(
+                  base.copyWith(
                     fontSize: size - 2,
                     color: Colors.white.withValues(alpha: 0.75),
                     fontVariations: [FontVariation('wght', weight - 100)],
@@ -88,6 +90,71 @@ class SceneLabel extends StatelessWidget {
                 ),
               ],
             ),
+    );
+  }
+
+  /// Насколько вторую строку с [subtitleTrailing] можно уменьшить, чтобы
+  /// она поместилась целиком, прежде чем сокращать [subtitle] многоточием.
+  static const double minSubtitleScale = 0.85;
+
+  Widget _subtitle(TextStyle style) {
+    Text first(TextStyle style) => Text(
+      subtitle!,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      textAlign: TextAlign.center,
+      style: style,
+    );
+    final tail = subtitleTrailing;
+    if (tail == null) return first(style);
+    final rest = ' · $tail';
+    return LayoutBuilder(
+      builder: (context, c) {
+        // Мерить тем же стилем, каким нарисует Text: с унаследованным от
+        // темы (межбуквенный интервал и запасные шрифты).
+        final inherited = DefaultTextStyle.of(context).style;
+        double width(String text, TextStyle style) {
+          final painter = TextPainter(
+            text: TextSpan(text: text, style: inherited.merge(style)),
+            textDirection: Directionality.of(context),
+            textScaler: MediaQuery.textScalerOf(context),
+            maxLines: 1,
+          )..layout();
+          final width = painter.width;
+          painter.dispose();
+          return width;
+        }
+
+        final full = width('${subtitle!}$rest', style);
+        // Помещается — как есть; чуть не помещается — строка чуть мельче,
+        // но целиком; совсем не помещается — мельче, и сокращается стадия,
+        // возраст — никогда (U-10). Запас в 3 точки: впритык два куска
+        // строки раскладываются с округлением, и стадия уходила под
+        // многоточие на долю точки.
+        const spare = 3.0;
+        final room = c.maxWidth - spare;
+        final scale = full <= room
+            ? 1.0
+            : (room / full).clamp(minSubtitleScale, 1.0);
+        final fitted = scale == 1
+            ? style
+            : style.copyWith(fontSize: style.fontSize! * scale);
+        final tailWidth = width(rest, fitted);
+        if (tailWidth > c.maxWidth) {
+          // Даже возраст не помещается (очень узко) — всё мельче, целиком.
+          return FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text('${subtitle!}$rest', maxLines: 1, style: style),
+          );
+        }
+        return Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Flexible(child: first(fitted)),
+            Text(rest, maxLines: 1, softWrap: false, style: fitted),
+          ],
+        );
+      },
     );
   }
 

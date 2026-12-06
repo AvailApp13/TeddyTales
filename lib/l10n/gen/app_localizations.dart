@@ -2536,6 +2536,18 @@ abstract class AppLocalizations {
   /// **'Загружаем мишку…'**
   String get loadingBear;
 
+  /// Первый запуск без связи с сервером (тест 06.12, U-16). ⚠ zh — вычитка носителем (docs/zh-proofread/onboarding.md).
+  ///
+  /// In ru, this message translates to:
+  /// **'Для рождения малыша нужен интернет'**
+  String get birthNeedsInternet;
+
+  /// No description provided for @birthRetry.
+  ///
+  /// In ru, this message translates to:
+  /// **'Повторить'**
+  String get birthRetry;
+
   /// No description provided for @signInWeChat.
   ///
   /// In ru, this message translates to:

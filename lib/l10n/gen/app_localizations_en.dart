@@ -1438,6 +1438,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get loadingBear => 'Loading your bear…';
 
   @override
+  String get birthNeedsInternet =>
+      'Your little one needs the internet to be born';
+
+  @override
+  String get birthRetry => 'Try again';
+
+  @override
   String get signInWeChat => 'Sign in with WeChat';
 
   @override

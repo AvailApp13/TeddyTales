@@ -82,6 +82,7 @@ class CareStatsPanel extends StatefulWidget {
     this.revealKey,
     this.collapseKey,
     this.edgePadding = 0,
+    this.hold = false,
   });
 
   final BearCareStats stats;
@@ -106,6 +107,12 @@ class CareStatsPanel extends StatefulWidget {
 
   /// Отступ ряда от краёв экрана.
   final double edgePadding;
+
+  /// Поверх комнаты окна запуска («Родился малыш!», имя, «Сегодня»): ряд не
+  /// сворачивается, отсчёт [collapseAfter] начинается, когда закрыто
+  /// последнее окно (тест 06.12, U-12 — новичок попадал в комнату, где
+  /// ряд уже свернулся под окнами).
+  final bool hold;
 
   /// Высота панели: кольцо и подпись под ним.
   static const double height = _ringSize + 4 + 16;
@@ -194,6 +201,9 @@ class _CareStatsPanelState extends State<CareStatsPanel>
     }
     // Началась анимация роста — ряд сворачивается.
     if (oldWidget.collapseKey != widget.collapseKey && _open) _collapse();
+    // Окна запуска открылись — отсчёт стоит; закрылось последнее — 3 с
+    // заново.
+    if (oldWidget.hold != widget.hold) _armIdle();
     // Показатель мог упасть ниже порога или подняться.
     _syncPulse();
   }
@@ -236,6 +246,7 @@ class _CareStatsPanelState extends State<CareStatsPanel>
     _idle?.cancel();
     _idle = null;
     if (widget.fx?.busy ?? false) return;
+    if (widget.hold) return;
     if (_open) _idle = Timer(CareStatsPanel.collapseAfter, _collapse);
   }
 

@@ -41,14 +41,41 @@ class LoadingApp extends StatelessWidget {
 ///
 /// Слои повторяют фон `SignInScreen` (полоса ковра, верхняя кромка, сцена,
 /// подзаголовок): саму стартовую страницу, утверждённую 24.09, не трогаем.
-class LoadingScreen extends StatelessWidget {
-  const LoadingScreen({super.key});
+///
+/// [onRetry] — первый запуск без связи с сервером (тест 06.12, U-16): на
+/// месте колеса — «Для рождения малыша нужен интернет» и «Повторить».
+/// Раньше новичок без сети получал чужого «подросшего» мишку из показа
+/// для работы без сервера. Пока идёт повтор — снова колесо.
+class LoadingScreen extends StatefulWidget {
+  const LoadingScreen({super.key, this.onRetry});
 
+  final Future<void> Function()? onRetry;
+
+  @override
+  State<LoadingScreen> createState() => _LoadingScreenState();
+}
+
+class _LoadingScreenState extends State<LoadingScreen> {
   static const Color _sceneEdge = Color(signInEdgeColor);
+
+  bool _retrying = false;
+
+  Future<void> _retry() async {
+    final retry = widget.onRetry;
+    if (retry == null || _retrying) return;
+    setState(() => _retrying = true);
+    try {
+      await retry();
+    } finally {
+      // Удалось — экран уже сменился; нет — снова сообщение и кнопка.
+      if (mounted) setState(() => _retrying = false);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
+    final offline = widget.onRetry != null && !_retrying;
     return Scaffold(
       backgroundColor: _sceneEdge,
       body: LayoutBuilder(
@@ -135,30 +162,59 @@ class LoadingScreen extends StatelessWidget {
                 top: panelTop,
                 bottom: bottom,
                 child: Center(
-                  child: Column(
-                    key: const ValueKey('loading'),
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const SizedBox(
-                        width: 34,
-                        height: 34,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 3,
-                          color: AppColors.sageDark,
+                  child: offline
+                      ? Column(
+                          key: const ValueKey('birth-offline'),
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(
+                              Icons.wifi_off_rounded,
+                              size: 32,
+                              color: AppColors.sageDark,
+                            ),
+                            const SizedBox(height: 12),
+                            Text(
+                              l10n.birthNeedsInternet,
+                              textAlign: TextAlign.center,
+                              style: const TextStyle(
+                                fontSize: 16,
+                                fontWeight: FontWeight.w600,
+                                color: AppColors.textPrimary,
+                              ),
+                            ),
+                            const SizedBox(height: 16),
+                            FilledButton.icon(
+                              key: const ValueKey('birth-retry'),
+                              onPressed: _retry,
+                              icon: const Icon(Icons.refresh_rounded),
+                              label: Text(l10n.birthRetry),
+                            ),
+                          ],
+                        )
+                      : Column(
+                          key: const ValueKey('loading'),
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const SizedBox(
+                              width: 34,
+                              height: 34,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 3,
+                                color: AppColors.sageDark,
+                              ),
+                            ),
+                            const SizedBox(height: 16),
+                            Text(
+                              l10n.loadingBear,
+                              textAlign: TextAlign.center,
+                              style: const TextStyle(
+                                fontSize: 16,
+                                fontWeight: FontWeight.w600,
+                                color: AppColors.textPrimary,
+                              ),
+                            ),
+                          ],
                         ),
-                      ),
-                      const SizedBox(height: 16),
-                      Text(
-                        l10n.loadingBear,
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w600,
-                          color: AppColors.textPrimary,
-                        ),
-                      ),
-                    ],
-                  ),
                 ),
               ),
             ],

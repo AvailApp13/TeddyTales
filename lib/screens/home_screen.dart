@@ -54,6 +54,7 @@ import '../game/referral_info.dart';
 import '../widgets/feed_burst.dart';
 import '../widgets/furnish_bar.dart';
 import '../widgets/growth_scene.dart';
+import '../widgets/home_zones.dart';
 import '../widgets/paw_menu.dart';
 import '../widgets/pet_header.dart';
 import '../widgets/pet_speech_bubble.dart';
@@ -332,11 +333,57 @@ class _HomeScreenState extends State<HomeScreen>
     );
   }
 
+  /// Комната на экране готова: фон игровой (и выбранные стены и пол)
+  /// раскодирован. До этого главный экран не виден — ни шапка, ни кольца,
+  /// ни лента: тест 06.12, U-07 — первые 1,5–2 с был кремовый экран без
+  /// комнаты, но с раскрытыми кольцами и облачком. Теперь комната со всем,
+  /// что на ней, проявляется целиком (300 мс), а карточка «Родился малыш!»
+  /// встаёт сразу, не дожидаясь её.
+  bool _roomReady = false;
+  Timer? _roomReadyFallback;
+
+  /// Идут окна запуска: подарок дня, праздник монет, «Напоминать о
+  /// малыше?». Вместе с первым запуском ([GameState.onboarding]) и
+  /// неготовой комнатой — [_launchHold].
+  bool _launching = true;
+
+  /// Пока поверх комнаты окна запуска или комната ещё не готова, кольца не
+  /// сворачиваются (U-12: отсчёт 3 с — когда закрыто последнее окно), а
+  /// мишка молчит (U-07: первая реплика печаталась под окном и таяла
+  /// почти сразу после крестика).
+  bool get _launchHold =>
+      !_roomReady || _launching || widget.game.onboarding.value;
+
+  /// Греет фон комнаты, с которой начинается игра; готово — главный экран
+  /// проявляется. Не раскодировался за 4 с — проявляется всё равно.
+  void _warmRoom() {
+    final assets = [
+      RoomKind.nursery.asset,
+      ...RoomSurfaces.layersOf(widget.game),
+    ];
+    _roomReadyFallback = Timer(const Duration(seconds: 4), _showRoomReady);
+    unawaited(
+      Future.wait([
+        for (final asset in assets)
+          precacheImage(AssetImage(asset), context, onError: (_, _) {}),
+      ]).whenComplete(_showRoomReady),
+    );
+  }
+
+  void _showRoomReady() {
+    _roomReadyFallback?.cancel();
+    _roomReadyFallback = null;
+    if (!mounted || _roomReady) return;
+    setState(() => _roomReady = true);
+  }
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     if (_bedroomWarm) return;
     _bedroomWarm = true;
+    // Сначала — комната, с которой начинается игра: её ждёт главный экран.
+    _warmRoom();
     // Сцена сна собрана из десятка картинок; если грузить их в момент
     // открытия, мишка появляется по частям. Греем, пока человек на главной.
     BedroomScene.warmUp(context);
@@ -972,19 +1019,24 @@ class _HomeScreenState extends State<HomeScreen>
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       unawaited(() async {
-        // Первый запуск (рождение, имя, код друга) — сначала он.
-        await _afterOnboarding();
-        if (!mounted) return;
-        // Сначала праздник пригласившего (друг пришёл по коду), потом
-        // окно «Сегодня» — не друг поверх друга.
-        await _maybeInviterReward();
-        if (mounted) await _maybeShowDaily();
-        if (mounted) await _maybeRedeemLink();
-        // Мишке исполнился день — «Напоминать о малыше?» (КП 13.1).
-        if (mounted) await maybeAskNotifications(context, widget.game);
-        // «Гостил у бабушки» — последним, когда окна закрыты: строка не
-        // должна прятаться под «Сегодня» или «Родился малыш!».
-        if (mounted) _maybeWelcomeBack();
+        try {
+          // Первый запуск (рождение и имя) — сначала он.
+          await _afterOnboarding();
+          if (!mounted) return;
+          // Сначала праздник пригласившего (друг пришёл по коду), потом
+          // окно «Сегодня» — не друг поверх друга.
+          await _maybeInviterReward();
+          if (mounted) await _maybeShowDaily();
+          if (mounted) await _maybeRedeemLink();
+          // Мишке исполнился день — «Напоминать о малыше?» (КП 13.1).
+          if (mounted) await maybeAskNotifications(context, widget.game);
+          // «Гостил у бабушки» — последним, когда окна закрыты: строка не
+          // должна прятаться под «Сегодня» или «Родился малыш!».
+          if (mounted) _maybeWelcomeBack();
+        } finally {
+          // Окна запуска закрыты: кольца начинают отсчёт, мишка здоровается.
+          if (mounted) setState(() => _launching = false);
+        }
         // Мишка подрос, пока приложение было закрыто, — анимация роста при
         // входе (только со включённой сценой, `kGrowthSceneShown`).
         if (mounted) await _checkGrowthSeen();
@@ -1277,10 +1329,13 @@ class _HomeScreenState extends State<HomeScreen>
   }
 
   /// Подарок дня не забран — окно «Сегодня» открывается само, один раз за
-  /// запуск (миграция 0017).
+  /// запуск (миграция 0017). В первый вход — нет (заказчик 06.12, решение
+  /// 3: только рождение и имя; подарок первого дня ждёт в профиле →
+  /// «Сегодня»), со следующего входа — как всегда.
   static bool _dailyShown = false;
 
   Future<void> _maybeShowDaily() async {
+    if (widget.game.firstEntry) return;
     if (_dailyShown || !widget.game.daily.giftAvailable) return;
     _dailyShown = true;
     await showDailySheet(context, widget.game);
@@ -1288,6 +1343,7 @@ class _HomeScreenState extends State<HomeScreen>
 
   @override
   void dispose() {
+    _roomReadyFallback?.cancel();
     widget.game.removeListener(_onGame);
     _activity.dispose();
     _closeGap.dispose();
@@ -1531,6 +1587,7 @@ class _HomeScreenState extends State<HomeScreen>
       animation: Listenable.merge([
         widget.controller,
         widget.game,
+        widget.game.onboarding,
         _faceCue.hero,
         _faceCue.stage,
         _growth.revision,
@@ -1539,6 +1596,7 @@ class _HomeScreenState extends State<HomeScreen>
         final state = widget.controller.state;
         final profile = widget.game.profile;
         final age = widget.calendar.ageAt(profile.birthAt);
+        final hold = _launchHold;
 
         return Scaffold(
           // Комната занимает весь телефон, включая полосу под нижним меню
@@ -1548,7 +1606,12 @@ class _HomeScreenState extends State<HomeScreen>
           // Любое касание экрана — «человек здесь»: кольца показателей не
           // сворачиваются, пока им пользуются (заказчик 10.10). Слушатель
           // касания не забирает — оно идёт дальше, куда шло.
-          body: Listener(
+          //
+          // Комната ещё не готова — главный экран прозрачен и не
+          // нажимается; готова — проявляется целиком (U-07).
+          body: _RoomReadyGate(
+            ready: _roomReady,
+            child: Listener(
             behavior: HitTestBehavior.translucent,
             onPointerDown: (_) => _activity.ping(),
             // StackFit.expand обязателен: слой управления — колонка по высоте
@@ -1562,7 +1625,9 @@ class _HomeScreenState extends State<HomeScreen>
                     controller: widget.controller,
                     mood: _life.mood,
                     forgotten: _life.forgotten,
-                    showBubble: _showSpeechBubble,
+                    // Пока идут окна запуска, мишка молчит (U-07):
+                    // приветствие — когда закрыто последнее.
+                    showBubble: _showSpeechBubble && !hold,
                     language: widget.language,
                     onAcceptInitiative: (a) => _runAction(a, fromBubble: true),
                     riveAssetPath: widget.riveAssetPath,
@@ -1697,6 +1762,8 @@ class _HomeScreenState extends State<HomeScreen>
                             // анимация роста началась — ряд сворачивается
                             collapseKey: _growth.serial,
                             edgePadding: AppDimens.pagePadding,
+                            // Окна запуска открыты — ряд ждёт (U-12).
+                            hold: hold,
                           ),
                           const SizedBox(height: 10),
                           // Реплика идёт следом за кольцами в одной колонке, а
@@ -1762,6 +1829,7 @@ class _HomeScreenState extends State<HomeScreen>
               ],
             ),
           ),
+          ),
           // Дев-панель уехала влево: справа внизу теперь лапа.
           floatingActionButtonLocation: FloatingActionButtonLocation.startFloat,
           floatingActionButton: _furnishing || widget.onOpenDevPanel == null
@@ -1818,6 +1886,28 @@ class _RenderHeightReport extends RenderProxyBox {
 /// Касание где угодно на главном экране — сигнал «человек здесь».
 class _Activity extends ChangeNotifier {
   void ping() => notifyListeners();
+}
+
+/// Главный экран проявляется, когда комната готова (тест 06.12, U-07): до
+/// этого он прозрачен и касаний не ловит — видна кремовая подложка и окна
+/// первого запуска поверх неё.
+class _RoomReadyGate extends StatelessWidget {
+  const _RoomReadyGate({required this.ready, required this.child});
+
+  final bool ready;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => IgnorePointer(
+    ignoring: !ready,
+    child: AnimatedOpacity(
+      key: const ValueKey('home-room-ready'),
+      opacity: ready ? 1 : 0,
+      duration: const Duration(milliseconds: 300),
+      curve: Curves.easeOut,
+      child: child,
+    ),
+  );
 }
 
 /// Характер для кухни. Заглушка `kTestKitchenTrait` — снять любую
@@ -2806,6 +2896,8 @@ class _RoomScene extends StatelessWidget {
                 ? faceCue.heroOr(controller.state.skin)
                 : controller.state.skin) ==
             BearSkin.girl,
+        // «Я скучал» — только после долгого перерыва (U-42)
+        afterBreak: game.longBreak,
         onTap: scene ? null : onAcceptInitiative,
         tailTo: tail,
       ),
@@ -2884,12 +2976,13 @@ class _RoomScene extends StatelessWidget {
   /// подсказка кухни и лежащий малыш в ванной.
   static const double _actionRowHeight = 44;
 
-  /// Низ проверочной ленты эмоций: над лапой в правом нижнем углу.
-  static const double _stripBottom = 102;
+  /// Низ проверочной ленты эмоций: над лапой в правом нижнем углу. Числа
+  /// — в [HomeZones]: по ним окна знают, докуда им можно опускаться (U-11).
+  static const double _stripBottom = HomeZones.stripBottomPhone;
 
   /// Он же на планшете: лента слева от лапы, вровень с ней (согласовано
   /// заказчиком 01.12, см. [_build]).
-  static const double _stripBottomTablet = 16;
+  static const double _stripBottomTablet = HomeZones.stripBottomTablet;
 
   /// Мишка на кухне. Был спрятан 30.09 («пока не отработаем игровую
   /// комнату»), вернулся 10.10 — тот же Rive-мишка, что в игровой

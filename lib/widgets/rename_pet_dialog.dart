@@ -5,6 +5,16 @@ import '../game/pet_name.dart';
 import '../l10n/l10n.dart';
 import '../theme/app_colors.dart';
 import 'glass_panel.dart';
+import 'home_zones.dart';
+
+/// Правило «От 2 до 15 знаков…» и счётчик «0/15» под полем имени. Тест
+/// 06.12, U-09: светло-серые и мелкие, они сливались со стеклом — теперь
+/// тёмно-коричневые, как основной текст, чуть светлее его, и плотнее.
+final TextStyle nameNoteStyle = glassText(
+  12.5,
+  700,
+  color: AppColors.textPrimary.withValues(alpha: 0.82),
+);
 
 /// Как зовут малыша (КП 2.3).
 ///
@@ -41,13 +51,18 @@ Future<String?> showRenamePetDialog({
     center: const Offset(0.5, 0.4),
     width: 330,
     dismissible: false,
-    builder: (context) =>
-        _RenameDialog(
-          current: current,
-          onSubmit: onSubmit,
-          firstRun: firstRun,
-          lead: lead,
-        ),
+    // Тест 06.12, U-09: сквозь окно просвечивали мишка и его облачко, а
+    // правило «От 2 до 15 знаков» сливалось с фоном — стекло плотнее.
+    dense: true,
+    // На планшете окно крупнее (U-41) и стоит над лапой.
+    tabletBoost: kTabletWindowBoost,
+    bottomReserve: HomeZones.bottomReserve(context),
+    builder: (context) => _RenameDialog(
+      current: current,
+      onSubmit: onSubmit,
+      firstRun: firstRun,
+      lead: lead,
+    ),
   );
 }
 
@@ -176,14 +191,15 @@ class _RenameDialogState extends State<_RenameDialog> {
             counter:
                 '${normalizePetName(_controller.text).runes.length}'
                 '/$petNameMaxLength',
-          ),
+          ).copyWith(counterStyle: nameNoteStyle),
           onChanged: _onChanged,
           onSubmitted: (_) => _submit(),
         ),
         const SizedBox(height: 6),
         Text(
           l10n.nameDialogNote(petNameMinLength, petNameMaxLength),
-          style: glassText(12, 600, color: AppColors.textSecondary),
+          key: const ValueKey('name-note'),
+          style: nameNoteStyle,
         ),
         const SizedBox(height: 14),
         Row(

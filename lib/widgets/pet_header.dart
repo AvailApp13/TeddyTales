@@ -81,15 +81,20 @@ class PetHeader extends StatelessWidget {
             child: Center(
               child: SceneLabel(
                 text: petDisplayName(context.l10n, profile.name),
-                trailing: formatAge(context.l10n, age),
-                // Первая строка — как была утверждена 20.09 (имя и возраст),
-                // стадия — второй строкой: «Новорождённый · 0 дней» в одну
-                // строку на обычном телефоне уже обрезалась многоточием.
+                // Первая строка — имя, вторая — стадия и возраст (тест
+                // 06.12, U-10, решение заказчика: «день — на вторую строку,
+                // к названию стадии»). Раньше возраст стоял за именем и
+                // первым уходил под многоточие: «Мой малыш 0 дн…», а с
+                // именем из 15 знаков дней не было видно вовсе. Возраст не
+                // обрезается никогда.
                 subtitle: stageTitle(context.l10n, stage),
+                subtitleTrailing: formatAge(context.l10n, age),
                 size: 13.5,
                 weight: 800,
+                // Поля капсулы — 10, а не 14 (U-10): на телефоне 375
+                // «Новорождённый · 0 дней» так помещается целиком.
                 padding: const EdgeInsets.symmetric(
-                  horizontal: 14,
+                  horizontal: 10,
                   vertical: 4,
                 ),
               ),

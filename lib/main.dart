@@ -36,8 +36,10 @@ import 'notifications/smart_texts.dart'
 import 'alarm/wake_alarm.dart';
 import 'audio/sounds.dart';
 import 'game/test_stubs.dart';
+import 'backend/web_host.dart';
+import 'game/first_run.dart';
+import 'game/last_visit.dart';
 import 'widgets/birth_intro.dart';
-import 'widgets/friend_code_dialog.dart';
 import 'widgets/rename_pet_dialog.dart';
 import 'screens/dev_screen.dart';
 import 'screens/email_auth_screen.dart';
@@ -286,6 +288,20 @@ class _TeddyTalesAppState extends State<TeddyTalesApp> {
   /// входил на этом телефоне), гость или стартовая страница выключена.
   late bool _signedIn = widget.boot.hasSession || widget.enter || !kShowSignIn;
 
+  /// Первый запуск без связи с сервером (тест 06.12, U-16): мишки ещё нет ни
+  /// на сервере, ни в кеше, а показ для работы без сервера дал бы новичку
+  /// чужого «подросшего» мишку. Вместо него — «Для рождения малыша нужен
+  /// интернет» и «Повторить». Показ остаётся там, где им пользуются: в
+  /// живом приложении заказчика (артефакт, где запросы к серверу закрыты
+  /// всегда — `isArtifactPreview`) и в демо-съёмках (`kDemoDay`,
+  /// `kDemoBirth`).
+  bool get _needsInternet => needsInternetForBirth(
+    hasRealSnapshot: widget.boot.hasRealSnapshot,
+    hasSession: widget.boot.hasSession,
+    artifact: isArtifactPreview,
+    demo: kDemoDay || kDemoBirth,
+  );
+
   /// Карточка питомца. С сервера, если он ответил; иначе — прежние
   /// демонстрационные значения из макета, чтобы офлайн не выглядел пустым
   /// экраном.
@@ -305,7 +321,11 @@ class _TeddyTalesAppState extends State<TeddyTalesApp> {
   /// только по той же ссылке, а неснятый переживёт экран и продолжит
   /// дёргать уничтоженный мост.
   late final _Lifecycle _lifecycle = _Lifecycle(
-    onPaused: _planReminders,
+    onPaused: () {
+      // Ушёл из игры: от этой минуты считается перерыв (U-42).
+      unawaited(widget.boot.cache?.markSeen(DateTime.now()));
+      _planReminders();
+    },
     onResumed: () {
       _sync.retry();
       unawaited(_reconnect());
@@ -374,6 +394,11 @@ class _TeddyTalesAppState extends State<TeddyTalesApp> {
   @override
   void initState() {
     super.initState();
+    // Долго ли игрока не было (U-42): «Я скучал» — только после долгого
+    // перерыва. Отметка — сейчас и при каждом уходе в фон.
+    final now = DateTime.now();
+    _game.longBreak = isLongBreak(widget.boot.cache?.lastSeen(), now);
+    unawaited(widget.boot.cache?.markSeen(now));
     // Настройки этого телефона (КП 13.2): что включено и тихие часы.
     final saved = widget.boot.cache?.loadSettings() ?? const {};
     _game
@@ -654,8 +679,20 @@ class _TeddyTalesAppState extends State<TeddyTalesApp> {
       supportedLocales: AppLocalizations.supportedLocales,
       // На планшете всё крупнее (заказчик 17.11) — см. TabletScale.
       builder: (context, child) => TabletScale(child: child!),
-      home: _signedIn ? _home() : _start(),
+      home: !_signedIn
+          ? _start()
+          : _needsInternet
+          ? LoadingScreen(onRetry: _retryBirth)
+          : _home(),
     );
+  }
+
+  /// «Повторить» на экране «нужен интернет»: снова войти гостем. Удалось —
+  /// приложение перезапускается от снимка сервера и малыш рождается; нет —
+  /// снова тот же экран.
+  Future<void> _retryBirth() async {
+    final guest = widget.onGuest;
+    if (guest != null) await guest();
   }
 
   /// Стартовая страница: Apple, Google, ниже почта (КП 1.2, 1.3).
@@ -755,7 +792,9 @@ class _TeddyTalesAppState extends State<TeddyTalesApp> {
     // и сохраняет только сервер.
     if (kIsWeb && !widget.boot.isOnline && !kDemoBirth) {
       _askedName = true;
-      _game.onboarding.value = true;
+      _game
+        ..onboarding.value = true
+        ..firstEntry = true;
       WidgetsBinding.instance.addPostFrameCallback((_) async {
         final context = _navigator.currentContext;
         if (context != null) {
@@ -771,32 +810,57 @@ class _TeddyTalesAppState extends State<TeddyTalesApp> {
       _askNewName();
       return;
     }
-    if (!widget.boot.isOnline || widget.boot.snapshot.named) return;
+    // Карточка рождения — один раз (тест 06.12, U-08): после «Позже» в окне
+    // имени малыш «рождался» при каждом запуске. Дальше — только окно
+    // имени, пока имя не дано.
+    final pet = _petKey;
+    final steps = firstRunSteps(
+      online: widget.boot.isOnline,
+      named: widget.boot.snapshot.named,
+      birthSeen: widget.boot.cache?.birthSeen(pet) ?? false,
+    );
+    if (steps.isEmpty) return;
+    final birth = steps.contains(FirstRunStep.birth);
     _askedName = true;
     // Остальные окна ждут конца первого запуска (см. GameState.onboarding).
     _game.onboarding.value = true;
+    // Первый вход — только рождение и имя (решение 3): «Сегодня» — со
+    // следующего входа.
+    if (birth) _game.firstEntry = true;
 
     WidgetsBinding.instance.addPostFrameCallback((_) async {
-      final context = _navigator.currentContext;
-      if (context == null) return;
-      // «Родился малыш!» — видео рождения и карточка (КП 2.1, 2.2), потом
-      // имя. Видео ждёт согласования с Ириной — пока заглушка.
-      await showBirthIntro(context, game: _game, trait: _bear.state.trait);
-      if (!context.mounted) return;
-      await showRenamePetDialog(
-        context: context,
-        current: '',
-        onSubmit: _rename,
-        firstRun: true,
-      );
-      // Следом — «Тебя пригласил друг?» (заказчик 26.09): код со страницы
-      // приглашения находится сам, обоим по 100 монет.
-      final after = _navigator.currentContext;
-      if (after != null && after.mounted) {
-        await showFriendCodeDialog(after, _game);
+      try {
+        final context = _navigator.currentContext;
+        if (context == null) return;
+        if (birth) {
+          // «Родился малыш!» — видео рождения и карточка (КП 2.1, 2.2),
+          // потом имя. Видео ждёт согласования с Ириной — пока заглушка.
+          await showBirthIntro(context, game: _game, trait: _bear.state.trait);
+          unawaited(widget.boot.cache?.markBirthSeen(pet));
+          if (!context.mounted) return;
+        }
+        await showRenamePetDialog(
+          context: context,
+          current: '',
+          onSubmit: _rename,
+          firstRun: true,
+        );
+        // «Тебя пригласил друг?» само больше не открывается (заказчик
+        // 06.12, решение 3): код друга вводят в «Поделиться» → «Есть код
+        // друга?».
+      } finally {
+        _game.onboarding.value = false;
       }
-      _game.onboarding.value = false;
     });
+  }
+
+  /// Чей мишка: по нему телефон помнит, что карточку рождения уже
+  /// показывал (U-08).
+  String get _petKey {
+    final id = widget.boot.snapshot.petId;
+    return id.isNotEmpty
+        ? id
+        : widget.boot.snapshot.profile.birthAt.toUtc().toIso8601String();
   }
 
   /// Модератор отклонил имя в панели (КП 15.6): сервер вернул «Мой

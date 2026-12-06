@@ -132,6 +132,47 @@ void main() {
     expect(find.byKey(const ValueKey('invite-field')), findsNothing);
   });
 
+  // Тест 06.12, U-38: код друга вводят только здесь (решение 3); с пустым
+  // полем кнопка нажималась и молчала, подсказка походила на вписанный код.
+  testWidgets('«Есть код друга?»: пустое поле — кнопка неактивна', (
+    tester,
+  ) async {
+    final game = game0();
+    var tries = 0;
+    game.onReferral = () async => const ReferralInfo(
+      code: 'ZP65BM',
+      invited: 0,
+      coins: 100,
+      link: '',
+      canRedeem: true,
+    );
+    game.onRedeemReferral = (code) async {
+      tries++;
+      return RedeemResult.notFound;
+    };
+    await open(tester, game);
+
+    FilledButton redeem() =>
+        tester.widget<FilledButton>(find.byKey(const ValueKey('invite-redeem')));
+    expect(redeem().onPressed, isNull);
+
+    final field = tester.widget<TextField>(
+      find.byKey(const ValueKey('invite-field')),
+    );
+    // Подсказка — бледная и обычного начертания, код — жирный.
+    expect(field.decoration!.hintStyle!.fontWeight, FontWeight.w400);
+    expect(field.style!.fontWeight, FontWeight.w800);
+
+    await tester.enterText(find.byKey(const ValueKey('invite-field')), 'ab');
+    await tester.pump();
+    expect(redeem().onPressed, isNotNull);
+
+    await tester.enterText(find.byKey(const ValueKey('invite-field')), '  ');
+    await tester.pump();
+    expect(redeem().onPressed, isNull);
+    expect(tries, 0);
+  });
+
   test('ссылка приглашения несёт код', () {
     const info = ReferralInfo(
       code: 'ZP65BM',

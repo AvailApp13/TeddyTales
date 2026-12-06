@@ -9,17 +9,21 @@ import 'package:teddy_tales/widgets/pet_speech_bubble.dart';
 void main() {
   setUp(PetSpeechBubble.resetSession);
 
-  Widget bubble({BearPhraseCue? cue, bool forgotten = false}) =>
-      MaterialApp(
-        home: Center(
-          child: PetSpeechBubble(
-            mood: BearMood.normal,
-            initiative: null,
-            forgotten: forgotten,
-            cue: cue,
-          ),
-        ),
-      );
+  Widget bubble({
+    BearPhraseCue? cue,
+    bool forgotten = false,
+    bool afterBreak = false,
+  }) => MaterialApp(
+    home: Center(
+      child: PetSpeechBubble(
+        mood: BearMood.normal,
+        initiative: null,
+        forgotten: forgotten,
+        cue: cue,
+        afterBreak: afterBreak,
+      ),
+    ),
+  );
 
   /// Какие реплики сейчас в облачке (всё облачко печатается по буквам, а
   /// размер держит полная реплика — она в дереве с первого кадра).
@@ -40,6 +44,19 @@ void main() {
   testWidgets('первое облачко за запуск — приветствие', (tester) async {
     await tester.pumpWidget(bubble());
     expect(says(tester, BearPhraseContext.greeting), isTrue);
+  });
+
+  // Тест 06.12, U-42: новичку и через минуту — без «скучал» и «ждал».
+  testWidgets('перерыв короткий — «Привет!», без «скучал»', (tester) async {
+    await tester.pumpWidget(bubble());
+    expect(says(tester, BearPhraseContext.greeting), isTrue);
+    expect(says(tester, BearPhraseContext.greetingAfterBreak), isFalse);
+  });
+
+  testWidgets('после долгого перерыва — «Я скучал»', (tester) async {
+    await tester.pumpWidget(bubble(afterBreak: true));
+    expect(says(tester, BearPhraseContext.greetingAfterBreak), isTrue);
+    expect(says(tester, BearPhraseContext.greeting), isFalse);
   });
 
   testWidgets('забытый мишка не здоровается, а жалуется', (tester) async {
@@ -94,6 +111,8 @@ void main() {
     // Контексты, которые пузырь берёт из настроения и просьбы.
     final reachable = <BearPhraseContext>{
       BearPhraseContext.greeting,
+      // после долгого перерыва (U-42)
+      BearPhraseContext.greetingAfterBreak,
       BearPhraseContext.forgotten,
       for (final m in BearMood.values) BearPhrases.contextForMood(m),
       BearPhraseContext.invitePlay,

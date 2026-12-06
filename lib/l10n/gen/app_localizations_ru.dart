@@ -1450,6 +1450,12 @@ class AppLocalizationsRu extends AppLocalizations {
   String get loadingBear => 'Загружаем мишку…';
 
   @override
+  String get birthNeedsInternet => 'Для рождения малыша нужен интернет';
+
+  @override
+  String get birthRetry => 'Повторить';
+
+  @override
   String get signInWeChat => 'Войти через WeChat';
 
   @override

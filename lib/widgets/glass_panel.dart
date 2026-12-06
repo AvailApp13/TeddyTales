@@ -1,8 +1,16 @@
+import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 
 import '../theme/app_colors.dart';
+import 'tablet_scale.dart';
+
+/// Во сколько раз окна первого запуска («Родился малыш!», имя, «Сегодня»)
+/// крупнее на планшете поверх общего увеличения (тест 06.12, U-41: «окна
+/// шириной около 330 точек посреди экрана 820, текст телефонного размера»).
+/// Окно в 340 точек на iPad 11" — около двух третей ширины экрана.
+const double kTabletWindowBoost = 1.3;
 
 /// Окно из матового стекла поверх комнаты (заказчик 26.09): вместо листов,
 /// выезжающих снизу, — компактная панель прямо в сцене. Комната видна
@@ -12,12 +20,28 @@ import '../theme/app_colors.dart';
 /// [center] — где центр панели, в долях экрана (по умолчанию — на
 /// одеяле/столе, в нижней трети). Появляется с пружинкой, уходит
 /// растворяясь.
+///
+/// [tabletBoost] — во сколько раз окно крупнее на планшете поверх общего
+/// увеличения ([TabletScale]): окна первого запуска там были телефонного
+/// размера посреди большого экрана (тест 06.12, U-41). Окно раскладывается
+/// в своей ширине [width] и целиком увеличивается — текст, кнопки, поля.
+/// На телефоне не действует.
+///
+/// [bottomReserve] — сколько снизу экрана окну занимать нельзя (лапа и
+/// лента эмоций, `HomeZones.bottomReserve`; тест 06.12, U-11): окно стоит
+/// выше, а не помещается — листается внутри себя.
+///
+/// [dense] — стекло плотнее: сквозь окно не читаются мишка и его облачко
+/// (тест 06.12, U-09).
 Future<T?> showGlassPanel<T>({
   required BuildContext context,
   required WidgetBuilder builder,
   Offset center = const Offset(0.5, 0.66),
   double width = 300,
   bool dismissible = true,
+  double tabletBoost = 1,
+  double bottomReserve = 0,
+  bool dense = false,
 }) {
   return showGeneralDialog<T>(
     context: context,
@@ -27,18 +51,51 @@ Future<T?> showGlassPanel<T>({
     transitionDuration: const Duration(milliseconds: 320),
     pageBuilder: (context, _, _) {
       final size = MediaQuery.sizeOf(context);
-      final w = width.clamp(0.0, size.width - 32);
+      final boost = TabletScale.isTablet(context) ? tabletBoost : 1.0;
+      final w = math.min(width, (size.width - 32) / boost);
+      final insets = MediaQuery.viewInsetsOf(context).bottom;
+      // Ниже этой линии лапа и лента: сколько ещё поднять окно сверх
+      // клавиатуры, безопасной зоны и поля раскладки (12).
+      final lift = math.max(
+        0.0,
+        bottomReserve -
+            math.max(insets, MediaQuery.paddingOf(context).bottom) -
+            _PanelLayout.margin,
+      );
+      final panel = SizedBox(
+        width: w,
+        child: GlassPanel(
+          dense: dense,
+          child: Builder(builder: builder),
+        ),
+      );
       // Клавиатура поднимает панель над собой, а не прячет её.
       return Padding(
-        padding: EdgeInsets.only(
-          bottom: MediaQuery.viewInsetsOf(context).bottom,
-        ),
+        padding: EdgeInsets.only(bottom: insets),
         child: SafeArea(
-          child: CustomSingleChildLayout(
-            delegate: _PanelLayout(center: center),
-            child: SizedBox(
-              width: w,
-              child: GlassPanel(child: Builder(builder: builder)),
+          child: Padding(
+            padding: EdgeInsets.only(bottom: insets > 0 ? 0 : lift),
+            child: CustomSingleChildLayout(
+              delegate: _PanelLayout(center: center),
+              child: boost == 1
+                  ? panel
+                  : LayoutBuilder(
+                      builder: (context, c) => SizedBox(
+                        width: w * boost,
+                        child: FittedBox(
+                          fit: BoxFit.fitWidth,
+                          alignment: Alignment.topCenter,
+                          // Высота — по месту на экране, в своих (уменьшенных)
+                          // точках: длинное окно листается, а не уходит за край.
+                          child: ConstrainedBox(
+                            constraints: BoxConstraints(
+                              maxHeight: c.maxHeight / boost,
+                            ),
+                            child: panel,
+                          ),
+                        ),
+                      ),
+                    ),
             ),
           ),
         ),
@@ -75,13 +132,17 @@ class _PanelLayout extends SingleChildLayoutDelegate {
 
   final Offset center;
 
+  /// Поле от краёв: ближе окно не встаёт.
+  static const double margin = 12;
+
+  /// Не выше места между полями: иначе длинное окно (над лапой, U-11) не
+  /// во что было бы вписать.
   @override
   BoxConstraints getConstraintsForChild(BoxConstraints constraints) =>
-      constraints.loosen();
+      constraints.loosen().deflate(const EdgeInsets.all(margin));
 
   @override
   Offset getPositionForChild(Size size, Size child) {
-    const margin = 12.0;
     final x = (size.width * center.dx - child.width / 2).clamp(
       margin,
       size.width - child.width - margin,
@@ -99,10 +160,19 @@ class _PanelLayout extends SingleChildLayoutDelegate {
 
 /// Сама стеклянная подложка.
 class GlassPanel extends StatelessWidget {
-  const GlassPanel({super.key, required this.child, this.padding});
+  const GlassPanel({
+    super.key,
+    required this.child,
+    this.padding,
+    this.dense = false,
+  });
 
   final Widget child;
   final EdgeInsets? padding;
+
+  /// Стекло плотнее: комната сквозь него едва угадывается (окно имени,
+  /// тест 06.12, U-09 — сквозь окно просвечивали мишка и его облачко).
+  final bool dense;
 
   static const double radius = 28;
 
@@ -124,7 +194,10 @@ class GlassPanel extends StatelessWidget {
         child: ClipRRect(
           borderRadius: BorderRadius.circular(radius),
           child: BackdropFilter(
-            filter: ui.ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+            filter: ui.ImageFilter.blur(
+              sigmaX: dense ? 24 : 18,
+              sigmaY: dense ? 24 : 18,
+            ),
             child: Container(
               padding: padding ?? const EdgeInsets.fromLTRB(16, 14, 16, 16),
               decoration: BoxDecoration(
@@ -136,10 +209,15 @@ class GlassPanel extends StatelessWidget {
                 gradient: LinearGradient(
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
-                  colors: [
-                    Colors.white.withValues(alpha: 0.42),
-                    Colors.white.withValues(alpha: 0.22),
-                  ],
+                  colors: dense
+                      ? [
+                          const Color(0xFFFFFBF2).withValues(alpha: 0.86),
+                          const Color(0xFFFFFBF2).withValues(alpha: 0.76),
+                        ]
+                      : [
+                          Colors.white.withValues(alpha: 0.42),
+                          Colors.white.withValues(alpha: 0.22),
+                        ],
                 ),
               ),
               child: child,
