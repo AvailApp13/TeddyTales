@@ -279,9 +279,10 @@ class _TeddyTalesAppState extends State<TeddyTalesApp> {
 
   void _saveSettings() => unawaited(
     widget.boot.cache?.saveSettings({
-      // Язык — только если игрок выбрал его сам (U-01): иначе первое же
-      // переключение уведомлений закрепило бы на телефоне язык, который
-      // случайно был на экране.
+      // Язык — только если игрок выбрал его сам (U-01), своим ключом:
+      // иначе первое же переключение уведомлений закрепило бы на телефоне
+      // язык, который случайно был на экране. Ключ прежних сборок — как
+      // был, пока выбора нет (`LanguageChoice.toSettings`).
       ..._languageChoice.toSettings(),
       'notifications': _game.notificationSettings,
       'quiet_hours': _game.quietHours,
@@ -374,6 +375,10 @@ class _TeddyTalesAppState extends State<TeddyTalesApp> {
     if (await _sync.reconnect(online)) {
       _reconnectTimer?.cancel();
       _reconnectTimer = null;
+      // Язык, выбранный без связи, — в кабинет (U-01).
+      unawaited(
+        _languageChoice.syncWith(_game.account ?? widget.boot.snapshot.account),
+      );
     }
   }
 
@@ -426,6 +431,12 @@ class _TeddyTalesAppState extends State<TeddyTalesApp> {
     // «Пропустить» и регистрация по почте заводят аккаунт с языком, на
     // котором человек видит стартовую страницу (U-01).
     SupabaseStore.signUpLocale = _language.name;
+    // Выбор с этого телефона, которого нет в кабинете (прежняя сборка
+    // держала его только на телефоне, сервер не ответил, выбирали до
+    // «Пропустить»), — в кабинет (U-01).
+    if (widget.boot.isOnline) {
+      unawaited(_languageChoice.syncWith(widget.boot.snapshot.account));
+    }
     if (notifications != null && !kIsWeb) {
       _game.onAskNotifications = () async {
         final granted = await notifications.requestPermission();
