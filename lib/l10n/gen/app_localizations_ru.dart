@@ -956,8 +956,11 @@ class AppLocalizationsRu extends AppLocalizations {
   }
 
   @override
+  String get learnQuizRightNote => 'Верно!';
+
+  @override
   String get learnQuizWrongNote =>
-      'Не угадали. Попробуйте ещё раз — штрафа нет.';
+      'Почти! Этот не подходит — выберите другой. Штрафа нет.';
 
   @override
   String get learnTaskColorsCircle => 'Где круг?';

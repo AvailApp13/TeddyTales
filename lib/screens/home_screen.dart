@@ -533,8 +533,16 @@ class _HomeScreenState extends State<HomeScreen>
         _startFurnishing();
       case AppSection.shop:
         _openShop();
+      // Обучение — лист по содержимому под подбородком мишки, комната не
+      // затемнена; верный ответ — «Восторг» мишки над листом (U-33, макет
+      // 06.12, вариант А).
       case AppSection.learning:
-        _openSheet(LearningScreen(game: widget.game));
+        showSectionSheet<void>(
+          context: context,
+          fitContent: true,
+          builder: (_) =>
+              LearningScreen(game: widget.game, onCorrect: _learnJoy),
+        );
       case AppSection.catalog:
         _openSheet(CatalogScreen(controller: widget.controller));
       case AppSection.profile:
@@ -544,6 +552,23 @@ class _HomeScreenState extends State<HomeScreen>
       case AppSection.home:
         break;
     }
+  }
+
+  /// Когда мишка последний раз начал «Восторг» за верный ответ в обучении.
+  DateTime? _learnJoyAt;
+
+  /// Верный ответ в обучении (КП 9.3, U-33): мишка над листом — «Восторг»
+  /// (`emo_delight`, 3 с). Пока прежний не доиграл, новый не начинается:
+  /// перезапуск клипа с начала — скачок в покой посреди радости.
+  void _learnJoy() {
+    final now = DateTime.now();
+    final last = _learnJoyAt;
+    final playing =
+        last != null &&
+        now.difference(last).inMilliseconds < GrowthDirector.joyLength * 1000;
+    if (playing) return;
+    _learnJoyAt = now;
+    _faceCue.show(BearFace.delight);
   }
 
   /// Магазин — стеклянной панелью на полэкрана (заказчик 10.10): над ней

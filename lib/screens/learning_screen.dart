@@ -140,6 +140,37 @@ List<_AdultCategory> _adultCategories(AppLocalizations l10n) => [
 /// начисленное не разъехались.
 const int _levelReward = 10;
 
+/// Смена состояний в задании — плитки, строка под ними, следующее задание:
+/// в пределах 200–350 мс, без скачков (правило главного экрана, 10.10).
+const Duration _kFade = Duration(milliseconds: 250);
+
+/// Отступ под полосой «домой» iPhone: лист обучения прижат к низу экрана
+/// (U-33), и последняя строка не должна под неё уходить.
+double _bottomInset(BuildContext context) =>
+    MediaQuery.paddingOf(context).bottom;
+
+/// Рамка раздела в листе: высота — по содержимому (лист начинается под
+/// подбородком мишки, U-33), смена высоты между категориями, уровнями и
+/// заданием — плавно. До 06.12 здесь был [Scaffold] во весь лист 0,88.
+class _SheetFrame extends StatelessWidget {
+  const _SheetFrame({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      type: MaterialType.transparency,
+      child: AnimatedSize(
+        duration: const Duration(milliseconds: 280),
+        curve: Curves.easeOutCubic,
+        alignment: Alignment.topCenter,
+        child: child,
+      ),
+    );
+  }
+}
+
 /// Экран обучения (КП 9): категории → уровни → задание.
 ///
 /// Три вложенных состояния живут внутри одного экрана, а не отдельными
@@ -150,13 +181,22 @@ const int _levelReward = 10;
 /// Экран ничего не начисляет сам: монеты, радость мишки и вклад в характер
 /// (КП 9.5) делает [GameState.completeLevel] — один источник правды с остальной
 /// игрой, как и на экране кормления.
+///
+/// Лист обучения — высотой по содержимому, под подбородком мишки (U-33,
+/// макет 06.12, вариант А «Лист ниже, мишка виден»): мишка виден весь урок
+/// и радуется каждому верному ответу ([onCorrect]).
 class LearningScreen extends StatefulWidget {
-  const LearningScreen({super.key, required this.game});
+  const LearningScreen({super.key, required this.game, this.onCorrect});
 
   /// Прогресс по категориям и кошелёк. Питомца экран дёргает не напрямую, а
   /// через [GameState]: анимация радости на верный ответ (КП 9.3) — часть
   /// `completeLevel`.
   final GameState game;
+
+  /// Верный ответ в задании (КП 9.3: «верный — радость»): главный экран
+  /// играет мишке над листом «Восторг» (U-33). Монеты — как раньше, только
+  /// за весь уровень (КП 9.5); звезда у «Верно!» — лишь знак.
+  final VoidCallback? onCorrect;
 
   @override
   State<LearningScreen> createState() => _LearningScreenState();
@@ -177,10 +217,19 @@ class _LearningScreenState extends State<LearningScreen> {
   /// пройдены все десять (КП 9.4).
   int _taskIndex = 0;
 
-  /// Вариант, по которому только что тапнули. `null` — ещё не отвечали.
+  /// Верный вариант, по которому тапнули. `null` — верного ответа ещё нет.
   int? _answered;
 
-  /// Ответ верный и мы ждём закрытия задания. Нужен, чтобы за эти 700 мс
+  /// Неверные варианты этого задания: плитка гаснет и остаётся погасшей до
+  /// следующего задания (U-33, макет 06.12).
+  final Set<int> _wrong = <int>{};
+
+  /// Сколько раз в этом задании ответили неверно. После второй ошибки
+  /// верная плитка мягко светится — подсказка (КП 9.3: «неверный —
+  /// подсказка и повтор»).
+  int _misses = 0;
+
+  /// Ответ верный и мы ждём закрытия задания. Нужен, чтобы за эту паузу
   /// нельзя было тапнуть по верному варианту второй раз: в прототипе такой
   /// повторный тап начислял монеты ещё раз.
   bool _solved = false;
@@ -208,8 +257,7 @@ class _LearningScreenState extends State<LearningScreen> {
     setState(() {
       _level = level;
       _taskIndex = 0;
-      _answered = null;
-      _solved = false;
+      _resetTask();
     });
   }
 
@@ -218,36 +266,57 @@ class _LearningScreenState extends State<LearningScreen> {
     setState(() {
       _level = null;
       _taskIndex = 0;
-      _answered = null;
-      _solved = false;
+      _resetTask();
     });
+  }
+
+  /// Новое задание — с чистого листа: ни погасших плиток, ни подсказки.
+  void _resetTask() {
+    _answered = null;
+    _wrong.clear();
+    _misses = 0;
+    _solved = false;
   }
 
   // --- Задание (КП 9.3) ----------------------------------------------------
 
+  /// Сколько держится «★ Верно!» с зелёной плиткой до следующего задания:
+  /// успеть прочитать и увидеть, как мишка над листом радуется (U-33; до
+  /// 06.12 — 0,5 с, «и сразу следующее задание»).
+  static const Duration _solvedHold = Duration(milliseconds: 1200);
+
   void _answer(_EduCategory category, EduTask task, int index) {
     if (_solved) return;
 
-    setState(() => _answered = index);
-
-    // Неверный ответ: подсказка внизу и повтор. Ни монет, ни прогресса не
-    // отнимаем и уровень не закрываем — КП 9.3 прямо требует «без штрафа».
-    if (index != task.correct) return;
+    // Неверный ответ: плитка гаснет, под плитками — подсказка, после
+    // второй ошибки светится верная (U-33, макет 06.12). Ни монет, ни
+    // прогресса не отнимаем и уровень не закрываем — КП 9.3 прямо требует
+    // «без штрафа».
+    if (index != task.correct) {
+      setState(() {
+        _wrong.add(index);
+        _misses += 1;
+      });
+      return;
+    }
 
     final level = _level;
     if (level == null) return;
+
+    // Верный: плитка зелёная, «★ Верно!», мишка над листом — «Восторг».
+    setState(() => _answered = index);
+    widget.onCorrect?.call();
 
     // Уровень — это десять заданий подряд (КП 9.4). Пока они не кончились,
     // верный ответ ведёт к следующему, а не закрывает уровень.
     final isLast = _taskIndex >= eduTasksPerLevel - 1;
     if (!isLast) {
       _solved = true;
-      _closeTimer = Timer(const Duration(milliseconds: 520), () {
+      _closeTimer = Timer(_solvedHold, () {
         if (!mounted) return;
         setState(() {
           _taskIndex += 1;
-          _answered = null;
-          _solved = false;
+          _resetTask();
         });
       });
       return;
@@ -258,7 +327,7 @@ class _LearningScreenState extends State<LearningScreen> {
 
     // Пауза, чтобы успели прочитаться зелёная подсветка ответа и реакция
     // мишки, и только потом возврат к сетке уровней.
-    _closeTimer = Timer(const Duration(milliseconds: 700), () {
+    _closeTimer = Timer(_solvedHold, () {
       if (!mounted) return;
       _closeLevel();
       showTopToast(
@@ -285,9 +354,7 @@ class _LearningScreenState extends State<LearningScreen> {
         // Это и есть «регистрация» возрастной развилки: КП входа без
         // регистрации (1.2) не даёт другой точки спросить.
         if (age == null) {
-          return Scaffold(
-            body: SafeArea(bottom: false, child: _buildAgeGate(context)),
-          );
+          return _SheetFrame(child: _buildAgeGate(context));
         }
 
         if (Audience.forAge(age) == Audience.adult) {
@@ -298,13 +365,10 @@ class _LearningScreenState extends State<LearningScreen> {
               if (didPop) return;
               setState(() => _adultCategory = null);
             },
-            child: Scaffold(
-              body: SafeArea(
-                bottom: false,
-                child: adult == null
-                    ? _buildAdultCategories(context)
-                    : _buildAdultLevels(context, adult),
-              ),
+            child: _SheetFrame(
+              child: adult == null
+                  ? _buildAdultCategories(context)
+                  : _buildAdultLevels(context, adult),
             ),
           );
         }
@@ -321,15 +385,12 @@ class _LearningScreenState extends State<LearningScreen> {
             }
             _closeCategory();
           },
-          child: Scaffold(
-            body: SafeArea(
-              bottom: false,
-              child: switch ((category, level)) {
-                (null, _) => _buildCategories(context),
-                (final c?, null) => _buildLevels(context, c),
-                (final c?, final l?) => _buildQuiz(context, c, l),
-              },
-            ),
+          child: _SheetFrame(
+            child: switch ((category, level)) {
+              (null, _) => _buildCategories(context),
+              (final c?, null) => _buildLevels(context, c),
+              (final c?, final l?) => _buildQuiz(context, c, l),
+            },
           ),
         );
       },
@@ -345,19 +406,21 @@ class _LearningScreenState extends State<LearningScreen> {
     final l10n = context.l10n;
 
     return Column(
+      mainAxisSize: MainAxisSize.min,
       children: [
         _SheetHead(
           title: l10n.learnGamesTitle,
           coins: widget.game.coins,
           onBack: () => Navigator.maybePop(context),
         ),
-        Expanded(
+        Flexible(
           child: ListView(
-            padding: const EdgeInsets.fromLTRB(
+            shrinkWrap: true,
+            padding: EdgeInsets.fromLTRB(
               AppDimens.pagePadding,
               8,
               AppDimens.pagePadding,
-              AppDimens.pagePadding,
+              AppDimens.pagePadding + _bottomInset(context),
             ),
             children: [
               Text(
@@ -400,19 +463,21 @@ class _LearningScreenState extends State<LearningScreen> {
 
   Widget _buildAdultCategories(BuildContext context) {
     return Column(
+      mainAxisSize: MainAxisSize.min,
       children: [
         _SheetHead(
           title: context.l10n.learnGamesTitle,
           coins: widget.game.coins,
           onBack: () => Navigator.maybePop(context),
         ),
-        Expanded(
+        Flexible(
           child: ListView(
-            padding: const EdgeInsets.fromLTRB(
+            shrinkWrap: true,
+            padding: EdgeInsets.fromLTRB(
               AppDimens.pagePadding,
               0,
               AppDimens.pagePadding,
-              AppDimens.pagePadding,
+              AppDimens.pagePadding + _bottomInset(context),
             ),
             children: [
               for (final category in _adultCategories(context.l10n)) ...[
@@ -434,19 +499,21 @@ class _LearningScreenState extends State<LearningScreen> {
     final done = widget.game.eduProgress(category.id);
 
     return Column(
+      mainAxisSize: MainAxisSize.min,
       children: [
         _SheetHead(
           title: category.title,
           coins: widget.game.coins,
           onBack: () => setState(() => _adultCategory = null),
         ),
-        Expanded(
+        Flexible(
           child: ListView(
-            padding: const EdgeInsets.fromLTRB(
+            shrinkWrap: true,
+            padding: EdgeInsets.fromLTRB(
               AppDimens.pagePadding,
               0,
               AppDimens.pagePadding,
-              AppDimens.pagePadding,
+              AppDimens.pagePadding + _bottomInset(context),
             ),
             children: [
               GridView.builder(
@@ -495,19 +562,21 @@ class _LearningScreenState extends State<LearningScreen> {
   /// Список категорий с прогрессом N/10 (КП 9.1, 9.2).
   Widget _buildCategories(BuildContext context) {
     return Column(
+      mainAxisSize: MainAxisSize.min,
       children: [
         _SheetHead(
           title: context.l10n.learnTitle,
           coins: widget.game.coins,
           onBack: () => Navigator.maybePop(context),
         ),
-        Expanded(
+        Flexible(
           child: ListView(
-            padding: const EdgeInsets.fromLTRB(
+            shrinkWrap: true,
+            padding: EdgeInsets.fromLTRB(
               AppDimens.pagePadding,
               0,
               AppDimens.pagePadding,
-              AppDimens.pagePadding,
+              AppDimens.pagePadding + _bottomInset(context),
             ),
             children: [
               for (final category in _categories(context.l10n)) ...[
@@ -531,19 +600,21 @@ class _LearningScreenState extends State<LearningScreen> {
     final done = widget.game.eduProgress(category.id);
 
     return Column(
+      mainAxisSize: MainAxisSize.min,
       children: [
         _SheetHead(
           title: category.title,
           coins: widget.game.coins,
           onBack: _closeCategory,
         ),
-        Expanded(
+        Flexible(
           child: ListView(
-            padding: const EdgeInsets.fromLTRB(
+            shrinkWrap: true,
+            padding: EdgeInsets.fromLTRB(
               AppDimens.pagePadding,
               0,
               AppDimens.pagePadding,
-              AppDimens.pagePadding,
+              AppDimens.pagePadding + _bottomInset(context),
             ),
             children: [
               GridView.builder(
@@ -578,37 +649,70 @@ class _LearningScreenState extends State<LearningScreen> {
   }
 
   /// Само задание с вариантами ответа (КП 9.3).
+  ///
+  /// Лист короче и ниже (U-33, макет 06.12, вариант А «Лист ниже, мишка
+  /// виден»): плитки ниже, отступы плотнее — лист с заданием начинается под
+  /// подбородком мишки на 375×667, 430×932 и планшете. Высота строки под
+  /// плитками («Почти!…» / «★ Верно!») занята всегда — плитки не прыгают,
+  /// когда она появляется.
   Widget _buildQuiz(BuildContext context, _EduCategory category, int level) {
     final task = category.levels[level][_taskIndex];
     final answered = _answered;
-    final isWrong = answered != null && answered != task.correct;
+    final theme = Theme.of(context);
+    final l10n = context.l10n;
+
+    // Высота плитки по высоте экрана: 375×667 — 44, 430×932 — 50, планшет
+    // (в своих уменьшенных точках, см. TabletScale) — 52, как на макете.
+    final tileH = (MediaQuery.sizeOf(context).height * 0.054).clamp(44.0, 52.0);
+    final tileGap = tileH < 48 ? 6.0 : 8.0;
+    // После второй ошибки в задании верная плитка мягко светится.
+    final hint = answered == null && _misses >= 2;
+
+    final Widget note;
+    if (answered != null) {
+      note = _RightNote(
+        key: const ValueKey('right'),
+        text: l10n.learnQuizRightNote,
+      );
+    } else if (_wrong.isNotEmpty) {
+      note = _Note(
+        key: const ValueKey('wrong'),
+        l10n.learnQuizWrongNote,
+        isError: true,
+      );
+    } else {
+      note = const SizedBox.shrink(key: ValueKey('none'));
+    }
 
     return Column(
+      mainAxisSize: MainAxisSize.min,
       children: [
         _SheetHead(
-          title: context.l10n.learnQuizTitle(category.title, level + 1),
+          title: l10n.learnQuizTitle(category.title, level + 1),
           coins: widget.game.coins,
           onBack: _closeLevel,
         ),
-        Expanded(
+        Flexible(
           child: ListView(
-            padding: const EdgeInsets.fromLTRB(
+            shrinkWrap: true,
+            padding: EdgeInsets.fromLTRB(
               AppDimens.pagePadding,
               0,
               AppDimens.pagePadding,
-              AppDimens.pagePadding,
+              14 + _bottomInset(context),
             ),
             children: [
               // Сколько заданий уровня пройдено. Без этой полоски уровень
               // из десяти вопросов выглядит бесконечным: ответил верно, а
               // экран будто не изменился.
               Padding(
-                padding: const EdgeInsets.fromLTRB(0, 10, 0, 12),
+                padding: const EdgeInsets.fromLTRB(0, 8, 0, 10),
                 child: Row(
                   children: [
                     for (var i = 0; i < eduTasksPerLevel; i++) ...[
                       Expanded(
-                        child: Container(
+                        child: AnimatedContainer(
+                          duration: _kFade,
                           height: 4,
                           decoration: BoxDecoration(
                             color: i < _taskIndex
@@ -625,56 +729,66 @@ class _LearningScreenState extends State<LearningScreen> {
                   ],
                 ),
               ),
-              Text(
-                context.l10n.learnTaskProgress(
-                  _taskIndex + 1,
-                  eduTasksPerLevel,
+              // Следующее задание проявляется, а не подменяется скачком.
+              AnimatedSwitcher(
+                duration: _kFade,
+                child: Column(
+                  key: ValueKey(_taskIndex),
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      l10n.learnTaskProgress(_taskIndex + 1, eduTasksPerLevel),
+                      textAlign: TextAlign.center,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(0, 6, 0, 10),
+                      child: Text(
+                        task.question(context.language),
+                        textAlign: TextAlign.center,
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                    GridView.builder(
+                      shrinkWrap: true,
+                      physics: const NeverScrollableScrollPhysics(),
+                      itemCount: task.options.length,
+                      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                        crossAxisCount: 2,
+                        mainAxisSpacing: tileGap,
+                        crossAxisSpacing: tileGap,
+                        // Высота фиксированная: варианты — одиночные эмодзи
+                        // или цифры, пропорция под них подстраивалась бы
+                        // вхолостую.
+                        mainAxisExtent: tileH,
+                      ),
+                      itemBuilder: (context, index) {
+                        return _AnswerTile(
+                          label: task.options[index],
+                          isCorrect: answered == index,
+                          isDimmed: _wrong.contains(index),
+                          glows: hint && index == task.correct,
+                          onTap: () => _answer(category, task, index),
+                        );
+                      },
+                    ),
+                  ],
                 ),
-                textAlign: TextAlign.center,
-                style: Theme.of(
-                  context,
-                ).textTheme.bodySmall?.copyWith(color: AppColors.textSecondary),
               ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(0, 10, 0, 14),
-                child: Text(
-                  task.question(context.language),
-                  textAlign: TextAlign.center,
-                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
-              GridView.builder(
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                itemCount: task.options.length,
-                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: 2,
-                  mainAxisSpacing: 8,
-                  crossAxisSpacing: 8,
-                  // Высота фиксированная: варианты — одиночные эмодзи или
-                  // цифры, пропорция под них подстраивалась бы вхолостую.
-                  mainAxisExtent: 72,
-                ),
-                itemBuilder: (context, index) {
-                  return _AnswerTile(
-                    label: task.options[index],
-                    isCorrect: answered == index && index == task.correct,
-                    isWrong: answered == index && index != task.correct,
-                    onTap: () => _answer(category, task, index),
-                  );
-                },
-              ),
-              // Под вопросом — только подсказка после неверного ответа
-              // (КП 9.3: «подсказка и повтор без штрафа»). Строки из ТЗ
-              // «Верный ответ — анимация радости и награда» здесь больше
+              // Под плитками — подсказка после неверного ответа (КП 9.3:
+              // «подсказка и повтор без штрафа») или «★ Верно!». Строки из
+              // ТЗ «Верный ответ — анимация радости и награда» здесь больше
               // нет (заказчик 05.12): игроку незачем читать задание
               // разработчику.
-              if (isWrong) ...[
-                const SizedBox(height: 10),
-                _Note(context.l10n.learnQuizWrongNote, isError: true),
-              ],
+              const SizedBox(height: 10),
+              ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 24),
+                child: AnimatedSwitcher(duration: _kFade, child: note),
+              ),
             ],
           ),
         ),
@@ -968,11 +1082,15 @@ class _LevelTile extends StatelessWidget {
 }
 
 /// Вариант ответа: крупная кнопка с эмодзи или короткой строкой.
+///
+/// Состояния — по макету 06.12 (U-33, вариант А): неверный гаснет, верный
+/// зеленеет, после второй ошибки верный мягко светится. Переходы — 250 мс.
 class _AnswerTile extends StatelessWidget {
   const _AnswerTile({
     required this.label,
     required this.isCorrect,
-    required this.isWrong,
+    required this.isDimmed,
+    required this.glows,
     required this.onTap,
   });
 
@@ -981,40 +1099,93 @@ class _AnswerTile extends StatelessWidget {
   /// Тапнули по этому варианту, и он верный — зелёная заливка.
   final bool isCorrect;
 
-  /// Тапнули по этому варианту, и он неверный — розовая обводка. Подсветка
-  /// держится до следующего тапа: это подсказка, а не штраф (КП 9.3).
-  final bool isWrong;
+  /// Тапнули по этому варианту, и он неверный — плитка гаснет и остаётся
+  /// погасшей до следующего задания: это подсказка, а не штраф (КП 9.3).
+  final bool isDimmed;
+
+  /// Вторая ошибка в задании — верный вариант мягко светится (подсказка).
+  final bool glows;
 
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: isCorrect ? AppColors.sageSoft : AppColors.surface,
-      borderRadius: BorderRadius.circular(AppDimens.radiusCard),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(AppDimens.radiusCard),
-        child: Container(
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(AppDimens.radiusCard),
-            border: Border.all(
-              color: isWrong
-                  ? AppColors.blushStrong
-                  : isCorrect
-                  ? AppColors.sage
-                  : AppColors.outline,
-              width: isWrong || isCorrect ? 2 : 1,
+    final radius = BorderRadius.circular(AppDimens.radiusCard);
+    final marked = isCorrect || glows;
+    return AnimatedContainer(
+      duration: _kFade,
+      curve: Curves.easeOut,
+      decoration: BoxDecoration(
+        color: isCorrect
+            ? AppColors.sageSoft
+            : isDimmed
+            ? AppColors.surfaceMuted
+            : AppColors.surface,
+        borderRadius: radius,
+        border: Border.all(
+          color: marked ? AppColors.sage : AppColors.outline,
+          width: marked ? 2 : 1,
+        ),
+        boxShadow: glows
+            ? [
+                BoxShadow(
+                  color: AppColors.sage.withValues(alpha: 0.55),
+                  blurRadius: 12,
+                  spreadRadius: 2,
+                ),
+              ]
+            : null,
+      ),
+      child: Material(
+        type: MaterialType.transparency,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: radius,
+          child: Center(
+            child: AnimatedOpacity(
+              duration: _kFade,
+              opacity: isDimmed ? 0.4 : 1,
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 22),
+              ),
             ),
           ),
-          child: Text(
-            label,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(fontSize: 22),
-          ),
         ),
+      ),
+    );
+  }
+}
+
+/// «★ Верно!» под плитками после верного ответа (U-33, макет 06.12).
+/// Звезда — только знак: монеты, как и раньше, за весь уровень (КП 9.5).
+class _RightNote extends StatelessWidget {
+  const _RightNote({super.key, required this.text});
+
+  final String text;
+
+  /// Зелёный строки «Верно!» на макете — темнее [AppColors.sageDark], чтобы
+  /// читался на светлом листе.
+  static const Color _green = Color(0xFF588C50);
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Icon(Icons.star_rounded, size: 20, color: AppColors.coin),
+          const SizedBox(width: 4),
+          Text(
+            text,
+            style: Theme.of(context).textTheme.titleSmall?.copyWith(
+              fontWeight: FontWeight.w700,
+              color: _green,
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -1023,20 +1194,30 @@ class _AnswerTile extends StatelessWidget {
 /// Пояснение под списком: подсказка после неверного ответа и правила
 /// взрослых уровней. Только то, что нужно игроку, — без пересказа ТЗ.
 class _Note extends StatelessWidget {
-  const _Note(this.text, {this.isError = false});
+  const _Note(this.text, {super.key, this.isError = false});
 
   final String text;
   final bool isError;
 
+  /// Подсказка после ошибки — тёплым коричневым, как на макете 06.12
+  /// (U-33): не тревожный розовый, ошибка здесь не наказание.
+  static const Color _hint = Color(0xFFB0785A);
+
   @override
   Widget build(BuildContext context) {
-    return Text(
-      text,
-      style: Theme.of(context).textTheme.labelSmall?.copyWith(
-        color: isError ? AppColors.blushStrong : AppColors.textSecondary,
+    final theme = Theme.of(context).textTheme;
+    final text = Text(
+      this.text,
+      style: (isError ? theme.labelMedium : theme.labelSmall)?.copyWith(
+        color: isError ? _hint : AppColors.textSecondary,
         height: 1.5,
+        // Подсказка задания — одной строкой на 375 точках, как на макете.
+        letterSpacing: isError ? 0 : null,
       ),
     );
+    // Подсказка задания — слева, по краю плиток, как на макете.
+    if (isError) return Align(alignment: Alignment.centerLeft, child: text);
+    return text;
   }
 }
 

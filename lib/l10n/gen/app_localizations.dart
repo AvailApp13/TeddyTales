@@ -1642,10 +1642,16 @@ abstract class AppLocalizations {
   /// **'{category} · уровень {level}'**
   String learnQuizTitle(String category, int level);
 
-  /// No description provided for @learnQuizWrongNote.
+  /// Под плитками задания после верного ответа, со звёздочкой перед словом (U-33, макет 06.12)
   ///
   /// In ru, this message translates to:
-  /// **'Не угадали. Попробуйте ещё раз — штрафа нет.'**
+  /// **'Верно!'**
+  String get learnQuizRightNote;
+
+  /// Под плитками задания после неверного ответа: неверная плитка гаснет (U-33, макет 06.12)
+  ///
+  /// In ru, this message translates to:
+  /// **'Почти! Этот не подходит — выберите другой. Штрафа нет.'**
   String get learnQuizWrongNote;
 
   /// No description provided for @learnTaskColorsCircle.

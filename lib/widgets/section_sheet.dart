@@ -13,11 +13,22 @@ import 'glass_panel.dart';
 ///
 /// Высота — доля экрана, а не содержимого: полоска комнаты сверху должна
 /// оставаться всегда, иначе лист ничем не отличается от экрана.
+///
+/// [fitContent] — лист высотой по содержимому (не выше [heightFactor]),
+/// комната над ним не затемнена: так открыто обучение — см. [_showFitSheet].
 Future<T?> showSectionSheet<T>({
   required BuildContext context,
   required WidgetBuilder builder,
   double heightFactor = 0.88,
+  bool fitContent = false,
 }) {
+  if (fitContent) {
+    return _showFitSheet<T>(
+      context: context,
+      builder: builder,
+      heightFactor: heightFactor,
+    );
+  }
   return showModalBottomSheet<T>(
     context: context,
     isScrollControlled: true,
@@ -59,6 +70,78 @@ Future<T?> showSectionSheet<T>({
                 ),
               ),
             ],
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+/// Лист высотой по содержимому, прижатый к низу (U-33, макет 06.12,
+/// вариант А «Лист ниже, мишка виден»): урок обучения начинается под
+/// подбородком мишки — мишка над листом виден весь урок и радуется
+/// верному ответу. Комната не затемняется; лист отделяет от неё мягкая
+/// тень над краем, как на макете. Выше [heightFactor] экрана лист не
+/// растёт — дальше содержимое листается внутри.
+///
+/// Высота меняется вместе с содержимым (список категорий → уровни →
+/// задание): плавность — забота раздела ([AnimatedSize] в нём), здесь
+/// только рамка.
+Future<T?> _showFitSheet<T>({
+  required BuildContext context,
+  required WidgetBuilder builder,
+  required double heightFactor,
+}) {
+  const radius = BorderRadius.vertical(top: Radius.circular(30));
+  return showModalBottomSheet<T>(
+    context: context,
+    isScrollControlled: true,
+    useSafeArea: true,
+    constraints: const BoxConstraints(),
+    backgroundColor: Colors.transparent,
+    barrierColor: Colors.transparent,
+    builder: (context) => LayoutBuilder(
+      builder: (context, c) => ConstrainedBox(
+        constraints: BoxConstraints(maxHeight: c.maxHeight * heightFactor),
+        child: DecoratedBox(
+          decoration: const BoxDecoration(
+            color: AppColors.background,
+            borderRadius: radius,
+            boxShadow: [
+              BoxShadow(
+                color: Color(0x2E3C2814),
+                blurRadius: 18,
+                offset: Offset(0, -4),
+              ),
+            ],
+          ),
+          child: ClipRRect(
+            borderRadius: radius,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                // Полоска-ручка — как у обычного листа.
+                Container(
+                  width: 46,
+                  height: 5,
+                  margin: const EdgeInsets.only(top: 10, bottom: 2),
+                  decoration: BoxDecoration(
+                    color: AppColors.outline,
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                ),
+                Flexible(
+                  child: Align(
+                    alignment: Alignment.topCenter,
+                    heightFactor: 1,
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: kWideColumn),
+                      child: Builder(builder: builder),
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),
