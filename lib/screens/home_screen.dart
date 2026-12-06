@@ -447,6 +447,13 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
   bool _lessonOpen = false;
   final ValueNotifier<double> _lessonSheet = ValueNotifier(0);
 
+  /// Пока урок открыт, мишка игровой не начинает своих движений: радость
+  /// верного ответа не обрывает их скачком ([LessonStill]).
+  late final LessonStill _lessonStill = LessonStill()
+    ..addListener(() {
+      if (mounted) setState(() {});
+    });
+
   /// Выбор стен или пола в ленте обустройства. Свои и бесплатные ставятся
   /// сразу; платные сначала примеряются — комната уже в новом цвете, пока
   /// человек решает в окне покупки, — и остаются, только если купили.
@@ -560,6 +567,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
   /// она ниже, чем у «ребёнка» на макете ([LessonLift]).
   Future<void> _openLearning() async {
     setState(() => _lessonOpen = true);
+    _lessonStill.open();
     await showSectionSheet<void>(
       context: context,
       fitContent: true,
@@ -571,6 +579,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
     // урок закрыт — отложенная радость не играет на другом экране
     _lessonJoy.drop();
     if (!mounted) return;
+    _lessonStill.close();
     _lessonSheet.value = 0;
     setState(() => _lessonOpen = false);
   }
@@ -582,17 +591,33 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
   /// Верный ответ в обучении (КП 9.3, U-33): мишка над листом — «Восторг»
   /// (`emo_delight`, 3 с) на каждый верный ответ. Пока прежний не доиграл,
   /// новый ждёт его конца: перезапуск клипа с начала — скачок в покой
-  /// посреди радости ([LessonJoy]).
+  /// посреди радости ([LessonJoy]). Начинается после ближайшего кадра, а не
+  /// в касании: кадр с ответом бывает долгим, и вход клипа проскакивал бы
+  /// за него (голова и рот прыгали, проверка 06.12, четвёртый круг).
   late final LessonJoy _lessonJoy = LessonJoy(
     length: Duration(milliseconds: (GrowthDirector.joyLength * 1000).round()),
     start: () {
+      if (!mounted) return;
       _faceCue.show(BearFace.delight);
       _learnJoySerial = _faceCue.serial;
+      _lessonStill.joyStarted();
+    },
+    nextFrame: (run) {
+      WidgetsBinding.instance
+        ..addPostFrameCallback((_) => run())
+        ..ensureVisualUpdate();
     },
     stillOurs: () => _faceCue.serial == _learnJoySerial && !_growth.busy,
   );
 
   void _learnJoy() => _lessonJoy.correct();
+
+  /// Мишка доиграл (`RiveBearTrial.onDone`): цепочки «живого мишки» и
+  /// покой на время урока ([LessonStill]).
+  void _bearDone() {
+    _lessonStill.bearDone();
+    _life.bearDone();
+  }
 
   /// Магазин — стеклянной панелью на полэкрана (заказчик 10.10): над ней
   /// видна комната, и купленное встаёт в ней прямо на глазах. Вещь для
@@ -1358,6 +1383,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
     _faceCue.dispose();
     _lessonSheet.dispose();
     _lessonJoy.dispose();
+    _lessonStill.dispose();
     super.dispose();
   }
 
@@ -1625,6 +1651,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                         ? _furnishBarHeight
                         : 0,
                     lessonOpen: _lessonOpen,
+                    lessonHold: _lessonStill.hold,
                     lessonSheet: _lessonSheet,
                     picked: _picked,
                     surfacePreview: _surfacePreview,
@@ -1683,7 +1710,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                     growth: _growth,
                     growthArms: _growthArms,
                     onGrowTest: _growTest,
-                    onBearDone: _life.bearDone,
+                    onBearDone: _bearDone,
                     onOpenCare: () => _open(
                       CareScreen(
                         controller: widget.controller,
@@ -1896,6 +1923,7 @@ class _RoomScene extends StatelessWidget {
     required this.slotHints,
     this.furnishBarHeight = 0,
     required this.lessonOpen,
+    this.lessonHold = false,
     required this.lessonSheet,
     required this.picked,
     this.surfacePreview,
@@ -1988,6 +2016,9 @@ class _RoomScene extends StatelessWidget {
   /// голова мишки была видна весь урок ([LessonLift], U-33).
   final bool lessonOpen;
   final ValueListenable<double> lessonSheet;
+
+  /// Урок открыт — мишка игровой своих движений не начинает ([LessonStill]).
+  final bool lessonHold;
 
   /// Вещь в руках: подсвечиваются только те места, куда она встанет.
   final ShopItem? picked;
@@ -2535,7 +2566,7 @@ class _RoomScene extends StatelessWidget {
                         mood: mood,
                         onTap: controller.petBear,
                         onDone: onBearDone,
-                        holdStill: growth.busy,
+                        holdStill: growth.busy || lessonHold,
                         probe: probe,
                       )
                     : Stack(
@@ -2553,8 +2584,9 @@ class _RoomScene extends StatelessWidget {
                               trait: controller.state.trait,
                               mood: mood,
                               skin: controller.state.skin,
-                              // в сцене роста — без своих разбивок и эмоций
-                              holdStill: growth.busy,
+                              // в сцене роста и на уроке — без своих
+                              // разбивок и эмоций
+                              holdStill: growth.busy || lessonHold,
                               arms: growthArms,
                               onTap: controller.petBear,
                               onDone: onBearDone,
