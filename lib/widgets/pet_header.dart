@@ -55,6 +55,12 @@ class PetHeader extends StatelessWidget {
   /// считается, где кончается шапка над комнатой).
   static const double height = 40;
 
+  /// Наименьший зазор между капсулой имени и соседними кнопками.
+  static const double capsuleGap = 4;
+
+  /// Поля капсулы слева и справа.
+  static const double capsulePadding = 8;
+
   @override
   Widget build(BuildContext context) {
     return Row(
@@ -77,7 +83,11 @@ class PetHeader extends StatelessWidget {
         // помещаются в высоту кружка профиля — шапка не выше прежней.
         Expanded(
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 8),
+            // 4, а не 8: длинной второй строке капсула может подойти к
+            // монетам и «Поделиться» почти вплотную — так стадия и день
+            // помещаются целиком на iPhone 390 точек (проверка 06.12 по
+            // U-10). Короткая капсула стоит посередине, как раньше.
+            padding: const EdgeInsets.symmetric(horizontal: capsuleGap),
             child: Center(
               child: SceneLabel(
                 text: petDisplayName(context.l10n, profile.name),
@@ -91,10 +101,11 @@ class PetHeader extends StatelessWidget {
                 subtitleTrailing: formatAge(context.l10n, age),
                 size: 13.5,
                 weight: 800,
-                // Поля капсулы — 10, а не 14 (U-10): на телефоне 375
-                // «Новорождённый · 0 дней» так помещается целиком.
+                // Поля капсулы — 8, а не 14 (U-10 и его проверка): на
+                // телефоне 375 «Новорождённый · 0 дней» помещается целиком
+                // и без уменьшения.
                 padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
+                  horizontal: capsulePadding,
                   vertical: 4,
                 ),
               ),

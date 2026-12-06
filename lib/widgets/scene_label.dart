@@ -95,7 +95,11 @@ class SceneLabel extends StatelessWidget {
 
   /// Насколько вторую строку с [subtitleTrailing] можно уменьшить, чтобы
   /// она поместилась целиком, прежде чем сокращать [subtitle] многоточием.
-  static const double minSubtitleScale = 0.85;
+  ///
+  /// 0,8, а не 0,85 (проверка 06.12 по U-10): при 0,85 на iPhone 390 точек
+  /// «Подрастающий · 3 месяца 12 дней» теряло стадию — «Подраста…». В шапке
+  /// это 11,5 → 9,2 пт; мельче — уже не читается.
+  static const double minSubtitleScale = 0.8;
 
   Widget _subtitle(TextStyle style) {
     Text first(TextStyle style) => Text(

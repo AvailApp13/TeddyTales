@@ -50,6 +50,7 @@ import '../widgets/gift_reveal.dart' show showCoinReward;
 import '../widgets/glass_panel.dart' show glassRoute;
 import '../widgets/notify_prompt.dart';
 import '../widgets/sleep_countdown.dart';
+import '../game/launch_wait.dart';
 import '../game/referral_info.dart';
 import '../widgets/feed_burst.dart';
 import '../widgets/furnish_bar.dart';
@@ -1020,6 +1021,10 @@ class _HomeScreenState extends State<HomeScreen>
       if (!mounted) return;
       unawaited(() async {
         try {
+          // Код и праздник пригласившего — запрос уходит сразу: пока
+          // проявляется комната и идут рождение и имя, он успевает
+          // вернуться, а окна ждут его не дольше 3 с (launch_wait.dart).
+          if (!_inviterChecked) _launchReferral.start();
           // Первый запуск (рождение и имя) — сначала он.
           await _afterOnboarding();
           if (!mounted) return;
@@ -1035,6 +1040,10 @@ class _HomeScreenState extends State<HomeScreen>
           if (mounted) _maybeWelcomeBack();
         } finally {
           // Окна запуска закрыты: кольца начинают отсчёт, мишка здоровается.
+          // Сервер цепочку не держит: каждый его ответ ждём не дольше
+          // [launchNetWait] (проверка 06.12 по U-12 — зависший my_referral
+          // держал ряд колец раскрытым, мишку молчащим, а «Сегодня»
+          // закрытым без единого окна на экране).
           if (mounted) setState(() => _launching = false);
         }
         // Мишка подрос, пока приложение было закрыто, — анимация роста при
@@ -1269,11 +1278,13 @@ class _HomeScreenState extends State<HomeScreen>
     _linkTried = true;
     final code = Uri.base.queryParameters['ref']?.trim() ?? '';
     if (code.isEmpty) return;
-    final info = await widget.game.referral();
+    final info = await _launchReferral.info;
     if (info == null || !info.canRedeem || info.code == code.toUpperCase()) {
       return;
     }
-    final result = await widget.game.redeemReferral(code);
+    // Не дольше 3 с: дойдёт позже — монеты начислит сервер, праздника в
+    // этот запуск не будет.
+    final result = await withinLaunchWait(widget.game.redeemReferral(code));
     if (mounted && result == RedeemResult.ok) {
       await showCoinReward(
         context,
@@ -1304,11 +1315,23 @@ class _HomeScreenState extends State<HomeScreen>
   /// помнит телефон; сервер отдаёт, сколько всего принесли приглашения.
   static bool _inviterChecked = false;
 
+  /// Мой код для окон запуска: запрос уходит заранее, ждут его не дольше
+  /// [launchNetWait].
+  late final LaunchReferral _launchReferral = LaunchReferral(
+    widget.game.referral,
+  );
+
   Future<void> _maybeInviterReward() async {
     if (_inviterChecked) return;
     _inviterChecked = true;
-    final info = await widget.game.referral();
-    if (info == null || !mounted) return;
+    final info = await _launchReferral.info;
+    if (info == null) {
+      // Нет связи или сервер не успел — праздник при следующем входе:
+      // что показано, телефон запоминает только ниже, по ответу.
+      _inviterChecked = false;
+      return;
+    }
+    if (!mounted) return;
     int? seen;
     final key = 'referral_earned_seen_${info.code}';
     try {
