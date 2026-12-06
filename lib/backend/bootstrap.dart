@@ -18,6 +18,7 @@ class BootResult {
     this.auth,
     this.hasSession = false,
     this.fromCache = false,
+    this.playerId,
   });
 
   final ProgressStore store;
@@ -43,6 +44,11 @@ class BootResult {
   /// Входил ли человек на этом устройстве. Нет — сначала стартовая
   /// страница со способами входа.
   final bool hasSession;
+
+  /// Id игрока на сервере, если на телефоне есть его вход (и без связи
+  /// тоже). `null` — учётки нет: стартовая страница, гость без связи. По
+  /// нему выбор языка на телефоне привязан к учётке (U-01).
+  final String? playerId;
 
   /// Почему не вышло. Показывать пользователю не нужно, но в отладке это
   /// единственный способ отличить «нет сети» от «сломали схему».
@@ -106,6 +112,7 @@ abstract final class Bootstrap {
         cache: cache,
         auth: store,
         hasSession: true,
+        playerId: store.playerId,
       );
     } on Object catch (error) {
       // Сюда попадает и отсутствие сети, и отказ сервера, и расхождение
@@ -122,6 +129,7 @@ abstract final class Bootstrap {
         auth: store,
         hasSession: store.isSignedIn,
         fromCache: offline.fromCache,
+        playerId: store.playerId,
       );
     }
   }

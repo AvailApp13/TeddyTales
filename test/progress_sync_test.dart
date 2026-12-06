@@ -82,6 +82,9 @@ class _FakeStore implements ProgressStore {
   Future<void> deleteAccount() async {}
 
   @override
+  Future<void> setLocale(String locale) async {}
+
+  @override
   Future<void> registerPushToken({
     required String token,
     required String platform,

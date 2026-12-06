@@ -123,6 +123,7 @@ class LocalCache {
       'providers': s.account.providers.toList(),
       'player_age': s.account.playerAge,
       'locale': s.account.locale,
+      'locale_chosen': s.account.localeChosen,
       'registered_at': s.account.registeredAt?.toIso8601String(),
       'email_confirmed': s.account.emailConfirmed,
     },

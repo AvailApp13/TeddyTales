@@ -160,6 +160,9 @@ class PetSnapshot {
         providers: _ids(account['providers']),
         playerAge: _intOrNull(account['player_age']),
         locale: _text(account['locale']),
+        // Старый ответ сервера и старый кеш (до миграции 0034) поля не
+        // знают: тогда язык считается не выбранным — его ставил сервер.
+        localeChosen: account['locale_chosen'] == true,
         registeredAt: _time(account['registered_at']),
         emailConfirmed: account['email_confirmed'] == true,
       ),
@@ -319,6 +322,7 @@ class AccountInfo {
     this.providers = const {},
     this.playerAge,
     this.locale,
+    this.localeChosen = false,
     this.registeredAt,
     this.emailConfirmed = false,
   });
@@ -334,7 +338,15 @@ class AccountInfo {
   /// Возраст игрока (КП 9.1). `null` — ещё не спрашивали.
   final int? playerAge;
 
+  /// Язык кабинета (`ru`, `en`, `zh`). Главнее языка телефона, только если
+  /// игрок выбрал его сам — [localeChosen] (U-01, решение заказчика 06.12).
   final String? locale;
+
+  /// Язык выбран игроком в настройках и сохранён на сервере (миграция
+  /// 0034). `false` — язык не выбирали: при регистрации сервер записал язык
+  /// стартовой страницы, а старые учётки держали «ru» по умолчанию, — такой
+  /// язык приложение не слушает.
+  final bool localeChosen;
 
   /// Когда заведена учётная запись. В этот же момент родился мишка
   /// (миграция 0011).
