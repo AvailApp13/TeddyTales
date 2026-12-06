@@ -853,7 +853,7 @@ abstract class AppLocalizations {
   /// No description provided for @growthDurationGrowing.
   ///
   /// In ru, this message translates to:
-  /// **'до ~14 дня'**
+  /// **'до 14-го дня'**
   String get growthDurationGrowing;
 
   /// No description provided for @growthDurationNewborn.
@@ -3541,7 +3541,7 @@ abstract class AppLocalizations {
   /// No description provided for @inviteShareText.
   ///
   /// In ru, this message translates to:
-  /// **'Заведите мишку в TeddyTales! Введите мой код {code} в профиле — нам обоим по {coins} монет. {link}'**
+  /// **'Заведите мишку в TeddyTales! Введите мой код {code} в окне «Поделиться» — нам обоим по {coins} монет. {link}'**
   String inviteShareText(String code, int coins, String link);
 
   /// No description provided for @inviteHaveCode.
@@ -3939,6 +3939,18 @@ abstract class AppLocalizations {
   /// In ru, this message translates to:
   /// **'Сохранить мишку через почту'**
   String get linkEmail;
+
+  /// Заголовок экрана привязки почты гостем (тест 06.12, U-59: «Сохранить мишку через почту» в шапке обрезался)
+  ///
+  /// In ru, this message translates to:
+  /// **'Сохранить мишку'**
+  String get linkEmailTitle;
+
+  /// Главная кнопка в окне выхода гостя — открывает привязку почты (тест 06.12, U-58)
+  ///
+  /// In ru, this message translates to:
+  /// **'Сохранить через почту'**
+  String get signOutSaveEmail;
 
   /// No description provided for @linkEmailHint.
   ///

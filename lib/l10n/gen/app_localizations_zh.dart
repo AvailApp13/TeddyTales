@@ -444,7 +444,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get growthDurationFirstSteps => '1–2 天';
 
   @override
-  String get growthDurationGrowing => '到第 14 天左右';
+  String get growthDurationGrowing => '到第 14 天';
 
   @override
   String get growthDurationNewborn => '1 天';
@@ -1912,7 +1912,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String inviteShareText(String code, int coins, String link) {
-    return '来 TeddyTales 养一只小熊吧！在个人资料里输入我的邀请码 $code，我们各得 $coins 金币。$link';
+    return '来 TeddyTales 养一只小熊吧！在「分享」窗口里输入我的邀请码 $code，我们各得 $coins 金币。$link';
   }
 
   @override
@@ -2130,6 +2130,12 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get linkEmail => '用邮箱保存小熊';
+
+  @override
+  String get linkEmailTitle => '保存小熊';
+
+  @override
+  String get signOutSaveEmail => '用邮箱保存';
 
   @override
   String get linkEmailHint => '保留小熊、金币和物品，还能在其他手机上登录';

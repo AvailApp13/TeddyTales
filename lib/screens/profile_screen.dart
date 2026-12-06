@@ -18,6 +18,7 @@ import '../widgets/daily_sheet.dart';
 import '../widgets/rename_pet_dialog.dart';
 import '../widgets/sign_out_dialog.dart';
 import '../widgets/top_toast.dart';
+import 'email_auth_screen.dart' show openLinkEmail;
 
 /// Профиль питомца (КП 14.1): карточка рождения, характер, история стадий.
 ///
@@ -40,13 +41,20 @@ class ProfileScreen extends StatelessWidget {
     required this.controller,
     required this.game,
     required this.onOpenGrowth,
-    required this.onOpenDiary,
+    this.onOpenDiary,
     required this.onOpenSettings,
     this.onSignOut,
     this.onRename,
     this.calendar = const GameCalendar(),
     this.language = BearLanguage.ru,
+    this.portrait,
   });
+
+  /// Портрет героя в верхней карточке — живой Rive-мишка (`HeroPortrait`,
+  /// тест 06.12, U-18); его ставит главный экран. `null` — круг с лапкой:
+  /// в проверках без рига (нативный Rive на сборочной машине Codemagic
+  /// роняет весь процесс тестов, `dart_test.yaml`).
+  final Widget Function(BearSkin skin, BearTrait trait)? portrait;
 
   /// Стадия и характер — оттуда же, откуда их берёт риг: расхождение между
   /// профилем и картинкой мишки читалось бы как ошибка.
@@ -57,11 +65,15 @@ class ProfileScreen extends StatelessWidget {
   /// профиль обязан это увидеть без перезахода.
   final GameState game;
 
-  /// Переход в «Рост и развитие» (КП 5), «Дневник» (КП 14.3) и «Настройки»
-  /// (КП 14.2). Экран не знает про роутинг — навигацию подключает вызывающий.
+  /// Переход в «Рост и развитие» (КП 5) и «Настройки» (КП 14.2). Экран не
+  /// знает про роутинг — навигацию подключает вызывающий.
   final VoidCallback onOpenGrowth;
-  final VoidCallback onOpenDiary;
   final VoidCallback onOpenSettings;
+
+  /// «Дневник». `null` — строки нет: с 06.12 дневник спрятан (заказчик,
+  /// тест U-06: в ТЗ его нет, а события в нём были выдуманные — «Первый
+  /// зубик» у мишки нулевого дня); идея — в `docs/irina-wishes.md`.
+  final VoidCallback? onOpenDiary;
 
   /// Выход из аккаунта (КП 14.2). `null` — кнопка не показывается.
   final VoidCallback? onSignOut;
@@ -71,8 +83,9 @@ class ProfileScreen extends StatelessWidget {
   /// недоступно, карандаш не показывается.
   final Future<PetNameError?> Function(String name)? onRename;
 
-  /// Перевод реального времени в игровой возраст. По КП 1.5 и 15.4 календарь
-  /// настраиваемый и должен приезжать с сервера — поэтому он параметр, а не
+  /// Перевод реального времени в возраст — с 06.12 в настоящих сутках, как
+  /// в шапке и «Росте и развитии» (тест U-34). По КП 1.5 и 15.4 календарь
+  /// настраиваемый и может приезжать с сервера — поэтому он параметр, а не
   /// константа внутри экрана.
   final GameCalendar calendar;
 
@@ -160,6 +173,7 @@ class ProfileScreen extends StatelessWidget {
                         _BirthCard(
                           name: petDisplayName(l10n, profile.name),
                           skin: skin,
+                          portrait: portrait?.call(skin, state.trait),
                           // Имя правится там, где человек его видит. КП 14.2
                           // относит это к настройкам, но идти за именем
                           // питомца в настройки — всё равно что менять
@@ -267,20 +281,24 @@ class ProfileScreen extends StatelessWidget {
                           subtitle: l10n.profileLinkGrowthSubtitle,
                           onTap: onOpenGrowth,
                         ),
+                        if (onOpenDiary case final openDiary?) ...[
+                          const SizedBox(height: 9),
+                          _LinkTile(
+                            icon: Icons.menu_book_outlined,
+                            title: l10n.profileLinkDiary,
+                            subtitle: l10n.profileLinkDiarySubtitle,
+                            onTap: openDiary,
+                          ),
+                        ],
                         const SizedBox(height: 9),
-                        _LinkTile(
-                          icon: Icons.menu_book_outlined,
-                          title: l10n.profileLinkDiary,
-                          subtitle: l10n.profileLinkDiarySubtitle,
-                          onTap: onOpenDiary,
-                        ),
-                        const SizedBox(height: 9),
-                        // Подарок и задания дня (миграция 0017).
+                        // Подарок и задания дня (миграция 0017) — на
+                        // плотной подложке (тест 06.12, U-29).
                         _LinkTile(
                           icon: Icons.card_giftcard_outlined,
                           title: l10n.profileLinkDaily,
                           subtitle: l10n.profileLinkDailySubtitle,
-                          onTap: () => showDailySheet(context, game),
+                          onTap: () =>
+                              showDailySheet(context, game, solid: true),
                         ),
                         const SizedBox(height: 9),
                         _LinkTile(
@@ -303,6 +321,15 @@ class ProfileScreen extends StatelessWidget {
                                 context,
                                 onSignOut,
                                 guest: game.account?.isAnonymous ?? true,
+                                // Гостю — яркая «Сохранить через почту»
+                                // (тест 06.12, U-58).
+                                onLinkEmail: game.onLinkEmail == null
+                                    ? null
+                                    : () {
+                                        if (context.mounted) {
+                                          openLinkEmail(context, game);
+                                        }
+                                      },
                               ),
                               icon: const Icon(Icons.logout, size: 19),
                               label: Text(l10n.settingsSignOut),
@@ -333,10 +360,18 @@ class ProfileScreen extends StatelessWidget {
 
 /// Шапка профиля: портрет, имя, герой и цвет меха.
 class _BirthCard extends StatelessWidget {
-  const _BirthCard({required this.name, required this.skin, this.onRename});
+  const _BirthCard({
+    required this.name,
+    required this.skin,
+    this.portrait,
+    this.onRename,
+  });
 
   final String name;
   final BearSkin skin;
+
+  /// Портрет героя (`HeroPortrait`); `null` — круг с лапкой.
+  final Widget? portrait;
 
   /// Открыть переименование. `null` — карандаша нет.
   final VoidCallback? onRename;
@@ -354,20 +389,21 @@ class _BirthCard extends StatelessWidget {
       ),
       child: Column(
         children: [
-          // ЗАГЛУШКА: в прототипе тут стояла фотография мишки. Настоящий портрет
-          // — это кадр из рига (раздел 6 ТЗ аниматора: один риг на обоих героев,
-          // различия только в цвете шерсти и одежде), поэтому до сборки рига
-          // показываем круг с иконкой, а не чужую картинку.
-          Container(
-            width: 96,
-            height: 96,
-            decoration: BoxDecoration(
-              color: AppColors.surfaceMuted,
-              shape: BoxShape.circle,
-              border: Border.all(color: AppColors.sageSoft, width: 2),
-            ),
-            child: const Icon(Icons.pets, size: 40, color: AppColors.tan),
-          ),
+          // Портрет своего героя — тот же Rive-мишка, что в комнате
+          // (заказчик 06.12, тест U-18: «портрет своего героя из игрового
+          // мишки»). До 06.12 здесь всегда был серый круг с лапкой — теперь
+          // только в проверках без рига.
+          portrait ??
+              Container(
+                width: 96,
+                height: 96,
+                decoration: BoxDecoration(
+                  color: AppColors.surfaceMuted,
+                  shape: BoxShape.circle,
+                  border: Border.all(color: AppColors.sageSoft, width: 2),
+                ),
+                child: const Icon(Icons.pets, size: 40, color: AppColors.tan),
+              ),
           const SizedBox(height: 8),
           Row(
             mainAxisSize: MainAxisSize.min,

@@ -509,7 +509,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get growthDurationFirstSteps => '1–2 days';
 
   @override
-  String get growthDurationGrowing => 'until around day 14';
+  String get growthDurationGrowing => 'until day 14';
 
   @override
   String get growthDurationNewborn => '1 day';
@@ -2021,7 +2021,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String inviteShareText(String code, int coins, String link) {
-    return 'Adopt a teddy in TeddyTales! Enter my code $code in your profile and we both get $coins coins. $link';
+    return 'Adopt a teddy in TeddyTales! Enter my code $code in the “Share” window and we both get $coins coins. $link';
   }
 
   @override
@@ -2247,6 +2247,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get linkEmail => 'Save your bear with e-mail';
+
+  @override
+  String get linkEmailTitle => 'Save your bear';
+
+  @override
+  String get signOutSaveEmail => 'Save with e-mail';
 
   @override
   String get linkEmailHint =>

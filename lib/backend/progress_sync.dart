@@ -254,9 +254,13 @@ class ProgressSync {
   /// Локально имя не меняем до ответа: в отличие от покупки, здесь нечего
   /// откатывать красиво — человек увидел бы новое имя, а через секунду
   /// старое, и не понял бы, приняли его или нет.
-  Future<String?> rename(String name) async {
+  ///
+  /// [locale] — язык игры (`ru`, `en`, `zh`): с ним имя уходит в очередь
+  /// проверки имён (КП 15.6). До 06.12 не передавался, и китайское «泰迪»
+  /// приходило проверяющему с пометкой «русский» (тест 06.12, U-61).
+  Future<String?> rename(String name, {String locale = 'ru'}) async {
     try {
-      _apply(await store.renamePet(name));
+      _apply(await store.renamePet(name, locale: locale));
       return null;
     } on Object catch (error) {
       _offline(error);

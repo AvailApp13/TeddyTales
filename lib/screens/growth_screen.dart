@@ -53,17 +53,21 @@ class GrowthScreen extends StatelessWidget {
         BearStage.adult => l10n.growthDurationAdult,
       };
 
-  /// ЗАГЛУШКА: эмодзи вместо кадра мишки на этой стадии.
-  ///
-  /// В готовом экране здесь стоит рендер персонажа соответствующего возраста —
-  /// те же позы, что в риге (`idle_newborn`, `crawl`, `walk_unsure`). Ассетов
-  /// нет, поэтому эмодзи из прототипа: пустые квадраты читались бы хуже.
-  static String _emojiOf(BearStage stage) => switch (stage) {
-    BearStage.newborn => '🐣',
-    BearStage.crawling => '🐻',
-    BearStage.firstSteps => '🚶',
-    BearStage.growing => '🧸',
-    BearStage.adult => '🎓',
+  /// Значок стадии — в одном стиле со значками меню лапы (заказчик 06.12,
+  /// тест U-60): круглые иконки Material в белом кружке с каймой. До 06.12
+  /// здесь были эмодзи из прототипа (🐣 🐻 🚶 🧸 🎓) — разного стиля, а
+  /// шагающий человечек и шапочка выпускника для мишки чужие.
+  static IconData iconOf(BearStage stage) => switch (stage) {
+    // кроватка — новорождённый
+    BearStage.newborn => Icons.crib_rounded,
+    // малыш
+    BearStage.crawling => Icons.child_care_rounded,
+    // следы лапок — первые шаги
+    BearStage.firstSteps => Icons.pets_rounded,
+    // игрушки — подрастает и играет
+    BearStage.growing => Icons.toys_rounded,
+    // звёздочка — вырос
+    BearStage.adult => Icons.star_rounded,
   };
 
   void _growUp(BuildContext context) {
@@ -225,9 +229,21 @@ class _StageRow extends StatelessWidget {
       ),
       child: Row(
         children: [
-          Text(
-            GrowthScreen._emojiOf(stage),
-            style: const TextStyle(fontSize: 22),
+          // Как лепесток меню лапы: белый кружок, кайма, тёмный значок.
+          Container(
+            key: ValueKey('growth-icon-${stage.name}'),
+            width: 38,
+            height: 38,
+            decoration: BoxDecoration(
+              color: AppColors.surface,
+              shape: BoxShape.circle,
+              border: Border.all(color: AppColors.outline, width: 2),
+            ),
+            child: Icon(
+              GrowthScreen.iconOf(stage),
+              size: 21,
+              color: AppColors.textPrimary,
+            ),
           ),
           const SizedBox(width: 10),
           Expanded(

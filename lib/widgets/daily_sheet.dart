@@ -24,15 +24,23 @@ import 'top_toast.dart';
 /// Тест 06.12: окно не ложится на ленту эмоций и лапу (U-11 — на телефоне
 /// 375×667 низ окна стоял на плитках ленты): стоит над ними, а если не
 /// помещается — листается внутри. На планшете крупнее (U-41).
-Future<void> showDailySheet(BuildContext context, GameState game) =>
-    showGlassPanel<void>(
-      context: context,
-      center: const Offset(0.5, 0.55),
-      width: 360,
-      tabletBoost: kTabletWindowBoost,
-      bottomReserve: HomeZones.bottomReserve(context),
-      builder: (_) => DailySheet(game: game),
-    );
+///
+/// [solid] — из профиля: окно на плотной подложке, сквозь стекло не
+/// читаются строки профиля (заказчик 06.12, тест U-29). Лапа и лента под
+/// плотной подложкой не видны — место над ними окну не нужно.
+Future<void> showDailySheet(
+  BuildContext context,
+  GameState game, {
+  bool solid = false,
+}) => showGlassPanel<void>(
+  context: context,
+  barrierColor: solid ? AppColors.background : null,
+  center: const Offset(0.5, 0.55),
+  width: 360,
+  tabletBoost: kTabletWindowBoost,
+  bottomReserve: solid ? 0 : HomeZones.bottomReserve(context),
+  builder: (_) => DailySheet(game: game),
+);
 
 class DailySheet extends StatefulWidget {
   const DailySheet({super.key, required this.game});

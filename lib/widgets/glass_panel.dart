@@ -22,6 +22,10 @@ const double kTabletWindowBoost = 1.3;
 /// одеяле/столе, в нижней трети). Появляется с пружинкой, уходит
 /// растворяясь.
 ///
+/// [barrierColor] — подложка под окном; по умолчанию — лёгкая тень, сквозь
+/// которую видна комната. Из профиля «Сегодня» открывается на плотной
+/// подложке (тест 06.12, U-29): сквозь стекло читался текст профиля.
+///
 /// [tabletBoost] — во сколько раз окно крупнее на планшете поверх общего
 /// увеличения ([TabletScale]): окна первого запуска там были телефонного
 /// размера посреди большого экрана (тест 06.12, U-41). Окно раскладывается
@@ -38,6 +42,7 @@ const double kTabletWindowBoost = 1.3;
 Future<T?> showGlassPanel<T>({
   required BuildContext context,
   required WidgetBuilder builder,
+  Color? barrierColor,
   Offset center = const Offset(0.5, 0.66),
   double width = 300,
   bool dismissible = true,
@@ -49,7 +54,7 @@ Future<T?> showGlassPanel<T>({
     context: context,
     barrierDismissible: dismissible,
     barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
-    barrierColor: const Color(0x2E1E1410),
+    barrierColor: barrierColor ?? const Color(0x2E1E1410),
     transitionDuration: const Duration(milliseconds: 320),
     pageBuilder: (context, _, _) {
       final size = MediaQuery.sizeOf(context);
@@ -430,54 +435,70 @@ InputDecoration glassField({String? hint, String? error, String? counter}) =>
 /// 01.12 листы во всю ширину, а содержимое — этой колонкой.
 const double kWideColumn = 640;
 
-Route<T> glassRoute<T>(Widget screen) => PageRouteBuilder<T>(
-  opaque: false,
-  transitionDuration: const Duration(milliseconds: 340),
-  reverseTransitionDuration: const Duration(milliseconds: 240),
-  // Планшеты (проверка 17.11): на iPad экран тянулся на всю ширину, и
-  // подпись с значением расходились к разным краям. Колонка — той же
-  // ширины, что магазин и «Обучение»; размытая комната — на весь экран.
-  // На телефоне ничего не меняется: он у́же колонки.
-  pageBuilder: (context, _, _) => Center(
-    child: ConstrainedBox(
-      constraints: const BoxConstraints(maxWidth: kWideColumn),
-      child: screen,
-    ),
-  ),
-  transitionsBuilder: (context, animation, _, child) {
-    final t = CurvedAnimation(parent: animation, curve: Curves.easeOutCubic);
-    return Stack(
-      children: [
-        Positioned.fill(
-          child: AnimatedBuilder(
-            animation: t,
-            builder: (context, _) => BackdropFilter(
-              filter: ui.ImageFilter.blur(
-                sigmaX: 16 * t.value,
-                sigmaY: 16 * t.value,
-              ),
-              child: ColoredBox(
-                color: const Color(
-                  0xFFFFF6E8,
-                ).withValues(alpha: 0.38 * t.value),
+/// [solid] — плотный фон вместо размытой комнаты (заказчик 06.12, тест
+/// U-29): «Рост и развитие», «Дневник» и «Настройки» открываются из
+/// профиля, а профиль сам прозрачный — под ними читались его строки
+/// («Diary» и «Profile» сливались в «Diaryfile»). Сам профиль остаётся на
+/// комнате (решение 26.09).
+Route<T> glassRoute<T>(Widget screen, {bool solid = false}) =>
+    PageRouteBuilder<T>(
+      opaque: false,
+      transitionDuration: const Duration(milliseconds: 340),
+      reverseTransitionDuration: const Duration(milliseconds: 240),
+      // Планшеты (проверка 17.11): на iPad экран тянулся на всю ширину, и
+      // подпись с значением расходились к разным краям. Колонка — той же
+      // ширины, что магазин и «Обучение»; размытая комната — на весь экран.
+      // На телефоне ничего не меняется: он у́же колонки.
+      pageBuilder: (context, _, _) => Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: kWideColumn),
+          child: screen,
+        ),
+      ),
+      transitionsBuilder: (context, animation, _, child) {
+        final t = CurvedAnimation(
+          parent: animation,
+          curve: Curves.easeOutCubic,
+        );
+        return Stack(
+          children: [
+            Positioned.fill(
+              child: AnimatedBuilder(
+                animation: t,
+                builder: (context, _) => solid
+                    // Плотный фон проявляется за то же время, что въезжает
+                    // экран: без скачка, и размывать под ним нечего.
+                    ? ColoredBox(
+                        key: const ValueKey('glass-solid'),
+                        color: AppColors.background.withValues(alpha: t.value),
+                      )
+                    : BackdropFilter(
+                        filter: ui.ImageFilter.blur(
+                          sigmaX: 16 * t.value,
+                          sigmaY: 16 * t.value,
+                        ),
+                        child: ColoredBox(
+                          color: const Color(
+                            0xFFFFF6E8,
+                          ).withValues(alpha: 0.38 * t.value),
+                        ),
+                      ),
               ),
             ),
-          ),
-        ),
-        FadeTransition(
-          opacity: t,
-          child: SlideTransition(
-            position: Tween(
-              begin: const Offset(0, 0.04),
-              end: Offset.zero,
-            ).animate(t),
-            child: child,
-          ),
-        ),
-      ],
+            FadeTransition(
+              opacity: t,
+              child: SlideTransition(
+                position: Tween(
+                  begin: const Offset(0, 0.04),
+                  end: Offset.zero,
+                ).animate(t),
+                child: child,
+              ),
+            ),
+          ],
+        );
+      },
     );
-  },
-);
 
 /// Карточка экрана на фоне комнаты: светлое стекло с белой каймой.
 BoxDecoration glassCard({double radius = 20}) => BoxDecoration(

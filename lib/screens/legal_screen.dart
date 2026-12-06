@@ -3,6 +3,7 @@ import 'package:flutter/services.dart' show rootBundle;
 
 import '../l10n/l10n.dart';
 import '../theme/app_colors.dart';
+import '../widgets/glass_panel.dart' show GlassScreenHeader;
 
 /// Правовые документы (КП 14.2): условия использования и политика
 /// конфиденциальности. Открываются со стартовой страницы (строка «Продолжая,
@@ -55,39 +56,38 @@ class LegalScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final lang = Localizations.localeOf(context).languageCode;
+    // Шапка — как у экранов профиля: круглая «Назад» и заголовок округлым
+    // шрифтом (заказчик 06.12, тест U-59: тонкая стрелка ← была только
+    // здесь и в привязке почты). Длинное «Политика конфиденциальности»
+    // переносится на вторую строку, а не обрезается.
     return Scaffold(
       backgroundColor: AppColors.background,
-      appBar: AppBar(
-        title: Text(doc.title(l10n)),
-        // «Политика конфиденциальности» стандартным кеглем в шапку 390 px
-        // не входит — обрезалась многоточием.
-        titleTextStyle: const TextStyle(
-          fontSize: 17,
-          fontWeight: FontWeight.w700,
-          color: AppColors.textPrimary,
-        ),
-        backgroundColor: AppColors.background,
-        foregroundColor: AppColors.textPrimary,
-        elevation: 0,
-      ),
       body: SafeArea(
-        child: FutureBuilder<String>(
-          future: loadLegalText(doc, lang),
-          builder: (context, snapshot) {
-            final text = snapshot.data;
-            if (text == null) {
-              return const Center(child: CircularProgressIndicator());
-            }
-            return SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(24, 8, 24, 32),
-              child: Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 560),
-                  child: LegalText(text),
-                ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            GlassScreenHeader(title: doc.title(l10n)),
+            Expanded(
+              child: FutureBuilder<String>(
+                future: loadLegalText(doc, lang),
+                builder: (context, snapshot) {
+                  final text = snapshot.data;
+                  if (text == null) {
+                    return const Center(child: CircularProgressIndicator());
+                  }
+                  return SingleChildScrollView(
+                    padding: const EdgeInsets.fromLTRB(24, 0, 24, 32),
+                    child: Center(
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 560),
+                        child: LegalText(text),
+                      ),
+                    ),
+                  );
+                },
               ),
-            );
-          },
+            ),
+          ],
         ),
       ),
     );

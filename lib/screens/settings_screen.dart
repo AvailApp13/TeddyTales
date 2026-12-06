@@ -74,27 +74,8 @@ class SettingsScreen extends StatelessWidget {
     toasts.show(message);
   }
 
-  /// Гость привязывает почту (КП 1.3): экран почты в режиме привязки,
-  /// почта встала — экран закрывается, сверху «мишка сохранён».
-  Future<void> _linkEmail(BuildContext context) async {
-    final link = game.onLinkEmail;
-    if (link == null) return;
-    final toasts = topToasts(context);
-    final l10n = context.l10n;
-    final navigator = Navigator.of(context);
-    await navigator.push(
-      MaterialPageRoute<void>(
-        builder: (_) => EmailAuthScreen(
-          auth: null,
-          link: link,
-          onSignedIn: () async {
-            navigator.pop();
-            toasts.show(l10n.linkEmailDone);
-          },
-        ),
-      ),
-    );
-  }
+  /// Гость привязывает почту (КП 1.3) — [openLinkEmail].
+  Future<void> _linkEmail(BuildContext context) => openLinkEmail(context, game);
 
   @override
   Widget build(BuildContext context) {
@@ -229,22 +210,6 @@ class SettingsScreen extends StatelessWidget {
                                     ),
                                   ),
                                 ),
-                                const Divider(height: 1),
-                                ListTile(
-                                  title: Text(
-                                    l10n.settingsSignOut,
-                                    style: const TextStyle(
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                                  ),
-                                  subtitle: Text(l10n.settingsSignOutHint),
-                                  trailing: const Icon(Icons.logout, size: 20),
-                                  onTap: () => confirmSignOut(
-                                    context,
-                                    onSignOut,
-                                    guest: game.account?.isAnonymous ?? true,
-                                  ),
-                                ),
                                 if (game.onRestorePurchases
                                     case final restore?) ...[
                                   const Divider(height: 1),
@@ -314,6 +279,32 @@ class SettingsScreen extends StatelessWidget {
                                     onTap: () => _linkApple(context),
                                   ),
                                 ],
+                                // «Выйти» — ниже «Сохранить мишку через
+                                // почту»: у гостя выход второстепенный (тест
+                                // 06.12, U-58).
+                                const Divider(height: 1),
+                                ListTile(
+                                  title: Text(
+                                    l10n.settingsSignOut,
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                  subtitle: Text(l10n.settingsSignOutHint),
+                                  trailing: const Icon(Icons.logout, size: 20),
+                                  onTap: () => confirmSignOut(
+                                    context,
+                                    onSignOut,
+                                    guest: game.account?.isAnonymous ?? true,
+                                    onLinkEmail: game.onLinkEmail == null
+                                        ? null
+                                        : () {
+                                            if (context.mounted) {
+                                              _linkEmail(context);
+                                            }
+                                          },
+                                  ),
+                                ),
                                 if (game.onDeleteAccount != null) ...[
                                   const Divider(height: 1),
                                   ListTile(

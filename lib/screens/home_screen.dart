@@ -48,7 +48,9 @@ import '../widgets/daily_sheet.dart';
 import '../widgets/share_card.dart';
 import '../widgets/sleeping_elsewhere.dart';
 import '../widgets/gift_reveal.dart' show showCoinReward;
+import '../widgets/glass_cover.dart';
 import '../widgets/glass_panel.dart' show glassRoute;
+import '../widgets/hero_portrait.dart';
 import '../widgets/notify_prompt.dart';
 import '../widgets/sleep_countdown.dart';
 import '../game/launch_wait.dart';
@@ -79,7 +81,6 @@ import '../widgets/sleep_zzz.dart';
 import '../widgets/section_sheet.dart';
 import 'care_screen.dart';
 import 'catalog_screen.dart';
-import 'diary_screen.dart';
 import 'feed_screen.dart';
 import 'growth_screen.dart';
 import 'learning_screen.dart';
@@ -477,9 +478,20 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
   }
 
   /// Экран поверх размытой комнаты (заказчик 26.09): профиль, рост,
-  /// дневник, настройки — комната остаётся сзади.
-  Future<void> _openGlass(Widget screen) =>
-      Navigator.of(context).push<void>(glassRoute(screen));
+  /// дневник, настройки — комната остаётся сзади. Пока такой экран открыт,
+  /// главный размыт целиком — с мишкой, лентой, лапой и кольцом (заказчик
+  /// 06.12, тест U-17). [solid] — плотный фон: экраны, которые открываются
+  /// из профиля (тест U-29).
+  Future<void> _openGlass(Widget screen, {bool solid = false}) {
+    final navigator = Navigator.of(context);
+    return _cover.over(
+      () => navigator.push<void>(glassRoute(screen, solid: solid)),
+    );
+  }
+
+  /// Размытие главного экрана под профилем (тест 06.12, U-17). Создаётся
+  /// сразу в initState.
+  late final GlassCover _cover;
 
   /// Раздел открывается листом поверх комнаты, а не отдельным экраном
   /// (решение заказчика 20.09). Мишка при этом остаётся виден над листом —
@@ -669,8 +681,13 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
     _startFurnishing();
   }
 
-  /// Профиль — единственный экран с ветвлением: из него открываются рост,
-  /// дневник и настройки (КП 14.1, 14.2).
+  /// Профиль — единственный экран с ветвлением: из него открываются рост и
+  /// настройки (КП 14.1, 14.2) — на плотном фоне: профиль под ними
+  /// прозрачный, и его строки читались сквозь них (тест 06.12, U-29).
+  ///
+  /// «Дневник» спрятан (заказчик 06.12, тест U-06: в ТЗ его нет, события в
+  /// нём были выдуманные); идея — в `docs/irina-wishes.md`. Экран
+  /// `DiaryScreen` остаётся в коде: вернуть — передать `onOpenDiary`.
   Widget _profileScreen() => ProfileScreen(
     controller: widget.controller,
     game: widget.game,
@@ -678,10 +695,12 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
     language: widget.language,
     onOpenGrowth: () => _openGlass(
       GrowthScreen(controller: widget.controller, profile: widget.game.profile),
+      solid: true,
     ),
-    onOpenDiary: () => _openGlass(const DiaryScreen()),
     onSignOut: widget.onSignOut == null ? null : _signOut,
     onRename: widget.onRename,
+    // Портрет своего героя — живой мишка из комнаты (тест 06.12, U-18).
+    portrait: (skin, trait) => HeroPortrait(skin: skin, trait: trait),
     onOpenSettings: () => _openGlass(
       SettingsScreen(
         game: widget.game,
@@ -689,6 +708,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
         onLanguageChanged: widget.onLanguageChanged,
         onSignOut: widget.onSignOut == null ? null : _signOut,
       ),
+      solid: true,
     ),
   );
 
@@ -1058,6 +1078,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
   @override
   void initState() {
     super.initState();
+    _cover = GlassCover(vsync: this);
     _closeGap =
         AnimationController(
           vsync: this,
@@ -1474,6 +1495,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
     _activity.dispose();
     _gapTimer?.cancel();
     _closeGap.dispose();
+    _cover.dispose();
     _hungerTimer?.cancel();
     _lifeTimer?.cancel();
     _life
@@ -1745,8 +1767,15 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
     setState(() => _meal = KitchenMeal(id: ++_meals, mood: mood));
   }
 
+  /// Под профилем размыто всё — комната, мишка, лента, лапа, кольцо
+  /// (тест 06.12, U-17): главный экран целиком под [GlassCoverBlur].
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => GlassCoverBlur(
+    cover: _cover,
+    child: Builder(builder: _buildHome),
+  );
+
+  Widget _buildHome(BuildContext context) {
     return AnimatedBuilder(
       animation: Listenable.merge([
         widget.controller,

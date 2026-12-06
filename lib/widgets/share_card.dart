@@ -434,11 +434,13 @@ class PetShareCard extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            // Фото настоящего мишки TeddyTales (прислал заказчик 25.09).
+            // Фото настоящего мишки TeddyTales — своего героя: мальчик SLOW
+            // (прислал заказчик 25.09) или девочка JOY (оригинал заказчика,
+            // тест 06.12, U-19: девочка отправляла друзьям фото мальчика).
             SizedBox(
               height: 330,
               child: Image.asset(
-                'assets/images/share_bear.jpg',
+                sharePhotoOf(profile.skin),
                 fit: BoxFit.cover,
                 alignment: const Alignment(0, 0.33),
               ),
@@ -507,6 +509,14 @@ class PetShareCard extends StatelessWidget {
     );
   }
 }
+
+/// Фото на карточке «Поделиться» — по герою игрока (КП 2.4). Девочка —
+/// фото JOY от заказчика (`assets_src/rive/girl/joy_photo.jpg`, ужато до
+/// размера фото мальчика).
+String sharePhotoOf(BearSkin skin) => switch (skin) {
+  BearSkin.boy => 'assets/images/share_bear.jpg',
+  BearSkin.girl => 'assets/images/share_bear_girl.jpg',
+};
 
 class _Chip extends StatelessWidget {
   const _Chip(this.text);
