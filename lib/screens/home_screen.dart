@@ -61,6 +61,7 @@ import '../widgets/tablet_scale.dart';
 import '../widgets/baby_body.dart';
 import '../widgets/kitchen_baby.dart';
 import '../widgets/kitchen_bear.dart';
+import '../widgets/lesson_joy.dart';
 import '../widgets/lesson_lift.dart';
 import '../widgets/nursery_baby.dart';
 import '../widgets/stats_test_panel.dart';
@@ -232,6 +233,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
     // Ушли из игровой посреди анимации роста — сцена снимается (вид —
     // новый, стадия считается показанной).
     _growth.abort();
+    _lessonJoy.drop();
     // Ушли из ванной посреди купания — оно обрывается; мишка уже успел
     // сесть в ванну — купание засчитано. Смена подгузника обрывается так
     // же: свежий уже лёг — она засчитана раньше, нет — не засчитана.
@@ -566,27 +568,31 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
       },
       builder: (_) => LearningScreen(game: widget.game, onCorrect: _learnJoy),
     );
+    // урок закрыт — отложенная радость не играет на другом экране
+    _lessonJoy.drop();
     if (!mounted) return;
     _lessonSheet.value = 0;
     setState(() => _lessonOpen = false);
   }
 
-  /// Когда мишка последний раз начал «Восторг» за верный ответ в обучении.
-  DateTime? _learnJoyAt;
+  /// Номер выражения мишка, которым началась последняя радость урока: стал
+  /// другим — лицо мишка взял кто-то ещё ([LessonJoy.stillOurs]).
+  int _learnJoySerial = -1;
 
   /// Верный ответ в обучении (КП 9.3, U-33): мишка над листом — «Восторг»
-  /// (`emo_delight`, 3 с). Пока прежний не доиграл, новый не начинается:
-  /// перезапуск клипа с начала — скачок в покой посреди радости.
-  void _learnJoy() {
-    final now = DateTime.now();
-    final last = _learnJoyAt;
-    final playing =
-        last != null &&
-        now.difference(last).inMilliseconds < GrowthDirector.joyLength * 1000;
-    if (playing) return;
-    _learnJoyAt = now;
-    _faceCue.show(BearFace.delight);
-  }
+  /// (`emo_delight`, 3 с) на каждый верный ответ. Пока прежний не доиграл,
+  /// новый ждёт его конца: перезапуск клипа с начала — скачок в покой
+  /// посреди радости ([LessonJoy]).
+  late final LessonJoy _lessonJoy = LessonJoy(
+    length: Duration(milliseconds: (GrowthDirector.joyLength * 1000).round()),
+    start: () {
+      _faceCue.show(BearFace.delight);
+      _learnJoySerial = _faceCue.serial;
+    },
+    stillOurs: () => _faceCue.serial == _learnJoySerial && !_growth.busy,
+  );
+
+  void _learnJoy() => _lessonJoy.correct();
 
   /// Магазин — стеклянной панелью на полэкрана (заказчик 10.10): над ней
   /// видна комната, и купленное встаёт в ней прямо на глазах. Вещь для
@@ -1193,6 +1199,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
       case GrowthEvent.begin:
         // своё «живой мишка» не показывает — сцена ведёт мишку сама
         _life.muted = true;
+        _lessonJoy.drop();
       case GrowthEvent.react:
         // новорождённый просыпается «Зевком», остальные — «Удивление»;
         // сцена знает длину клипа и поверх него новый не начнёт
@@ -1350,6 +1357,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
       ..dispose();
     _faceCue.dispose();
     _lessonSheet.dispose();
+    _lessonJoy.dispose();
     super.dispose();
   }
 
