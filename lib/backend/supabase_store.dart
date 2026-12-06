@@ -67,7 +67,7 @@ class SupabaseStore implements ProgressStore, AccountAuth {
   Future<void> signIn() async {
     if (isSignedIn) return;
     try {
-      await _client.auth.signInAnonymously(data: _signUpData());
+      await _client.auth.signInAnonymously(data: signUpData());
     } on Object catch (error) {
       throw ProgressStoreException('Не удалось войти', cause: error);
     }
@@ -75,10 +75,21 @@ class SupabaseStore implements ProgressStore, AccountAuth {
 
   // --- Почта (КП 1.3) ------------------------------------------------------
 
-  /// Метаданные регистрации. Пояс нужен серверу, чтобы знак зодиака
-  /// считался по дате у человека, а не по Гринвичу (миграция 0011).
-  static Map<String, dynamic> _signUpData() => {
+  /// Язык, на котором человек сейчас видит приложение (стартовую страницу):
+  /// язык телефона или выбранный раньше на этом телефоне. Ставит приложение
+  /// при запуске и при смене языка (`main.dart`). Полем класса, а не
+  /// экземпляра: «Пропустить» перезапускает приложение с новым хранилищем
+  /// (`Bootstrap.start(guest: true)`), а язык должен дойти до регистрации.
+  static String? signUpLocale;
+
+  /// Метаданные регистрации (гость и почта). Пояс нужен серверу, чтобы знак
+  /// зодиака считался по дате у человека, а не по Гринвичу (миграция 0011).
+  /// Язык — чтобы новый аккаунт записал язык телефона, а не «ru» (U-01,
+  /// миграция 0034); только один из трёх, иначе сервер оставит прежний.
+  @visibleForTesting
+  static Map<String, dynamic> signUpData() => {
     'tz_offset_min': DateTime.now().timeZoneOffset.inMinutes,
+    if (signUpLocale case 'ru' || 'en' || 'zh') 'locale': signUpLocale,
   };
 
   @override
@@ -88,7 +99,7 @@ class SupabaseStore implements ProgressStore, AccountAuth {
       response = await _client.auth.signUp(
         email: email.trim(),
         password: password,
-        data: _signUpData(),
+        data: signUpData(),
       );
     } on AuthException catch (error) {
       throw EmailAuthException(
@@ -508,6 +519,15 @@ class SupabaseStore implements ProgressStore, AccountAuth {
         'Не удалось сохранить адрес для уведомлений',
         cause: error,
       );
+    }
+  }
+
+  @override
+  Future<void> setLocale(String locale) async {
+    try {
+      await _client.rpc<dynamic>('set_locale', params: {'p_locale': locale});
+    } on Object catch (error) {
+      throw ProgressStoreException('Не удалось сохранить язык', cause: error);
     }
   }
 

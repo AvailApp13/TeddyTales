@@ -299,7 +299,9 @@ class _HomeScreenState extends State<HomeScreen>
     final alarm = widget.wakeAlarm;
     if (alarm == null) return;
     final l10n = context.l10n;
-    final name = widget.game.profile.name;
+    // Имя ещё не давали — сервер хранит «Мой малыш»; в будильник телефона
+    // оно должно попасть на языке игры, а не по-русски (U-01).
+    final name = petDisplayName(l10n, widget.game.profile.name);
     final outcome = await alarm.set(
       picked,
       label: l10n.wakeAlarmLabel(name),

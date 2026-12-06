@@ -149,6 +149,10 @@ class MemoryStore implements ProgressStore {
     bool quietHours = true,
   }) async {}
 
+  /// Без сервера язык живёт только на телефоне (настройки приложения).
+  @override
+  Future<void> setLocale(String locale) async {}
+
   @override
   Future<void> deleteAccount() async {
     throw const ProgressStoreException('Аккаунт удаляется только при связи');

@@ -27,6 +27,7 @@ import 'game/growth_steps.dart' show StageRewards;
 import 'game/pet_name.dart';
 import 'game/pet_profile.dart';
 import 'game/shop_items.dart' show ItemPrices;
+import 'l10n/app_language.dart';
 import 'l10n/l10n.dart';
 import 'notifications/notification_service.dart';
 import 'notifications/push_registration.dart';
@@ -246,29 +247,31 @@ class _TeddyTalesAppState extends State<TeddyTalesApp> {
     localOnly: !widget.boot.hasSession && !widget.boot.isOnline,
   );
 
-  /// Язык: выбранный в настройках (хранится на телефоне), иначе язык
-  /// кабинета, иначе язык телефона. Раньше каждый запуск начинался на
-  /// русском, и китайский пользователь видел русскую стартовую страницу
-  /// (проверка 17.11).
-  late BearLanguage _language = _startLanguage();
+  /// Язык: выбранный игроком на этом телефоне, иначе выбранный им же в
+  /// кабинете (на новом телефоне, после переустановки), иначе язык
+  /// телефона (U-01, решение заказчика 06.12) — `LanguageChoice`. Раньше
+  /// язык кабинета шёл вторым всегда, а сервер ставил всем «ru», и после
+  /// «Пропустить» игра у китайского игрока становилась русской.
+  ///
+  /// Вход гостем, регистрация, вход по почте и выход пересоздают это
+  /// состояние от нового снимка (`AppRoot._restart`), так что порядок
+  /// применяется и к только что полученному кабинету.
+  late final LanguageChoice _languageChoice = LanguageChoice(
+    settings: widget.boot.cache?.loadSettings() ?? const {},
+    account: widget.boot.snapshot.account,
+    phone: WidgetsBinding.instance.platformDispatcher.locale.languageCode,
+    // Хранилище берётся в момент выбора: после выхода на связь мост
+    // работает уже с сервером, а не с памятью.
+    saveOnServer: (locale) => _sync.store.setLocale(locale),
+  );
 
-  BearLanguage _startLanguage() {
-    BearLanguage? parse(Object? code) =>
-        switch (code?.toString().split(RegExp('[-_]')).first) {
-          'ru' => BearLanguage.ru,
-          'zh' => BearLanguage.zh,
-          'en' => BearLanguage.en,
-          _ => null,
-        };
-    return parse(widget.boot.cache?.loadSettings()['language']) ??
-        parse(widget.boot.snapshot.account.locale) ??
-        parse(WidgetsBinding.instance.platformDispatcher.locale.languageCode) ??
-        // Язык телефона не из трёх: английский понятнее всего.
-        BearLanguage.en;
-  }
+  BearLanguage get _language => _languageChoice.current;
 
   void _setLanguage(BearLanguage value) {
-    setState(() => _language = value);
+    // Выбор игрока: на экран, в настройки телефона и в кабинет на сервере.
+    setState(() => _languageChoice.choose(value));
+    // Регистрация после выхода из аккаунта — уже на этом языке.
+    SupabaseStore.signUpLocale = value.name;
     // Названия каналов уведомлений в настройках Android — на новом языке.
     unawaited(widget.notifications?.setLanguage(value));
     _saveSettings();
@@ -276,7 +279,10 @@ class _TeddyTalesAppState extends State<TeddyTalesApp> {
 
   void _saveSettings() => unawaited(
     widget.boot.cache?.saveSettings({
-      'language': _language.name,
+      // Язык — только если игрок выбрал его сам (U-01): иначе первое же
+      // переключение уведомлений закрепило бы на телефоне язык, который
+      // случайно был на экране.
+      ..._languageChoice.toSettings(),
       'notifications': _game.notificationSettings,
       'quiet_hours': _game.quietHours,
     }),
@@ -417,6 +423,9 @@ class _TeddyTalesAppState extends State<TeddyTalesApp> {
     // Каналы уведомлений Android называются на языке приложения, а не
     // по-русски всегда (05.12): сразу при запуске и при смене языка.
     unawaited(notifications?.setLanguage(_language));
+    // «Пропустить» и регистрация по почте заводят аккаунт с языком, на
+    // котором человек видит стартовую страницу (U-01).
+    SupabaseStore.signUpLocale = _language.name;
     if (notifications != null && !kIsWeb) {
       _game.onAskNotifications = () async {
         final granted = await notifications.requestPermission();
@@ -456,6 +465,7 @@ class _TeddyTalesAppState extends State<TeddyTalesApp> {
                 providers: {...was.providers, 'email'},
                 playerAge: was.playerAge,
                 locale: was.locale,
+                localeChosen: was.localeChosen,
                 registeredAt: was.registeredAt,
                 emailConfirmed: true,
               ),
