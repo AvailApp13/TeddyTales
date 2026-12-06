@@ -6,6 +6,7 @@ import '../l10n/l10n.dart';
 import '../theme/app_colors.dart';
 import 'gift_reveal.dart';
 import 'glass_panel.dart';
+import 'home_zones.dart';
 import 'scene_label.dart';
 import 'top_toast.dart';
 
@@ -19,11 +20,17 @@ import 'top_toast.dart';
 ///
 /// Заказчик 26.09: не лист снизу, а окно из матового стекла посреди
 /// комнаты, в стиле главного экрана.
+///
+/// Тест 06.12: окно не ложится на ленту эмоций и лапу (U-11 — на телефоне
+/// 375×667 низ окна стоял на плитках ленты): стоит над ними, а если не
+/// помещается — листается внутри. На планшете крупнее (U-41).
 Future<void> showDailySheet(BuildContext context, GameState game) =>
     showGlassPanel<void>(
       context: context,
       center: const Offset(0.5, 0.55),
       width: 360,
+      tabletBoost: kTabletWindowBoost,
+      bottomReserve: HomeZones.bottomReserve(context),
       builder: (_) => DailySheet(game: game),
     );
 

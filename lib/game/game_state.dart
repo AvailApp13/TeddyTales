@@ -205,10 +205,20 @@ class GameState extends ChangeNotifier {
   Future<RestoreResult> restoreStreak() async =>
       await onRestoreStreak?.call() ?? RestoreResult.failed;
 
-  /// Идёт первый запуск: «Родился малыш!», имя, «Тебя пригласил друг?».
+  /// Идёт первый запуск: «Родился малыш!» и имя (или напоминание про имя).
   /// Пока `true`, остальные окна (подарок дня, праздник монет) ждут —
   /// не открываются поверх.
   final ValueNotifier<bool> onboarding = ValueNotifier(false);
+
+  /// В этот запуск малыш родился — показана карточка «Родился малыш!».
+  /// Заказчик 06.12 (решение 3): в первый вход только рождение и имя, окно
+  /// «Сегодня» — со следующего входа (подарок первого дня — в профиле →
+  /// «Сегодня»).
+  bool firstEntry = false;
+
+  /// Прошлый раз игрок был в игре давно (`kLongBreak` в
+  /// `lib/game/last_visit.dart`): мишка здоровается «Я скучал» — U-42.
+  bool longBreak = false;
 
   @override
   void dispose() {

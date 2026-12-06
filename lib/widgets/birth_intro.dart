@@ -13,6 +13,8 @@ import '../l10n/size_l10n.dart';
 import '../l10n/zodiac_l10n.dart';
 import '../theme/app_colors.dart';
 import 'glass_panel.dart';
+import 'home_zones.dart';
+import 'tablet_scale.dart';
 
 /// «Родился малыш!» — первый запуск, до выбора имени (КП 2.1, 2.2;
 /// заказчик 26.09).
@@ -39,6 +41,11 @@ Future<void> showBirthIntro(
   center: const Offset(0.5, 0.5),
   width: 340,
   dismissible: false,
+  // На планшете окно крупнее (тест 06.12, U-41) и стоит над лапой.
+  tabletBoost: kTabletWindowBoost,
+  bottomReserve: TabletScale.isTablet(context)
+      ? HomeZones.bottomReserve(context)
+      : 0,
   builder: (context) => BirthIntro(game: game, trait: trait),
 );
 

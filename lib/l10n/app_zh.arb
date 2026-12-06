@@ -474,6 +474,8 @@
   "signInSoonTitle": "该功能仍在开发中",
   "signInTagline": "陪你一起长大的毛绒宝宝",
   "loadingBear": "正在加载小熊……",
+  "birthNeedsInternet": "小宝宝出生需要连接网络",
+  "birthRetry": "重试",
   "signInWeChat": "通过微信登录",
   "skinJoy": "JOY",
   "skinSlow": "SLOW",

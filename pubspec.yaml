@@ -146,3 +146,11 @@ flutter:
     - family: NotoColorEmoji
       fonts:
         - asset: assets/fonts/NotoColorEmoji-Subset.ttf
+    # Курсор печати реплики «▏» и знаки зодиака «♈…♓» для веб-версии (тест
+    # 06.12, U-07): без них движок докачивал знаки с fonts.gstatic.com, и
+    # первые секунды были квадратики. Подключается запасным только в вебе
+    # (lib/theme/app_theme.dart). Сабсет DejaVu Sans — tool/subset_symbols.py,
+    # лицензия — assets/fonts/DejaVu_LICENSE.txt.
+    - family: Symbols
+      fonts:
+        - asset: assets/fonts/Symbols-Subset.ttf

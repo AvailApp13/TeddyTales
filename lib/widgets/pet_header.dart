@@ -55,6 +55,12 @@ class PetHeader extends StatelessWidget {
   /// считается, где кончается шапка над комнатой).
   static const double height = 40;
 
+  /// Наименьший зазор между капсулой имени и соседними кнопками.
+  static const double capsuleGap = 4;
+
+  /// Поля капсулы слева и справа.
+  static const double capsulePadding = 8;
+
   @override
   Widget build(BuildContext context) {
     return Row(
@@ -77,19 +83,29 @@ class PetHeader extends StatelessWidget {
         // помещаются в высоту кружка профиля — шапка не выше прежней.
         Expanded(
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 8),
+            // 4, а не 8: длинной второй строке капсула может подойти к
+            // монетам и «Поделиться» почти вплотную — так стадия и день
+            // помещаются целиком на iPhone 390 точек (проверка 06.12 по
+            // U-10). Короткая капсула стоит посередине, как раньше.
+            padding: const EdgeInsets.symmetric(horizontal: capsuleGap),
             child: Center(
               child: SceneLabel(
                 text: petDisplayName(context.l10n, profile.name),
-                trailing: formatAge(context.l10n, age),
-                // Первая строка — как была утверждена 20.09 (имя и возраст),
-                // стадия — второй строкой: «Новорождённый · 0 дней» в одну
-                // строку на обычном телефоне уже обрезалась многоточием.
+                // Первая строка — имя, вторая — стадия и возраст (тест
+                // 06.12, U-10, решение заказчика: «день — на вторую строку,
+                // к названию стадии»). Раньше возраст стоял за именем и
+                // первым уходил под многоточие: «Мой малыш 0 дн…», а с
+                // именем из 15 знаков дней не было видно вовсе. Возраст не
+                // обрезается никогда.
                 subtitle: stageTitle(context.l10n, stage),
+                subtitleTrailing: formatAge(context.l10n, age),
                 size: 13.5,
                 weight: 800,
+                // Поля капсулы — 8, а не 14 (U-10 и его проверка): на
+                // телефоне 375 «Новорождённый · 0 дней» помещается целиком
+                // и без уменьшения.
                 padding: const EdgeInsets.symmetric(
-                  horizontal: 14,
+                  horizontal: capsulePadding,
                   vertical: 4,
                 ),
               ),

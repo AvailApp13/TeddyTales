@@ -867,6 +867,11 @@
   "signInSoonTitle": "Данная функция ещё в разработке",
   "signInTagline": "Плюшевый малыш, который растёт вместе с тобой",
   "loadingBear": "Загружаем мишку…",
+  "birthNeedsInternet": "Для рождения малыша нужен интернет",
+  "@birthNeedsInternet": {
+    "description": "Первый запуск без связи с сервером (тест 06.12, U-16). ⚠ zh — вычитка носителем (docs/zh-proofread/onboarding.md)."
+  },
+  "birthRetry": "Повторить",
   "signInWeChat": "Войти через WeChat",
   "skinJoy": "JOY",
   "skinSlow": "SLOW",

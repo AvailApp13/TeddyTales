@@ -31,6 +31,7 @@ class PetSpeechBubble extends StatefulWidget {
     this.cue,
     this.language = BearLanguage.ru,
     this.girl = false,
+    this.afterBreak = false,
     this.onTap,
     this.tailTo,
   });
@@ -49,6 +50,10 @@ class PetSpeechBubble extends StatefulWidget {
 
   /// Героиня JOY — реплики в женском роде.
   final bool girl;
+
+  /// Игрока долго не было (`GameState.longBreak`): мишка здоровается
+  /// «Я скучал», иначе — «Привет! Что будем делать?» (тест 06.12, U-42).
+  final bool afterBreak;
 
   /// Тап по облачку — согласиться на предложение питомца.
   final ValueChanged<BearAction>? onTap;
@@ -158,7 +163,9 @@ class _PetSpeechBubbleState extends State<PetSpeechBubble>
     if (widget.forgotten) {
       next = BearPhraseContext.forgotten;
     } else if (!_greeted) {
-      next = BearPhraseContext.greeting;
+      next = widget.afterBreak
+          ? BearPhraseContext.greetingAfterBreak
+          : BearPhraseContext.greeting;
       _sticky = true;
     } else if (freshCue) {
       next = cue.context;

@@ -1356,6 +1356,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get loadingBear => '正在加载小熊……';
 
   @override
+  String get birthNeedsInternet => '小宝宝出生需要连接网络';
+
+  @override
+  String get birthRetry => '重试';
+
+  @override
   String get signInWeChat => '通过微信登录';
 
   @override

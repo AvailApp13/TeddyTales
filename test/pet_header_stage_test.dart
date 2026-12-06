@@ -39,7 +39,8 @@ void main() {
         ),
       );
 
-  testWidgets('имя с возрастом, под ними стадия, монеты', (tester) async {
+  // С 06.12 (U-10) возраст — второй строкой, рядом со стадией.
+  testWidgets('имя, под ним стадия и возраст, монеты', (tester) async {
     await tester.pumpWidget(
       header(BearStage.newborn, const GameAge(months: 0, days: 0)),
     );

@@ -24,7 +24,12 @@ class RoomSurfaces extends StatelessWidget {
   static const String _trim = 'assets/rooms/nursery/trim.webp';
   static const String _curtains = 'assets/rooms/nursery/curtains.webp';
 
-  ShopItem _current(ItemKind kind, String fallback) {
+  static ShopItem _current(
+    GameState game,
+    ShopItem? preview,
+    ItemKind kind,
+    String fallback,
+  ) {
     final p = preview;
     if (p != null && p.kind == kind) return p;
     for (final id in game.placed) {
@@ -34,16 +39,21 @@ class RoomSurfaces extends StatelessWidget {
     return ItemCatalog.byId(fallback);
   }
 
+  /// Слои поверх картинки по умолчанию; пусто — стены и пол те, что на ней.
+  /// По ним главный экран ждёт готовности комнаты при входе (U-07).
+  static List<String> layersOf(GameState game, {ShopItem? preview}) {
+    if (!kRoomSurfacesShown) return const [];
+    final wall = _current(game, preview, ItemKind.wallpaper, 'wall_rose');
+    final floor = _current(game, preview, ItemKind.floor, 'floor_wood');
+    // По умолчанию картинка под слоями — ровно это, рисовать нечего.
+    if (wall.id == 'wall_rose' && floor.id == 'floor_wood') return const [];
+    return [wall.surfaceLayer!, floor.surfaceLayer!, _trim, _curtains];
+  }
+
   @override
   Widget build(BuildContext context) {
-    if (!kRoomSurfacesShown) return const SizedBox.shrink();
-    final wall = _current(ItemKind.wallpaper, 'wall_rose');
-    final floor = _current(ItemKind.floor, 'floor_wood');
-    // По умолчанию картинка под слоями — ровно это, рисовать нечего.
-    if (wall.id == 'wall_rose' && floor.id == 'floor_wood') {
-      return const SizedBox.shrink();
-    }
-    final layers = [wall.surfaceLayer!, floor.surfaceLayer!, _trim, _curtains];
+    final layers = layersOf(game, preview: preview);
+    if (layers.isEmpty) return const SizedBox.shrink();
 
     return IgnorePointer(
       child: Stack(

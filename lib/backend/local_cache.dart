@@ -49,6 +49,43 @@ class LocalCache {
     }
   }
 
+  static const String _birthSeenKey = 'teddytales.birth_seen.v1';
+  static const String _lastSeenKey = 'teddytales.last_seen.v1';
+
+  /// Карточку «Родился малыш!» этому мишке уже показывали (U-08, заказчик
+  /// 06.12: показывать один раз, дальше только напоминать про имя).
+  /// [pet] — id мишки на сервере.
+  bool birthSeen(String pet) =>
+      (_prefs.getStringList(_birthSeenKey) ?? const []).contains(pet);
+
+  Future<void> markBirthSeen(String pet) async {
+    final seen = _prefs.getStringList(_birthSeenKey) ?? const <String>[];
+    if (seen.contains(pet)) return;
+    try {
+      // Последние несколько мишек: на одном телефоне могут входить разные
+      // люди, список не растёт без конца.
+      final next = [...seen, pet];
+      await _prefs.setStringList(
+        _birthSeenKey,
+        next.sublist(next.length > 8 ? next.length - 8 : 0),
+      );
+    } on Object catch (error) {
+      debugPrint('[TeddyTales] отметка рождения не сохранилась: $error');
+    }
+  }
+
+  /// Когда игрок был в игре в последний раз (U-42). `null` — не знаем.
+  DateTime? lastSeen() =>
+      DateTime.tryParse(_prefs.getString(_lastSeenKey) ?? '');
+
+  Future<void> markSeen(DateTime at) async {
+    try {
+      await _prefs.setString(_lastSeenKey, at.toUtc().toIso8601String());
+    } on Object catch (error) {
+      debugPrint('[TeddyTales] время визита не сохранилось: $error');
+    }
+  }
+
   static Future<LocalCache?> open() async {
     try {
       return LocalCache(await SharedPreferences.getInstance());

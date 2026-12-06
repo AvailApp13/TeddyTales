@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:teddy_tales/bear/bear_phrases.dart';
 import 'package:teddy_tales/bear/bear_rig_spec.dart';
 import 'package:teddy_tales/bear/birth_scene_script.dart';
+import 'package:teddy_tales/game/last_visit.dart';
 
 void main() {
   group('BearPhrases — состав (КП 13.3)', () {
@@ -117,10 +118,75 @@ void main() {
     });
   });
 
-  test('девочка говорит о себе в женском роде, к игроку — как было', () {
+  test('девочка говорит о себе в женском роде, к игроку — без рода', () {
     final p = BearPhrases.all.firstWhere((p) => p.id == 'greeting_1');
-    expect(p.text(BearLanguage.ru, girl: true), 'Ты пришёл! Я скучала.');
-    expect(p.text(BearLanguage.ru), 'Ты пришёл! Я скучал.');
+    expect(p.text(BearLanguage.ru, girl: true), 'Ура, вы здесь! Я скучала.');
+    expect(p.text(BearLanguage.ru), 'Ура, вы здесь! Я скучал.');
     expect(p.text(BearLanguage.en, girl: true), p.en);
+  });
+
+  // Тест 06.12, U-42: «скучала» — только после долгого перерыва, к игроку
+  // — без рода.
+  group('Приветствие', () {
+    test('«скучал» и «ждал» — только после долгого перерыва', () {
+      final plain = BearPhrases.forContext(BearPhraseContext.greeting);
+      final missed = BearPhrases.forContext(
+        BearPhraseContext.greetingAfterBreak,
+      );
+      expect(plain.map((p) => p.id), ['greeting_2']);
+      expect(missed.map((p) => p.id), ['greeting_1', 'greeting_3']);
+      for (final p in plain) {
+        for (final girl in [false, true]) {
+          final ru = p.text(BearLanguage.ru, girl: girl);
+          expect(ru, isNot(contains('скучал')), reason: p.id);
+          expect(ru, isNot(contains('ждал')), reason: p.id);
+        }
+      }
+    });
+
+    test('ни одно приветствие не знает пол игрока', () {
+      for (final p in [
+        ...BearPhrases.forContext(BearPhraseContext.greeting),
+        ...BearPhrases.forContext(BearPhraseContext.greetingAfterBreak),
+      ]) {
+        for (final girl in [false, true]) {
+          final ru = p.text(BearLanguage.ru, girl: girl);
+          expect(ru, isNot(contains('пришёл')), reason: p.id);
+          expect(ru, isNot(contains('пришла')), reason: p.id);
+        }
+      }
+    });
+
+    test('долгий перерыв — от трёх часов; не знаем, когда был, — нет', () {
+      final now = DateTime(2026, 12, 6, 12);
+      expect(isLongBreak(null, now), isFalse);
+      expect(isLongBreak(now.subtract(const Duration(minutes: 1)), now), isFalse);
+      expect(
+        isLongBreak(now.subtract(const Duration(hours: 2, minutes: 59)), now),
+        isFalse,
+      );
+      expect(isLongBreak(now.subtract(kLongBreak), now), isTrue);
+      expect(isLongBreak(now.subtract(const Duration(days: 2)), now), isTrue);
+    });
+
+    test('реплики панели со старым контекстом «greeting» не ломают выбор', () {
+      // Старая сборка в TestFlight контекст `greetingAfterBreak` не знает и
+      // строку пропускает; новая берёт его из панели.
+      BearPhrases.applyServer([
+        {
+          'id': 'greeting_1',
+          'context': 'greetingAfterBreak',
+          'ru': 'Ура, вы здесь! Я скучал.',
+          'en': "You're back! I missed you.",
+          'zh': '你回来啦！我好想你。',
+          'enabled': true,
+        },
+      ]);
+      addTearDown(BearPhrases.resetServer);
+      final p = BearPhrases.forContext(
+        BearPhraseContext.greetingAfterBreak,
+      ).firstWhere((p) => p.id == 'greeting_1');
+      expect(p.text(BearLanguage.ru, girl: true), 'Ура, вы здесь! Я скучала.');
+    });
   });
 }
