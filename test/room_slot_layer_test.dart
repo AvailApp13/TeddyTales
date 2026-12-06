@@ -5,6 +5,7 @@ import 'package:teddy_tales/bear/bear.dart';
 import 'package:teddy_tales/game/game_state.dart';
 import 'package:teddy_tales/game/pet_profile.dart';
 import 'package:teddy_tales/game/room_kind.dart';
+import 'package:teddy_tales/game/room_slots.dart';
 import 'package:teddy_tales/l10n/l10n.dart';
 import 'package:teddy_tales/widgets/room_slot_layer.dart';
 
@@ -65,6 +66,69 @@ void main() {
     // Пол справа у ног мишки — в тени кресла, но не кресло.
     expect(await tapAt(700, 1150), isNot(contains('armchair')));
 
+    await tester.binding.setSurfaceSize(null);
+    game.dispose();
+    bear.dispose();
+  });
+
+  testWidgets('рамки пустых мест не опускаются под ленту (U-51)', (
+    tester,
+  ) async {
+    final bear = BearController();
+    final game = GameState(
+      bear: bear,
+      profile: PetProfile(name: 'Тедди', birthAt: DateTime(2026, 6, 1)),
+      owned: const {},
+      placed: const {},
+    );
+    const size = Size(941 * 0.5, 1672 * 0.5);
+    // Низ видимой части — чуть выше середины места ковра.
+    const visibleBottom = 0.76;
+    await tester.binding.setSurfaceSize(size);
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: const [
+          AppLocalizations.delegate,
+          ...GlobalMaterialLocalizations.delegates,
+        ],
+        supportedLocales: AppLocalizations.supportedLocales,
+        locale: const Locale('ru'),
+        home: SizedBox.fromSize(
+          size: size,
+          child: Stack(
+            children: [
+              for (final depth in SlotDepth.values)
+                Positioned.fill(
+                  child: RoomSlotLayer(
+                    game: game,
+                    room: RoomKind.nursery,
+                    depth: depth,
+                    hint: true,
+                    visibleBottom: visibleBottom,
+                    onTapItem: (_, _) {},
+                    onTapEmpty: (_) {},
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+    // Пусты все девять мест — у каждого рамка с «плюсом».
+    final pluses = find.byIcon(Icons.add_rounded);
+    expect(pluses, findsNWidgets(slotsOf(RoomKind.nursery).length));
+    for (var i = 0; i < pluses.evaluate().length; i++) {
+      final frame = tester.getRect(
+        find
+            .ancestor(of: pluses.at(i), matching: find.byType(GestureDetector))
+            .first,
+      );
+      expect(
+        frame.bottom,
+        lessThanOrEqualTo(visibleBottom * size.height + 0.5),
+        reason: '#$i',
+      );
+    }
     await tester.binding.setSurfaceSize(null);
     game.dispose();
     bear.dispose();

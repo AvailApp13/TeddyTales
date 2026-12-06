@@ -2126,6 +2126,7 @@ class _RoomScene extends StatelessWidget {
         final topInset = MediaQuery.paddingOf(context).top;
         final shop = shopSlot;
         final double lift;
+        double? slotBottom;
         if (furnishBarHeight > 0) {
           // Обустройство: места, куда встанет вещь в руках (без вещи — все),
           // видны целиком над лентой (U-51).
@@ -2134,14 +2135,23 @@ class _RoomScene extends StatelessWidget {
             room,
             framed: framedSlots(game, room, hint: slotHints, picked: held),
           );
+          final barTop = c.maxHeight - furnishBarHeight;
           lift = furnishLift(
             boxes: [
               for (final MapEntry(key: slot, value: box) in shown.entries)
                 if (held == null || slot.takes(held)) box,
             ],
             frame: frame.rect,
-            barTop: c.maxHeight - furnishBarHeight,
+            barTop: barTop,
             topInset: topInset,
+          );
+          // Все места сразу над лентой не помещаются (маленький телефон,
+          // планшет): комната поднята, насколько пускает верх, а рамки
+          // пустых мест укорачиваются до части над лентой (U-51).
+          slotBottom = furnishVisibleBottom(
+            frame: frame.rect,
+            barTop: barTop,
+            lift: lift,
           );
         } else if (shop != null && shopCover > 0 && shop.room == room) {
           // Открыт магазин: купленное видно над его панелью (U-23).
@@ -2167,6 +2177,7 @@ class _RoomScene extends StatelessWidget {
               // комнату приподняли над магазином — лента эмоций не едет
               // вместе с ней поверх купленного (U-23)
               shopLift: furnishBarHeight <= 0 && lift > 0,
+              slotBottom: slotBottom,
             ),
           ),
         );
@@ -2202,6 +2213,7 @@ class _RoomScene extends StatelessWidget {
     BuildContext context,
     RoomFrame frame, {
     bool shopLift = false,
+    double? slotBottom,
   }) {
     // Малыш стадий 1–2 (`docs/baby-stage.md`): по стадии сервера
     // (`kBabyByStage`, включено 05.12), проверочная плитка подменяет её до
@@ -2493,6 +2505,7 @@ class _RoomScene extends StatelessWidget {
             depth: SlotDepth.behind,
             hint: slotHints,
             picked: picked,
+            visibleBottom: slotBottom,
             onTapItem: (slot, _) => onSlotTap(slot),
             onTapEmpty: onSlotTap,
           ),
@@ -2624,6 +2637,7 @@ class _RoomScene extends StatelessWidget {
             room: room,
             hint: slotHints,
             picked: picked,
+            visibleBottom: slotBottom,
             onTapItem: (slot, _) => onSlotTap(slot),
             onTapEmpty: onSlotTap,
           ),

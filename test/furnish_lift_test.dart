@@ -15,7 +15,10 @@ import 'package:teddy_tales/widgets/room_slot_layer.dart';
 ///
 /// На iPhone место ковра лежало под лентой обустройства — ни рамки, ни
 /// самого ковра не видно, заменить ковёр было нечем; 06.12 — нижняя треть
-/// ковра всё ещё под лентой, рамка ковра — под рамками игрушек.
+/// ковра всё ещё под лентой, рамка ковра — под рамками игрушек. Проверка
+/// исправления: пока вещь не выбрана, на 375×667 и 820×1180 рамка ковра
+/// всё ещё на треть-половину под лентой — все девять мест сразу не
+/// помещаются, и рамки пустых мест теперь уступают ленте.
 void main() {
   late BearController bear;
   late GameState game;
@@ -47,10 +50,13 @@ void main() {
     b.height * frame.height,
   );
 
+  /// Как считает главный экран: подъём — по рамкам без ленты, затем рамки
+  /// пустых мест уступают ленте ([furnishVisibleBottom]).
   ({double lift, Map<RoomSlot, SlotBox> boxes, Set<RoomSlot> framed}) lifted(
     Size screen,
     ShopItem? held, {
     double topInset = 0,
+    double barHeight = bar,
   }) {
     final framed = framedSlots(
       game,
@@ -58,22 +64,57 @@ void main() {
       hint: true,
       picked: held,
     );
-    final boxes = shownSlotBoxes(game, RoomKind.nursery, framed: framed);
+    final raw = shownSlotBoxes(game, RoomKind.nursery, framed: framed);
     final frame = RoomFrame.of(
       screen,
       RoomKind.nursery,
       tablet: screen.width >= 600,
     ).rect;
+    final barTop = screen.height - barHeight;
     final lift = furnishLift(
       boxes: [
-        for (final MapEntry(key: slot, value: box) in boxes.entries)
+        for (final MapEntry(key: slot, value: box) in raw.entries)
           if (held == null || slot.takes(held)) box,
       ],
       frame: frame,
-      barTop: screen.height - bar,
+      barTop: barTop,
       topInset: topInset,
     );
+    final boxes = shownSlotBoxes(
+      game,
+      RoomKind.nursery,
+      framed: framed,
+      visibleBottom: furnishVisibleBottom(
+        frame: frame,
+        barTop: barTop,
+        lift: lift,
+      ),
+    );
     return (lift: lift, boxes: boxes, framed: framed);
+  }
+
+  void noOverlaps(
+    Map<RoomSlot, SlotBox> boxes,
+    Set<RoomSlot> framed,
+    String what,
+  ) {
+    final list = framed.toList();
+    for (var i = 0; i < list.length; i++) {
+      for (var j = i + 1; j < list.length; j++) {
+        final a = boxes[list[i]]!;
+        final b = boxes[list[j]]!;
+        final overlap =
+            a.left < b.left + b.width &&
+            b.left < a.left + a.width &&
+            a.top < b.top + b.height &&
+            b.top < a.top + a.height;
+        expect(
+          overlap,
+          isFalse,
+          reason: '$what: ${list[i].id} и ${list[j].id}',
+        );
+      }
+    }
   }
 
   test('ковёр в руках: место ковра видно целиком над лентой', () {
@@ -101,36 +142,86 @@ void main() {
     }
   });
 
-  test('без вещи в руках: верх целиком, низ — сколько поместится', () {
+  test('без вещи в руках: все рамки целиком между верхом и лентой', () {
+    // Все девять мест сразу выше свободного места над лентой на маленьком
+    // телефоне и планшете: комната поднята, насколько пускает верх
+    // (заказчик 10.10: «верх важнее»), а рамки пустых мест укорачиваются
+    // до части над лентой (U-51). Ленты: 224 — стенд 06.12 на телефоне,
+    // 236 — две строки названий, 266 — планшет; статус-бар 0 и 20.
     for (final screen in screens) {
-      final it = lifted(screen, null);
-      final frame = RoomFrame.of(
-        screen,
-        RoomKind.nursery,
-        tablet: screen.width >= 600,
-      ).rect;
-      final barTop = screen.height - bar;
-      // Все девять рамок вместе выше свободного места над лентой на
-      // маленьком телефоне и планшете — верх важнее (заказчик 10.10):
-      // картины и полку снизу не достать, а нижняя рамка ковра всё равно
-      // видна больше чем наполовину. На большом телефоне — целиком.
-      final fits = screen == const Size(430, 932);
-      for (final slot in it.framed) {
-        final r = onScreen(it.boxes[slot]!, frame, it.lift);
-        expect(r.top, greaterThanOrEqualTo(0), reason: '$screen ${slot.id}');
-        if (fits) {
-          expect(
-            r.bottom,
-            lessThanOrEqualTo(barTop),
-            reason: '$screen ${slot.id}',
+      for (final barHeight in const [224.0, 236.0, 266.0]) {
+        if (screen.width < 600 && barHeight > 236) continue;
+        for (final topInset in const [0.0, 20.0]) {
+          final it = lifted(
+            screen,
+            null,
+            topInset: topInset,
+            barHeight: barHeight,
           );
-        } else {
-          expect(
-            r.top + r.height / 2,
-            lessThanOrEqualTo(barTop),
-            reason: '$screen ${slot.id}: видна хотя бы половина',
-          );
+          final frame = RoomFrame.of(
+            screen,
+            RoomKind.nursery,
+            tablet: screen.width >= 600,
+          ).rect;
+          final barTop = screen.height - barHeight;
+          final where = '$screen лента $barHeight статус-бар $topInset';
+          expect(it.framed.length, slotsOf(RoomKind.nursery).length);
+          for (final slot in it.framed) {
+            final r = onScreen(it.boxes[slot]!, frame, it.lift);
+            expect(
+              r.top,
+              greaterThanOrEqualTo(topInset),
+              reason: '$where ${slot.id}',
+            );
+            expect(
+              r.bottom,
+              lessThanOrEqualTo(barTop + 1e-6),
+              reason: '$where ${slot.id}: под лентой',
+            );
+            // Рамка не превращается в полоску: в неё попадает палец.
+            expect(
+              r.height,
+              greaterThanOrEqualTo(44),
+              reason: '$where ${slot.id}: высота',
+            );
+            expect(
+              r.width,
+              greaterThanOrEqualTo(44),
+              reason: '$where ${slot.id}: ширина',
+            );
+          }
+          noOverlaps(it.boxes, it.framed, where);
         }
+      }
+    }
+  });
+
+  test('ковёр убрали из обставленной комнаты: его рамка над лентой', () {
+    // Новым игрокам сервер ставит вещи сразу (06.12) — пустые рамки
+    // появляются, когда вещи убирают.
+    game
+      ..placeInSlot('nursery.toy_left', 'cubes')
+      ..placeInSlot('nursery.toy_right', 'teddy')
+      ..placeInSlot('nursery.wall_pic_left', 'pic_bear');
+    for (final screen in screens) {
+      for (final topInset in const [0.0, 20.0]) {
+        final it = lifted(screen, null, topInset: topInset);
+        final frame = RoomFrame.of(
+          screen,
+          RoomKind.nursery,
+          tablet: screen.width >= 600,
+        ).rect;
+        final rug = slotById('nursery.rug')!;
+        expect(it.framed, contains(rug));
+        expect(it.framed, isNot(contains(slotById('nursery.toy_left'))));
+        final r = onScreen(it.boxes[rug]!, frame, it.lift);
+        expect(
+          r.bottom,
+          lessThanOrEqualTo(screen.height - bar + 1e-6),
+          reason: '$screen $topInset',
+        );
+        expect(r.height, greaterThanOrEqualTo(44), reason: '$screen $topInset');
+        noOverlaps(it.boxes, it.framed, '$screen $topInset');
       }
     }
   });
@@ -143,23 +234,14 @@ void main() {
         hint: true,
         picked: null,
       );
-      final boxes = shownSlotBoxes(game, RoomKind.nursery, framed: framed);
-      final list = framed.toList();
-      for (var i = 0; i < list.length; i++) {
-        for (var j = i + 1; j < list.length; j++) {
-          final a = boxes[list[i]]!;
-          final b = boxes[list[j]]!;
-          final overlap =
-              a.left < b.left + b.width &&
-              b.left < a.left + a.width &&
-              a.top < b.top + b.height &&
-              b.top < a.top + a.height;
-          expect(
-            overlap,
-            isFalse,
-            reason: '$what: ${list[i].id} и ${list[j].id}',
-          );
-        }
+      noOverlaps(
+        shownSlotBoxes(game, RoomKind.nursery, framed: framed),
+        framed,
+        what,
+      );
+      for (final screen in screens) {
+        final it = lifted(screen, null);
+        noOverlaps(it.boxes, it.framed, '$what, $screen над лентой');
       }
     }
 
@@ -199,6 +281,18 @@ void main() {
     final boxes = shownSlotBoxes(game, RoomKind.nursery);
     for (final slot in slotsOf(RoomKind.nursery)) {
       expect(boxes[slot], boxOfHint(slot), reason: slot.id);
+    }
+  });
+
+  test('всё помещается — лента рамки не трогает', () {
+    // Большой телефон: все девять мест над лентой целиком, рамки — те же,
+    // что без ленты.
+    const screen = Size(430, 932);
+    final it = lifted(screen, null);
+    final framed = framedSlots(game, RoomKind.nursery, hint: true);
+    final free = shownSlotBoxes(game, RoomKind.nursery, framed: framed);
+    for (final slot in framed) {
+      expect(it.boxes[slot], free[slot], reason: slot.id);
     }
   });
 }

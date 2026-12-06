@@ -103,7 +103,7 @@ const double _frameGap = 0.006;
 
 /// Где места видны на кадре (доли кадра): занятое — вещь, пустое — его
 /// рамка; рамки пустых мест из [framed] не налезают ни друг на друга, ни
-/// на обведённые вещи.
+/// на обведённые вещи, ни на ленту обустройства.
 ///
 /// Заказчик 06.12 (U-51): в «Обставить» рамка ковра лежала под рамками
 /// игрушек (игрушки стоят на ковре), комод — под рамкой угла, кресло —
@@ -112,10 +112,22 @@ const double _frameGap = 0.006;
 /// меньшей: от неё остаётся самая большая часть, свободная от соседей.
 /// Стоящая вещь стоит на линии пола — её рамка снизу почти не режется
 /// (не больше 15 % высоты); ковёр и стена режутся с любой стороны.
+///
+/// [visibleBottom] — низ видимой над лентой части кадра (доля кадра, см.
+/// [furnishVisibleBottom]). Пока вещь не выбрана, все девять мест сразу
+/// на маленьком телефоне и планшете над лентой не помещаются: комната
+/// поднята, насколько пускает верх (заказчик 10.10: «верх важнее»), а
+/// нижняя рамка ковра уходила под ленту. Теперь рамка пустого места,
+/// как и под игрушками, уступает ленте — остаётся самая большая её часть
+/// над лентой, место видно целиком (проверка исправления U-51). Лента
+/// важнее правила 15 %: рамку стоящей вещи она режет снизу сколько нужно.
+/// Ковёр при этом обычно встаёт между игрушками — там его середина, и
+/// эта часть больше полоски под игрушками.
 Map<RoomSlot, SlotBox> shownSlotBoxes(
   GameState game,
   RoomKind room, {
   Set<RoomSlot> framed = const {},
+  double? visibleBottom,
 }) {
   final slots = slotsOf(room);
   final boxes = {for (final slot in slots) slot: slotBoxIn(game, slot)};
@@ -129,7 +141,13 @@ Map<RoomSlot, SlotBox> shownSlotBoxes(
       if (framed.contains(slot) && _standing(game, slot) == null) slot,
   ]..sort((a, b) => _area(boxes[a]!).compareTo(_area(boxes[b]!)));
   for (final slot in empty) {
-    final box = _clear(boxes[slot]!, placed, floor: slot.fit == ItemFit.floor);
+    final hint = boxes[slot]!;
+    final floor = slot.fit == ItemFit.floor;
+    final box =
+        _clear(hint, placed, floor: floor, maxBottom: visibleBottom) ??
+        _clear(hint, placed, floor: false, maxBottom: visibleBottom) ??
+        _clear(hint, placed, floor: floor) ??
+        hint;
     boxes[slot] = box;
     placed.add(box);
   }
@@ -144,19 +162,31 @@ bool _overlap(SlotBox a, SlotBox b) =>
     a.top < b.top + b.height - 1e-9 &&
     b.top < a.top + a.height - 1e-9;
 
-/// Самая большая часть рамки [a], свободная от [others] (с зазором).
-SlotBox _clear(SlotBox a, List<SlotBox> others, {required bool floor}) {
+/// Самая большая часть рамки [a], свободная от [others] (с зазором) и не
+/// ниже [maxBottom]; `null` — такой части нет.
+SlotBox? _clear(
+  SlotBox a,
+  List<SlotBox> others, {
+  required bool floor,
+  double? maxBottom,
+}) {
   final hits = [
     for (final b in others)
       if (_overlap(a, b)) b,
   ];
-  if (hits.isEmpty) return a;
   final aRight = a.left + a.width;
   final aBottom = a.top + a.height;
+  final limit = maxBottom ?? double.infinity;
+  final under = aBottom > limit + 1e-9;
+  if (hits.isEmpty && !under) return a;
   final lefts = {a.left, for (final b in hits) b.left + b.width + _frameGap};
   final rights = {aRight, for (final b in hits) b.left - _frameGap};
   final tops = {a.top, for (final b in hits) b.top + b.height + _frameGap};
-  final bottoms = {aBottom, for (final b in hits) b.top - _frameGap};
+  final bottoms = {
+    aBottom,
+    for (final b in hits) b.top - _frameGap,
+    if (under) limit,
+  };
   SlotBox? best;
   var bestArea = 0.0;
   for (final l in lefts) {
@@ -165,6 +195,7 @@ SlotBox _clear(SlotBox a, List<SlotBox> others, {required bool floor}) {
         for (final bt in bottoms) {
           if (l < a.left || r > aRight || t < a.top || bt > aBottom) continue;
           if (r - l <= 0 || bt - t <= 0) continue;
+          if (bt > limit + 1e-9) continue;
           if (floor && bt < aBottom - 0.15 * a.height) continue;
           final c = (left: l, top: t, width: r - l, height: bt - t);
           if (hits.any((b) => _overlap(c, b))) continue;
@@ -176,8 +207,21 @@ SlotBox _clear(SlotBox a, List<SlotBox> others, {required bool floor}) {
       }
     }
   }
-  return best ?? a;
+  return best;
 }
+
+/// Запас между местом и краем ленты (или статус-бара), точки.
+const double furnishMargin = 8;
+
+/// Низ видимой над лентой части кадра комнаты (доля кадра) после подъёма
+/// комнаты на [lift] ([furnishLift]): ниже — лента с краем [barTop] и
+/// запасом [margin]. Граница для рамок пустых мест ([shownSlotBoxes]).
+double furnishVisibleBottom({
+  required Rect frame,
+  required double barTop,
+  required double lift,
+  double margin = furnishMargin,
+}) => (barTop - margin + lift - frame.top) / frame.height;
 
 /// На сколько точек приподнять комнату, чтобы прямоугольники [boxes] (доли
 /// кадра, см. [shownSlotBoxes]) были видны целиком над краем [barTop] —
@@ -190,13 +234,14 @@ SlotBox _clear(SlotBox a, List<SlotBox> others, {required bool floor}) {
 /// [margin]. То же для покупки в магазине (U-23): ковёр и игрушки вставали
 /// под панелью. Самое верхнее не уходит под статус-бар ([topInset]) — если
 /// на всё сразу высоты не хватает, верх важнее: картины и полку снизу не
-/// достать вовсе. [frame] — кадр комнаты на экране.
+/// достать вовсе; что под лентой осталось, рамки пустых мест отдают ленте
+/// ([furnishVisibleBottom]). [frame] — кадр комнаты на экране.
 double furnishLift({
   required Iterable<SlotBox> boxes,
   required Rect frame,
   required double barTop,
   required double topInset,
-  double margin = 8,
+  double margin = furnishMargin,
 }) {
   var need = 0.0;
   var room = double.infinity;
@@ -240,6 +285,7 @@ class RoomSlotLayer extends StatelessWidget {
     this.hintLimit = 3,
     this.hint = false,
     this.picked,
+    this.visibleBottom,
   });
 
   final GameState game;
@@ -264,6 +310,11 @@ class RoomSlotLayer extends StatelessWidget {
   final ValueChanged<RoomSlot> onTapEmpty;
 
   final int hintLimit;
+
+  /// Низ видимой над лентой обустройства части кадра (доля кадра,
+  /// [furnishVisibleBottom]): рамки пустых мест ниже не опускаются (U-51).
+  /// `null` — ленты нет.
+  final double? visibleBottom;
 
   @override
   Widget build(BuildContext context) {
@@ -295,9 +346,14 @@ class RoomSlotLayer extends StatelessWidget {
     // обычном экране, а это другой разговор.
     final hinted = hint ? empty.toSet() : empty.take(hintLimit).toSet();
     // Рамки — те же, что считает подъём комнаты ([furnishLift]): не
-    // налезают друг на друга (U-51).
+    // налезают друг на друга и не уходят под ленту (U-51).
     final framed = framedSlots(game, room, hint: hint, picked: picked);
-    final boxes = shownSlotBoxes(game, room, framed: framed);
+    final boxes = shownSlotBoxes(
+      game,
+      room,
+      framed: framed,
+      visibleBottom: visibleBottom,
+    );
 
     return LayoutBuilder(
       builder: (context, constraints) {
