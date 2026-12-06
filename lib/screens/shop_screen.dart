@@ -28,11 +28,20 @@ import '../widgets/top_toast.dart';
 ///
 /// [onApplied] — купленное уже в комнате: экран показывает игровую, чтобы
 /// вещь было видно.
+///
+/// [section] — открыть сразу в этом разделе, а не на списке категорий
+/// («Купить ещё» в ленте «Обставить», заказчик 06.12, U-20).
+///
+/// [onCover] — сколько точек снизу экрана закрывает панель сейчас (тянут,
+/// открывают, закрывают; закрыли — 0): комната приподнимается, чтобы
+/// купленное было видно над панелью (заказчик 06.12, U-23).
 Future<void> showShopSheet(
   BuildContext context, {
   required GameState game,
   String? focusItemId,
+  ShopSection? section,
   ValueChanged<ShopItem>? onApplied,
+  ValueChanged<double>? onCover,
 }) {
   return showModalBottomSheet<void>(
     context: context,
@@ -48,17 +57,30 @@ Future<void> showShopSheet(
     backgroundColor: Colors.transparent,
     // Комната за панелью почти не затемнена: в ней сейчас встанет покупка.
     barrierColor: AppColors.textPrimary.withValues(alpha: 0.08),
-    builder: (context) =>
-        _ShopSheet(game: game, focusItemId: focusItemId, onApplied: onApplied),
+    builder: (context) => _ShopSheet(
+      game: game,
+      focusItemId: focusItemId,
+      section: section,
+      onApplied: onApplied,
+      onCover: onCover,
+    ),
   );
 }
 
 class _ShopSheet extends StatefulWidget {
-  const _ShopSheet({required this.game, this.focusItemId, this.onApplied});
+  const _ShopSheet({
+    required this.game,
+    this.focusItemId,
+    this.section,
+    this.onApplied,
+    this.onCover,
+  });
 
   final GameState game;
   final String? focusItemId;
+  final ShopSection? section;
   final ValueChanged<ShopItem>? onApplied;
+  final ValueChanged<double>? onCover;
 
   @override
   State<_ShopSheet> createState() => _ShopSheetState();
@@ -67,9 +89,27 @@ class _ShopSheet extends StatefulWidget {
 class _ShopSheetState extends State<_ShopSheet> {
   final DraggableScrollableController _sheet = DraggableScrollableController();
 
+  /// Высота, от которой панель считает свою долю (экран без верхнего
+  /// отступа) — для `onCover` ([showShopSheet]).
+  double _available = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _sheet.addListener(_reportCover);
+  }
+
+  void _reportCover() {
+    if (!_sheet.isAttached || _available <= 0) return;
+    widget.onCover?.call(_sheet.size * _available);
+  }
+
   @override
   void dispose() {
+    _sheet.removeListener(_reportCover);
     _sheet.dispose();
+    // Панели больше нет — комната опускается на место.
+    widget.onCover?.call(0);
     super.dispose();
   }
 
@@ -77,26 +117,40 @@ class _ShopSheetState extends State<_ShopSheet> {
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, constraints) {
+        final height = constraints.maxHeight;
+        if (height != _available) {
+          _available = height;
+          // Первая высота — когда панель встала: доля известна после кадра.
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted) _reportCover();
+          });
+        }
         // Список категорий — ровно по высоте плиток (заказчик 17.11: на
         // планшете под тремя плитками оставалась пустая половина панели).
-        final rest = ShopScreen.categoriesSize(context, constraints.maxHeight);
+        final rest = ShopScreen.categoriesSize(context, height);
+        // Витрина — так, чтобы первый ряд карточек был виден целиком
+        // (заказчик 06.12, U-50: на маленьком телефоне — только их верх).
+        final open = ShopScreen.showcaseSize(height);
+        final direct = widget.focusItemId != null || widget.section != null;
         return DraggableScrollableSheet(
           controller: _sheet,
-          initialChildSize: widget.focusItemId == null ? rest : ShopScreen.half,
+          initialChildSize: direct ? open : rest,
           // Дотянули до низа — панель закрывается сама (лист под ней ловит
           // это и уходит).
           minChildSize: math.min(ShopScreen.closeAt, rest - 0.05),
           maxChildSize: ShopScreen.full,
           snap: true,
-          snapSizes: {rest, ShopScreen.half}.toList()..sort(),
+          snapSizes: {rest, open}.toList()..sort(),
           expand: false,
           builder: (context, scroll) => ShopScreen(
             game: widget.game,
             focusItemId: widget.focusItemId,
+            section: widget.section,
             scrollController: scroll,
             sheet: _sheet,
             onApplied: widget.onApplied,
             categoriesRest: rest,
+            showcaseRest: open,
           ),
         );
       },
@@ -129,11 +183,20 @@ class ShopScreen extends StatefulWidget {
     this.sheet,
     this.onApplied,
     this.categoriesRest,
+    this.showcaseRest,
+    this.section,
   });
 
   /// Высота панели на списке категорий — по плиткам ([categoriesSize]).
   /// `null` — как раньше, [half].
   final double? categoriesRest;
+
+  /// Высота панели на витрине — первый ряд карточек целиком
+  /// ([showcaseSize]). `null` — как раньше, [half].
+  final double? showcaseRest;
+
+  /// Открыть сразу в этом разделе ([showShopSheet]).
+  final ShopSection? section;
 
   /// Кошелёк и инвентарь — один источник правды на все экраны:
   /// купленное здесь должно тут же появиться в комнате и в гардеробе.
@@ -159,6 +222,21 @@ class ShopScreen extends StatefulWidget {
   /// Высота панели при открытии: комната видна над ней.
   static const double half = 0.45;
 
+  /// Низ первого ряда карточек витрины от верха панели, точек: ручка,
+  /// шапка, вкладки, подкатегории, подпись «Малышу сейчас», карточка
+  /// ([_ItemGrid], 196) и запас под тень. Сверено тестом
+  /// `shop_sheet_test.dart` на 375 × 667.
+  static const double firstRowBottom = 396;
+
+  /// Доля высоты [height] для витрины: [half], а где этого мало (маленький
+  /// телефон, 375 × 667) — ровно столько, чтобы первый ряд карточек был
+  /// виден целиком (заказчик 06.12, U-50). На большом телефоне и
+  /// планшете — прежние [half].
+  static double showcaseSize(double height) {
+    if (height <= 0) return half;
+    return (firstRowBottom / height).clamp(half, full);
+  }
+
   /// Панель, вытянутая вверх.
   static const double full = 0.9;
 
@@ -170,7 +248,7 @@ class ShopScreen extends StatefulWidget {
   /// [half] — на телефоне так и было.
   static double categoriesSize(BuildContext context, double height) {
     if (height <= 0) return half;
-    final count = _ShopTab.values.where((t) => !t.isEmpty).length;
+    final count = ShopSection.values.where((t) => !t.isEmpty).length;
     final rows = (count / _CategoryList.columns).ceil();
     final content =
         19 + // ручка
@@ -192,7 +270,10 @@ class _ShopScreenState extends State<ShopScreen>
     with SingleTickerProviderStateMixin {
   /// Открытая категория. `null` — список категорий. Если пришли за
   /// конкретной вещью, открывается её категория.
-  late _ShopTab? _tab = _tabOf(widget.focusItemId);
+  late ShopSection? _tab = _tabOf(widget.focusItemId) ?? widget.section;
+
+  /// Высота панели на витрине ([ShopScreen.showcaseRest]).
+  double get _open => widget.showcaseRest ?? ShopScreen.half;
 
   /// Выбранная подкатегория внутри вкладки. `null` — показываем всё.
   ///
@@ -207,9 +288,9 @@ class _ShopScreenState extends State<ShopScreen>
   /// прокруток сразу («Too many elements»). Между вкладками — как раньше.
   bool _levelJump = false;
 
-  void _openTab(_ShopTab tab) {
+  void _openTab(ShopSection tab) {
     // Витрине нужно место: с низкого списка категорий — до половины.
-    _resizeSoon(ShopScreen.half, onlyUp: true);
+    _resizeSoon(_open, onlyUp: true);
     setState(() {
       _levelJump = _tab == null;
       _tab = tab;
@@ -245,6 +326,7 @@ class _ShopScreenState extends State<ShopScreen>
       duration: const Duration(milliseconds: 280),
     )..addListener(_applyHeight);
   }
+
   double _heightFrom = 0;
   double _heightTo = 0;
 
@@ -287,9 +369,9 @@ class _ShopScreenState extends State<ShopScreen>
 
   /// Вкладка, на которой лежит предмет. `null` — предмета нет или он не
   /// продаётся в магазине.
-  static _ShopTab? _tabOf(String? itemId) {
+  static ShopSection? _tabOf(String? itemId) {
     if (itemId == null) return null;
-    for (final tab in _ShopTab.values) {
+    for (final tab in ShopSection.values) {
       if (tab.items.any((item) => item.id == itemId)) return tab;
     }
     return null;
@@ -357,7 +439,7 @@ class _ShopScreenState extends State<ShopScreen>
     final size = sheet.size;
     double to;
     if (v > 700) {
-      to = size > ShopScreen.half + 0.04 ? ShopScreen.half : ShopScreen.closeAt;
+      to = size > _open + 0.04 ? _open : ShopScreen.closeAt;
     } else if (v < -700) {
       to = _topSize;
     } else {
@@ -365,7 +447,10 @@ class _ShopScreenState extends State<ShopScreen>
         ShopScreen.closeAt,
         if (_tab == null && widget.categoriesRest != null)
           widget.categoriesRest!
-        else ...[ShopScreen.half, ShopScreen.full],
+        else ...[
+          _open,
+          ShopScreen.full,
+        ],
       ].reduce((a, b) => (a - size).abs() < (b - size).abs() ? a : b);
     }
     sheet.animateTo(
@@ -549,7 +634,7 @@ class _CategoryList extends StatelessWidget {
   const _CategoryList({super.key, this.controller, required this.onOpen});
 
   final ScrollController? controller;
-  final ValueChanged<_ShopTab> onOpen;
+  final ValueChanged<ShopSection> onOpen;
 
   static const int columns = 3;
   static const double tileHeight = 150;
@@ -558,7 +643,7 @@ class _CategoryList extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tabs = [
-      for (final tab in _ShopTab.values)
+      for (final tab in ShopSection.values)
         if (!tab.isEmpty) tab,
     ];
     return GridView.builder(
@@ -586,7 +671,7 @@ class _CategoryList extends StatelessWidget {
 class _CategoryTile extends StatelessWidget {
   const _CategoryTile({required this.tab, required this.onTap});
 
-  final _ShopTab tab;
+  final ShopSection tab;
   final VoidCallback onTap;
 
   @override
@@ -674,7 +759,7 @@ class _Showcase extends StatelessWidget {
   });
 
   final ScrollController? controller;
-  final _ShopTab tab;
+  final ShopSection tab;
   final ItemGroup? group;
   final GameState game;
   final Future<bool> Function(ShopItem item) onBuy;
@@ -808,6 +893,7 @@ class _ItemGrid extends StatelessWidget {
         final item = items[index];
 
         return _ItemTile(
+          key: ValueKey('shop.item.$index'),
           item: item,
           owned: game.isOwned(item.id),
           // Корзины нет (заказчик 24.09): нажал — окно «Купить?», и каждая
@@ -830,7 +916,7 @@ class _ItemGrid extends StatelessWidget {
 ///
 /// Порядок как в прототипе — от одежды к игрушкам; он же порядок разделов
 /// каталога по востребованности, а не по номеру пункта КП.
-enum _ShopTab {
+enum ShopSection {
   // Порядок вкладок = порядок на экране. Мебель впереди, потому что с
   // 20.09 у неё, декора и игрушек есть настоящие картинки, а у одежды пока
   // только значки: открывать магазин со вкладки без картинок значит
@@ -845,10 +931,10 @@ enum _ShopTab {
   /// «Одежда» — своя строка, а не название раздела каталога: в каталоге такой
   /// категории нет (там наряды, верх, низ и т.д.), это вкладка магазина.
   String title(AppLocalizations l10n) => switch (this) {
-    _ShopTab.clothes => l10n.shopTabClothes,
-    _ShopTab.furniture => l10n.shopTabFurniture,
-    _ShopTab.decor => l10n.shopTabDecor,
-    _ShopTab.toys => l10n.shopTabToys,
+    ShopSection.clothes => l10n.shopTabClothes,
+    ShopSection.furniture => l10n.shopTabFurniture,
+    ShopSection.decor => l10n.shopTabDecor,
+    ShopSection.toys => l10n.shopTabToys,
   };
 
   /// Товары вкладки.
@@ -884,10 +970,10 @@ enum _ShopTab {
   }
 
   List<ShopItem> get _all => switch (this) {
-    _ShopTab.clothes => ItemCatalog.clothes,
-    _ShopTab.furniture => ItemCatalog.furniture,
-    _ShopTab.decor => ItemCatalog.decor,
-    _ShopTab.toys => ItemCatalog.toys,
+    ShopSection.clothes => ItemCatalog.clothes,
+    ShopSection.furniture => ItemCatalog.furniture,
+    ShopSection.decor => ItemCatalog.decor,
+    ShopSection.toys => ItemCatalog.toys,
   };
 }
 
@@ -895,8 +981,8 @@ enum _ShopTab {
 class _TabsRow extends StatelessWidget {
   const _TabsRow({required this.current, required this.onSelected});
 
-  final _ShopTab current;
-  final ValueChanged<_ShopTab> onSelected;
+  final ShopSection current;
+  final ValueChanged<ShopSection> onSelected;
 
   @override
   Widget build(BuildContext context) {
@@ -909,7 +995,7 @@ class _TabsRow extends StatelessWidget {
       ),
       child: Row(
         children: [
-          for (final tab in _ShopTab.values.where((t) => !t.isEmpty)) ...[
+          for (final tab in ShopSection.values.where((t) => !t.isEmpty)) ...[
             Expanded(
               child: _TabButton(
                 title: tab.title(context.l10n),
@@ -917,7 +1003,7 @@ class _TabsRow extends StatelessWidget {
                 onTap: () => onSelected(tab),
               ),
             ),
-            if (tab != _ShopTab.values.lastWhere((t) => !t.isEmpty))
+            if (tab != ShopSection.values.lastWhere((t) => !t.isEmpty))
               const SizedBox(width: 6),
           ],
         ],
@@ -1070,6 +1156,7 @@ class _TabButton extends StatelessWidget {
 /// Карточка товара: картинка, название и либо цена, либо «Куплено».
 class _ItemTile extends StatelessWidget {
   const _ItemTile({
+    super.key,
     required this.item,
     required this.owned,
     required this.onTap,

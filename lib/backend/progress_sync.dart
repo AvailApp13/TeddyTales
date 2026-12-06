@@ -216,9 +216,29 @@ class ProgressSync {
     }
   }
 
+  /// Покупки, которые сервер ещё не подтвердил: id вещи → итог покупки.
+  ///
+  /// Проверка 06.12 (U-05): купленная вещь сразу встаёт в комнату, и её
+  /// место уходило на сервер раньше, чем легла сама покупка. Сервер пускает
+  /// в `room_layout` только вещь из инвентаря — место отвергалось, и после
+  /// перезапуска вещь снова лежала в ленте «Обставить» (8 из 10 покупок у
+  /// одного гостя). Теперь место вещи ждёт свою покупку ([place]).
+  final Map<String, Future<bool>> _buying = {};
+
   /// Покупка предмета (КП 11.1). Возвращает `false`, если сервер отказал —
   /// не хватило монет или предмет уже куплен.
-  Future<bool> buy(String itemId) async {
+  Future<bool> buy(String itemId) {
+    final pending = _buying[itemId];
+    if (pending != null) return pending;
+    final result = _buy(itemId);
+    _buying[itemId] = result;
+    result.whenComplete(() {
+      if (identical(_buying[itemId], result)) _buying.remove(itemId);
+    });
+    return result;
+  }
+
+  Future<bool> _buy(String itemId) async {
     try {
       _apply(await store.buyItem(itemId));
       return true;
@@ -244,14 +264,30 @@ class ProgressSync {
     }
   }
 
+  /// Изменения обстановки уходят по одному и по порядку: место вещи может
+  /// ждать её покупку, и «поставить» не должно обогнать следующее за ним
+  /// «убрать» той же вещи.
+  Future<void> _room = Future<void>.value();
+
   /// Ставит предмет в комнату или убирает (КП 10.7).
-  Future<void> place(String itemId, {required bool placed, String? slot}) async {
-    try {
-      await store.setPlaced(itemId, placed: placed, slot: slot);
-      _online = true;
-    } on Object catch (error) {
-      _offline(error);
-    }
+  ///
+  /// Вещь, покупка которой ещё едет на сервер, ставится только после
+  /// покупки (U-05): сервер не принимает место вещи, которой нет в
+  /// инвентаре. Сервер покупку отклонил — место не записывается: вещи у
+  /// игрока нет.
+  Future<void> place(String itemId, {required bool placed, String? slot}) {
+    final pendingBuy = _buying[itemId];
+    final next = _room.then((_) async {
+      if (pendingBuy != null && !await pendingBuy && placed) return;
+      try {
+        await store.setPlaced(itemId, placed: placed, slot: slot);
+        _online = true;
+      } on Object catch (error) {
+        _offline(error);
+      }
+    });
+    _room = next;
+    return next;
   }
 
   Future<void> _drain() async {

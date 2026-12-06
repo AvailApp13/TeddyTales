@@ -1303,7 +1303,7 @@ abstract class AppLocalizations {
   /// No description provided for @itemFloorLight.
   ///
   /// In ru, this message translates to:
-  /// **'Беленый дуб'**
+  /// **'Белёный дуб'**
   String get itemFloorLight;
 
   /// No description provided for @itemFloorWood.

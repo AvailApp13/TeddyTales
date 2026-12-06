@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:teddy_tales/bear/bear.dart';
 import 'package:teddy_tales/game/game_state.dart';
 import 'package:teddy_tales/game/pet_profile.dart';
+import 'package:teddy_tales/game/item_groups.dart';
 import 'package:teddy_tales/game/item_metrics.dart';
 import 'package:teddy_tales/game/item_shapes.dart';
 import 'package:teddy_tales/game/room_camera.dart';
@@ -295,10 +296,10 @@ void main() {
       }
     });
 
-    test('каждой вещи с картинкой есть место — кроме кроватки', () {
-      // Кроватка — заглушка до замены (заказчик 09.10: «убирать не надо,
-      // мы её заменим»), места ей пока нет. Остальное купленное должно
-      // куда-то вставать — иначе вещь в «Интерьере» есть, а поставить некуда.
+    test('каждой вещи с картинкой есть место', () {
+      // Купленное должно куда-то вставать — иначе вещь в «Интерьере» есть,
+      // а поставить некуда. Кроватка была исключением (заказчик 09.10:
+      // «мы её заменим»); 06.12 (U-21) её сняли из игровой и магазина.
       final homeless = [
         for (final item in ItemCatalog.all)
           if (item.onSale &&
@@ -307,7 +308,45 @@ void main() {
               !roomSlots.any((s) => s.takes(item)))
             item.id,
       ];
-      expect(homeless, ['bed']);
+      expect(homeless, isEmpty);
+    });
+
+    test('кроватки нет ни в магазине, ни в игровой (U-21)', () {
+      final bed = ItemCatalog.byId('bed');
+      expect(bed.withdrawn, isTrue);
+      expect(bed.onSale, isFalse);
+      for (final slot in [...nursery3dSlots, ...nurseryFlatSlots]) {
+        expect(slot.takes(bed), isFalse, reason: slot.id);
+      }
+      expect(slotForBought(bed, (_) => null), isNull);
+      // Других кроваток в продаже нет.
+      expect([
+        for (final item in ItemCatalog.all)
+          if (item.onSale && item.group == ItemGroup.beds) item.id,
+      ], isEmpty);
+    });
+
+    test('у кого кроватка в инвентаре и в сохранении — ничего не ломается', () {
+      // Сервер пока выдаёт кроватку в бесплатном наборе (starting_items —
+      // после макета набора новичка), у старых игроков она могла стоять.
+      final bear = BearController();
+      final game = GameState(
+        bear: bear,
+        profile: PetProfile(name: 'Тедди', birthAt: DateTime(2026, 6, 1)),
+        owned: {'bed', 'rug', 'wall_rose', 'floor_wood'},
+        placed: {'bed', 'wall_rose', 'floor_wood'},
+        slots: {'nursery.floor_right': 'bed', 'nursery.floor_left': 'bed'},
+      );
+      addTearDown(() {
+        game.dispose();
+        bear.dispose();
+      });
+      expect(game.slotOf('bed'), isNull, reason: 'места ей нет');
+      expect(game.itemInSlot('nursery.floor_right'), isNull);
+      // Стены и пол меняются, как раньше: кроватка среди выставленного не
+      // мешает.
+      game.togglePlaced('wall_rose');
+      expect(game.isPlaced('wall_rose'), isTrue);
     });
 
     test('на месте у окна — только сидячие места', () {

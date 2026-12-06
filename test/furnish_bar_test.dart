@@ -1,12 +1,19 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:teddy_tales/bear/bear.dart';
 import 'package:teddy_tales/game/game_state.dart';
 import 'package:teddy_tales/game/pet_profile.dart';
 import 'package:teddy_tales/game/room_kind.dart';
+import 'package:teddy_tales/game/room_slots.dart';
 import 'package:teddy_tales/game/shop_items.dart';
+import 'package:teddy_tales/l10n/catalog_l10n.dart';
+import 'package:teddy_tales/l10n/gen/app_localizations.dart';
 import 'package:teddy_tales/l10n/l10n.dart';
+import 'package:teddy_tales/widgets/scene_label.dart';
 import 'package:teddy_tales/widgets/furnish_bar.dart';
 
 /// Лента своих вещей в режиме обустройства.
@@ -155,5 +162,80 @@ void main() {
     expect(find.text('Тюль — в следующем обновлении'), findsOneWidget);
     // Лента не переключилась: по-прежнему интерьер.
     expect(find.text('Выберите предмет интерьера'), findsOneWidget);
+  });
+
+  testWidgets('названия в ленте — до двух строк, без многоточия (U-49)', (
+    tester,
+  ) async {
+    // Шрифты приложения: в тестах по умолчанию шрифт-заглушка, а ширина
+    // названия зависит от настоящих букв.
+    for (final (family, file) in const [
+      ('Nunito', 'assets/fonts/Nunito.ttf'),
+      ('CJK', 'assets/fonts/CJK-Subset.ttf'),
+    ]) {
+      final bytes = File(file).readAsBytesSync();
+      await (FontLoader(
+        family,
+      )..addFont(Future.value(ByteData.sublistView(bytes)))).load();
+    }
+    // Всё, что может оказаться в ленте игровой: вещи с местом, стены, пол.
+    final shown = [
+      for (final item in ItemCatalog.all)
+        if (item.onSale &&
+            (item.isSurface ||
+                roomSlots.any(
+                  (s) => s.room == RoomKind.nursery && s.takes(item),
+                )))
+          item,
+    ];
+    expect(shown, isNotEmpty);
+    for (final code in const ['ru', 'en', 'zh']) {
+      final l10n = lookupAppLocalizations(Locale(code));
+      for (final item in shown) {
+        final name = shopItemName(l10n, item.id);
+        final painter = TextPainter(
+          text: TextSpan(
+            text: name,
+            style: sceneText(
+              size: 10,
+              weight: 800,
+            ).copyWith(fontFamilyFallback: const ['CJK']),
+          ),
+          maxLines: 2,
+          textDirection: TextDirection.ltr,
+        )..layout(maxWidth: 92 - 12);
+        expect(
+          painter.didExceedMaxLines,
+          isFalse,
+          reason: '$code: «$name» не помещается в две строки',
+        );
+        painter.dispose();
+      }
+    }
+  });
+
+  testWidgets('карточка ленты выше на строку — картинки прежние (U-49)', (
+    tester,
+  ) async {
+    await pump(tester);
+    final card = tester.getSize(
+      find
+          .ancestor(
+            of: find.text('Картина мишка'),
+            matching: find.byType(GestureDetector),
+          )
+          .first,
+    );
+    expect(card.height, FurnishBar.cardHeight);
+    // Место под название — две строки по 12.
+    final name = tester.getSize(
+      find
+          .ancestor(
+            of: find.text('Картина мишка'),
+            matching: find.byType(SizedBox),
+          )
+          .first,
+    );
+    expect(name.height, 24);
   });
 }

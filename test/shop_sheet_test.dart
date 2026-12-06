@@ -42,9 +42,14 @@ void main() {
     bear.dispose();
   });
 
-  Future<List<ShopItem>> open(WidgetTester tester) async {
+  Future<List<ShopItem>> open(
+    WidgetTester tester, {
+    Size screen = const Size(430, 880),
+    ShopSection? section,
+    ValueChanged<double>? onCover,
+  }) async {
     final applied = <ShopItem>[];
-    await tester.binding.setSurfaceSize(const Size(430, 880));
+    await tester.binding.setSurfaceSize(screen);
     addTearDown(() => tester.binding.setSurfaceSize(null));
     await tester.pumpWidget(
       MaterialApp(
@@ -58,8 +63,13 @@ void main() {
           builder: (context) => Scaffold(
             body: Center(
               child: TextButton(
-                onPressed: () =>
-                    showShopSheet(context, game: game, onApplied: applied.add),
+                onPressed: () => showShopSheet(
+                  context,
+                  game: game,
+                  section: section,
+                  onApplied: applied.add,
+                  onCover: onCover,
+                ),
                 child: const Text('магазин'),
               ),
             ),
@@ -184,5 +194,60 @@ void main() {
     await tester.fling(title, const Offset(0, 500), 1500);
     await tester.pumpAndSettle();
     expect(close, findsNothing);
+  });
+
+  testWidgets('«Купить ещё»: магазин сразу в разделе, без списка (U-20)', (
+    tester,
+  ) async {
+    await open(tester, section: ShopSection.furniture);
+
+    expect(categories, findsNothing);
+    expect(back, findsOneWidget);
+    expect(find.text('Кресло'), findsWidgets);
+  });
+
+  testWidgets('маленький телефон: первый ряд карточек виден целиком (U-50)', (
+    tester,
+  ) async {
+    for (final screen in const [Size(375, 667), Size(430, 932)]) {
+      await open(tester, screen: screen, section: ShopSection.furniture);
+      final sheet = tester.getRect(find.byType(ShopScreen));
+      final first = tester.getRect(
+        find.byKey(const ValueKey('shop.item.0')).first,
+      );
+      expect(
+        first.bottom,
+        lessThanOrEqualTo(screen.height),
+        reason: '$screen: карточка целиком над краем экрана',
+      );
+      expect(
+        first.bottom - sheet.top,
+        lessThanOrEqualTo(ShopScreen.firstRowBottom),
+        reason: 'запас паспорта витрины не меньше настоящего',
+      );
+      if (screen.height > 900) {
+        // Большой телефон — как было: панель на 0,45.
+        expect(
+          sheet.height / screen.height,
+          moreOrLessEquals(ShopScreen.half, epsilon: 0.01),
+        );
+      }
+      await tester.tap(close);
+      await tester.pumpAndSettle();
+    }
+  });
+
+  testWidgets('панель сообщает, сколько закрывает снизу (U-23)', (
+    tester,
+  ) async {
+    final covers = <double>[];
+    await open(tester, section: ShopSection.furniture, onCover: covers.add);
+    final sheet = tester.getRect(find.byType(ShopScreen));
+    expect(covers, isNotEmpty);
+    expect(covers.last, moreOrLessEquals(880 - sheet.top, epsilon: 2));
+
+    await tester.tap(close);
+    await tester.pumpAndSettle();
+    expect(covers.last, 0, reason: 'закрыли — комната опускается');
   });
 }

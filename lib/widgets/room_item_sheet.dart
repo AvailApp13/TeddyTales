@@ -21,22 +21,32 @@ import 'top_toast.dart';
 /// Список — это и есть витрина: рядом со своими вещами лежат покупные, с
 /// ценой. Человек пришёл обставить угол и видит, чем может его обставить.
 /// Более честного места для продажи в игре нет.
+///
+/// [keepBottom] — точек снизу экрана, где лапа и проверочная лента эмоций:
+/// окно встаёт выше них (заказчик 06.12, U-25: окно кресла с пятью
+/// строками «Заменить на» ложилось на ленту и лапу).
 Future<void> showSlotSheet({
   required BuildContext context,
   required GameState game,
   required RoomSlot slot,
+  double keepBottom = 0,
 }) {
   // Заказчик 26.09: окно из матового стекла посреди комнаты.
   return showGlassPanel<void>(
     context: context,
     center: const Offset(0.5, 0.6),
     width: 340,
+    bottomReserve: keepBottom,
     builder: (context) => _SlotSheet(game: game, slot: slot),
   );
 }
 
 class _SlotSheet extends StatelessWidget {
   const _SlotSheet({required this.game, required this.slot});
+
+  /// Высота списка «Заменить на» / «Поставить»: два ряда и половина
+  /// третьего (ряд — 46, между рядами — 8).
+  static const double listMaxHeight = 2 * (46 + 8) + 23;
 
   final GameState game;
   final RoomSlot slot;
@@ -146,22 +156,27 @@ class _SlotSheet extends StatelessWidget {
           ),
           const SizedBox(height: 8),
           // Высота ограничена: в мебели и декоре вещей столько, что лист
-          // занял бы весь экран и перестал быть листом.
-          ConstrainedBox(
-            constraints: const BoxConstraints(maxHeight: 300),
-            child: ListView.separated(
-              shrinkWrap: true,
-              itemCount: options.length,
-              separatorBuilder: (_, _) => const SizedBox(height: 8),
-              itemBuilder: (context, index) {
-                final item = options[index];
-                return _OptionTile(
-                  item: item,
-                  owned: game.isOwned(item.id),
-                  affordable: game.coins >= item.price,
-                  onTap: () => _put(context, item),
-                );
-              },
+          // занял бы весь экран и перестал быть листом. С 06.12 (U-25) —
+          // два с половиной ряда: половинка следующего показывает, что
+          // список листается; на низком экране — сколько поместится.
+          Flexible(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxHeight: listMaxHeight),
+              child: ListView.separated(
+                key: const ValueKey('slot-options'),
+                shrinkWrap: true,
+                itemCount: options.length,
+                separatorBuilder: (_, _) => const SizedBox(height: 8),
+                itemBuilder: (context, index) {
+                  final item = options[index];
+                  return _OptionTile(
+                    item: item,
+                    owned: game.isOwned(item.id),
+                    affordable: game.coins >= item.price,
+                    onTap: () => _put(context, item),
+                  );
+                },
+              ),
             ),
           ),
         ],

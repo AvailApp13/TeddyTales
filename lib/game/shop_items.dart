@@ -78,9 +78,20 @@ class ShopItem {
     this.photo = false,
     this.slotValue,
     this.suitsFrom = BearStage.newborn,
+    this.withdrawn = false,
   }) : _price = price;
 
   final String id;
+
+  /// Снята из игровой и магазина: не продаётся, ни одно место её не
+  /// принимает, в ленте «Обставить» её нет. Позиция в каталоге остаётся —
+  /// у игроков она лежит в инвентаре (бесплатный набор сервера), и
+  /// сохранение с ней должно открываться как раньше.
+  ///
+  /// Заказчик 06.12 (U-21): «кроватки убрать из игровой и магазина совсем
+  /// — были тестовые; в игровой — кресла». Колыбель новорождённого в
+  /// спальне (`CradleScene`) — не товар, она остаётся.
+  final bool withdrawn;
 
   /// Род вещи: ковёр, картина, кресло. Отсюда берутся и подкатегория в
   /// магазине, и размер вещи в комнате — см. [ItemGroup].
@@ -141,7 +152,8 @@ class ShopItem {
 
   /// Продаётся ли сейчас: есть картинка, а стены и пол — только когда их
   /// выбор открыт ([kRoomSurfacesShown]).
-  bool get onSale => photo && (!isSurface || kRoomSurfacesShown);
+  bool get onSale =>
+      photo && !withdrawn && (!isSurface || kRoomSurfacesShown);
 
   /// Слой стены или пола игровой из 3D (`tool/nursery3d/compose.py`):
   /// стена — непрозрачная на весь кадр, пол — с прозрачностью по краям.
@@ -196,6 +208,7 @@ const bool kRoomSurfacesShown = kNursery3d;
 abstract final class ItemCatalog {
   /// Мебель — 10 (КП 10.2).
   static const List<ShopItem> furniture = <ShopItem>[
+    // Снята 06.12 (U-21): кроватки — тестовые, в игровой их нет.
     ShopItem(
       id: 'bed',
       group: ItemGroup.beds,
@@ -203,12 +216,13 @@ abstract final class ItemCatalog {
       price: 120,
       photo: true,
       kind: ItemKind.furniture,
+      withdrawn: true,
     ),
     ShopItem(
       id: 'wardrobe',
       group: ItemGroup.wardrobes,
       title: 'Шкаф',
-      price: 140,
+      price: 138,
       kind: ItemKind.furniture,
       suitsFrom: BearStage.growing,
     ),
@@ -442,7 +456,7 @@ abstract final class ItemCatalog {
       id: 'wall_lavender',
       group: ItemGroup.walls,
       title: 'Лавандовая',
-      price: 40,
+      price: 38,
       photo: true,
       kind: ItemKind.wallpaper,
     ),
@@ -450,7 +464,7 @@ abstract final class ItemCatalog {
       id: 'wall_sky',
       group: ItemGroup.walls,
       title: 'Небесная',
-      price: 40,
+      price: 38,
       photo: true,
       kind: ItemKind.wallpaper,
     ),
@@ -490,7 +504,7 @@ abstract final class ItemCatalog {
       id: 'floor_dark_oak',
       group: ItemGroup.floors,
       title: 'Тёмный дуб',
-      price: 40,
+      price: 38,
       photo: true,
       kind: ItemKind.floor,
     ),
@@ -522,15 +536,15 @@ abstract final class ItemCatalog {
       id: 'floor_powder',
       group: ItemGroup.floors,
       title: 'Пудровый',
-      price: 40,
+      price: 38,
       photo: true,
       kind: ItemKind.floor,
     ),
     ShopItem(
       id: 'floor_light',
       group: ItemGroup.floors,
-      title: 'Беленый дуб',
-      price: 40,
+      title: 'Белёный дуб',
+      price: 38,
       photo: true,
       kind: ItemKind.floor,
     ),
@@ -578,7 +592,7 @@ abstract final class ItemCatalog {
       id: 'plant',
       group: ItemGroup.plants,
       title: 'Растение',
-      price: 45,
+      price: 48,
       photo: true,
       kind: ItemKind.decor,
       suitsFrom: BearStage.crawling,
@@ -587,7 +601,7 @@ abstract final class ItemCatalog {
       id: 'cactus',
       group: ItemGroup.plants,
       title: 'Кактус',
-      price: 45,
+      price: 48,
       kind: ItemKind.decor,
       suitsFrom: BearStage.firstSteps,
     ),
@@ -671,7 +685,7 @@ abstract final class ItemCatalog {
       id: 'ball',
       group: ItemGroup.toys,
       title: 'Мячик',
-      price: 40,
+      price: 38,
       kind: ItemKind.toy,
       suitsFrom: BearStage.crawling,
     ),
@@ -847,7 +861,7 @@ abstract final class ItemCatalog {
       id: 'out_bee',
       group: ItemGroup.outfits,
       title: 'Костюм пчёлка',
-      price: 240,
+      price: 238,
       kind: ItemKind.outfit,
       slotValue: 5,
       suitsFrom: BearStage.firstSteps,
@@ -901,7 +915,7 @@ abstract final class ItemCatalog {
       id: 'top_blue',
       group: ItemGroup.tops,
       title: 'Толстовка голубая',
-      price: 140,
+      price: 138,
       kind: ItemKind.top,
       slotValue: 3,
       suitsFrom: BearStage.firstSteps,

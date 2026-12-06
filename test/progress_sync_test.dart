@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:teddy_tales/backend/memory_store.dart';
 import 'package:teddy_tales/backend/pet_snapshot.dart';
@@ -36,6 +38,13 @@ class _FakeStore implements ProgressStore {
 
   PetSnapshot answer = _snapshotWith(coins: 100);
 
+  /// Пока не завершён — покупка «едет» на сервер (U-05).
+  Completer<void>? buyGate;
+
+  /// Как `room_layout` на сервере: место принимается только у вещи из
+  /// инвентаря (политика `room_layout_all`).
+  bool layoutNeedsInventory = false;
+
   @override
   bool get isSignedIn => true;
 
@@ -58,6 +67,9 @@ class _FakeStore implements ProgressStore {
   @override
   Future<PetSnapshot> buyItem(String itemId) async {
     if (failing) throw const ProgressStoreException('нет сети');
+    if (buyGate case final gate?) await gate.future;
+    final code = rejectWith;
+    if (code != null) throw ProgressStoreException('отказ', code: code);
     bought.add(itemId);
     return answer;
   }
@@ -106,8 +118,15 @@ class _FakeStore implements ProgressStore {
       answer;
 
   @override
-  Future<void> setPlaced(String itemId, {required bool placed, String? slot}) async {
+  Future<void> setPlaced(
+    String itemId, {
+    required bool placed,
+    String? slot,
+  }) async {
     if (failing) throw const ProgressStoreException('нет сети');
+    if (layoutNeedsInventory && placed && !bought.contains(itemId)) {
+      throw const ProgressStoreException('row-level security: нет в инвентаре');
+    }
     this.placed.add((itemId, placed));
     if (placed && slot != null) slots[slot] = itemId;
   }
@@ -383,6 +402,57 @@ void main() {
       );
       expect(it.game.coins, before, reason: 'монеты вернулись');
     });
+
+    test('место купленной вещи ждёт покупку на сервере (U-05)', () async {
+      final it = _setUp();
+      it.store
+        ..buyGate = Completer<void>()
+        ..layoutNeedsInventory = true;
+      it.game.earn(500);
+
+      expect(it.game.buy('table'), isTrue);
+      it.game.placeInSlot('nursery.floor_right', 'table');
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+      expect(
+        it.store.slots,
+        isEmpty,
+        reason: 'покупка ещё не легла — место не отправляется раньше неё',
+      );
+
+      it.store.buyGate!.complete();
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+      expect(it.store.bought, ['table']);
+      expect(it.store.slots, {'nursery.floor_right': 'table'});
+      expect(it.store.placed, [('table', true)]);
+    });
+
+    test('порядок «поставить — убрать» не меняется из-за покупки', () async {
+      final it = _setUp();
+      it.store.buyGate = Completer<void>();
+      it.game.earn(500);
+
+      it.game.buy('table');
+      it.game.placeInSlot('nursery.floor_right', 'table');
+      it.game.clearSlot('nursery.floor_right');
+      it.store.buyGate!.complete();
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+      expect(it.store.placed, [('table', true), ('table', false)]);
+    });
+
+    test('сервер отказал в покупке — место не записывается', () async {
+      final it = _setUp();
+      it.store
+        ..buyGate = Completer<void>()
+        ..rejectWith = 'TT402';
+      it.game.earn(500);
+
+      it.game.buy('table');
+      it.game.placeInSlot('nursery.floor_right', 'table');
+      it.store.buyGate!.complete();
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+      expect(it.store.placed, isEmpty);
+      expect(it.game.isOwned('table'), isFalse);
+    });
   });
 
   group('Еда из кошелька кабинета (КП 8.2, 8.4)', () {
@@ -511,7 +581,9 @@ void main() {
     await Future<void>.delayed(const Duration(milliseconds: 10));
 
     expect(sync.store, same(server));
-    expect(server.care, [BearAction.pet], reason: 'сыгранное без сети не теряется');
+    expect(server.care, [
+      BearAction.pet,
+    ], reason: 'сыгранное без сети не теряется');
     expect(memory.pending, isEmpty);
     expect(game.profile.coins, 100, reason: 'монеты — с сервера');
   });

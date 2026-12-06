@@ -88,6 +88,10 @@ class FurnishBar extends StatefulWidget {
       if (item.photo) item,
   ];
 
+  /// Высота карточки ленты. С 06.12 (U-49) название — в две строки
+  /// ([_CardName]), и карточка выше на строку: картинки прежнего размера.
+  static const double cardHeight = 116;
+
   @override
   State<FurnishBar> createState() => _FurnishBarState();
 }
@@ -215,7 +219,7 @@ class _FurnishBarState extends State<FurnishBar> {
             ],
             const SizedBox(height: 8),
             SizedBox(
-              height: 104,
+              height: FurnishBar.cardHeight,
               child: surfaceKind != null
                   ? row(
                       ListView.separated(
@@ -438,17 +442,7 @@ class _SurfaceCard extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 2),
-            Text(
-              shopItemName(l10n, item.id),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              textAlign: TextAlign.center,
-              style: sceneText(
-                size: 10,
-                weight: current ? 800 : 600,
-                color: current ? AppColors.sageDark : AppColors.textPrimary,
-              ),
-            ),
+            _CardName(text: shopItemName(l10n, item.id), strong: current),
             SizedBox(height: 14, child: Center(child: badge)),
           ],
         ),
@@ -494,18 +488,50 @@ class _ItemCard extends StatelessWidget {
               child: Center(child: ItemPicture(item: item)),
             ),
             const SizedBox(height: 2),
-            Text(
-              shopItemName(context.l10n, item.id),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              textAlign: TextAlign.center,
-              style: sceneText(
-                size: 10,
-                weight: chosen ? 800 : 600,
-                color: chosen ? AppColors.sageDark : AppColors.textPrimary,
-              ),
+            _CardName(
+              text: shopItemName(context.l10n, item.id),
+              strong: chosen,
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Название вещи под картинкой: до двух строк, буквы прежнего размера
+/// (заказчик 06.12, U-49: «Светлое дер…», «Ковёр с серд…» резались
+/// многоточием даже на планшете). Место под две строки — у всех карточек,
+/// чтобы картинки в ряду были одного размера.
+class _CardName extends StatelessWidget {
+  const _CardName({required this.text, required this.strong});
+
+  final String text;
+
+  /// Выбрана или стоит в комнате — жирнее и зелёным.
+  final bool strong;
+
+  static const double _size = 10;
+  static const double _line = 1.2;
+
+  @override
+  Widget build(BuildContext context) {
+    final scaled = MediaQuery.textScalerOf(context).scale(_size);
+    return SizedBox(
+      height: scaled * _line * 2,
+      child: Align(
+        alignment: Alignment.topCenter,
+        child: Text(
+          text,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          textAlign: TextAlign.center,
+          style: sceneText(
+            size: _size,
+            height: _line,
+            weight: strong ? 800 : 600,
+            color: strong ? AppColors.sageDark : AppColors.textPrimary,
+          ),
         ),
       ),
     );

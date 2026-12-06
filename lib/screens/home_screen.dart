@@ -179,8 +179,7 @@ class HomeScreen extends StatefulWidget {
   State<HomeScreen> createState() => _HomeScreenState();
 }
 
-class _HomeScreenState extends State<HomeScreen>
-    with TickerProviderStateMixin {
+class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
   /// Открытая комната. Живёт в памяти экрана: это не прогресс, а взгляд —
   /// куда человек сейчас смотрит. Уходить на сервер здесь нечему.
   RoomKind _room = RoomKind.nursery;
@@ -616,11 +615,57 @@ class _HomeScreenState extends State<HomeScreen>
   /// Магазин — стеклянной панелью на полэкрана (заказчик 10.10): над ней
   /// видна комната, и купленное встаёт в ней прямо на глазах. Вещь для
   /// игровой — сразу показываем игровую, где бы ни стоял человек.
-  Future<void> _openShop() => showShopSheet(
-    context,
-    game: widget.game,
-    onApplied: (_) => _showRoom(RoomKind.nursery),
-  );
+  ///
+  /// Вещь для пола встаёт низко — под панель (проверка 06.12, U-23: ковёр
+  /// «уже в комнате», а не видно): комната приподнимается, чтобы купленное
+  /// было видно над панелью целиком ([_shopSlot], [_shopCover]); магазин
+  /// не закрывается. Закрыли магазин — комната опускается на место.
+  Future<void> _openShop({ShopSection? section}) async {
+    await showShopSheet(
+      context,
+      game: widget.game,
+      section: section,
+      onApplied: (item) {
+        _showRoom(RoomKind.nursery);
+        final slot = widget.game.slotOf(item.id);
+        setState(() => _shopSlot = slot == null ? null : slotById(slot));
+      },
+      onCover: (cover) {
+        if (!mounted || (cover - _shopCover).abs() < 0.5) return;
+        setState(() => _shopCover = cover);
+      },
+    );
+    if (!mounted) return;
+    setState(() {
+      _shopSlot = null;
+      _shopCover = 0;
+    });
+  }
+
+  /// Место вещи, только что купленной в открытом магазине: комната держит
+  /// его над панелью (U-23). `null` — ничего не купили или магазин закрыт.
+  RoomSlot? _shopSlot;
+
+  /// Сколько точек снизу экрана закрывает панель магазина; 0 — закрыт.
+  double _shopCover = 0;
+
+  /// «Купить ещё» в конце ленты «Обставить» (заказчик 06.12, U-20): магазин
+  /// сразу в разделе мебели этой вкладки («Интерьер»; рядом — «Декор» и
+  /// «Игрушки»), а не на списке категорий; закрыли магазин — снова
+  /// расстановка, лента на месте.
+  Future<void> _shopFromFurnish() async {
+    // Лента уходит, пока открыт магазин: купленное встаёт в комнату у
+    // всех на глазах, без рамок мест. Сцена роста при этом не играет —
+    // человек ещё обставляет.
+    setState(() {
+      _furnishing = false;
+      _picked = null;
+      _surfaceTab = false;
+    });
+    await _openShop(section: ShopSection.furniture);
+    if (!mounted) return;
+    _startFurnishing();
+  }
 
   /// Профиль — единственный экран с ветвлением: из него открываются рост,
   /// дневник и настройки (КП 14.1, 14.2).
@@ -662,7 +707,26 @@ class _HomeScreenState extends State<HomeScreen>
   /// Один обработчик на оба случая: для человека это одно действие —
   /// решить, что здесь стоит. Лист сам покажет «убрать», если место занято.
   void _openSlotSheet(RoomSlot slot) {
-    showSlotSheet(context: context, game: widget.game, slot: slot);
+    showSlotSheet(
+      context: context,
+      game: widget.game,
+      slot: slot,
+      keepBottom: _stripTop(context),
+    );
+  }
+
+  /// Сколько точек снизу экрана занимают лапа и проверочная лента эмоций
+  /// над ней (на планшете — слева от лапы) с зазором: окна в комнате встают
+  /// выше (заказчик 10.10: «ничего поверх лапы и ленты»; окно вещи — 06.12,
+  /// U-25). Места — те же, что у самой ленты в [_RoomScene].
+  double _stripTop(BuildContext context) {
+    final bottom = TabletScale.isTablet(context)
+        ? math.max(
+            _RoomScene._stripBottomTablet,
+            MediaQuery.viewPaddingOf(context).bottom + 4,
+          )
+        : _RoomScene._stripBottom + TabletScale.bottomLift(context);
+    return bottom + EmotionTestStrip.height + 8;
   }
 
   /// Горшок в ванной. Механики в КП нет — кнопка стоит, чтобы заказчик
@@ -1693,6 +1757,8 @@ class _HomeScreenState extends State<HomeScreen>
                       furnishBarHeight: _furnishing && !_surfaceTab
                           ? _furnishBarHeight
                           : 0,
+                      shopSlot: _shopSlot,
+                      shopCover: _shopCover,
                       picked: _picked,
                       surfacePreview: _surfacePreview,
                       room: _room,
@@ -1887,10 +1953,7 @@ class _HomeScreenState extends State<HomeScreen>
                         onPick: (item) => setState(() => _picked = item),
                         onSurface: _pickSurface,
                         onSurfaceTab: (on) => setState(() => _surfaceTab = on),
-                        onShop: () {
-                          _stopFurnishing();
-                          _openShop();
-                        },
+                        onShop: _shopFromFurnish,
                         onDone: _stopFurnishing,
                       ),
                     ),
@@ -2001,6 +2064,8 @@ class _RoomScene extends StatelessWidget {
     required this.furnishing,
     required this.slotHints,
     this.furnishBarHeight = 0,
+    this.shopSlot,
+    this.shopCover = 0,
     required this.picked,
     this.surfacePreview,
     required this.room,
@@ -2086,6 +2151,12 @@ class _RoomScene extends StatelessWidget {
   /// приподнимается над ней ровно настолько, чтобы места, куда встанет вещь
   /// в руках, вышли из-под ленты ([furnishLift]).
   final double furnishBarHeight;
+
+  /// Открыт магазин: место только что купленной вещи ([shopSlot]) и
+  /// сколько точек снизу закрывает панель ([shopCover]). Комната
+  /// приподнимается, чтобы вещь была видна над панелью (U-23).
+  final RoomSlot? shopSlot;
+  final double shopCover;
 
   /// Вещь в руках: подсвечиваются только те места, куда она встанет.
   final ShopItem? picked;
@@ -2211,18 +2282,47 @@ class _RoomScene extends StatelessWidget {
           focusX: _cradle ? CradleScene.focusX : null,
         );
         final held = picked;
-        final lift = furnishBarHeight <= 0
-            ? 0.0
-            : furnishLift(
-                game: game,
-                slots: [
-                  for (final slot in slotsOf(room))
-                    if (held == null || slot.takes(held)) slot,
-                ],
-                frame: frame.rect,
-                barTop: c.maxHeight - furnishBarHeight,
-                topInset: MediaQuery.paddingOf(context).top,
-              );
+        final topInset = MediaQuery.paddingOf(context).top;
+        final shop = shopSlot;
+        final double lift;
+        double? slotBottom;
+        if (furnishBarHeight > 0) {
+          // Обустройство: места, куда встанет вещь в руках (без вещи — все),
+          // видны целиком над лентой (U-51).
+          final shown = shownSlotBoxes(
+            game,
+            room,
+            framed: framedSlots(game, room, hint: slotHints, picked: held),
+          );
+          final barTop = c.maxHeight - furnishBarHeight;
+          lift = furnishLift(
+            boxes: [
+              for (final MapEntry(key: slot, value: box) in shown.entries)
+                if (held == null || slot.takes(held)) box,
+            ],
+            frame: frame.rect,
+            barTop: barTop,
+            topInset: topInset,
+          );
+          // Все места сразу над лентой не помещаются (маленький телефон,
+          // планшет): комната поднята, насколько пускает верх, а рамки
+          // пустых мест укорачиваются до части над лентой (U-51).
+          slotBottom = furnishVisibleBottom(
+            frame: frame.rect,
+            barTop: barTop,
+            lift: lift,
+          );
+        } else if (shop != null && shopCover > 0 && shop.room == room) {
+          // Открыт магазин: купленное видно над его панелью (U-23).
+          lift = furnishLift(
+            boxes: [slotBoxIn(game, shop)],
+            frame: frame.rect,
+            barTop: c.maxHeight - shopCover,
+            topInset: topInset,
+          );
+        } else {
+          lift = 0;
+        }
         return ClipRect(
           child: TweenAnimationBuilder<double>(
             tween: Tween(end: lift),
@@ -2230,7 +2330,14 @@ class _RoomScene extends StatelessWidget {
             curve: Curves.easeOutCubic,
             builder: (context, dy, child) =>
                 Transform.translate(offset: Offset(0, -dy), child: child),
-            child: _build(context, frame),
+            child: _build(
+              context,
+              frame,
+              // комнату приподняли над магазином — лента эмоций не едет
+              // вместе с ней поверх купленного (U-23)
+              shopLift: furnishBarHeight <= 0 && lift > 0,
+              slotBottom: slotBottom,
+            ),
           ),
         );
       },
@@ -2261,7 +2368,12 @@ class _RoomScene extends StatelessWidget {
           ) ==
           BabyLook.lying;
 
-  Widget _build(BuildContext context, RoomFrame frame) {
+  Widget _build(
+    BuildContext context,
+    RoomFrame frame, {
+    bool shopLift = false,
+    double? slotBottom,
+  }) {
     // Малыш стадий 1–2 (`docs/baby-stage.md`): по стадии сервера
     // (`kBabyByStage`, включено 05.12), проверочная плитка подменяет её до
     // перезапуска. Кнопки кухни и ванной — по той же стадии.
@@ -2304,7 +2416,12 @@ class _RoomScene extends StatelessWidget {
     // ложились бы стеклом прямо на неё: «Выйти» внизу профиля стояло на
     // плитках (второй осмотр 01.12). Пока поверх главного экрана открыто
     // что-то ещё, лента на планшете тает.
-    final stripShown = !tablet || ModalRoute.isCurrentOf(context) != false;
+    //
+    // Комната приподнята над панелью магазина (U-23): лента ехала бы вверх
+    // вместе с комнатой и ложилась на купленный ковёр — пока магазин
+    // открыт, она тает и на телефоне (под панелью её и так не видно).
+    final stripShown =
+        !shopLift && (!tablet || ModalRoute.isCurrentOf(context) != false);
     return Stack(
       children: [
         // Потолок — всё, что выше кадра комнаты. Рисуется кодом, пока нет
@@ -2410,10 +2527,15 @@ class _RoomScene extends StatelessWidget {
         // тогда мишки там не было). С 01.12 мишка стоит на коврике, но
         // ⚠ ждёт согласования: включать ли поглаживание в ванной (сервер
         // `record_care('pet')`) — вопрос заказчику; до его «да» — как было.
+        // В игровой мишка ловит нажатие сам и только по своей фигуре
+        // (U-22, заказчик 06.12): тап мимо него — по пустой стене, полу,
+        // мебели рядом — мишка не гладит.
         Positioned.fill(
           child: GestureDetector(
             behavior: HitTestBehavior.opaque,
-            onTap: room == RoomKind.bath ? null : onPet,
+            onTap: room == RoomKind.bath || room == RoomKind.nursery
+                ? null
+                : onPet,
           ),
         ),
         // Ванная (заказчик 01.12): мишка стоит на коврике, по «Искупаться» —
@@ -2537,6 +2659,7 @@ class _RoomScene extends StatelessWidget {
             depth: SlotDepth.behind,
             hint: slotHints,
             picked: picked,
+            visibleBottom: slotBottom,
             onTapItem: (slot, _) => onSlotTap(slot),
             onTapEmpty: onSlotTap,
           ),
@@ -2639,6 +2762,8 @@ class _RoomScene extends StatelessWidget {
                               arms: growthArms,
                               onTap: controller.petBear,
                               onDone: onBearDone,
+                              // только по фигуре (U-22)
+                              hitFigureOnly: true,
                             ),
                           ),
                         ],
@@ -2666,6 +2791,7 @@ class _RoomScene extends StatelessWidget {
             room: room,
             hint: slotHints,
             picked: picked,
+            visibleBottom: slotBottom,
             onTapItem: (slot, _) => onSlotTap(slot),
             onTapEmpty: onSlotTap,
           ),
@@ -2869,28 +2995,20 @@ class _RoomScene extends StatelessWidget {
             // сцену (на карточке — закрывает её).
             child: _GrowthGate(
               director: growth,
-              child: tablet
-                  ? IgnorePointer(
-                      ignoring: !stripShown,
-                      child: AnimatedOpacity(
-                        opacity: stripShown ? 1 : 0,
-                        duration: const Duration(milliseconds: 250),
-                        child: EmotionTestStrip(
-                          cue: faceCue,
-                          skin: controller.state.skin,
-                          serverStage: controller.state.stage,
-                          growth: growth,
-                          onGrow: onGrowTest,
-                        ),
-                      ),
-                    )
-                  : EmotionTestStrip(
-                      cue: faceCue,
-                      skin: controller.state.skin,
-                      serverStage: controller.state.stage,
-                      growth: growth,
-                      onGrow: onGrowTest,
-                    ),
+              child: IgnorePointer(
+                ignoring: !stripShown,
+                child: AnimatedOpacity(
+                  opacity: stripShown ? 1 : 0,
+                  duration: const Duration(milliseconds: 250),
+                  child: EmotionTestStrip(
+                    cue: faceCue,
+                    skin: controller.state.skin,
+                    serverStage: controller.state.stage,
+                    growth: growth,
+                    onGrow: onGrowTest,
+                  ),
+                ),
+              ),
             ),
           ),
         // Мишка спит, а мы в другой комнате (заказчик 26.09): посередине —

@@ -265,8 +265,7 @@ void main() {
             if (slot.takes(held)) slot,
         ];
         final lift = furnishLift(
-          game: game,
-          slots: slots,
+          boxes: [for (final slot in slots) slotBoxIn(game, slot)],
           frame: frame,
           barTop: scene.height - 200,
           topInset: topInset,
@@ -290,10 +289,9 @@ void main() {
       final frame = Rect.fromLTWH(0, -400, 800, 800 * 1672 / 941);
       for (final held in [null, ItemCatalog.byId('pic_bear')]) {
         final lift = furnishLift(
-          game: game,
-          slots: [
+          boxes: [
             for (final slot in slotsOf(RoomKind.nursery))
-              if (held == null || slot.takes(held)) slot,
+              if (held == null || slot.takes(held)) slotBoxIn(game, slot),
           ],
           frame: frame,
           barTop: scene.height - 200,

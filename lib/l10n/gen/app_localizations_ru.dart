@@ -749,7 +749,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get itemFloorCarpet => 'Ковролин';
 
   @override
-  String get itemFloorLight => 'Беленый дуб';
+  String get itemFloorLight => 'Белёный дуб';
 
   @override
   String get itemFloorWood => 'Светлое дерево';
