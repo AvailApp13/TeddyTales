@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:teddy_tales/bear/bear.dart';
@@ -124,6 +125,53 @@ void main() {
       Colors.transparent,
       reason: 'комната над листом обучения не затемняется (U-33)',
     );
+  });
+
+  testWidgets('касание комнаты над листом урок не сбрасывает', (tester) async {
+    // Проверка 06.12: комната не затемнена, мишка над листом живой — ребёнок
+    // трогает его, а лист молча закрывал уровень и сбрасывал прогресс.
+    await openQuiz(tester, const Size(375, 667));
+    await tester.tap(find.text(right));
+    await tester.pump(const Duration(milliseconds: 1300));
+    await tester.pumpAndSettle();
+    expect(find.text('Задание 2 из 10'), findsOneWidget);
+
+    final route = ModalRoute.of(tester.element(find.byType(LearningScreen)))!;
+    expect(route.barrierDismissible, isFalse);
+    // голова мишки над листом, середина комнаты, верхний угол
+    for (final spot in const [
+      Offset(187, 300),
+      Offset(187, 120),
+      Offset(20, 20),
+    ]) {
+      await tester.tapAt(spot);
+      await tester.pumpAndSettle();
+      expect(find.text('Задание 2 из 10'), findsOneWidget);
+    }
+
+    // Стрелка «назад» по-прежнему выходит из уровня к сетке уровней.
+    await tester.tap(find.byIcon(Icons.chevron_left));
+    await tester.pumpAndSettle();
+    expect(find.byType(LearningScreen), findsOneWidget);
+    expect(find.textContaining('Задание'), findsNothing);
+  });
+
+  testWidgets('Escape — шаг назад, как стрелка: уровень → категории → закрыт', (
+    tester,
+  ) async {
+    await openQuiz(tester, const Size(375, 667));
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Задание'), findsNothing);
+    expect(find.text('Цвета и формы'), findsOneWidget);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(find.text('Счёт и простая логика'), findsOneWidget);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(find.byType(LearningScreen), findsNothing);
   });
 
   testWidgets('на большом телефоне плитки выше, лист всё равно ниже мишки', (

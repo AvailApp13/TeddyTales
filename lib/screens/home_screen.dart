@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/foundation.dart' show ValueListenable, kIsWeb;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:flutter/material.dart';
@@ -61,6 +61,7 @@ import '../widgets/tablet_scale.dart';
 import '../widgets/baby_body.dart';
 import '../widgets/kitchen_baby.dart';
 import '../widgets/kitchen_bear.dart';
+import '../widgets/lesson_lift.dart';
 import '../widgets/nursery_baby.dart';
 import '../widgets/stats_test_panel.dart';
 import '../bear/bear_life.dart';
@@ -440,6 +441,11 @@ class _HomeScreenState extends State<HomeScreen>
   /// нижние места (ковёр) не прятались под лентой (заказчик 10.10).
   double _furnishBarHeight = 0;
 
+  /// Открыт лист обучения и его высота (0 — закрыт): комната поднимается
+  /// над ним, чтобы мишка был виден весь урок ([LessonLift], U-33).
+  bool _lessonOpen = false;
+  final ValueNotifier<double> _lessonSheet = ValueNotifier(0);
+
   /// Выбор стен или пола в ленте обустройства. Свои и бесплатные ставятся
   /// сразу; платные сначала примеряются — комната уже в новом цвете, пока
   /// человек решает в окне покупки, — и остаются, только если купили.
@@ -533,16 +539,8 @@ class _HomeScreenState extends State<HomeScreen>
         _startFurnishing();
       case AppSection.shop:
         _openShop();
-      // Обучение — лист по содержимому под подбородком мишки, комната не
-      // затемнена; верный ответ — «Восторг» мишки над листом (U-33, макет
-      // 06.12, вариант А).
       case AppSection.learning:
-        showSectionSheet<void>(
-          context: context,
-          fitContent: true,
-          builder: (_) =>
-              LearningScreen(game: widget.game, onCorrect: _learnJoy),
-        );
+        _openLearning();
       case AppSection.catalog:
         _openSheet(CatalogScreen(controller: widget.controller));
       case AppSection.profile:
@@ -552,6 +550,26 @@ class _HomeScreenState extends State<HomeScreen>
       case AppSection.home:
         break;
     }
+  }
+
+  /// Обучение — лист по содержимому под подбородком мишки, комната не
+  /// затемнена; верный ответ — «Восторг» мишки над листом (U-33, макет
+  /// 06.12, вариант А). Пока лист открыт, комната приподнята над ним ровно
+  /// настолько, чтобы голова мишки была видна: у новорождённого и малыша
+  /// она ниже, чем у «ребёнка» на макете ([LessonLift]).
+  Future<void> _openLearning() async {
+    setState(() => _lessonOpen = true);
+    await showSectionSheet<void>(
+      context: context,
+      fitContent: true,
+      onHeight: (height) {
+        if (_lessonOpen) _lessonSheet.value = height;
+      },
+      builder: (_) => LearningScreen(game: widget.game, onCorrect: _learnJoy),
+    );
+    if (!mounted) return;
+    _lessonSheet.value = 0;
+    setState(() => _lessonOpen = false);
   }
 
   /// Когда мишка последний раз начал «Восторг» за верный ответ в обучении.
@@ -1332,6 +1350,7 @@ class _HomeScreenState extends State<HomeScreen>
       ..onEvent = null
       ..dispose();
     _faceCue.dispose();
+    _lessonSheet.dispose();
     super.dispose();
   }
 
@@ -1598,6 +1617,8 @@ class _HomeScreenState extends State<HomeScreen>
                     furnishBarHeight: _furnishing && !_surfaceTab
                         ? _furnishBarHeight
                         : 0,
+                    lessonOpen: _lessonOpen,
+                    lessonSheet: _lessonSheet,
                     picked: _picked,
                     surfacePreview: _surfacePreview,
                     room: _room,
@@ -1867,6 +1888,8 @@ class _RoomScene extends StatelessWidget {
     required this.furnishing,
     required this.slotHints,
     this.furnishBarHeight = 0,
+    required this.lessonOpen,
+    required this.lessonSheet,
     required this.picked,
     this.surfacePreview,
     required this.room,
@@ -1952,6 +1975,12 @@ class _RoomScene extends StatelessWidget {
   /// приподнимается над ней ровно настолько, чтобы места, куда встанет вещь
   /// в руках, вышли из-под ленты ([furnishLift]).
   final double furnishBarHeight;
+
+  /// Открыт лист обучения ([lessonOpen]) и его высота снизу экрана
+  /// ([lessonSheet], 0 — закрыт): комната приподнимается над ним так, чтобы
+  /// голова мишки была видна весь урок ([LessonLift], U-33).
+  final bool lessonOpen;
+  final ValueListenable<double> lessonSheet;
 
   /// Вещь в руках: подсвечиваются только те места, куда она встанет.
   final ShopItem? picked;
@@ -2096,7 +2125,14 @@ class _RoomScene extends StatelessWidget {
             curve: Curves.easeOutCubic,
             builder: (context, dy, child) =>
                 Transform.translate(offset: Offset(0, -dy), child: child),
-            child: _build(context, frame),
+            child: LessonLift(
+              sheet: lessonSheet,
+              topReserve:
+                  _headerBottom(context, c.maxWidth) +
+                  14 +
+                  CareStatsPanel.height,
+              child: _build(context, frame),
+            ),
           ),
         );
       },
@@ -2175,7 +2211,12 @@ class _RoomScene extends StatelessWidget {
     // ложились бы стеклом прямо на неё: «Выйти» внизу профиля стояло на
     // плитках (второй осмотр 01.12). Пока поверх главного экрана открыто
     // что-то ещё, лента на планшете тает.
-    final stripShown = !tablet || ModalRoute.isCurrentOf(context) != false;
+    //
+    // Открыт урок (U-33): комната приподнята над листом обучения, и лента
+    // ехала бы вверх вместе с ней и выглядывала над листом — пока урок
+    // открыт, она тает и на телефоне (под листом её и так не видно).
+    final stripShown =
+        !lessonOpen && (!tablet || ModalRoute.isCurrentOf(context) != false);
     return Stack(
       children: [
         // Потолок — всё, что выше кадра комнаты. Рисуется кодом, пока нет
@@ -2740,28 +2781,20 @@ class _RoomScene extends StatelessWidget {
             // сцену (на карточке — закрывает её).
             child: _GrowthGate(
               director: growth,
-              child: tablet
-                  ? IgnorePointer(
-                      ignoring: !stripShown,
-                      child: AnimatedOpacity(
-                        opacity: stripShown ? 1 : 0,
-                        duration: const Duration(milliseconds: 250),
-                        child: EmotionTestStrip(
-                          cue: faceCue,
-                          skin: controller.state.skin,
-                          serverStage: controller.state.stage,
-                          growth: growth,
-                          onGrow: onGrowTest,
-                        ),
-                      ),
-                    )
-                  : EmotionTestStrip(
-                      cue: faceCue,
-                      skin: controller.state.skin,
-                      serverStage: controller.state.stage,
-                      growth: growth,
-                      onGrow: onGrowTest,
-                    ),
+              child: IgnorePointer(
+                ignoring: !stripShown,
+                child: AnimatedOpacity(
+                  opacity: stripShown ? 1 : 0,
+                  duration: const Duration(milliseconds: 250),
+                  child: EmotionTestStrip(
+                    cue: faceCue,
+                    skin: controller.state.skin,
+                    serverStage: controller.state.stage,
+                    growth: growth,
+                    onGrow: onGrowTest,
+                  ),
+                ),
+              ),
             ),
           ),
         // Мишка спит, а мы в другой комнате (заказчик 26.09): посередине —
