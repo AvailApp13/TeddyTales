@@ -115,6 +115,65 @@ void main() {
       expect(slot.y, lessThan(cameraOf(RoomKind.nursery).standLine));
     });
 
+    test('сетка размеров 07.12 (вариант А): точки мест — проекция 3D-мест', () {
+      // Заказчик 07.12: игрушки — вглубь, на 2,00 м (позади мишки, у
+      // ковра), полка левее, картины разведены, место у задней стены
+      // правее (tool/nursery3d/items.py, SPOTS; docs/nursery3d.md, раздел 4).
+      // u = 757 + 1300·x / y, v = 715 + 1300·(0,7252 − z) / y; задняя стена
+      // — y 5,326 м.
+      const back = 5.326;
+      double u(double x, double y) => (757 + 1300 * x / y) / 941;
+      double v(double y, [double z = 0]) =>
+          (715 + 1300 * (0.7252 - z) / y) / 1672;
+      const eps = 0.0015;
+      final toyL = slotById('nursery.toy_left')!;
+      final toyR = slotById('nursery.toy_right')!;
+      expect(toyL.x, closeTo(u(-0.90, 2.0), eps));
+      expect(toyL.y, closeTo(v(2.0), eps));
+      expect(toyR.x, closeTo(u(0.03, 2.0), eps));
+      expect(toyR.y, closeTo(v(2.0), eps));
+      expect(slotById('nursery.wall_shelf')!.x, closeTo(u(-0.20, back), eps));
+      expect(slotById('nursery.wall_shelf')!.y, closeTo(v(back, 1.77), eps));
+      expect(slotById('nursery.wall_pic_left')!.x, closeTo(u(-1.52, back), eps));
+      expect(slotById('nursery.wall_pic_right')!.x, closeTo(u(-0.95, back), eps));
+      // Место у задней стены: точка — перед вещи, а не корень у стены
+      // (расхождение записано в паспорте); сдвиг — та же проекция 7 см.
+      expect(
+        slotById('nursery.floor_right')!.x,
+        closeTo(0.720 + u(-0.26, back) - u(-0.33, back), eps),
+      );
+      // Игрушки на этих местах — 0,70 размера: ожидаемая ширина 0,36 → 0,25,
+      // а принимаются те же шесть игрушек, что и раньше.
+      for (final slot in [toyL, toyR]) {
+        expect(slot.metres, closeTo(0.25, 0.001));
+        expect(slot.y, lessThan(cameraOf(RoomKind.nursery).standLine));
+        expect(
+          ItemCatalog.all.where(slot.takes).map((i) => i.id).toSet(),
+          {'teddy', 'teddy_cream', 'bunny', 'bunny_pink', 'cubes', 'pyramid'},
+        );
+      }
+    });
+
+    test('сетка размеров 07.12: игрушки у ног меньше, полки во всю ширину', () {
+      // Слой той же игрушки на месте у ковра — 0,70 размера на глубине
+      // 2,00 м (было 1,62): на экране ~0,57 прежнего. Полки на wall_shelf —
+      // 0,90 м: шире картин (0,47 м) почти вдвое.
+      double w(String key) => roomRenders[key]!.width;
+      for (final toy in ['teddy', 'bunny', 'cubes', 'pyramid']) {
+        for (final side in ['toy_left', 'toy_right']) {
+          final key = 'nursery.$side/$toy';
+          expect(roomRenders.containsKey(key), isTrue, reason: key);
+        }
+      }
+      for (final shelf in ['shelf', 'shelf_house', 'shelf_moon']) {
+        expect(
+          w('nursery.wall_shelf/$shelf'),
+          greaterThan(w('nursery.wall_shelf/pic_heart') * 1.5),
+          reason: shelf,
+        );
+      }
+    });
+
     test('в 3D-комнате картинки вещей не выходят за край экрана', () {
       // Проверка 09.10: справа столик, корзины, растения срезались краем
       // экрана на 12–36 %, комод — на 19–28 %. Самый вытянутый ходовой

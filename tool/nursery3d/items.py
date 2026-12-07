@@ -68,7 +68,9 @@ SPOTS = {
     # ног и 80 см задней стены, поэтому три места разведены по глубине:
     # комод у задней стены — правым краем у края экрана Android; в углу
     # рядом с ним — растение или корзина; игрушка — впереди, у ног мишки.
-    'nursery.floor_right': dict(kind='back', x=-0.33, face=-90),
+    # 07.12 (сетка размеров, вариант А): правее на 7 см (−0,33 → −0,26) —
+    # растение меньше заходит за девочку (было 10–12 %, стало 4–5 %).
+    'nursery.floor_right': dict(kind='back', x=-0.26, face=-90),
     'nursery.corner_right': dict(kind='floor', x=0.05, y=4.10, face=-100),
     'nursery.rug': dict(kind='rug', x=-0.33, y=1.62),
     # Игрушки — по бокам от мишки, на ковре, на той же глубине, что и он:
@@ -76,13 +78,23 @@ SPOTS = {
     # игрушки на 7 % крупнее прежних картинок (прежняя камера мерила
     # неточно), и край уха срезался экраном Android 20:9 — места сдвинуты к
     # мишке на 1,2 и 0,6 см (10.10).
-    'nursery.toy_left': dict(kind='floor', x=-0.658, y=1.62, face=-70),
-    'nursery.toy_right': dict(kind='floor', x=-0.036, y=1.62, face=-110),
+    # 07.12 (заказчик, сетка размеров, вариант А «игрушки рядом, а не под
+    # ногами»): у ног, на глубине мишки, игрушка выходила в масштабе самого
+    # мишки (0,35 его роста на экране), заходила за него на 14–28 % и под
+    # проверочную ленту эмоций до 64 %. Места отодвинуты вглубь — 1,62 →
+    # 2,00 м, то есть позади мишки, на полу у ковра, между креслом и ногами;
+    # слева — левее (−0,658 → −0,90), справа — правее (−0,036 → +0,03).
+    # Сами игрушки на этих местах меньше — TOY_SPOT_SIZE.
+    'nursery.toy_left': dict(kind='floor', x=-0.90, y=2.00, face=-70),
+    'nursery.toy_right': dict(kind='floor', x=0.03, y=2.00, face=-110),
     # Полка выше на 15 см — комод до неё не достаёт; левее на 9 см — не
     # срезается краем экрана. Картины сдвинуты влево за ней — над мишкой.
-    'nursery.wall_shelf': dict(kind='wall', x=-0.09, z=1.77),
-    'nursery.wall_pic_left': dict(kind='wall', x=-1.50, z=1.95),
-    'nursery.wall_pic_right': dict(kind='wall', x=-0.82, z=1.95),
+    # 07.12 (вариант А): полки — во всю ширину места (SHELF_WIDTH), поэтому
+    # место левее ещё на 11 см (−0,09 → −0,20), а картины разведены: левая
+    # −1,50 → −1,52, правая −0,82 → −0,95 — между картинами и полкой 7–10 см.
+    'nursery.wall_shelf': dict(kind='wall', x=-0.20, z=1.77),
+    'nursery.wall_pic_left': dict(kind='wall', x=-1.52, z=1.95),
+    'nursery.wall_pic_right': dict(kind='wall', x=-0.95, z=1.95),
 }
 
 # Что считается в 3D: ковры, картины, полка, кресло (заказчик 09.10).
@@ -154,6 +166,22 @@ REAL_SIZE = {'armchair', 'armchair_sage', 'armchair_flower', 'armchair_bean',
 # кресло и «Кресло-цветок» теперь ниже подоконника — заказчик это принял.
 CHAIR_SIZE = 0.68
 
+# Заказчик 07.12 (сетка размеров игровой, вариант А): игрушки на местах
+# toy_left / toy_right — 0,70 обычного размера. Мягкая игрушка выходит
+# 0,21 × 0,26 м — четверть роста мишки, как в жизни; на экране — 0,20 роста
+# мишки вместо 0,35. Множитель именно места, а не рода: та же игрушка в углу
+# (corner_right) остаётся прежней.
+TOY_SPOT_SIZE = 0.70
+TOY_SPOTS = {'nursery.toy_left', 'nursery.toy_right'}
+
+# Заказчик 07.12 (вариант А): полки на месте wall_shelf — во всю ширину
+# места, 0,90 м («Полка» и «Луна» были 0,72 м — × 1,25, полка-домик 0,61 м —
+# × 1,48): рядом с картинами 0,47 м полка больше не «крошечная». Верх полки
+# — вровень с верхом картин (SHELF_TOP_Z). Картины на этом месте — прежнего
+# размера.
+SHELF_WIDTH = 0.90
+SHELF_TOP_Z = 2.245
+
 # Своя глубина вещи на месте (вместо y из SPOTS). Розовое кресло — модель,
 # развёрнутая на 50°, его левый подлокотник выступает к нам дальше, чем у
 # вещей-картинок: на 3,40 м его срезал край большого телефона (14 %), на
@@ -175,6 +203,18 @@ DEPTH = {
 
 def item_scale(item_id):
     return CHAIR_SIZE if item_id in REAL_SIZE else SCALE
+
+
+def item_width(slot_id, item_id):
+    """Ширина вещи на этом месте в метрах 3D-комнаты: ширина рода × множитель,
+    у игрушек на местах toy_* — ещё × TOY_SPOT_SIZE, полки на wall_shelf —
+    во всю ширину места (SHELF_WIDTH)."""
+    if slot_id == 'nursery.wall_shelf' and item_id.startswith('shelf'):
+        return SHELF_WIDTH
+    w = WIDTH[item_id] * item_scale(item_id)
+    if slot_id in TOY_SPOTS:
+        w *= TOY_SPOT_SIZE
+    return w
 
 
 # Ковёр на картинке магазина снят сверху под углом: круглые глаза мишки
@@ -275,10 +315,10 @@ def link(ob):
 # Каждая вещь строится в своих осях: пол — z = 0, перед смотрит в −y,
 # центр — в начале координат. Настенные — в плоскости XZ, лицом в −y.
 
-def build_card(item_id, tex_dir, depth):
-    """Картина или полка: картинка магазина на тонкой основе у стены."""
+def build_card(item_id, tex_dir, depth, w):
+    """Картина или полка: картинка магазина на тонкой основе у стены; w —
+    ширина в метрах (item_width)."""
     path, aspect, _ = prepare_texture(item_id, tex_dir)
-    w = WIDTH[item_id] * SCALE
     h = w * aspect
     me = bpy.data.meshes.new(item_id)
     me.from_pydata([(-w / 2, 0, -h / 2), (w / 2, 0, -h / 2), (w / 2, 0, h / 2),
@@ -562,7 +602,7 @@ def picture_material(name, path):
     return m
 
 
-def build_standee(item_id, tex_dir):
+def build_standee(item_id, tex_dir, w):
     """Вещь — сама утверждённая картинка (заказчик 10.10: «можно переводить
     остальное»). Так в играх с неподвижной камерой ставят нарисованные вещи в
     3D-сцену: вид — рисунок, размер, место и тень — из сцены. Картинка стоит
@@ -572,7 +612,6 @@ def build_standee(item_id, tex_dir):
     невидимый силуэт вещи — контур картинки, вытянутый назад на глубину
     вещи (DEPTH); сама картинка тени не бросает."""
     path, aspect, contour = prepare_texture(item_id, tex_dir)
-    w = WIDTH[item_id] * item_scale(item_id)
     h = w * aspect
     me = bpy.data.meshes.new(item_id)
     me.from_pydata([(-w / 2, 0, 0), (w / 2, 0, 0), (w / 2, 0, h), (-w / 2, 0, h)], [],
@@ -606,17 +645,18 @@ def build_standee(item_id, tex_dir):
     return [card, shadow]
 
 
-def build_item(item_id, tex_dir):
+def build_item(slot_id, item_id, tex_dir):
+    w = item_width(slot_id, item_id)
     if item_id.startswith('rug'):
         return build_rug(item_id, tex_dir)
     if item_id.startswith('pic_'):
-        return build_card(item_id, tex_dir, 0.025)
+        return build_card(item_id, tex_dir, 0.025, w)
     if item_id.startswith('shelf'):
-        return build_card(item_id, tex_dir, 0.05)
+        return build_card(item_id, tex_dir, 0.05, w)
     if item_id == 'armchair':
         return build_armchair(item_id)
     if item_id in DEPTH:
-        return build_standee(item_id, tex_dir)
+        return build_standee(item_id, tex_dir, w)
     raise SystemExit(f'нет модели для {item_id}')
 
 
@@ -660,10 +700,16 @@ def place(objs, slot_id, item_id=None):
     standee = bool(objs[0].get('standee'))
     if s['kind'] == 'wall':
         depth = objs[0].get('wall_depth', 0.03)
-        root.location = (s['x'], room.D - depth, s['z'])
+        z = s['z']
+        if slot_id == 'nursery.wall_shelf' and item_id and item_id.startswith('shelf'):
+            # полка во всю ширину места — верхом вровень с картинами (07.12)
+            dg = bpy.context.evaluated_depsgraph_get()
+            h = max(v.co.z for v in objs[0].evaluated_get(dg).data.vertices) * 2
+            z = SHELF_TOP_Z - h / 2
+        root.location = (s['x'], room.D - depth, z)
     elif standee and s['kind'] == 'left':
         # картинка лицом к камере, задним краем силуэта — к левой стене
-        w = WIDTH[objs[0].name] * item_scale(objs[0].name)
+        w = item_width(slot_id, objs[0].name)
         root.rotation_euler = (0, 0, facing_camera(-room.WL + 0.035 + w / 2, s['y']))
         bpy.context.view_layer.update()
         x0, _ = footprint_x(objs)
@@ -772,7 +818,7 @@ def render_job(slot_id, item_id, out, samples, scale):
     room.lights()
     cam = room.camera()
     tex_dir = out / 'tex'
-    objs = build_item(item_id, tex_dir)
+    objs = build_item(slot_id, item_id, tex_dir)
     place(objs, slot_id, item_id)
     standee = bool(objs[0].get('standee'))
     corners = None

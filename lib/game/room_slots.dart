@@ -165,10 +165,13 @@ const List<RoomSlot> nursery3dSlots = [
   // Задняя стена справа от мишки. Заказчик 09.10: «ни кресло, ни кровать
   // не должны установиться — максимум тумбочки, шкафчики, цветы, пальмы»;
   // кукольный домик и домик из фетра — тоже сюда (ответ на проверку 09.10).
+  // 07.12 (сетка размеров, вариант А): место правее на 7 см (x −0,33 →
+  // −0,26 м) — растение меньше заходит за мишку; точка сдвинута на ту же
+  // проекцию (+17,1 px кадра).
   RoomSlot(
     id: 'nursery.floor_right',
     room: RoomKind.nursery,
-    x: 0.720,
+    x: 0.738,
     y: 0.545,
     fit: ItemFit.floor,
     metres: 1.10,
@@ -213,13 +216,21 @@ const List<RoomSlot> nursery3dSlots = [
   // 10.10: игрушки в 3D на 7 % крупнее прежних картинок, и ухо крайней
   // срезалось экраном Android 20:9 — места чуть ближе к мишке (как в
   // tool/nursery3d/items.py).
+  //
+  // 07.12 (заказчик, сетка размеров игровой, вариант А «игрушки рядом, а не
+  // под ногами»): у ног игрушка выходила в масштабе самого мишки, заходила
+  // за него и под ленту эмоций. Места отодвинуты вглубь, на пол у ковра
+  // позади мишки: 3D-точки (−0,90; 2,00) и (+0,03; 2,00) м — проекция
+  // u 172,0 / 776,5, v 1186,4 кадра; игрушки на них — 0,70 размера
+  // (TOY_SPOT_SIZE в items.py), поэтому и ожидаемая ширина 0,36 → 0,25.
+  // Вместимость (maxMetres) — прежняя: принимаются те же шесть игрушек.
   RoomSlot(
     id: 'nursery.toy_left',
     room: RoomKind.nursery,
-    x: 0.240,
-    y: 0.775,
+    x: 0.183,
+    y: 0.710,
     fit: ItemFit.floor,
-    metres: 0.36,
+    metres: 0.25,
     maxMetres: 0.40,
     depth: 5,
     groups: {ItemGroup.plush, ItemGroup.toys},
@@ -227,10 +238,10 @@ const List<RoomSlot> nursery3dSlots = [
   RoomSlot(
     id: 'nursery.toy_right',
     room: RoomKind.nursery,
-    x: 0.774,
-    y: 0.775,
+    x: 0.825,
+    y: 0.710,
     fit: ItemFit.floor,
-    metres: 0.36,
+    metres: 0.25,
     maxMetres: 0.40,
     depth: 5,
     groups: {ItemGroup.plush, ItemGroup.toys},
@@ -239,10 +250,14 @@ const List<RoomSlot> nursery3dSlots = [
   // растением и лампой наверху доставал до полки, а полка-луна срезалась
   // краем экрана — полка поднята на 15 см (1,77 м) и сдвинута на 9 см
   // влево, картины — влево за ней, теперь они ровно над мишкой.
+  //
+  // 07.12 (вариант А): полки — во всю ширину места 0,90 м, верх вровень с
+  // картинами; место левее ещё на 11 см (x −0,20 м → u 708,2), картины
+  // разведены: левая x −1,52 (u 386,0), правая x −0,95 (u 525,1).
   RoomSlot(
     id: 'nursery.wall_shelf',
     room: RoomKind.nursery,
-    x: 0.781,
+    x: 0.753,
     y: 0.275,
     fit: ItemFit.wall,
     metres: 0.90,
@@ -251,7 +266,7 @@ const List<RoomSlot> nursery3dSlots = [
   RoomSlot(
     id: 'nursery.wall_pic_left',
     room: RoomKind.nursery,
-    x: 0.415,
+    x: 0.410,
     y: 0.249,
     fit: ItemFit.wall,
     metres: 0.55,
@@ -260,7 +275,7 @@ const List<RoomSlot> nursery3dSlots = [
   RoomSlot(
     id: 'nursery.wall_pic_right',
     room: RoomKind.nursery,
-    x: 0.592,
+    x: 0.558,
     y: 0.249,
     fit: ItemFit.wall,
     metres: 0.55,
