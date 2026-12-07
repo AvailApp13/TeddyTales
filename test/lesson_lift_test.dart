@@ -1,3 +1,7 @@
+// Грузит настоящий риг мишки (rive_native) — метка «rive», см. dart_test.yaml.
+@Tags(['rive'])
+library;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';

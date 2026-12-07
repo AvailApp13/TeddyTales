@@ -134,5 +134,5 @@ void main() {
     final corner = Offset(body.left + 4, body.bottom - 4);
     await tester.tapAt(corner);
     expect((pets, under), (1, 1));
-  });
+  }, tags: ['rive']);
 }
