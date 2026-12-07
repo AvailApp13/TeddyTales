@@ -1537,16 +1537,11 @@ class _BathSceneState extends State<BathScene>
   Rect _frameRectOf(Rect r) =>
       Rect.fromPoints(_scene(r.topLeft), _scene(r.bottomRight));
 
-  /// Коробка стоящего мишка — как в игровой: стоит на линии пола кадра.
-  Rect get _standBox {
-    final f = widget.frame;
-    return Rect.fromLTWH(
-      f.bearCenterX - f.bearHeight * 0.6,
-      f.bearTop,
-      f.bearHeight * 1.2,
-      f.bearHeight,
-    );
-  }
+  /// Коробка стоящего мишка — как в игровой: стоит на линии пола кадра, на
+  /// 15 % мельче общего роста, стопы на прежней линии
+  /// ([RoomFrame.grownBearBox], заказчик 07.12). Пар садится по ней же. В
+  /// ванне ([_tubBox]) — прежний размер: туда он уходит, растаяв в паре.
+  Rect get _standBox => widget.frame.grownBearBox;
 
   /// Коробка мишка в ванне.
   Rect get _tubBox {

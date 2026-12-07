@@ -76,6 +76,7 @@ import '../bear/bear_life.dart';
 import '../widgets/room_item_sheet.dart';
 import '../widgets/room_ceiling.dart';
 import '../widgets/room_slot_layer.dart';
+import '../game/room_camera.dart' show grownBearFeet;
 import '../widgets/room_scene_backdrop.dart';
 import '../widgets/purchase_confirm.dart';
 import '../widgets/room_surfaces.dart';
@@ -2205,6 +2206,61 @@ class _RoomReadyGate extends StatelessWidget {
   );
 }
 
+/// Место облачка-реплики в игровой: верх [top] и правый край [right] (к
+/// голове), [tail] — куда тянется хвостик. Левый край — у края экрана, его
+/// ставит [_RoomScene._bubble].
+///
+/// Меры — доли роста от макушки и вертикали того вида, что на сцене:
+/// «ребёнок» с 07.12 мельче ([RoomFrame.grownBearHeight]), у малыша
+/// облачко — по прежнему росту комнаты. Хвостик — от правого верхнего угла
+/// облачка к левому боку капюшона на уровне ушей; у малыша — к его голове
+/// ([NurseryBaby.tailPoint]).
+@visibleForTesting
+({double top, double right, Offset tail}) speechBubbleSpot(
+  RoomFrame frame,
+  BabyLook look,
+) {
+  final h = look.isBaby ? frame.bearHeight : frame.grownBearHeight;
+  final bearTop = look.isBaby ? frame.bearTop : frame.grownBearTop;
+  return (
+    top: bearTop + 0.035 * h,
+    right: frame.bearCenterX - 0.14 * h,
+    tail: look.isBaby
+        ? NurseryBaby.tailPoint(frame)
+        : Offset(frame.bearCenterX - 0.195 * h, bearTop + 0.24 * h),
+  );
+}
+
+/// Где мишка на сцене — видимая фигура, приблизительно: по ней светит
+/// свет сцены роста, стоит окно в затемнении и растёт мишка (от стоп —
+/// низа коробки). «Ребёнок» — голова с ушами 230…795 и стопы на 978
+/// артборда 1024 (артборд — рост мишки, по середине — вертикаль мишки), по
+/// своему росту [RoomFrame.grownBearHeight] (с 07.12 на 15 % мельче, стопы
+/// на прежней линии); малыш — его тело и голова ([NurseryBaby]).
+@visibleForTesting
+Rect growthBoxOf(RoomFrame frame, BabyLook look) {
+  if (!look.isBaby) {
+    final h = frame.grownBearHeight;
+    final top = frame.grownBearTop;
+    return Rect.fromLTRB(
+      frame.bearCenterX - 0.275 * h,
+      top + 0.02 * h,
+      frame.bearCenterX + 0.276 * h,
+      top + grownBearFeet * h,
+    );
+  }
+  final body = BabyBody.place(
+    NurseryBaby.origin(frame),
+    NurseryBaby.unit(frame),
+    BabyBody.sitBox,
+  );
+  final head = Rect.fromPoints(
+    NurseryBaby.toScene(frame, const Offset(250, 20)),
+    NurseryBaby.toScene(frame, const Offset(780, 560)),
+  );
+  return body.expandToInclude(head);
+}
+
 /// Характер для кухни. Заглушка `kTestKitchenTrait` — снять любую
 /// реакцию на угощение без смены характера.
 BearTrait _kitchenTrait(BearTrait trait) {
@@ -2577,7 +2633,7 @@ class _RoomScene extends StatelessWidget {
           ? growthStage
           : faceCue.stage.value,
     );
-    final growthBox = _growthBox(frame, look);
+    final growthBox = growthBoxOf(frame, look);
     final buttons = buttonStage(
       hero: hero,
       server: controller.state.stage,
@@ -2917,7 +2973,10 @@ class _RoomScene extends StatelessWidget {
             child: GrowthBearMotion(
               director: growth,
               pivot: growthBox.bottomCenter,
-              height: frame.bearHeight,
+              // рост того вида, что на сцене: «ребёнок» мельче (07.12)
+              height: look.isBaby
+                  ? frame.bearHeight
+                  : frame.grownBearHeight,
               child: AnimatedSwitcher(
                 duration: Duration(
                   milliseconds: growth.visible && growth.reduced ? 500 : 300,
@@ -2938,11 +2997,10 @@ class _RoomScene extends StatelessWidget {
                     : Stack(
                         key: const ValueKey('nursery-child'),
                         children: [
-                          Positioned(
-                            left: frame.bearCenterX - frame.bearHeight * 0.6,
-                            top: frame.bearTop,
-                            width: frame.bearHeight * 1.2,
-                            height: frame.bearHeight,
+                          // На 15 % мельче общего роста, стопы на прежней
+                          // линии ([kGrownBearScale], заказчик 07.12).
+                          Positioned.fromRect(
+                            rect: frame.grownBearBox,
                             // Без приветственной эмоции при входе (заказчик
                             // 26.09): мишка просто стоит и дышит.
                             child: RiveBearTrial(
@@ -3253,17 +3311,11 @@ class _RoomScene extends StatelessWidget {
     bool hidden = false,
     bool scene = false,
   }) {
-    final h = frame.bearHeight;
+    final spot = speechBubbleSpot(frame, look);
     final left = MediaQuery.paddingOf(context).left + 8;
-    final right = frame.bearCenterX - 0.14 * h;
-    final top = frame.bearTop + 0.035 * h;
-    final width = math.max(96.0, right - left);
-    // Хвостик — от правого верхнего угла облачка к левому боку капюшона,
-    // на уровне ушей. У малыша облачко на том же месте, хвостик — к его
-    // голове ([NurseryBaby.tailPoint]).
-    final to = look.isBaby
-        ? NurseryBaby.tailPoint(frame)
-        : Offset(frame.bearCenterX - 0.195 * h, frame.bearTop + 0.24 * h);
+    final top = spot.top;
+    final width = math.max(96.0, spot.right - left);
+    final to = spot.tail;
     final tail = Offset(to.dx - (left + width), to.dy - top);
     final bubble = Align(
       alignment: Alignment.topRight,
@@ -3302,33 +3354,6 @@ class _RoomScene extends StatelessWidget {
               ),
             ),
     );
-  }
-
-  /// Где мишка на сцене — видимая фигура, приблизительно: по ней светит
-  /// свет сцены роста, стоит окно в затемнении и растёт мишка (от стоп).
-  /// «Ребёнок» — голова с ушами 230…795 и стопы на 978 артборда 1024
-  /// (артборд — рост мишки, по середине — вертикаль мишки); малыш — его
-  /// тело и голова ([NurseryBaby]).
-  Rect _growthBox(RoomFrame frame, BabyLook look) {
-    final h = frame.bearHeight;
-    if (!look.isBaby) {
-      return Rect.fromLTRB(
-        frame.bearCenterX - 0.275 * h,
-        frame.bearTop + 0.02 * h,
-        frame.bearCenterX + 0.276 * h,
-        frame.bearTop + 0.955 * h,
-      );
-    }
-    final body = BabyBody.place(
-      NurseryBaby.origin(frame),
-      NurseryBaby.unit(frame),
-      BabyBody.sitBox,
-    );
-    final head = Rect.fromPoints(
-      NurseryBaby.toScene(frame, const Offset(250, 20)),
-      NurseryBaby.toScene(frame, const Offset(780, 560)),
-    );
-    return body.expandToInclude(head);
   }
 
   /// Карточка после роста: стадия, что открылось, рост, монеты (если

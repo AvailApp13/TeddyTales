@@ -498,6 +498,29 @@ void main() {
     expect(ignoring(), isTrue);
   });
 
+  testWidgets('стоящий мишка на 15 % мельче, стопы на прежней линии; в ванне '
+      '— прежнего размера', (tester) async {
+    // Заказчик 07.12: взрослый вид в игровой и стоя в ванной — ×0,85
+    // ([kGrownBearScale]); мишка в ванне, ванна и шторка — как были.
+    final frame = RoomFrame.of(scene, RoomKind.bath);
+    await tester.pumpWidget(bath());
+    final r = tester.getRect(find.byKey(BathScene.bearKey));
+    expect(r, frame.grownBearBox);
+    expect(r.height, closeTo(frame.bearHeight * kGrownBearScale, 0.01));
+    expect(r.center.dx, closeTo(frame.bearCenterX, 0.01));
+    expect(
+      r.top + grownBearFeet * r.height,
+      closeTo(frame.bearTop + grownBearFeet * frame.bearHeight, 0.01),
+    );
+    // в ванне — коробка ванны, от роста стоящего не зависит
+    await tester.pumpWidget(bath(run: 1));
+    await wait(tester, 2);
+    final tub = tester.getRect(find.byKey(BathScene.bearKey));
+    final f = frame.rect;
+    expect(tub.width, closeTo(BathScene.tubSide * f.width, 0.01));
+    expect(tub.left, closeTo(f.left + BathScene.tubLeft * f.width, 0.01));
+  });
+
   testWidgets('«убрать анимацию»: только переходы, купание то же', (
     tester,
   ) async {

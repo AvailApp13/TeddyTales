@@ -163,6 +163,26 @@ class RoomFrame {
   /// Верх мишки.
   double get bearTop => standY - bearHeight;
 
+  /// Рост взрослого мишка («ребёнок») в игровой и стоя в ванной:
+  /// [bearHeight] × [kGrownBearScale] (заказчик 07.12). Кухня, спальня и
+  /// малыш берут прежний [bearHeight].
+  double get grownBearHeight => bearHeight * kGrownBearScale;
+
+  /// Верх взрослого мишка: уменьшен вокруг стоп — подошвы
+  /// ([grownBearFeet] роста от верха) на той же линии, что при
+  /// [bearHeight].
+  double get grownBearTop =>
+      bearTop + grownBearFeet * (bearHeight - grownBearHeight);
+
+  /// Коробка Rive-мишка «ребёнок» в игровой и стоя в ванной: ширина 1,2
+  /// роста, артборд вписан по высоте и прижат к низу.
+  Rect get grownBearBox => Rect.fromLTWH(
+    bearCenterX - grownBearHeight * 0.6,
+    grownBearTop,
+    grownBearHeight * 1.2,
+    grownBearHeight,
+  );
+
   /// Полосы, в которых мишку видно, сверху вниз.
   ///
   /// Обычно одна — он весь на виду. В комнате с мебелью переднего плана их
