@@ -110,6 +110,9 @@ class PetHeader extends StatelessWidget {
                   girl: skin == BearSkin.girl,
                 ),
                 subtitleTrailing: formatAge(context.l10n, age),
+                // Не помещается и в самом мелком кегле — «3 мес. 12 дн.»,
+                // чтобы стадия была видна целиком (заказчик 07.12).
+                subtitleTrailingShort: formatAgeShort(context.l10n, age),
                 size: 13.5,
                 weight: 800,
                 // Поля капсулы — 8, а не 14 (U-10 и его проверка): на

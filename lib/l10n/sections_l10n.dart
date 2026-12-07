@@ -101,3 +101,11 @@ String formatAge(AppLocalizations l10n, GameAge age) {
   if (age.days == 0) return l10n.ageMonths(age.months);
   return l10n.ageMonthsDays(age.months, age.days);
 }
+
+/// Тот же возраст сокращённо — «3 мес. 12 дн.»: в шапке, когда полный
+/// возраст не даёт уместить стадию (заказчик 07.12, U-10).
+String formatAgeShort(AppLocalizations l10n, GameAge age) {
+  if (age.months == 0) return l10n.ageDaysShort(age.days);
+  if (age.days == 0) return l10n.ageMonthsShort(age.months);
+  return l10n.ageMonthsDaysShort(age.months, age.days);
+}

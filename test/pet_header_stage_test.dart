@@ -47,7 +47,8 @@ void main() {
     await tester.pump();
 
     expect(find.textContaining('Тедди'), findsOneWidget);
-    expect(find.textContaining('0 дней'), findsOneWidget);
+    // Не помещается — возраст сокращённо: «0 дн.» (U-10, 07.12).
+    expect(find.textContaining(RegExp(r'0 дн(ей|\.)')), findsOneWidget);
     expect(find.text('Новорождённый'), findsOneWidget);
     expect(find.text('5000'), findsOneWidget);
   });

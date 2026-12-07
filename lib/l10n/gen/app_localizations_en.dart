@@ -48,6 +48,21 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String ageDaysShort(int count) {
+    return '$count d';
+  }
+
+  @override
+  String ageMonthsShort(int count) {
+    return '$count mo';
+  }
+
+  @override
+  String ageMonthsDaysShort(int months, int days) {
+    return '$months mo $days d';
+  }
+
+  @override
   String ageYears(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,

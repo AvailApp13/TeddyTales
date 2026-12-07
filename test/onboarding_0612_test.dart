@@ -280,7 +280,10 @@ void main() {
       );
       expect(firstLine(tester), 'Ваня-Медвежонок');
       // Возраст никогда не уходит под многоточие.
-      final age = find.textContaining('3 месяца 12 дней');
+      // Не помещается — сокращённо, «3 мес. 12 дн.» (заказчик 07.12).
+      final age = find.textContaining(
+        RegExp(r'3 (месяца|мес\.) 12 (дней|дн\.)'),
+      );
       expect(age, findsOneWidget);
       final text = tester.widget<Text>(age);
       expect(text.overflow, isNot(TextOverflow.ellipsis));

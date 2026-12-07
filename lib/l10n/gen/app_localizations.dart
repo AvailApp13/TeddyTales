@@ -118,6 +118,24 @@ abstract class AppLocalizations {
   /// **'{months, plural, one{{months} месяц} few{{months} месяца} other{{months} месяцев}} {days, plural, one{{days} день} few{{days} дня} other{{days} дней}}'**
   String ageMonthsDays(int months, int days);
 
+  /// Сокращённый возраст в шапке, когда полный не помещается (U-10): 2 дн.
+  ///
+  /// In ru, this message translates to:
+  /// **'{count} дн.'**
+  String ageDaysShort(int count);
+
+  /// Сокращённый возраст в шапке (U-10): 1 мес.
+  ///
+  /// In ru, this message translates to:
+  /// **'{count} мес.'**
+  String ageMonthsShort(int count);
+
+  /// Сокращённый возраст в шапке (U-10): 3 мес. 12 дн.
+  ///
+  /// In ru, this message translates to:
+  /// **'{months} мес. {days} дн.'**
+  String ageMonthsDaysShort(int months, int days);
+
   /// No description provided for @ageYears.
   ///
   /// In ru, this message translates to:

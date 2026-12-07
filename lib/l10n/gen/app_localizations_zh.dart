@@ -24,6 +24,21 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String ageDaysShort(int count) {
+    return '$count天';
+  }
+
+  @override
+  String ageMonthsShort(int count) {
+    return '$count个月';
+  }
+
+  @override
+  String ageMonthsDaysShort(int months, int days) {
+    return '$months个月$days天';
+  }
+
+  @override
   String ageYears(int count) {
     return '$count岁';
   }

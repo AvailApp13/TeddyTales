@@ -52,6 +52,21 @@ class AppLocalizationsRu extends AppLocalizations {
   }
 
   @override
+  String ageDaysShort(int count) {
+    return '$count дн.';
+  }
+
+  @override
+  String ageMonthsShort(int count) {
+    return '$count мес.';
+  }
+
+  @override
+  String ageMonthsDaysShort(int months, int days) {
+    return '$months мес. $days дн.';
+  }
+
+  @override
   String ageYears(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,

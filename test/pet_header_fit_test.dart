@@ -7,6 +7,7 @@ import 'package:teddy_tales/bear/bear.dart';
 import 'package:teddy_tales/game/game_calendar.dart';
 import 'package:teddy_tales/game/pet_profile.dart';
 import 'package:teddy_tales/l10n/l10n.dart';
+import 'package:teddy_tales/l10n/sections_l10n.dart';
 import 'package:teddy_tales/theme/app_theme.dart';
 import 'package:teddy_tales/widgets/pet_header.dart';
 import 'package:teddy_tales/widgets/scene_label.dart';
@@ -197,6 +198,109 @@ void main() {
         age: age,
       );
       expectWhole(lines, 'ru 430 ${stage.name}');
+    }
+  });
+
+  test('сокращённый возраст (заказчик 07.12, U-10)', () {
+    final ru = lookupAppLocalizations(const Locale('ru'));
+    final en = lookupAppLocalizations(const Locale('en'));
+    final zh = lookupAppLocalizations(const Locale('zh'));
+    for (final (l10n, months, days, want) in [
+      (ru, 3, 12, '3 мес. 12 дн.'),
+      (ru, 1, 0, '1 мес.'),
+      (ru, 0, 2, '2 дн.'),
+      (ru, 0, 0, '0 дн.'),
+      (ru, 11, 21, '11 мес. 21 дн.'),
+      (en, 3, 12, '3 mo 12 d'),
+      (en, 1, 0, '1 mo'),
+      (en, 0, 1, '1 d'),
+      (zh, 3, 12, '3个月12天'),
+    ]) {
+      expect(formatAgeShort(l10n, GameAge(months: months, days: days)), want);
+    }
+  });
+
+  testWidgets('iPhone 375, ru: не помещается — сокращается возраст, а не '
+      'стадия: «Подрастающий · 3 мес. 12 дн.»', (tester) async {
+    for (final (stage, age, title, tail) in [
+      (BearStage.growing, month3, 'Подрастающий', ' · 3 мес. 12 дн.'),
+      (
+        BearStage.growing,
+        const GameAge(months: 11, days: 28),
+        'Подрастающий',
+        ' · 11 мес. 28 дн.',
+      ),
+      (BearStage.firstSteps, month3, 'Первые шаги', ' · 3 мес. 12 дн.'),
+      (BearStage.newborn, month3, 'Новорождённый', ' · 3 мес. 12 дн.'),
+    ]) {
+      final lines = await header(
+        tester,
+        screen: 375,
+        lang: 'ru',
+        stage: stage,
+        age: age,
+      );
+      expectWhole(lines, 'ru 375 ${stage.name}');
+      expect(lines[1].text.toPlainText(), title);
+      expect(lines[2].text.toPlainText(), tail);
+    }
+  });
+
+  testWidgets('помещается — полные слова: ru 390 и 430, «0 дней» на 375', (
+    tester,
+  ) async {
+    for (final (screen, stage, age, tail) in [
+      (390.0, BearStage.growing, month3, ' · 3 месяца 12 дней'),
+      (430.0, BearStage.growing, month3, ' · 3 месяца 12 дней'),
+      (
+        430.0,
+        BearStage.growing,
+        const GameAge(months: 11, days: 28),
+        ' · 11 месяцев 28 дней',
+      ),
+      (375.0, BearStage.adult, month3, ' · 3 месяца 12 дней'),
+      (
+        375.0,
+        BearStage.newborn,
+        const GameAge(months: 0, days: 0),
+        ' · 0 дней',
+      ),
+      (
+        375.0,
+        BearStage.crawling,
+        const GameAge(months: 0, days: 28),
+        ' · 28 дней',
+      ),
+    ]) {
+      final lines = await header(
+        tester,
+        screen: screen,
+        lang: 'ru',
+        stage: stage,
+        age: age,
+      );
+      expectWhole(lines, 'ru $screen ${stage.name}');
+      expect(lines[2].text.toPlainText(), tail, reason: 'ru $screen');
+    }
+  });
+
+  testWidgets('iPhone 375, en: «Crawling baby · 3 mo 12 d», шире — полностью', (
+    tester,
+  ) async {
+    for (final (screen, tail) in [
+      (375.0, ' · 3 mo 12 d'),
+      (390.0, ' · 3 months 12 days'),
+    ]) {
+      final lines = await header(
+        tester,
+        screen: screen,
+        lang: 'en',
+        stage: BearStage.crawling,
+        age: month3,
+      );
+      expectWhole(lines, 'en $screen');
+      expect(lines[1].text.toPlainText(), 'Crawling baby');
+      expect(lines[2].text.toPlainText(), tail);
     }
   });
 

@@ -26,6 +26,7 @@ class SceneLabel extends StatelessWidget {
     this.padding = const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
     this.subtitle,
     this.subtitleTrailing,
+    this.subtitleTrailingShort,
   });
 
   /// Основной текст.
@@ -52,6 +53,12 @@ class SceneLabel extends StatelessWidget {
   /// шапке (тест 06.12, U-10). Не обрезается никогда: не хватает места —
   /// многоточием сокращается [subtitle], а не она.
   final String? subtitleTrailing;
+
+  /// Сокращённая [subtitleTrailing] — «3 мес. 12 дн.» вместо «3 месяца
+  /// 12 дней» (заказчик 07.12, U-10). Ставится, только когда с полной
+  /// припиской [subtitle] не помещается даже в самом мелком кегле; на
+  /// широком экране — полные слова.
+  final String? subtitleTrailingShort;
 
   /// Ширина первой строки надписи — текста с припиской — без полей
   /// капсулы: тем же стилем, каким её нарисует [SceneLabel] (с запасными
@@ -148,7 +155,7 @@ class SceneLabel extends StatelessWidget {
     );
     final tail = subtitleTrailing;
     if (tail == null) return first(style);
-    final rest = ' · $tail';
+    final short = subtitleTrailingShort;
     return LayoutBuilder(
       builder: (context, c) {
         // Мерить тем же стилем, каким нарисует Text: с унаследованным от
@@ -166,14 +173,21 @@ class SceneLabel extends StatelessWidget {
           return width;
         }
 
-        final full = width('${subtitle!}$rest', style);
-        // Помещается — как есть; чуть не помещается — строка чуть мельче,
-        // но целиком; совсем не помещается — мельче, и сокращается стадия,
-        // возраст — никогда (U-10). Запас в 3 точки: впритык два куска
-        // строки раскладываются с округлением, и стадия уходила под
-        // многоточие на долю точки.
+        var rest = ' · $tail';
+        var full = width('${subtitle!}$rest', style);
+        // Запас в 3 точки: впритык два куска строки раскладываются с
+        // округлением, и стадия уходила под многоточие на долю точки.
         const spare = 3.0;
         final room = c.maxWidth - spare;
+        // Даже в самом мелком кегле стадия не помещается целиком —
+        // сокращается возраст: «3 мес. 12 дн.» (заказчик 07.12, U-10).
+        if (short != null && full * minSubtitleScale > room) {
+          rest = ' · $short';
+          full = width('${subtitle!}$rest', style);
+        }
+        // Помещается — как есть; чуть не помещается — строка чуть мельче,
+        // но целиком; совсем не помещается — мельче, и сокращается стадия,
+        // возраст — никогда (U-10).
         final scale = full <= room
             ? 1.0
             : (room / full).clamp(minSubtitleScale, 1.0);

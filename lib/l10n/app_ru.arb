@@ -27,6 +27,36 @@
     }
   },
   "ageMonthsDays": "{months, plural, one{{months} месяц} few{{months} месяца} other{{months} месяцев}} {days, plural, one{{days} день} few{{days} дня} other{{days} дней}}",
+  "@ageDaysShort": {
+    "description": "Сокращённый возраст в шапке, когда полный не помещается (U-10): 2 дн.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "ageDaysShort": "{count} дн.",
+  "@ageMonthsShort": {
+    "description": "Сокращённый возраст в шапке (U-10): 1 мес.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "ageMonthsShort": "{count} мес.",
+  "@ageMonthsDaysShort": {
+    "description": "Сокращённый возраст в шапке (U-10): 3 мес. 12 дн.",
+    "placeholders": {
+      "months": {
+        "type": "int"
+      },
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "ageMonthsDaysShort": "{months} мес. {days} дн.",
   "@ageYears": {
     "placeholders": {
       "count": {
