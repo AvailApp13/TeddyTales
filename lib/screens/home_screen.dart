@@ -30,6 +30,7 @@ import '../l10n/l10n.dart';
 import '../l10n/sections_l10n.dart' show girlVerb, petDisplayName, stageTitle;
 import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
+import '../widgets/day_window.dart';
 import '../widgets/emotion_test_strip.dart';
 import '../widgets/fade_swap.dart';
 import '../widgets/alarm_sheet.dart';
@@ -386,6 +387,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
     final assets = [
       RoomKind.nursery.asset,
       ...RoomSurfaces.layersOf(widget.game),
+      if (kNursery3d) ...DayWindow.layers,
     ];
     _roomReadyFallback = Timer(const Duration(seconds: 4), _showRoomReady);
     unawaited(
@@ -2727,6 +2729,11 @@ class _RoomScene extends StatelessWidget {
             rect: frame.rect,
             child: RoomSurfaces(game: game, preview: surfacePreview),
           ),
+        // Вид за окном живой (заказчик 08.12, «Двор»): облака плывут, дерево
+        // и кусты качаются, ласточки пролетают. Над стенами, под мебелью и
+        // мишкой; вне стекла не рисует ничего.
+        if (room == RoomKind.nursery && kNursery3d)
+          Positioned.fromRect(rect: frame.rect, child: const DayWindow()),
         // Спальня живая: мишка лежит отдельным слоем поверх комнаты, дышит
         // и моргает, а передний край одеяла и свет ночника идут над ним.
         // Буквы z рисуются последними — они выше всего, в просвете стены.
