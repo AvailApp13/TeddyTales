@@ -110,6 +110,12 @@ flutter build web --release --base-href /TeddyTales/ --dart-define=RIVE_NATIVE_W
 `assets_src/rooms/nursery3d/measure.json`. Меняется игровая — обновлять
 паспорт.
 
+**Вид за окном игровой — «Двор» из Blender** (заказчик 08.12: «из
+блендера, чтобы потом делать замены», без Higgsfield и ElevenLabs):
+сменный слой под отделкой (стекло в `trim.webp` прозрачное), облака,
+качание листвы, ореол солнца, ласточки — `lib/widgets/day_window.dart`,
+слои `assets/rooms/nursery/window/`, сборка `tool/nursery3d/outdoor_yard.py`,
+`window_pack.py`; паспорт — `docs/nursery3d.md`, раздел 3а.
 Мебель — тоже из 3D (заказчик 09.10): вещь считается на своём месте той же
 камерой и светом, слой с тенью кладётся поверх комнаты
 (`tool/nursery3d/items.py`, `lib/game/room_renders.dart`). Места и план —
