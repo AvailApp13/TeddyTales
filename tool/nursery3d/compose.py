@@ -1,10 +1,13 @@
 """Слои игровой из рендера Blender (tool/nursery3d/scene.py).
 
 Свет стен и пола посчитан с белым альбедо, поэтому любой цвет или узор —
-это цвет × свет. Отделка, потолок, вид за окном и тюль берутся из рендера
-как есть и лежат поверх. Порядок в приложении (снизу вверх):
+это цвет × свет. Отделка, потолок и тюль берутся из рендера как есть и
+лежат поверх. Стекло окна в отделке прозрачное (с 08.12): вид за окном —
+отдельные живые слои (outdoor_yard.py → window_pack.py, DayWindow в
+приложении). Порядок в приложении (снизу вверх):
 
-    стена (непрозрачная, на весь кадр) → пол → отделка → тюль → мебель.
+    стена (непрозрачная, на весь кадр) → пол → отделка → тюль → вид за
+    окном (по маске стекла) → мебель.
 
 Альфа пола делится на «сколько осталось после отделки»: в пикселе на краю
 плинтуса пол и плинтус делят его ровно по покрытию, без серой каймы.
@@ -140,11 +143,11 @@ class Room:
         return Image.fromarray(np.dstack([rgb, (alpha * 255 + 0.5).astype(np.uint8)]), 'RGBA')
 
     def trim_layer(self):
-        """Отделка, потолок и вид за окном — из рендера как есть.
+        """Отделка и потолок — из рендера как есть; стекло прозрачное.
 
         Редкие тёмные точки на стыках брусков рамы (куда свет не доходит)
         заменяются средним из соседних светлых пикселей."""
-        cov = self.above_floor()
+        cov = np.clip(self.mask['trim'] + self.mask['ceiling'], 0, 1)
         lin = self.rgb * self.exposure
         dark = (room_lum(lin) < 0.08) & (self.mask['trim'] > 0.5)
         if dark.any():
@@ -414,7 +417,11 @@ def build(r, root):
         floors[fid] = lay
         print(f'{fid:16s} {(base / "floors" / f"{fid}.webp").stat().st_size // 1024:5d} КБ')
 
-    default = stack([walls['wall_rose'], floors['floor_wood'], trim, curt])
+    # Картинка по умолчанию — со статичным видом в окне (слои вида должны
+    # быть уже собраны window_pack.py): пока живые слои грузятся, окно то же.
+    import window_pack
+    view = window_pack.static_frame(trim.size)
+    default = stack([walls['wall_rose'], floors['floor_wood'], view, trim, curt])
     default.save(root / 'assets/rooms/nursery3d.jpg', quality=92, optimize=True,
                  progressive=True)
 

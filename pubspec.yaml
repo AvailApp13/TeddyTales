@@ -74,6 +74,9 @@ flutter:
     - assets/rooms/nursery/walls/
     - assets/rooms/nursery/floors/
     - assets/rooms/nursery/swatches/
+    # Вид за окном игровой — «Двор» слоями для оживления (заказчик 08.12,
+    # tool/nursery3d/outdoor_yard.py → window_pack.py).
+    - assets/rooms/nursery/window/
     # Вещи игровой, посчитанные в 3D на своих местах: слой вещи с тенью
     # (tool/nursery3d/items.py, заказчик 09.10).
     - assets/rooms/nursery/items/

@@ -7,14 +7,19 @@
 Запуск (Blender как модуль Python, ставится `pip install bpy==4.5.14`):
 
     python tool/nursery3d/scene.py --out <папка> [--scale 0.5] [--samples 64]
-        [--only light,masks,curtains]
+        [--only light,masks,curtains,glass,outdoor]
 
 Что считается:
   light.exr      — вся комната с белыми стенами и полом (альбедо NEUTRAL):
-                   свет стен и пола, отделка, потолок, вид за окном. Тюль
-                   невидим для камеры, но тень от него есть.
+                   свет стен и пола, отделка, потолок. Тюль невидим для
+                   камеры, но тень от него есть.
   mask_<класс>.png — покрытие класса с учётом того, что перед ним
                    (walls, floor, trim, ceiling, view), сглаженные края.
+                   view — стекло окна: где сквозь проём видна улица.
+  glass.png      — та же маска стекла крупно (×scale) по рамке VIEW_RECT —
+                   для window_pack.py.
+  outdoor        — вид за окном отдельными слоями (outdoor_yard.py), с 08.12
+                   «Двор»; отделка у стекла прозрачная, вид — сменный слой.
   curtains.png   — один тюль на прозрачном фоне: полупрозрачность настоящая,
                    кладётся поверх любой стены.
 
@@ -85,13 +90,18 @@ CURTAIN_NEAR = (PELMET_Y0 + 0.03, F_PX * _front / (VP[0] - 100))
 CURTAIN_MAIN = (depth_at_u(230) + 0.02, D - 0.03)
 ROD_Z = 2.50
 
+# Вид за окном (заказчик 08.12, «Двор»): слои улицы считаются по рамке вокруг
+# окна, u 60…300, v 100…820 кадра; солнце — в верхней левой створке.
+VIEW_RECT = (60, 300, 100, 820)          # u0, u1, v0, v1, px кадра
+SUN_UV = (136, 285)
+
 
 # --- Сцена ------------------------------------------------------------------
 
 def reset():
     bpy.ops.wm.read_factory_settings(use_empty=True)
     for coll in ('walls', 'floor', 'trim', 'ceiling', 'view', 'curtains',
-                 'shell'):
+                 'shell', 'bounce'):
         c = bpy.data.collections.new(coll)
         bpy.context.scene.collection.children.link(c)
 
@@ -338,19 +348,38 @@ def crown(name, loc, r, mat, seed, squash=1.12):
         p.use_smooth = True
     for c in ob.users_collection:
         c.objects.unlink(ob)
-    bpy.data.collections['view'].objects.link(ob)
+    bpy.data.collections['bounce'].objects.link(ob)
     ob.visible_shadow = False
     return ob
 
 
-def outdoor():
-    """Улица за окном — настоящие кроны, газон и небо в перспективе камеры.
+def glass_pane():
+    """Стекло окна — класс view: плоскость снаружи проёма, за рамой.
 
-    Заказчик 09.10: «чтобы в окне был более реалистичный вид». Всё освещено
-    тем же солнцем, что и комната. Тени от улицы в комнату не падают
-    (visible_shadow = False): пятна рам на полу остаются.
+    Камера видит сквозь неё (в light.exr её нет), в масках она — ровно то,
+    что видно сквозь проём: всё окно (откосы, рама, переплёт) стоит перед
+    ней. Свет и тени не трогает."""
+    x = -WL - WALL_T - 0.002
+    pane = bpy.data.objects.new('glass', bpy.data.meshes.new('glass'))
+    pane.data.from_pydata([(x, WIN_Y0 - 0.01, WIN_Z0 - 0.01), (x, WIN_Y1 + 0.01, WIN_Z0 - 0.01),
+                           (x, WIN_Y1 + 0.01, WIN_Z1 + 0.01), (x, WIN_Y0 - 0.01, WIN_Z1 + 0.01)],
+                          [], [(0, 1, 2, 3)])
+    bpy.data.collections['view'].objects.link(pane)
+    for attr in ('visible_shadow', 'visible_diffuse', 'visible_glossy',
+                 'visible_transmission', 'visible_volume_scatter'):
+        setattr(pane, attr, False)
+    return pane
+
+
+def outdoor():
+    """Улица за окном для света комнаты — кроны, газон и небо (09.10).
+
+    С 08.12 камера их не видит (вид за окном — слои outdoor_yard.py), но
+    они остаются в сцене: отражённый от них свет и свечение неба через окно
+    — часть света комнаты, без них light.exr был бы другим. Тени от улицы
+    в комнату не падают (visible_shadow = False): пятна рам на полу остаются.
     """
-    view = bpy.data.collections['view']
+    view = bpy.data.collections['bounce']
     sky = bpy.data.objects.new('sky_dome', bpy.data.meshes.new('sky_dome'))
     sx = -160.0
     sky.data.from_pydata([(sx, -80, -40), (sx, 480, -40), (sx, 480, 260), (sx, -80, 260)],
@@ -461,8 +490,9 @@ def build():
     box('pelmet', 'trim', (-WL, PELMET_Y0, ROD_Z - 0.03),
         (-WL + 0.15, D - 0.004, CEIL - CORNICE), white, 0.01)
 
-    # Вид за окном — улица в 3D.
+    # Улица прежняя — только для света комнаты; камере видно стекло.
     outdoor()
+    glass_pane()
 
     sheer = (sheer_material(), sheer_material('sheer_dense', 0.95))
     curtain('curtain_main', *CURTAIN_MAIN, sheer, 1)
@@ -674,8 +704,9 @@ def main():
 
     if 'light' in jobs:
         # Тюль невидим для камеры, но свет через него проходит и тень есть.
+        # Стекло (view) камера не видит: вид за окном — отдельные слои.
         collections_state(visible_camera={'walls', 'floor', 'trim', 'ceiling',
-                                          'view', 'shell'}, holdout=set())
+                                          'shell'}, holdout=set())
         render_exr(out / 'light.exr')
 
     if 'masks' in jobs:
@@ -697,6 +728,31 @@ def main():
         sc.cycles.samples = keep
         sc.cycles.use_denoising = True
 
+    if 'glass' in jobs:
+        # Маска стекла крупно, только рамка вида за окном: по ней
+        # window_pack.py обрезает слои улицы (альфа неба = стекло).
+        sc = bpy.context.scene
+        keep = sc.cycles.samples
+        sc.cycles.samples = 32
+        sc.cycles.use_denoising = False
+        sc.render.film_transparent = True
+        emission_override(True)
+        u0, u1, v0, v1 = VIEW_RECT
+        sc.render.use_border = True
+        sc.render.use_crop_to_border = True
+        sc.render.border_min_x, sc.render.border_max_x = u0 / W_PX, u1 / W_PX
+        sc.render.border_min_y, sc.render.border_max_y = 1 - v1 / H_PX, 1 - v0 / H_PX
+        collections_state(
+            visible_camera={'walls', 'floor', 'trim', 'ceiling', 'view', 'shell'},
+            holdout={'walls', 'floor', 'trim', 'ceiling', 'shell'},
+        )
+        render_png(out / 'glass.png')
+        sc.render.use_border = False
+        emission_override(False)
+        sc.render.film_transparent = False
+        sc.cycles.samples = keep
+        sc.cycles.use_denoising = True
+
     if 'curtains' in jobs:
         sc = bpy.context.scene
         sc.render.film_transparent = True
@@ -707,6 +763,14 @@ def main():
         )
         render_exr(out / 'curtains.exr')
         sc.render.film_transparent = False
+
+    if 'outdoor' in jobs:
+        # Вид за окном — своя сцена (улица, небо, облака) той же камерой;
+        # отдельный процесс: сцена комнаты ему не нужна.
+        import subprocess
+        subprocess.run([sys.executable, str(pathlib.Path(__file__).with_name('outdoor_yard.py')),
+                        '--out', str(out / 'outdoor'), '--scale', str(max(args.scale, 2.0)),
+                        '--samples', str(min(args.samples, 128))], check=True)
 
 
 if __name__ == '__main__':
