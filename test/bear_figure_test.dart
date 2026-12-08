@@ -39,6 +39,15 @@ void main() {
     }
   });
 
+  test('мальчик: уши по игрушке (08.12) — ухо ловит касание', () {
+    // середина видимой части нового уха (мир рига, `tool/rive/boy_ears.py`)
+    expect(hit(childBoyFigure, 356, 265), isTrue, reason: 'левое ухо');
+    expect(hit(childBoyFigure, 662, 263), isTrue, reason: 'правое ухо');
+    // над кончиком уха — стена
+    expect(hit(childBoyFigure, 300, 170), isFalse, reason: 'над левым ухом');
+    expect(hit(childBoyFigure, 730, 170), isFalse, reason: 'над правым ухом');
+  });
+
   test('малыш: голова и тело — по себе', () {
     expect(hit(babyHeadFigure, 512, 420), isTrue);
     expect(hit(babyHeadFigure, 100, 900), isFalse);

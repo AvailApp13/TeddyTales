@@ -1096,6 +1096,9 @@ final class _TrialPainter extends BasicArtboardPainter {
   // 0,18–0,30 кончик перелетал на 50–60 % и звенел до 0,8 с — смех
   // «подхватывало», капюшон хлестал втрое быстрее носа («желе»). Теперь
   // перелёт 5–10 %, кончик догоняет и успокаивается за одно колебание.
+  // Пружина поворачивает кончик (рад): у мальчика с ушами по игрушке
+  // (08.12, `tool/rive/boy_ears.py`) звено короче, и кончик проходит во
+  // столько же раз меньший путь — тот же размах относительно уха.
   final _Spring _earL = _Spring(freq: 4.2, damping: 0.65, limit: 0.3);
   final _Spring _earR = _Spring(freq: 3.9, damping: 0.65, limit: 0.3);
   final _Spring _hoodTip = _Spring(freq: 2.6, damping: 0.7, limit: 0.3);

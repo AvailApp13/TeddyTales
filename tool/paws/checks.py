@@ -51,6 +51,9 @@
 - `order` — нет `DrawRules` и ключей `KeyFrameId` на свойствах 121 и 296;
 - `size` — .riv ≤ 15 000 000 Б.
 (`check_mouths`, `check_eyes`, `check_keys` — в самой сборке, `rebuild_rig`.)
+Уши мальчика с 08.12 другие (`tool/rive/boy_ears.py`): сверки с 31e1897
+(`rest_identity`, `rest_sampled`, `rest_cli`, `idle_drift`) уши не
+сравнивают (`EAR_LAYERS`) — уши проверяет `tool/rive/check_ears.py`.
 """
 import hashlib
 import json
@@ -328,6 +331,41 @@ def save(path, img):
     Image.fromarray(np.clip(img, 0, 255).astype(np.uint8)).save(path)
 
 
+# --- уши мальчика v4 (заказчик 08.12) ---------------------------------------------------------
+# Уши мальчика заменены по игрушке (`tool/rive/boy_ears.py`): у 31e1897 они
+# другие, поэтому сверки с эталоном (покой, покой при выборке, CLI, дрейф
+# дыхания) уши не сравнивают — их проверяет `tool/rive/check_ears.py`
+# (покой против сборки до замены, стык с капюшоном по кадрам всех клипов).
+EAR_LAYERS = ['ear_left_img', 'ear_right_img']
+# швы уха с капюшоном (`rebuild_rig.SEAMS`): у 31e1897 и у ушей v4
+# (`boy_ears.SEAM_L/R`); капюшон ближе EAR_WELD ед. к ним в дрейфе не сравнивается
+EAR_SEAM_LINES = [[(366, 224), (401, 205), (412, 198)], [(621, 208), (639, 216), (647, 210)],
+                  [(368, 227), (403, 208), (414, 201)], [(618, 211), (636, 219), (644, 213)]]
+EAR_WELD = 28.0                  # SEAM_R 16 ед. + треугольник сетки капюшона (до 12 ед.)
+TEX_T = (85.9289, -149.3001)     # холст слоёв → мир: мир = K · пиксель + TEX_T
+
+
+def _near_lines(pts, lines):
+    """Расстояние от точек (N, 2) до ближайшей ломаной из lines, ед."""
+    d = np.full(len(pts), np.inf)
+    for line in lines:
+        for (ax, ay), (bx, by) in zip(line[:-1], line[1:]):
+            ab = np.array([bx - ax, by - ay], float)
+            t = np.clip(((pts - (ax, ay)) @ ab) / (ab @ ab), 0, 1)
+            q = np.array([ax, ay]) + t[:, None] * ab
+            d = np.minimum(d, np.hypot(*(pts - q).T))
+    return d
+
+
+def _ear_mask(rig, **kw):
+    """Где в покое видны уши (артборд/холст по kw): разница рендера с ушами
+    и без них, с запасом 2 px."""
+    a = R.render(rig, premultiplied=True, **kw)
+    b = R.render(rig, premultiplied=True, hide=EAR_LAYERS, **kw)
+    m = (np.abs(a - b).max(-1) > 0).astype(np.uint8)
+    return cv2.dilate(m, np.ones((5, 5), np.uint8)) > 0
+
+
 # --- check_rest_identity ----------------------------------------------------------------------
 BODY_LAYERS = ['shirt_img', 'sleeve_left_img', 'sleeve_right_img', 'paw_left_img', 'paw_right_img', 'hood_img']
 
@@ -363,8 +401,9 @@ def check_rest_identity(new, old, out):
     новым — кофта (иначе на подъёме дыра), и прозрачнее — не больше
     DOWN_PX_MAX пикселей (мех прежней лапы под рукавом)."""
     rn, ro = R.load(new), R.load(old)
-    a = R.render(ro, premultiplied=True)
-    b = R.render(rn, premultiplied=True)
+    # уши — без ушей у обоих (уши v4, `EAR_LAYERS`)
+    a = R.render(ro, premultiplied=True, hide=EAR_LAYERS)
+    b = R.render(rn, premultiplied=True, hide=EAR_LAYERS)
     drgb, da, up_bad, down_bad = _rest_compare(a, b, _surplus_zone(rn, ro, a))
     res = dict(max_rgb=round(float(drgb.max()), 3), n_rgb_over_1=int((drgb > 1.0 + 1e-3).sum()),
                max_alpha_up=round(float(da.max()), 3), n_alpha_up_over_1=int((da > 1.0 + 1e-3).sum()),
@@ -393,7 +432,7 @@ def check_rest_sampled(new, old, out):
     пикселей > 2/255 — не больше SAMPLED_PX2, кусков > 8/255 — не больше
     8 px каждый."""
     rn, ro = R.load(new), R.load(old)
-    kw = dict(view='artboard', size=1024, premultiplied=True)
+    kw = dict(view='artboard', size=1024, premultiplied=True, hide=EAR_LAYERS)   # уши v4 — без ушей
     a, b = R.render(ro, **kw), R.render(rn, **kw)
     ca = a[..., :3] + (1 - a[..., 3:4]) * CLI_BG
     cb = b[..., :3] + (1 - b[..., 3:4]) * CLI_BG
@@ -461,7 +500,13 @@ def check_rest_cli(new, old, out):
     except OSError:
         a = shot(old, os.path.join(out, 'ref_bind_cli.png'))
     b = shot(new, os.path.join(out, 'new_bind_cli.png'))
-    rep = _sampled_report(np.abs(a - b).max(-1), out, 'rest_cli')
+    d = np.abs(a - b).max(-1)
+    # уши v4: где видны уши той или другой сборки — не сравнивается
+    ears = _ear_mask(R.load(old), view='artboard', size=1024) | _ear_mask(R.load(new), view='artboard', size=1024)
+    if ears.shape == d.shape:
+        d[ears] = 0
+    rep = _sampled_report(d, out, 'rest_cli')
+    rep['ears_masked_px'] = int(ears.sum())
     rep.update(CLI_NOTE)
     return rep
 
@@ -561,6 +606,16 @@ def check_idle_drift(new, old, out, step=6, every=6):
     mn, mo = _top_layer_map(rn, step), _top_layer_map(ro, step)
     both = (mn['best'] >= 0) & (mo['best'] >= 0)
     lay_n = np.array([mn['cand'][i] if i >= 0 else '' for i in mn['best']])
+    lay_o = np.array([mo['cand'][i] if i >= 0 else '' for i in mo['best']])
+    # уши v4: точки, которые в покое показывает ухо той или другой сборки, —
+    # не сравниваются (уши другие); их проверяет `tool/rive/check_ears.py`
+    ear_pts = np.isin(lay_n, EAR_LAYERS) | np.isin(lay_o, EAR_LAYERS)
+    # ...и капюшон у шва с ухом (сварка `SEAMS`, SEAM_R = 16 ед. от линии, и
+    # треугольники, которые сварка задевает):
+    # там капюшон ходит вместе с ухом, а ухо другое
+    world = mn['pts'] * K + np.array(TEX_T)
+    ear_pts |= _near_lines(world, EAR_SEAM_LINES) <= EAR_WELD
+    both &= ~ear_pts
     rep = {}
     worst = (0.0, None, None)
     drift_max = np.zeros(len(mn['pts']))
