@@ -1,4 +1,5 @@
 import '../bear/bear_rig_spec.dart';
+import 'room_camera.dart' show grownBearScale;
 import 'test_stubs.dart';
 
 /// Кого показывать на экране: «ребёнка» (риг целиком, как было) или малыша
@@ -130,21 +131,33 @@ WashReply washReply({
   return picked != null ? WashReply.tileHint : WashReply.notYet;
 }
 
-/// Следующая стадия плитки по кругу «Ребёнок → Новорождённый → Малыш»:
-/// от того, что сейчас на экране. «Ребёнок» хранится как
-/// [BearStage.growing].
-BearStage nextPickedStage(BabyLook shown) => switch (shown) {
-  BabyLook.child => BearStage.newborn,
-  BabyLook.newborn => BearStage.crawling,
-  BabyLook.sitting => BearStage.growing,
-};
+/// Какую стадию мальчика показывает плитка стадии ленты эмоций: выбранную
+/// плиткой [picked], иначе стадию сервера [server]. «Ребёнок» стадий 1–2
+/// (малыш по стадии выключен, [byStage]) — как «Первые шаги»: того же
+/// роста ([grownBearScale]).
+BearStage tileStage({
+  required BearStage server,
+  BearStage? picked,
+  bool byStage = kBabyByStage,
+}) {
+  final look = babyLook(
+    hero: BearSkin.boy,
+    server: server,
+    picked: picked,
+    byStage: byStage,
+  );
+  final stage = picked ?? server;
+  if (look.isBaby) return stage;
+  return stage.riveValue < BearStage.firstSteps.riveValue
+      ? BearStage.firstSteps
+      : stage;
+}
 
-/// Подпись плитки: кто сейчас на экране.
-String babyLookTitle(BabyLook look) => switch (look) {
-  BabyLook.child => 'Ребёнок',
-  BabyLook.newborn => 'Новорождённый',
-  BabyLook.sitting => 'Малыш',
-};
+/// Следующая стадия плитки по кругу «Новорождённый → Малыш → Первые шаги →
+/// Подрастающий → Взрослый» (заказчик 08.12: мальчик растёт по стадиям —
+/// плитка показывает все пять): от того, что сейчас на экране
+/// ([tileStage]). На сервер не уходит.
+BearStage nextPickedStage(BearStage shown) => shown.next ?? BearStage.newborn;
 
 /// Текст уведомления у девочки: её малыша пока нет.
 const String kGirlBabyToast = 'Малыш девочки — после её образцов';

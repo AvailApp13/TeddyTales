@@ -2521,4 +2521,28 @@ class AppLocalizationsZh extends AppLocalizations {
   String bonusBedtime(int coins) {
     return '按时睡觉 +$coins';
   }
+
+  @override
+  String get testStageTileBaby => '宝宝';
+
+  @override
+  String get testStageTileChild => '孩子';
+
+  @override
+  String get testStageTileGirlLater => '宝宝\n稍后';
+
+  @override
+  String get testStageTileShowNewborn => '显示\n新生';
+
+  @override
+  String get testStageTileShowBaby => '显示\n宝宝';
+
+  @override
+  String get testStageTileShowFirstSteps => '显示\n蹒跚学步';
+
+  @override
+  String get testStageTileShowGrowing => '显示\n成长期';
+
+  @override
+  String get testStageTileShowAdult => '显示\n成年';
 }

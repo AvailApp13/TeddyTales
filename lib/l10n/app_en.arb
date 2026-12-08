@@ -966,5 +966,13 @@
         "type": "int"
       }
     }
-  }
+  },
+  "testStageTileBaby": "Baby",
+  "testStageTileChild": "Child",
+  "testStageTileGirlLater": "baby —\nlater",
+  "testStageTileShowNewborn": "show\nnewborn",
+  "testStageTileShowBaby": "show\nbaby",
+  "testStageTileShowFirstSteps": "show\nfirst steps",
+  "testStageTileShowGrowing": "show\ngrowing up",
+  "testStageTileShowAdult": "show\ngrown-up"
 }

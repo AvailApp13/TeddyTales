@@ -639,6 +639,23 @@ class GrowthDirector extends ChangeNotifier {
     return 1 + (s - 1) * _fade;
   }
 
+  /// Рост на экране меняется с [sizeFrom] по [sizeTo] (с, время перехода):
+  /// начинается под заливкой светом и кончается, когда свет стёк, —
+  /// вспышка посередине, скачка нет (заказчик 08.12: мальчик растёт по
+  /// стадиям, 3 → 4 и 4 → 5 — плавно вокруг стоп).
+  static const double sizeFrom = washFrom;
+  static const double sizeTo = washTo;
+
+  /// Доля пути от роста стадии «откуда» к росту стадии «куда» текущего
+  /// перехода, 0…1 (сам рост «ребёнка» по стадиям — `grownBearScale`;
+  /// считает экран). Сцены нет, карточка, пропуск — 1 (уже новый рост);
+  /// «уменьшить движение» — за [reducedLength], как смена вида.
+  double get sizeProgress {
+    if (_phase != GrowthPhase.playing) return 1;
+    if (_reduced) return _ease(_t / reducedLength);
+    return _ease((_t - sizeFrom) / (sizeTo - sizeFrom));
+  }
+
   /// Сдвиг мишки в долях его роста: мелкая дрожь и подскоки.
   Offset get shift {
     if (!_animating) return Offset.zero;
@@ -860,6 +877,7 @@ class GrowthBearMotion extends StatelessWidget {
     required this.director,
     required this.pivot,
     required this.height,
+    this.resize,
     required this.child,
   });
 
@@ -870,6 +888,15 @@ class GrowthBearMotion extends StatelessWidget {
 
   /// Рост мишка, пикселей: в его долях считаются дрожь и подскоки.
   final double height;
+
+  /// Плавная смена роста «ребёнка» (заказчик 08.12, мальчик растёт по
+  /// стадиям): [from] и [to] — доли роста стадий «откуда» и «куда»
+  /// перехода, [box] — доля, по которой сейчас стоит коробка мишка (до
+  /// вспышки — «откуда», после — «куда»). Слой дотягивается до
+  /// `lerp(from, to, sizeProgress)` вокруг стоп — на вспышке, когда
+  /// коробка меняется, произведение не прыгает. `null` — рост не меняется
+  /// (малыш, девочка, вне сцены).
+  final ({double from, double to, double box})? resize;
   final Widget child;
 
   @override
@@ -878,7 +905,11 @@ class GrowthBearMotion extends StatelessWidget {
       animation: director,
       child: child,
       builder: (context, child) {
-        final s = director.scale;
+        var s = director.scale;
+        final r = resize;
+        if (r != null && r.box > 0) {
+          s *= ui.lerpDouble(r.from, r.to, director.sizeProgress)! / r.box;
+        }
         final shift = director.shift * height;
         final tilt = director.tilt;
         final m = Matrix4.identity()

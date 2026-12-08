@@ -108,7 +108,8 @@ u.close()
   «ванная», «спальня»).
 * `u.open_profile()`, `u.open_settings()`, `u.set_language('ru'|'en'|'zh')`.
 * Инструменты (не предмет теста): `u.set_hero_via_tile('boy'|'girl')`,
-  `u.set_stage_via_tile('child'|'newborn'|'baby')` — первые две плитки
+  `u.set_stage_via_tile('newborn'|'baby'|'steps'|'growing'|'adult'|'child')`
+  (с 08.12 плитка стадии — пять стадий мальчика по кругу) — первые две плитки
   ленты эмоций, до перезапуска, на сервер не уходят;
   `u.grow_up_via_profile()` — «Повзрослеть» в «Рост и развитие».
 

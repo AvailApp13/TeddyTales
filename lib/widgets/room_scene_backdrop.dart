@@ -164,24 +164,28 @@ class RoomFrame {
   double get bearTop => standY - bearHeight;
 
   /// Рост взрослого мишка («ребёнок») в игровой и стоя в ванной:
-  /// [bearHeight] × [kGrownBearScale] (заказчик 07.12). Кухня, спальня и
-  /// малыш берут прежний [bearHeight].
-  double get grownBearHeight => bearHeight * kGrownBearScale;
+  /// [bearHeight] × [scale] — доля по герою и стадии ([grownBearScale]:
+  /// девочка 0,85 с 07.12, мальчик 0,80 / 0,88 / 0,95 по стадиям с 08.12).
+  /// Кухня, спальня и малыш берут прежний [bearHeight].
+  double grownBearHeight(double scale) => bearHeight * scale;
 
-  /// Верх взрослого мишка: уменьшен вокруг стоп — подошвы
+  /// Верх взрослого мишка ростом [scale]: уменьшен вокруг стоп — подошвы
   /// ([grownBearFeet] роста от верха) на той же линии, что при
-  /// [bearHeight].
-  double get grownBearTop =>
-      bearTop + grownBearFeet * (bearHeight - grownBearHeight);
+  /// [bearHeight], при любой доле.
+  double grownBearTop(double scale) =>
+      bearTop + grownBearFeet * (bearHeight - grownBearHeight(scale));
 
-  /// Коробка Rive-мишка «ребёнок» в игровой и стоя в ванной: ширина 1,2
-  /// роста, артборд вписан по высоте и прижат к низу.
-  Rect get grownBearBox => Rect.fromLTWH(
-    bearCenterX - grownBearHeight * 0.6,
-    grownBearTop,
-    grownBearHeight * 1.2,
-    grownBearHeight,
-  );
+  /// Коробка Rive-мишка «ребёнок» ростом [scale] в игровой и стоя в ванной:
+  /// ширина 1,2 роста, артборд вписан по высоте и прижат к низу.
+  Rect grownBearBox(double scale) {
+    final h = grownBearHeight(scale);
+    return Rect.fromLTWH(
+      bearCenterX - h * 0.6,
+      grownBearTop(scale),
+      h * 1.2,
+      h,
+    );
+  }
 
   /// Полосы, в которых мишку видно, сверху вниз.
   ///

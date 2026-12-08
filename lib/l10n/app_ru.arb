@@ -1747,5 +1747,37 @@
         "type": "int"
       }
     }
+  },
+  "testStageTileBaby": "Малыш",
+  "@testStageTileBaby": {
+    "description": "Плитка стадии проверочной ленты эмоций: стадия 2 (заказчик 08.12). Снимается вместе с лентой."
+  },
+  "testStageTileChild": "Ребёнок",
+  "@testStageTileChild": {
+    "description": "Плитка стадии у девочки: её стадий на экране пока нет."
+  },
+  "testStageTileGirlLater": "малыш —\nпозже",
+  "@testStageTileGirlLater": {
+    "description": "Подпись плитки стадии у девочки: её малыша пока нет."
+  },
+  "testStageTileShowNewborn": "показать\nноворождённого",
+  "@testStageTileShowNewborn": {
+    "description": "Подпись плитки стадии: кого покажет тап."
+  },
+  "testStageTileShowBaby": "показать\nмалыша",
+  "@testStageTileShowBaby": {
+    "description": "Подпись плитки стадии: кого покажет тап."
+  },
+  "testStageTileShowFirstSteps": "показать\nпервые шаги",
+  "@testStageTileShowFirstSteps": {
+    "description": "Подпись плитки стадии: кого покажет тап."
+  },
+  "testStageTileShowGrowing": "показать\nподрастающего",
+  "@testStageTileShowGrowing": {
+    "description": "Подпись плитки стадии: кого покажет тап."
+  },
+  "testStageTileShowAdult": "показать\nвзрослого",
+  "@testStageTileShowAdult": {
+    "description": "Подпись плитки стадии: кого покажет тап."
   }
 }

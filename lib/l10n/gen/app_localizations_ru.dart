@@ -2676,4 +2676,28 @@ class AppLocalizationsRu extends AppLocalizations {
   String bonusBedtime(int coins) {
     return 'Сон вовремя +$coins';
   }
+
+  @override
+  String get testStageTileBaby => 'Малыш';
+
+  @override
+  String get testStageTileChild => 'Ребёнок';
+
+  @override
+  String get testStageTileGirlLater => 'малыш —\nпозже';
+
+  @override
+  String get testStageTileShowNewborn => 'показать\nноворождённого';
+
+  @override
+  String get testStageTileShowBaby => 'показать\nмалыша';
+
+  @override
+  String get testStageTileShowFirstSteps => 'показать\nпервые шаги';
+
+  @override
+  String get testStageTileShowGrowing => 'показать\nподрастающего';
+
+  @override
+  String get testStageTileShowAdult => 'показать\nвзрослого';
 }

@@ -2667,4 +2667,28 @@ class AppLocalizationsEn extends AppLocalizations {
   String bonusBedtime(int coins) {
     return 'Bedtime on time +$coins';
   }
+
+  @override
+  String get testStageTileBaby => 'Baby';
+
+  @override
+  String get testStageTileChild => 'Child';
+
+  @override
+  String get testStageTileGirlLater => 'baby —\nlater';
+
+  @override
+  String get testStageTileShowNewborn => 'show\nnewborn';
+
+  @override
+  String get testStageTileShowBaby => 'show\nbaby';
+
+  @override
+  String get testStageTileShowFirstSteps => 'show\nfirst steps';
+
+  @override
+  String get testStageTileShowGrowing => 'show\ngrowing up';
+
+  @override
+  String get testStageTileShowAdult => 'show\ngrown-up';
 }

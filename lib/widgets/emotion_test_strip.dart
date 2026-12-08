@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../bear/bear_rig_spec.dart';
 import '../bear/rive_bear_trial.dart';
 import '../game/baby_look.dart';
+import '../l10n/l10n.dart';
 import '../theme/app_colors.dart';
 import 'growth_scene.dart';
 import 'top_toast.dart';
@@ -43,10 +44,11 @@ class EmotionTestStrip extends StatefulWidget {
   /// утверждено заказчиком 01.12; номера эмоций 1–49 прежние.
   final BearSkin skin;
 
-  /// Настоящая стадия (с сервера). Вторая плитка ленты — «Ребёнок →
-  /// Новорождённый → Малыш» (заказчик 01.12, показ Ирине): малыш выбранной
-  /// стадии во всех комнатах до перезапуска ([BearFaceCue.stage]), без
-  /// номера — номера эмоций 1–49 прежние.
+  /// Настоящая стадия (с сервера). Вторая плитка ленты — «Новорождённый →
+  /// Малыш → Первые шаги → Подрастающий → Взрослый» (заказчик 01.12, показ
+  /// Ирине; с 08.12 — все пять стадий мальчика, «ребёнок» растёт по
+  /// стадиям): выбранная стадия во всех комнатах до перезапуска
+  /// ([BearFaceCue.stage]), без номера — номера эмоций 1–49 прежние.
   final BearStage serverStage;
 
   /// Размер плитки и зазор между плитками, пт.
@@ -237,8 +239,7 @@ class _EmotionTestStripState extends State<EmotionTestStrip> {
                     if (index == 2 && widget.growth != null) {
                       return _GrowTile(
                         next: widget.growth!.nextTest.toString(),
-                        girl:
-                            widget.cue.heroOr(widget.skin) == BearSkin.girl,
+                        girl: widget.cue.heroOr(widget.skin) == BearSkin.girl,
                         busy: widget.growth!.busy,
                         onTap: widget.onGrow,
                       );
@@ -267,13 +268,14 @@ class _EmotionTestStripState extends State<EmotionTestStrip> {
 }
 
 extension on _EmotionTestStripState {
-  /// Вторая плитка: кто на экране — ребёнок, новорождённый или малыш; тап —
-  /// следующий по кругу. У девочки малыша нет (⚠ ждёт набора девочки):
-  /// плитка ничего не меняет, вверху — уведомление.
+  /// Вторая плитка: какая стадия мальчика на экране — новорождённый, малыш,
+  /// «Первые шаги», «Подрастающий» или «Взрослый» (заказчик 08.12: рост
+  /// «ребёнка» по стадиям); тап — следующая по кругу, на сервер не уходит.
+  /// У девочки малыша нет (⚠ ждёт набора девочки): плитка ничего не
+  /// меняет, вверху — уведомление.
   Widget _stageTile(BuildContext context) {
     final hero = widget.cue.heroOr(widget.skin);
-    final shown = babyLook(
-      hero: hero,
+    final shown = tileStage(
       server: widget.serverStage,
       picked: widget.cue.stage.value,
     );
@@ -292,7 +294,37 @@ extension on _EmotionTestStripState {
   }
 }
 
+/// Строки плитки стадии на языке приложения (ru / en / zh; китайские — на
+/// вычитку, `docs/zh-proofread/mainscreen.md`). Без делегатов локализации
+/// (лента в тестах) — русские.
+AppLocalizations _stageTileStrings(BuildContext context) =>
+    Localizations.of<AppLocalizations>(context, AppLocalizations) ??
+    lookupAppLocalizations(const Locale('ru'));
+
+/// Подпись плитки стадии мальчика: кто сейчас на экране. Стадии 1, 3–5 —
+/// те же названия, что в профиле; стадия 2 — коротко «Малыш».
+@visibleForTesting
+String stageTileTitle(AppLocalizations l, BearStage stage) => switch (stage) {
+  BearStage.newborn => l.stageNewborn,
+  BearStage.crawling => l.testStageTileBaby,
+  BearStage.firstSteps => l.stageFirstSteps,
+  BearStage.growing => l.stageGrowing,
+  BearStage.adult => l.stageAdult,
+};
+
+/// Нижняя подпись плитки стадии: кого покажет тап («показать …»).
+@visibleForTesting
+String stageTileNext(AppLocalizations l, BearStage stage) => switch (stage) {
+  BearStage.newborn => l.testStageTileShowNewborn,
+  BearStage.crawling => l.testStageTileShowBaby,
+  BearStage.firstSteps => l.testStageTileShowFirstSteps,
+  BearStage.growing => l.testStageTileShowGrowing,
+  BearStage.adult => l.testStageTileShowAdult,
+};
+
 /// Плитка стадии: сверху крупно — кто на экране, снизу — кого покажет тап.
+/// У девочки — «Ребёнок» и «малыш — позже»: её малыша и стадий роста на
+/// экране пока нет (⚠ ждёт её образцов и её таблицы роста).
 class _StageTile extends StatelessWidget {
   const _StageTile({
     required this.shown,
@@ -300,7 +332,8 @@ class _StageTile extends StatelessWidget {
     required this.onTap,
   });
 
-  final BabyLook shown;
+  /// Стадия мальчика на экране ([tileStage]).
+  final BearStage shown;
   final bool girl;
   final VoidCallback onTap;
 
@@ -308,12 +341,12 @@ class _StageTile extends StatelessWidget {
   Widget build(BuildContext context) {
     const ink = Color(0xFF4A3528);
     const color = Color(0xFFB98A4A);
-    // кого покажет тап — в винительном падеже
-    final next = switch (nextPickedStage(shown)) {
-      BearStage.newborn => 'новорождённого',
-      BearStage.crawling => 'малыша',
-      _ => 'ребёнка',
-    };
+    final l = _stageTileStrings(context);
+    // сверху — кто на экране, снизу — кого покажет тап
+    final title = girl ? l.testStageTileChild : stageTileTitle(l, shown);
+    final hint = girl
+        ? l.testStageTileGirlLater
+        : stageTileNext(l, nextPickedStage(shown));
     return GestureDetector(
       key: const ValueKey('emotion-test-stage'),
       behavior: HitTestBehavior.opaque,
@@ -354,7 +387,7 @@ class _StageTile extends StatelessWidget {
                 FittedBox(
                   fit: BoxFit.scaleDown,
                   child: Text(
-                    babyLookTitle(shown),
+                    title,
                     maxLines: 1,
                     style: const TextStyle(
                       color: color,
@@ -368,7 +401,7 @@ class _StageTile extends StatelessWidget {
                 FittedBox(
                   fit: BoxFit.scaleDown,
                   child: Text(
-                    girl ? 'малыш —\nпозже' : 'показать\n$next',
+                    hint,
                     textAlign: TextAlign.center,
                     style: TextStyle(
                       color: ink.withValues(alpha: 0.75),

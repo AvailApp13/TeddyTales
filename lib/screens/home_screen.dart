@@ -76,7 +76,7 @@ import '../bear/bear_life.dart';
 import '../widgets/room_item_sheet.dart';
 import '../widgets/room_ceiling.dart';
 import '../widgets/room_slot_layer.dart';
-import '../game/room_camera.dart' show grownBearFeet;
+import '../game/room_camera.dart' show grownBearFeet, grownBearScale;
 import '../widgets/room_scene_backdrop.dart';
 import '../widgets/purchase_confirm.dart';
 import '../widgets/room_surfaces.dart';
@@ -2211,17 +2211,19 @@ class _RoomReadyGate extends StatelessWidget {
 /// ставит [_RoomScene._bubble].
 ///
 /// Меры — доли роста от макушки и вертикали того вида, что на сцене:
-/// «ребёнок» с 07.12 мельче ([RoomFrame.grownBearHeight]), у малыша
-/// облачко — по прежнему росту комнаты. Хвостик — от правого верхнего угла
-/// облачка к левому боку капюшона на уровне ушей; у малыша — к его голове
+/// «ребёнок» мельче общего роста — доля [grownScale] по герою и стадии
+/// ([grownBearScale]; [RoomFrame.grownBearHeight]), у малыша облачко — по
+/// прежнему росту комнаты. Хвостик — от правого верхнего угла облачка к
+/// левому боку капюшона на уровне ушей; у малыша — к его голове
 /// ([NurseryBaby.tailPoint]).
 @visibleForTesting
 ({double top, double right, Offset tail}) speechBubbleSpot(
   RoomFrame frame,
-  BabyLook look,
-) {
-  final h = look.isBaby ? frame.bearHeight : frame.grownBearHeight;
-  final bearTop = look.isBaby ? frame.bearTop : frame.grownBearTop;
+  BabyLook look, {
+  required double grownScale,
+}) {
+  final h = look.isBaby ? frame.bearHeight : frame.grownBearHeight(grownScale);
+  final bearTop = look.isBaby ? frame.bearTop : frame.grownBearTop(grownScale);
   return (
     top: bearTop + 0.035 * h,
     right: frame.bearCenterX - 0.14 * h,
@@ -2235,13 +2237,14 @@ class _RoomReadyGate extends StatelessWidget {
 /// свет сцены роста, стоит окно в затемнении и растёт мишка (от стоп —
 /// низа коробки). «Ребёнок» — голова с ушами 230…795 и стопы на 978
 /// артборда 1024 (артборд — рост мишки, по середине — вертикаль мишки), по
-/// своему росту [RoomFrame.grownBearHeight] (с 07.12 на 15 % мельче, стопы
-/// на прежней линии); малыш — его тело и голова ([NurseryBaby]).
+/// своему росту [RoomFrame.grownBearHeight] (доля [grownScale] по герою и
+/// стадии, стопы на прежней линии); малыш — его тело и голова
+/// ([NurseryBaby]).
 @visibleForTesting
-Rect growthBoxOf(RoomFrame frame, BabyLook look) {
+Rect growthBoxOf(RoomFrame frame, BabyLook look, {required double grownScale}) {
   if (!look.isBaby) {
-    final h = frame.grownBearHeight;
-    final top = frame.grownBearTop;
+    final h = frame.grownBearHeight(grownScale);
+    final top = frame.grownBearTop(grownScale);
     return Rect.fromLTRB(
       frame.bearCenterX - 0.275 * h,
       top + 0.02 * h,
@@ -2624,16 +2627,36 @@ class _RoomScene extends StatelessWidget {
     // — новая. Проверочный прогон — как плитка стадии, настоящий — по
     // стадии сервера.
     final growthStage = growth.lookStage;
-    final look = babyLook(
+    final serverStage = growthStage != null && !growth.test
+        ? growthStage
+        : controller.state.stage;
+    final pickedStage = growthStage != null && growth.test
+        ? growthStage
+        : faceCue.stage.value;
+    final look = babyLook(hero: hero, server: serverStage, picked: pickedStage);
+    // Рост «ребёнка» в игровой и стоя в ванной — по герою и стадии на
+    // экране (заказчик 08.12: мальчик 0,80 / 0,88 / 0,95, девочка 0,85).
+    final grownK = grownBearScale(
       hero: hero,
-      server: growthStage != null && !growth.test
-          ? growthStage
-          : controller.state.stage,
-      picked: growthStage != null && growth.test
-          ? growthStage
-          : faceCue.stage.value,
+      stage: pickedStage ?? serverStage,
     );
-    final growthBox = growthBoxOf(frame, look);
+    // Сцена роста меняет рост «ребёнка» плавно, вокруг стоп: коробка стоит
+    // по стадии на экране (до вспышки — «откуда», после — «куда»), слой
+    // мишка дотягивается до промежуточного роста. Только когда вид на
+    // экране идёт за сценой (проверочный прогон или нет плитки стадии).
+    final growthStep = growth.step;
+    final followsScene =
+        growth.visible &&
+        growthStep != null &&
+        (growth.test || faceCue.stage.value == null);
+    final growthResize = followsScene && !look.isBaby
+        ? (
+            from: grownBearScale(hero: hero, stage: growthStep.from),
+            to: grownBearScale(hero: hero, stage: growthStep.to),
+            box: grownK,
+          )
+        : null;
+    final growthBox = growthBoxOf(frame, look, grownScale: grownK);
     final buttons = buttonStage(
       hero: hero,
       server: controller.state.stage,
@@ -2832,6 +2855,9 @@ class _RoomScene extends StatelessWidget {
                       mood: mood,
                       trait: controller.state.trait,
                       skin: controller.state.skin,
+                      // стоит на коврике ростом «ребёнка» по герою и стадии
+                      // (как в игровой; мальчик — по стадиям, 08.12)
+                      grownScale: grownK,
                       run: bathRun,
                       onSoaked: onBathSoaked,
                       onWashed: onBathWashed,
@@ -2973,10 +2999,12 @@ class _RoomScene extends StatelessWidget {
             child: GrowthBearMotion(
               director: growth,
               pivot: growthBox.bottomCenter,
-              // рост того вида, что на сцене: «ребёнок» мельче (07.12)
+              // рост того вида, что на сцене: «ребёнок» мельче (07.12),
+              // мальчик — по стадии (08.12)
               height: look.isBaby
                   ? frame.bearHeight
-                  : frame.grownBearHeight,
+                  : frame.grownBearHeight(grownK),
+              resize: growthResize,
               child: AnimatedSwitcher(
                 duration: Duration(
                   milliseconds: growth.visible && growth.reduced ? 500 : 300,
@@ -2997,10 +3025,12 @@ class _RoomScene extends StatelessWidget {
                     : Stack(
                         key: const ValueKey('nursery-child'),
                         children: [
-                          // На 15 % мельче общего роста, стопы на прежней
-                          // линии ([kGrownBearScale], заказчик 07.12).
+                          // Мельче общего роста, стопы на прежней линии:
+                          // девочка 0,85 (заказчик 07.12), мальчик по
+                          // стадиям 0,80 / 0,88 / 0,95 (заказчик 08.12,
+                          // [grownBearScale]).
                           Positioned.fromRect(
-                            rect: frame.grownBearBox,
+                            rect: frame.grownBearBox(grownK),
                             // Без приветственной эмоции при входе (заказчик
                             // 26.09): мишка просто стоит и дышит.
                             child: RiveBearTrial(
@@ -3032,7 +3062,13 @@ class _RoomScene extends StatelessWidget {
             probe.isEmpty)
           // В сцене роста обычное облачко прячется (под затемнением), его
           // место занимает облачко сцены — над затемнением ([GrowthOverlay]).
-          _bubble(context, frame, look, hidden: growth.visible),
+          _bubble(
+            context,
+            frame,
+            look,
+            grownScale: grownK,
+            hidden: growth.visible,
+          ),
         // Ближние места — поверх мишки. Слой занимает только площадь мест,
         // остальное прозрачно для касаний: погладить мишку по-прежнему
         // можно где угодно.
@@ -3236,7 +3272,13 @@ class _RoomScene extends StatelessWidget {
                   14 +
                   CareStatsPanel.height,
               bubble: showBubble && probe.isEmpty
-                  ? _bubble(context, frame, look, scene: true)
+                  ? _bubble(
+                      context,
+                      frame,
+                      look,
+                      grownScale: grownK,
+                      scene: true,
+                    )
                   : null,
               card: growth.steps.isEmpty ? null : _growthCard(context, hero),
             ),
@@ -3308,10 +3350,11 @@ class _RoomScene extends StatelessWidget {
     BuildContext context,
     RoomFrame frame,
     BabyLook look, {
+    required double grownScale,
     bool hidden = false,
     bool scene = false,
   }) {
-    final spot = speechBubbleSpot(frame, look);
+    final spot = speechBubbleSpot(frame, look, grownScale: grownScale);
     final left = MediaQuery.paddingOf(context).left + 8;
     final top = spot.top;
     final width = math.max(96.0, spot.right - left);

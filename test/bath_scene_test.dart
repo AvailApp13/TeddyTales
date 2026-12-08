@@ -52,7 +52,12 @@ void main() {
     RigClips.debugProbe = null;
   });
 
-  Widget bath({int run = 0, BearSkin skin = BearSkin.boy, bool still = false}) {
+  Widget bath({
+    int run = 0,
+    BearSkin skin = BearSkin.boy,
+    bool still = false,
+    double grownScale = kGirlGrownBearScale,
+  }) {
     final frame = RoomFrame.of(scene, RoomKind.bath);
     return MaterialApp(
       home: MediaQuery(
@@ -66,6 +71,7 @@ void main() {
                   frame: frame,
                   cue: cue,
                   skin: skin,
+                  grownScale: grownScale,
                   run: run,
                   onSoaked: () => soaked++,
                   onWashed: () => washed++,
@@ -498,19 +504,28 @@ void main() {
     expect(ignoring(), isTrue);
   });
 
-  testWidgets('стоящий мишка на 15 % мельче, стопы на прежней линии; в ванне '
-      '— прежнего размера', (tester) async {
+  testWidgets('стоящий мишка мельче общего роста по герою и стадии, стопы '
+      'на прежней линии; в ванне — прежнего размера', (tester) async {
     // Заказчик 07.12: взрослый вид в игровой и стоя в ванной — ×0,85
-    // ([kGrownBearScale]); мишка в ванне, ванна и шторка — как были.
+    // ([kGirlGrownBearScale], девочка); 08.12 — мальчик по стадиям
+    // ([kBoyGrownBearScale]); мишка в ванне, ванна и шторка — как были.
     final frame = RoomFrame.of(scene, RoomKind.bath);
+    for (final k in [kGirlGrownBearScale, ...kBoyGrownBearScale.values]) {
+      await tester.pumpWidget(bath(grownScale: k));
+      final r = tester.getRect(find.byKey(BathScene.bearKey));
+      expect(r, frame.grownBearBox(k));
+      expect(r.height, closeTo(frame.bearHeight * k, 0.01));
+      expect(r.center.dx, closeTo(frame.bearCenterX, 0.01));
+      expect(
+        r.top + grownBearFeet * r.height,
+        closeTo(frame.bearTop + grownBearFeet * frame.bearHeight, 0.01),
+      );
+    }
+    // по умолчанию — прежние 0,85
     await tester.pumpWidget(bath());
-    final r = tester.getRect(find.byKey(BathScene.bearKey));
-    expect(r, frame.grownBearBox);
-    expect(r.height, closeTo(frame.bearHeight * kGrownBearScale, 0.01));
-    expect(r.center.dx, closeTo(frame.bearCenterX, 0.01));
     expect(
-      r.top + grownBearFeet * r.height,
-      closeTo(frame.bearTop + grownBearFeet * frame.bearHeight, 0.01),
+      tester.getRect(find.byKey(BathScene.bearKey)),
+      frame.grownBearBox(0.85),
     );
     // в ванне — коробка ванны, от роста стоящего не зависит
     await tester.pumpWidget(bath(run: 1));

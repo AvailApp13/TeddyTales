@@ -4641,6 +4641,54 @@ abstract class AppLocalizations {
   /// In ru, this message translates to:
   /// **'Сон вовремя +{coins}'**
   String bonusBedtime(int coins);
+
+  /// Плитка стадии проверочной ленты эмоций: стадия 2 (заказчик 08.12). Снимается вместе с лентой.
+  ///
+  /// In ru, this message translates to:
+  /// **'Малыш'**
+  String get testStageTileBaby;
+
+  /// Плитка стадии у девочки: её стадий на экране пока нет.
+  ///
+  /// In ru, this message translates to:
+  /// **'Ребёнок'**
+  String get testStageTileChild;
+
+  /// Подпись плитки стадии у девочки: её малыша пока нет.
+  ///
+  /// In ru, this message translates to:
+  /// **'малыш —\nпозже'**
+  String get testStageTileGirlLater;
+
+  /// Подпись плитки стадии: кого покажет тап.
+  ///
+  /// In ru, this message translates to:
+  /// **'показать\nноворождённого'**
+  String get testStageTileShowNewborn;
+
+  /// Подпись плитки стадии: кого покажет тап.
+  ///
+  /// In ru, this message translates to:
+  /// **'показать\nмалыша'**
+  String get testStageTileShowBaby;
+
+  /// Подпись плитки стадии: кого покажет тап.
+  ///
+  /// In ru, this message translates to:
+  /// **'показать\nпервые шаги'**
+  String get testStageTileShowFirstSteps;
+
+  /// Подпись плитки стадии: кого покажет тап.
+  ///
+  /// In ru, this message translates to:
+  /// **'показать\nподрастающего'**
+  String get testStageTileShowGrowing;
+
+  /// Подпись плитки стадии: кого покажет тап.
+  ///
+  /// In ru, this message translates to:
+  /// **'показать\nвзрослого'**
+  String get testStageTileShowAdult;
 }
 
 class _AppLocalizationsDelegate

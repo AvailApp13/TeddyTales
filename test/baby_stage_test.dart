@@ -3,6 +3,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:teddy_tales/backend/memory_store.dart';
 import 'package:teddy_tales/backend/progress_sync.dart';
@@ -17,6 +18,7 @@ import 'package:teddy_tales/game/baby_look.dart';
 import 'package:teddy_tales/game/game_state.dart';
 import 'package:teddy_tales/game/pet_profile.dart';
 import 'package:teddy_tales/game/test_stubs.dart';
+import 'package:teddy_tales/l10n/l10n.dart';
 import 'package:teddy_tales/widgets/baby_body.dart';
 import 'package:teddy_tales/widgets/emotion_test_strip.dart';
 import 'package:teddy_tales/widgets/kitchen_baby.dart';
@@ -233,10 +235,66 @@ void main() {
       );
     });
 
-    test('плитка по кругу: ребёнок → новорождённый → малыш → ребёнок', () {
-      expect(nextPickedStage(BabyLook.child), BearStage.newborn);
-      expect(nextPickedStage(BabyLook.newborn), BearStage.crawling);
-      expect(nextPickedStage(BabyLook.sitting), BearStage.growing);
+    test('плитка по кругу — все пять стадий мальчика (08.12)', () {
+      expect(nextPickedStage(BearStage.newborn), BearStage.crawling);
+      expect(nextPickedStage(BearStage.crawling), BearStage.firstSteps);
+      expect(nextPickedStage(BearStage.firstSteps), BearStage.growing);
+      expect(nextPickedStage(BearStage.growing), BearStage.adult);
+      expect(nextPickedStage(BearStage.adult), BearStage.newborn);
+    });
+
+    test('плитка показывает стадию: выбранную, иначе сервера', () {
+      for (final s in BearStage.values) {
+        expect(tileStage(server: s), s);
+        expect(tileStage(server: BearStage.adult, picked: s), s);
+      }
+      // малыш по стадии выключен — «ребёнок» стадий 1–2 как «Первые шаги»
+      expect(
+        tileStage(server: BearStage.newborn, byStage: false),
+        BearStage.firstSteps,
+      );
+    });
+
+    test('подписи плитки — на трёх языках (08.12)', () {
+      List<String> titles(String lang) {
+        final l = lookupAppLocalizations(Locale(lang));
+        return [for (final s in BearStage.values) stageTileTitle(l, s)];
+      }
+
+      List<String> hints(String lang) {
+        final l = lookupAppLocalizations(Locale(lang));
+        return [for (final s in BearStage.values) stageTileNext(l, s)];
+      }
+
+      expect(titles('ru'), [
+        'Новорождённый',
+        'Малыш',
+        'Первые шаги',
+        'Подрастающий',
+        'Взрослый',
+      ]);
+      expect(titles('en'), [
+        'Newborn',
+        'Baby',
+        'First steps',
+        'Growing up',
+        'Grown-up',
+      ]);
+      expect(titles('zh'), ['新生', '宝宝', '蹒跚学步', '成长期', '成年']);
+      expect(hints('ru'), [
+        'показать\nноворождённого',
+        'показать\nмалыша',
+        'показать\nпервые шаги',
+        'показать\nподрастающего',
+        'показать\nвзрослого',
+      ]);
+      // ни одна подпись не пустая и не совпадает с русской
+      for (final lang in ['en', 'zh']) {
+        for (final (i, h) in hints(lang).indexed) {
+          expect(h, isNotEmpty);
+          expect(h, isNot(hints('ru')[i]));
+        }
+      }
     });
   });
 
@@ -280,7 +338,8 @@ void main() {
         ),
         findsOneWidget,
       );
-      expect(find.text('Ребёнок'), findsOneWidget);
+      // сервер по умолчанию — «Подрастающий»
+      expect(find.text('Подрастающий'), findsOneWidget);
     });
 
     testWidgets('тап — следующая стадия по кругу, на сервер не уходит', (
@@ -288,18 +347,20 @@ void main() {
     ) async {
       final cue = await pump(tester);
       final tile = find.byKey(const ValueKey('emotion-test-stage'));
-      await tester.tap(tile);
-      await tester.pump();
-      expect(cue.stage.value, BearStage.newborn);
-      expect(find.text('Новорождённый'), findsOneWidget);
-      await tester.tap(tile);
-      await tester.pump();
-      expect(cue.stage.value, BearStage.crawling);
-      expect(find.text('Малыш'), findsOneWidget);
-      await tester.tap(tile);
-      await tester.pump();
-      expect(cue.stage.value, BearStage.growing);
-      expect(find.text('Ребёнок'), findsOneWidget);
+      expect(find.text('показать\nвзрослого'), findsOneWidget);
+      for (final (stage, title, next) in [
+        (BearStage.adult, 'Взрослый', 'новорождённого'),
+        (BearStage.newborn, 'Новорождённый', 'малыша'),
+        (BearStage.crawling, 'Малыш', 'первые шаги'),
+        (BearStage.firstSteps, 'Первые шаги', 'подрастающего'),
+        (BearStage.growing, 'Подрастающий', 'взрослого'),
+      ]) {
+        await tester.tap(tile);
+        await tester.pump();
+        expect(cue.stage.value, stage);
+        expect(find.text(title), findsOneWidget);
+        expect(find.text('показать\n$next'), findsOneWidget);
+      }
       // эмоции и герой не трогаются
       expect(cue.face, isNull);
       expect(cue.hero.value, isNull);
@@ -309,6 +370,9 @@ void main() {
       tester,
     ) async {
       await pump(tester);
+      // «Подрастающий» → «Взрослый» → «Новорождённый»
+      await tester.tap(find.byKey(const ValueKey('emotion-test-stage')));
+      await tester.pump();
       await tester.tap(find.byKey(const ValueKey('emotion-test-stage')));
       await tester.pump(const Duration(milliseconds: 300));
       expect(find.text('Новорождённый'), findsOneWidget);
@@ -351,12 +415,53 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('emotion-test-stage')));
       await tester.pumpAndSettle();
       expect(cue.stage.value, isNull);
+      // у девочки — прежняя подпись
+      expect(find.text('Ребёнок'), findsOneWidget);
+      expect(find.text('малыш —\nпозже'), findsOneWidget);
       expect(find.text(kGirlBabyToast), findsOneWidget);
       final toast = tester.getRect(find.text(kGirlBabyToast));
       expect(toast.top, lessThan(200));
       await tester.pump(const Duration(seconds: 3));
       await tester.pumpAndSettle();
     });
+  });
+
+  testWidgets('плитка стадии — на языке приложения (zh, en)', (tester) async {
+    for (final (lang, title, hint) in [
+      ('zh', '成长期', '显示\n成年'),
+      ('en', 'Growing up', 'show\ngrown-up'),
+    ]) {
+      final cue = BearFaceCue();
+      addTearDown(cue.dispose);
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: Locale(lang),
+          localizationsDelegates: const [
+            AppLocalizations.delegate,
+            GlobalMaterialLocalizations.delegate,
+            GlobalWidgetsLocalizations.delegate,
+            GlobalCupertinoLocalizations.delegate,
+          ],
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(
+            body: Align(
+              alignment: Alignment.bottomCenter,
+              child: EmotionTestStrip(cue: cue),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final tile = find.byKey(const ValueKey('emotion-test-stage'));
+      expect(
+        find.descendant(of: tile, matching: find.text(title)),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: tile, matching: find.text(hint)),
+        findsOneWidget,
+      );
+    }
   });
 
   group('Бутылочка на кухне', () {
