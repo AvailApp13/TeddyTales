@@ -39,6 +39,7 @@ from scipy import ndimage
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
+import boy_ears  # noqa: E402
 import build_bear  # noqa: E402
 import mouth  # noqa: E402
 import rebuild_rig as rr  # noqa: E402
@@ -246,6 +247,9 @@ def prepare(project):
     """Картинки мальчика до сборки рига: веки (`lids.py`) и сетки строятся
     уже по новому лицу."""
     _face(os.path.join(project, 'bear_face.png'))
+    # уши по игрушке, макет v4 (заказчик 08.12) — картинки и сетки
+    # (`boy_ears.py`; девочка этот prepare не вызывает)
+    boy_ears.prepare(project)
     for side in 'lr':
         bead(os.path.join(project, f'face_gaze_bead_{side}.png'))
         clear(os.path.join(project, f'face_gaze_socket_{side}.png'))
@@ -1976,6 +1980,9 @@ def reface_mood(fn, ex, mod=None, keep=()):
 def main():
     import clips_v2  # noqa: F401  (выражения и клипы v2)
     install(BOY)
+    # уши по игрушке, макет v4 (заказчик 08.12): кости, стыки, швы — только
+    # у мальчика, до лапок (`paws_rig.install` читает `rr.SEAMS`)
+    boy_ears.install(rr)
     clips_v2.register()
     if rr.PAWS and os.environ.get('PAWS', '1') != '0':
         # поднятые лапки мальчика, вариант (А) — решение 30.11
