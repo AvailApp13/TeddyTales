@@ -1984,6 +1984,7 @@ def main():
     # у мальчика, до лапок (`paws_rig.install` читает `rr.SEAMS`)
     boy_ears.install(rr)
     clips_v2.register()
+    __import__('clips_bonus_v2').register()      # движения 13, 20–23, 25 (11.12) — после clips_v2
     if rr.PAWS and os.environ.get('PAWS', '1') != '0':
         # поднятые лапки мальчика, вариант (А) — решение 30.11
         # (`docs/paws/plan.md`, Р2–Р5, проверки Р8): bear_boy_v3.riv пишется,
