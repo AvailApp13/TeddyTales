@@ -10,7 +10,7 @@ import 'package:teddy_tales/widgets/emotion_test_strip.dart';
 import 'package:teddy_tales/widgets/growth_scene.dart';
 
 /// Анимация роста — макет (ТЗ 5.6; план 05.12, раздел 4). У настоящих
-/// игроков выключена (`kGrowthSceneShown`), смотреть — плиткой «Подрос».
+/// игроков включена с 11.12 (`kGrowthSceneShown`), плиткой «Подрос» — для проверки.
 void main() {
   const s12 = GrowthStep(BearStage.newborn, BearStage.crawling);
   const s23 = GrowthStep(BearStage.crawling, BearStage.firstSteps);
@@ -81,11 +81,14 @@ void main() {
   });
 
   group('Настоящий рост с сервера', () {
+    test('сцена у игроков включена (заказчик 11.12)', () {
+      expect(kGrowthSceneShown, isTrue);
+    });
+
     testWidgets('сцена выключена: у игроков только прежнее уведомление', (
       tester,
     ) async {
-      expect(kGrowthSceneShown, isFalse);
-      final d = GrowthDirector(vsync: tester);
+      final d = GrowthDirector(vsync: tester, sceneShown: false);
       expect(d.sceneShown, isFalse);
       var toasts = 0;
       d.stageUp(BearStage.firstSteps, BearStage.growing, toast: () => toasts++);

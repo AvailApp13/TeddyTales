@@ -213,7 +213,8 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
   /// «Ура» лапками в радости роста (мальчик-«ребёнок»): клип
   /// `paw_cheer_both` слоем рук поверх «Восторга». ⚠ ждёт согласования:
   /// вид локтя (плитка 50) — заказчик ответит позже (план 05.12, п. 11.3);
-  /// виден только в макете, плиткой «Подрос».
+  /// виден только в макете, плиткой «Подрос». Сверх КП (заказчик 11.12,
+  /// `docs/over-kp.md`): пока [kOverKpShown] выключен, не играет.
   BearArmPose? _growthArms;
   int _growthArmsSerial = 0;
   Timer? _growthArmsTimer;
@@ -673,7 +674,9 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
   int _learnJoySerial = -1;
 
   /// Верный ответ в обучении (КП 9.3, U-33): мишка над листом — «Восторг»
-  /// (`emo_delight`, 3 с) на каждый верный ответ. Пока прежний не доиграл,
+  /// (`emo_delight`, 3 с) на каждый верный ответ; пока сверх КП скрыто
+  /// ([kOverKpShown], заказчик 11.12, `docs/over-kp.md`) — радость по КП,
+  /// №2 «Смех» (`emo_laugh`, 4,2 с). Пока прежний не доиграл,
   /// новый ждёт его конца: перезапуск клипа с начала — скачок в покой
   /// посреди радости ([LessonJoy]). Начинается после ближайшего кадра, а не
   /// в касании: кадр с ответом бывает долгим, и вход клипа проскакивал бы
@@ -682,7 +685,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
     length: Duration(milliseconds: (GrowthDirector.joyLength * 1000).round()),
     start: () {
       if (!mounted) return;
-      _faceCue.show(BearFace.delight);
+      _faceCue.show(kOverKpShown ? BearFace.delight : BearFace.laugh);
       _learnJoySerial = _faceCue.serial;
       _lessonStill.joyStarted();
     },
@@ -1265,8 +1268,8 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
       widget.game
         ..stageUp = null
         ..stageUpFrom = null;
-      // Сцена роста выключена (`kGrowthSceneShown`, ⚠ ждёт «да» на макет)
-      // — у настоящих игроков всё как было: одна строка сверху.
+      // Сцена роста у игроков включена с 11.12 (`kGrowthSceneShown`); если
+      // её выключить — как было: одна строка сверху.
       _growth.stageUp(
         from,
         stage,
@@ -1407,7 +1410,9 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
   }
 
   /// Девочка и малыш радуются «Радостью» с двумя подскоками; мальчик-
-  /// «ребёнок» — «Восторгом» и «Ура» лапками.
+  /// «ребёнок» — «Восторгом» и «Ура» лапками. Пока сверх КП скрыто
+  /// ([kOverKpShown]) — все №2 «Смехом», «Ура» лапками нет; подскоки
+  /// девочки и малыша остаются.
   bool _growthHops(GrowthStep step) {
     final hero = _faceCue.heroOr(widget.controller.state.skin);
     return hero == BearSkin.girl || _growthLook(step.to).isBaby;
@@ -1433,7 +1438,11 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
           _growth.faceCleared();
         }
       case GrowthEvent.joy:
-        if (_growthHops(step)) {
+        if (!kOverKpShown) {
+          // «Радость», «Восторг» и «Ура» лапками — сверх КП (заказчик 11.12,
+          // `docs/over-kp.md`): радость по КП — №2 «Смех», без лапок
+          _faceCue.show(BearFace.laugh);
+        } else if (_growthHops(step)) {
           _faceCue.show(BearFace.joy);
         } else {
           _faceCue.show(BearFace.delight);

@@ -401,7 +401,19 @@ void main() {
       expect(BearFace.confused.paw, isFalse);
     });
 
-    testWidgets('в ленте — группа «Лапки 46–50», плитки нажимаются', (
+    test('лапки — сверх КП (заказчик 11.12): скрыты, жестом не играют', () {
+      for (final face in BearFace.values.where((f) => f.paw)) {
+        expect(face.isOverKp, isTrue, reason: face.name);
+        expect(face.kpStandIn(overKpShown: false), isNull, reason: face.name);
+        expect(face.kpStandIn(overKpShown: true), face, reason: face.name);
+      }
+      expect(
+        BearFace.stripFaces(overKpShown: false).where((f) => f.paw),
+        isEmpty,
+      );
+    });
+
+    testWidgets('сверх КП скрыто — в ленте ни лапок, ни их группы', (
       tester,
     ) async {
       final cue = BearFaceCue();
@@ -411,7 +423,33 @@ void main() {
           home: Scaffold(
             body: Align(
               alignment: Alignment.bottomCenter,
-              child: EmotionTestStrip(cue: cue),
+              child: EmotionTestStrip(cue: cue, overKpShown: false),
+            ),
+          ),
+        ),
+      );
+      // долистать до конца ленты
+      final scrollable = find.byType(Scrollable);
+      await tester.drag(scrollable, const Offset(-20000, 0));
+      await tester.pumpAndSettle();
+      for (final face in BearFace.values.where((f) => f.paw)) {
+        expect(find.byKey(ValueKey('emotion-test-${face.name}')), findsNothing);
+      }
+      expect(find.byKey(const ValueKey('emotion-test-treat')), findsOneWidget);
+      expect(find.text('Лапки 46–50'), findsNothing);
+      expect(find.text('Реакции характера 31–32'), findsOneWidget);
+    });
+
+    testWidgets('со сверх КП: в ленте — группа «Лапки 46–50», плитки '
+        'нажимаются', (tester) async {
+      final cue = BearFaceCue();
+      addTearDown(cue.dispose);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Align(
+              alignment: Alignment.bottomCenter,
+              child: EmotionTestStrip(cue: cue, overKpShown: true),
             ),
           ),
         ),

@@ -52,11 +52,15 @@ void main() {
     RigClips.debugProbe = null;
   });
 
+  /// [overKp] — сверх КП показано («Ура» и подъём лапок, «Восторг»,
+  /// «Радость»; заказчик 11.12 их скрыл, `docs/over-kp.md`). По умолчанию —
+  /// как у игроков: скрыто.
   Widget bath({
     int run = 0,
     BearSkin skin = BearSkin.boy,
     bool still = false,
     double grownScale = kGirlGrownBearScale,
+    bool overKp = false,
   }) {
     final frame = RoomFrame.of(scene, RoomKind.bath);
     return MaterialApp(
@@ -73,6 +77,7 @@ void main() {
                   skin: skin,
                   grownScale: grownScale,
                   run: run,
+                  overKpShown: overKp,
                   onSoaked: () => soaked++,
                   onWashed: () => washed++,
                   onAbort: () => aborted++,
@@ -134,10 +139,84 @@ void main() {
     }
   }
 
-  testWidgets('мальчик: шаги по порядку, шторка, лапки, мимика цепочкой', (
-    tester,
-  ) async {
+  testWidgets('сверх КП скрыто: мальчик — лапки на бортике, «Смех», '
+      '«Улыбка», «Смех»; шаги и сроки те же', (tester) async {
+    // «Ура» в риге есть — всё равно не поднимает и не спрашивает о нём
+    var asked = 0;
+    RigClips.debugProbe = (_, _) async {
+      asked++;
+      return true;
+    };
     await tester.pumpWidget(bath());
+    await tester.pumpWidget(bath(run: 1));
+    // мишка доигрывает каждую эмоцию за длину её клипа (риг мальчика)
+    const clip = {
+      BearFace.laugh: 4.2,
+      BearFace.tenderness: 3.6,
+      BearFace.bonusShake: 1.4,
+    };
+    const rim = BearArmPose('paw_up_both', at: BathScene.armsRest, serial: 1);
+    final arms = <BearArmPose?>[];
+    var t = 0.0;
+    var faceAt = 0.0;
+    var faces = 0;
+    for (var i = 0; i < 60 * 20 && steps.last != BathStep.stand; i++) {
+      await tester.pump(const Duration(microseconds: 16667));
+      t += 1 / 60;
+      final a = bear(tester).arms;
+      if (arms.isEmpty || arms.last != a) arms.add(a);
+      if (shown.length != faces) {
+        faces = shown.length;
+        faceAt = t;
+      }
+      final face = cue.face;
+      if (face != null && t - faceAt >= clip[face]!) {
+        bearDone(tester);
+        faceAt = double.infinity;
+      }
+    }
+    expect(asked, 0);
+    // в ванне — только поза на бортике (не жест), на коврике рук нет
+    expect(arms, [null, rim, null]);
+    expect(steps, [
+      BathStep.vanish,
+      BathStep.open,
+      BathStep.scrubBack,
+      BathStep.cheer,
+      BathStep.shake,
+      BathStep.close,
+      BathStep.rugIn,
+      BathStep.rugShake,
+      BathStep.stand,
+    ]);
+    expect(shown, [
+      BearFace.laugh,
+      BearFace.tenderness,
+      BearFace.laugh,
+      BearFace.bonusShake,
+    ]);
+    expect(shown.whereType<BearFace>().where((f) => f.isOverKp), isEmpty);
+    expect(washed, 1);
+  });
+
+  test('сверх КП скрыто: мимика купания — только эмоции КП (заказчик 11.12)', () {
+    expect(BathScene.kpFaces, [BearFace.laugh, BearFace.tenderness]);
+    expect(BathScene.kpFinalFace, BearFace.laugh);
+    for (final face in [...BathScene.kpFaces, BathScene.kpFinalFace]) {
+      expect(face.isOverKp, isFalse, reason: face.name);
+    }
+    // по общему переключателю — то же
+    if (!kOverKpShown) {
+      expect(BathScene.faces, BathScene.kpFaces);
+      expect(BathScene.finalFace, BathScene.kpFinalFace);
+    }
+    // «Любовь» (3,6 с) ждёт конца клипа, а не своего [BearFace.hold]
+    expect(BathScene.faceLimit(BearFace.tenderness), greaterThan(3.6));
+  });
+
+  testWidgets('со сверх КП: мальчик — шаги по порядку, шторка, лапки, '
+      'мимика цепочкой', (tester) async {
+    await tester.pumpWidget(bath(overKp: true));
     // стоит на коврике: в рост, шторка закрыта, борт с пеной — всегда
     expect(bear(tester).seated, isFalse);
     expect(curtain(tester).open, 0);
@@ -145,7 +224,7 @@ void main() {
     expect(steps, isEmpty);
     final rive = tester.state(find.byType(RiveBearTrial));
 
-    await tester.pumpWidget(bath(run: 1));
+    await tester.pumpWidget(bath(run: 1, overKp: true));
     expect(steps, [BathStep.vanish]);
 
     // тает в облачке пара
@@ -207,7 +286,7 @@ void main() {
     // доиграл — сразу «Радость» среди пузырей (встряхивания в ванне нет,
     // коробка не качается), и только потом шторка
     expect(steps.last, BathStep.shake);
-    expect(cue.face, BathScene.finalFace);
+    expect(cue.face, BathScene.overKpFinalFace);
     final tubSway = <double>[];
     for (var i = 0; i < 30; i++) {
       await tester.pump(const Duration(microseconds: 16667));
@@ -217,7 +296,7 @@ void main() {
     expect(tubSway.every((k) => k == 0), isTrue);
     await wait(tester, BathScene.settleTime - 0.1 - 0.5);
     expect(steps.last, BathStep.shake);
-    expect(cue.face, BathScene.finalFace);
+    expect(cue.face, BathScene.overKpFinalFace);
     expect(curtain(tester).open, 1);
     await wait(tester, 0.15);
     expect(steps.last, BathStep.close);
@@ -228,7 +307,7 @@ void main() {
     expect(bear(tester).seated, isTrue);
 
     // «Радость» видна, пока шторка едет, — её не обрывают
-    expect(shown.last, BathScene.finalFace);
+    expect(shown.last, BathScene.overKpFinalFace);
 
     // задёрнута (и низ догнал) — пар у коврика: в рост, руки свободны;
     // «Встряхнулся» начинается, пока мишка ещё не виден, — «Радость» уходит
@@ -251,7 +330,7 @@ void main() {
     expect(shown, [
       BearFace.laugh,
       BearFace.delight,
-      BathScene.finalFace,
+      BathScene.overKpFinalFace,
       BearFace.bonusShake,
     ]);
     expect(washed, 0);
@@ -290,11 +369,13 @@ void main() {
     expect(washed, 1);
   });
 
-  testWidgets('в риге есть «Ура» с локтями — лапки им', (tester) async {
+  testWidgets('со сверх КП: в риге есть «Ура» с локтями — лапки им', (
+    tester,
+  ) async {
     RigClips.debugProbe = (asset, clip) async =>
         asset == kBoyFaceV2Asset && clip == BathScene.cheerClip;
-    await tester.pumpWidget(bath());
-    await tester.pumpWidget(bath(run: 1));
+    await tester.pumpWidget(bath(overKp: true));
+    await tester.pumpWidget(bath(run: 1, overKp: true));
     final arms = <BearArmPose>[];
     // кадр, с которого идёт каждая команда лапкам, — от начала шага «Ура»
     final at = <int>[];
@@ -359,70 +440,118 @@ void main() {
     // ⚠ лапок девочки пока нет — команд лапкам не уходит вовсе
     expect(arms.whereType<BearArmPose>(), isEmpty);
     expect(steps, contains(BathStep.cheer));
+    // сверх КП скрыто: «Смех», «Любовь», «Смех» (без «Восторга» и
+    // «Радости», заказчик 11.12)
     expect(shown, [
       BearFace.laugh,
-      BearFace.delight,
-      BathScene.finalFace,
+      BearFace.tenderness,
+      BathScene.kpFinalFace,
       BearFace.bonusShake,
     ]);
     expect(rugSway, greaterThan(0.03));
     expect(washed, 1);
   });
 
-  testWidgets('купание ≈11 с, в ванне ≈9 с; радуется без пауз '
-      '(клипы доигрывают)', (tester) async {
-    // мишка доигрывает каждую эмоцию за длину её клипа (риг мальчика)
-    const clip = {
+  testWidgets('со сверх КП: девочка — «Смех», «Восторг», «Радость»', (
+    tester,
+  ) async {
+    await tester.pumpWidget(bath(skin: BearSkin.girl, overKp: true));
+    await tester.pumpWidget(bath(skin: BearSkin.girl, run: 1, overKp: true));
+    final arms = <BearArmPose?>[];
+    for (var i = 0; i < 60 * 20; i++) {
+      await tester.pump(const Duration(microseconds: 16667));
+      arms.add(bear(tester).arms);
+      if (steps.last == BathStep.stand) break;
+    }
+    expect(arms.whereType<BearArmPose>(), isEmpty);
+    expect(shown, [
+      BearFace.laugh,
+      BearFace.delight,
+      BathScene.overKpFinalFace,
+      BearFace.bonusShake,
+    ]);
+    expect(washed, 1);
+  });
+
+  // мишка доигрывает каждую эмоцию за длину её клипа — по ригу своего героя
+  // (bear_boy_v3.riv, bear_girl_v2.riv: «Смех» 4,2 и 4,0 с, «Встряхнулся»
+  // 1,4 и 2,0 с; «Улыбка», «Восторг», «Радость» — одной длины)
+  const clips = {
+    BearSkin.boy: {
       BearFace.laugh: 4.2,
       BearFace.delight: 3.0,
+      BearFace.tenderness: 3.6,
       BearFace.bonusShake: 1.4,
       BearFace.joy: 3.0,
-    };
-    // (в ванне — «Смех», «Восторг», «Радость»; «Встряхнулся» — на коврике)
-    await tester.pumpWidget(bath());
-    await tester.pumpWidget(bath(run: 1));
-    var t = 0.0;
-    var faceAt = 0.0;
-    var faces = 0;
-    double? openAt, closedAt, washedAt, doneAt;
-    // сколько в ванне мишка был без эмоции: от «доиграл» до следующей
-    var idle = 0.0;
-    BearFace? atClose;
-    for (var i = 0; i < 60 * 16 && washedAt == null; i++) {
-      await tester.pump(const Duration(microseconds: 16667));
-      t += 1 / 60;
-      if (shown.length != faces) {
-        faces = shown.length;
-        faceAt = t;
-        doneAt = null;
-      }
-      if (doneAt != null && openAt != null && closedAt == null) {
-        idle = math.max(idle, t - doneAt);
-      }
-      final face = cue.face;
-      if (face != null && t - faceAt >= clip[face]!) {
-        bearDone(tester);
-        faceAt = double.infinity;
-        doneAt = t;
-      }
-      if (openAt == null && steps.last == BathStep.open) openAt = t;
-      if (closedAt == null && steps.last == BathStep.rugIn) {
-        closedAt = t;
-        atClose = shown[shown.length - 2];
-      }
-      if (washed == 1) washedAt = t;
+    },
+    BearSkin.girl: {
+      BearFace.laugh: 4.0,
+      BearFace.delight: 3.0,
+      BearFace.tenderness: 3.6,
+      BearFace.bonusShake: 2.0,
+      BearFace.joy: 3.0,
+    },
+  };
+  for (final overKp in [false, true]) {
+    for (final skin in [BearSkin.boy, BearSkin.girl]) {
+      testWidgets('купание ≈11 с, в ванне ≈9 с; радуется без пауз '
+          '(клипы доигрывают) — ${skin.name}'
+          '${overKp ? ', со сверх КП' : ''}', (tester) async {
+        final clip = clips[skin]!;
+        // (в ванне по КП — «Смех», «Любовь», «Смех»; со сверх КП — «Смех»,
+        // «Восторг», «Радость»; «Встряхнулся» — на коврике)
+        await tester.pumpWidget(bath(skin: skin, overKp: overKp));
+        await tester.pumpWidget(bath(skin: skin, run: 1, overKp: overKp));
+        var t = 0.0;
+        var faceAt = 0.0;
+        var faces = 0;
+        double? openAt, closedAt, washedAt, doneAt;
+        // сколько в ванне мишка был без эмоции: от «доиграл» до следующей
+        var idle = 0.0;
+        BearFace? atClose;
+        for (var i = 0; i < 60 * 16 && washedAt == null; i++) {
+          await tester.pump(const Duration(microseconds: 16667));
+          t += 1 / 60;
+          if (shown.length != faces) {
+            faces = shown.length;
+            faceAt = t;
+            doneAt = null;
+          }
+          if (doneAt != null && openAt != null && closedAt == null) {
+            idle = math.max(idle, t - doneAt);
+          }
+          final face = cue.face;
+          if (face != null && t - faceAt >= clip[face]!) {
+            bearDone(tester);
+            faceAt = double.infinity;
+            doneAt = t;
+          }
+          if (openAt == null && steps.last == BathStep.open) openAt = t;
+          if (closedAt == null && steps.last == BathStep.rugIn) {
+            closedAt = t;
+            atClose = shown[shown.length - 2];
+          }
+          if (washed == 1) washedAt = t;
+        }
+        // от «Искупаться» до конца отряхивания (с «Любовью» вместо
+        // «Восторга», заказчик 11.12, — до ≈12 с)
+        expect(washedAt, inInclusiveRange(10.4, 12.2));
+        // в ванне: от начала шторки до задёрнутой (заказчик: «секунд 7–10»;
+        // на виду — без краёв хода шторки)
+        // (с «Любовью», заказчик 11.12, — ≈9,8 с: в пределах «7–10»)
+        expect(closedAt! - openAt!, inInclusiveRange(8.6, 10.0));
+        // эмоция за эмоцией — следующая в том же кадре, где доиграла
+        // прежняя; шторку задёргивают, пока мишка ещё радуется (последняя
+        // не доиграла)
+        expect(idle, lessThan(0.05));
+        expect(
+          atClose,
+          overKp ? BathScene.overKpFinalFace : BathScene.kpFinalFace,
+        );
+        expect(steps.last, BathStep.stand);
+      });
     }
-    // от «Искупаться» до конца отряхивания
-    expect(washedAt, inInclusiveRange(10.4, 11.6));
-    // в ванне: от начала шторки до задёрнутой (заказчик: «секунд 7–10»;
-    // на виду — без краёв хода шторки)
-    expect(closedAt! - openAt!, inInclusiveRange(8.6, 9.8));
-    // эмоция за эмоцией — следующая в том же кадре, где доиграла прежняя;
-    // шторку задёргивают, пока мишка ещё радуется («Радость» не доиграла)
-    expect(idle, lessThan(0.05));
-    expect(atClose, BathScene.finalFace);
-    expect(steps.last, BathStep.stand);
-  });
+  }
 
   testWidgets(
     'мишка не доиграл (файл не загрузился) — купание всё равно кончается',

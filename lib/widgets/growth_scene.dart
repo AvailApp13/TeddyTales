@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 
 import '../bear/bear_rig_spec.dart';
+import '../bear/rive_bear_trial.dart' show kOverKpShown;
 import '../game/growth_steps.dart';
 import '../game/test_stubs.dart';
 import '../l10n/growth_l10n.dart';
@@ -32,7 +33,7 @@ import 'glass_panel.dart';
 /// | 1,4–1,7 с | мишку заливает светом, он чуть растёт |
 /// | 1,7 с | одна вспышка и расходящееся кольцо; под ней меняется вид (малыш → ребёнок) |
 /// | 1,7–2,2 с | свет стекает, «пружинка», конфетти и звёздочки |
-/// | 2,25 с | радость (только на последнем переходе): мальчик — «Восторг» и «Ура» лапками, девочка и малыш — «Радость» и два подскока; облачко «Смотри, я подрос!» |
+/// | 2,25 с | радость (только на последнем переходе): мальчик — «Восторг» и «Ура» лапками, девочка и малыш — «Радость» и два подскока; облачко «Смотри, я подрос!». Пока сверх КП скрыто (`kOverKpShown`, заказчик 11.12, `docs/over-kp.md`) — у всех №2 «Смех» (4,2 с), без «Ура» лапками; подскоки девочки и малыша — как были |
 /// | 3,0 с | карточка: стадия, что открылось, рост, монеты (если сервер прислал), «Поделиться» и «Ура!» |
 ///
 /// Клип рига поверх недоигранного не начинается ([GrowthDirector.faceLeft]):
@@ -131,8 +132,15 @@ class GrowthDirector extends ChangeNotifier {
   static const double surpriseLength = 2.2;
 
   /// Длина радости: «Радость» `emo_joy` и «Восторг» `emo_delight` — по 180
-  /// кадров при 60 к/с; «Ура» лапками (`paw_cheer_both`) — 2,95 с.
-  static const double joyLength = 3.0;
+  /// кадров при 60 к/с; «Ура» лапками (`paw_cheer_both`) — 2,95 с. Пока
+  /// сверх КП скрыто ([kOverKpShown], заказчик 11.12, `docs/over-kp.md`),
+  /// радость — №2 «Смех» ([laughLength]). Она же — радость урока
+  /// (`LessonJoy`).
+  static const double joyLength = kOverKpShown ? 3.0 : laughLength;
+
+  /// Длина «Смеха» `emo_laugh` — радость по КП (п. 4.8): 4,2 с у мальчика,
+  /// 4,0 с у девочки — берём большую, чтобы новый клип сцены не оборвал её.
+  static const double laughLength = 4.2;
 
   static const double glowFrom = 0.3;
   static const double glowFull = 1.0;
@@ -214,7 +222,8 @@ class GrowthDirector extends ChangeNotifier {
   BearStage? get lookStage => _phase == GrowthPhase.idle ? null : _look;
   BearStage? _look;
 
-  /// Радость с двумя подскоками (девочка и малыш); иначе — «Ура» лапками.
+  /// Радость с двумя подскоками (девочка и малыш); иначе — «Ура» лапками
+  /// (пока сверх КП скрыто — без лапок, [kOverKpShown]).
   /// Задаёт экран перед стартом — по герою и виду после вспышки.
   bool Function(GrowthStep step) hops = (_) => true;
 

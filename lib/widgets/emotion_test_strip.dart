@@ -17,6 +17,11 @@ import 'top_toast.dart';
 /// снизу. Нажали — мишка играет эту эмоцию, плитка подсвечена. Над лентой —
 /// какая группа сейчас на экране. Номера прежние (как в прежней
 /// проверочной панели), по ним удобно писать правки.
+///
+/// Плитки сверх КП (заказчик 11.12, `docs/over-kp.md`) — №13 «Вздрогнул»,
+/// №34–45, №46–50 — пока [kOverKpShown] выключен, не показываются; номера
+/// остальных прежние, пустые группы («Мимика v2», «Лапки») исчезают, в
+/// подписи группы — только видимые номера («Эмоции 1–12»).
 class EmotionTestStrip extends StatefulWidget {
   const EmotionTestStrip({
     super.key,
@@ -25,9 +30,14 @@ class EmotionTestStrip extends StatefulWidget {
     this.serverStage = BearStage.growing,
     this.growth,
     this.onGrow,
+    this.overKpShown = kOverKpShown,
   });
 
   final BearFaceCue cue;
+
+  /// Показывать ли плитки сверх КП ([BearFace.overKp]). По умолчанию —
+  /// общий переключатель [kOverKpShown]; тесты подставляют своё.
+  final bool overKpShown;
 
   /// ⚠ Макет анимации роста (ТЗ 5.6, план 05.12): третья плитка ленты —
   /// «Подрос», без номера, сразу за плиткой стадии. Тап — [onGrow]:
@@ -63,30 +73,71 @@ class EmotionTestStrip extends StatefulWidget {
   State<EmotionTestStrip> createState() => _EmotionTestStripState();
 }
 
-/// Группы ленты: с какого номера начинается, название, цвет номера.
-const List<(int, String, Color)> _groups = [
-  (1, 'Эмоции 1–13', Color(0xFF6FA173)),
-  (14, 'Покой с настроением 14–19', Color(0xFF6E8FC2)),
-  (20, 'Разнообразие покоя 20–25', Color(0xFFC08A3E)),
-  (26, 'Характер 26–31', Color(0xFFB0698B)),
-  (32, 'Реакции характера 32–33', Color(0xFF8A6FB8)),
-  (34, 'Мимика v2: новые эмоции 34–45', Color(0xFFD27A95)),
+/// Группы ленты: первый и последний номер, название, цвет номера.
+const List<(int, int, String, Color)> _allGroups = [
+  (1, 13, 'Эмоции', Color(0xFF6FA173)),
+  (14, 19, 'Покой с настроением', Color(0xFF6E8FC2)),
+  (20, 25, 'Разнообразие покоя', Color(0xFFC08A3E)),
+  (26, 31, 'Характер', Color(0xFFB0698B)),
+  (32, 33, 'Реакции характера', Color(0xFF8A6FB8)),
+  // сверх КП (заказчик 11.12, `docs/over-kp.md`) — видна, только когда
+  // показано сверх КП
+  (34, 45, 'Мимика v2: новые эмоции', Color(0xFFD27A95)),
   // поднятые лапки (`docs/paws/plan.md`, Р6): клипы — у мальчика с новым
   // лицом; ⚠ лапки девочки — в работе, у неё плитки ничего не делают.
-  // Плитка 50 «Ура (лапки с локтями)» — локоть-веер (замечание 02.12)
-  (46, 'Лапки 46–50', Color(0xFF4E9A96)),
+  // Плитка 50 «Ура (лапки с локтями)» — локоть-веер (замечание 02.12).
+  // Сверх КП (заказчик 11.12) — видна, только когда показано сверх КП
+  (46, 50, 'Лапки', Color(0xFF4E9A96)),
 ];
 
-(int, String, Color) _groupOf(int number) =>
-    _groups.lastWhere((g) => number >= g.$1);
+/// Номер плитки в ленте — подряд, по месту среди видимых [faces]
+/// (заказчик 11.12: «они должны быть последующие»). Пока сверх КП скрыто:
+/// 1–12 прежние, «Покой: радость» — 13 (было 14) … «Угощение» — 32 (было
+/// 33). Со сверх КП — прежние номера 1–50 (номер = место в [BearFace]).
+int emotionStripNumber(List<BearFace> faces, BearFace face) =>
+    faces.indexOf(face) + 1;
+
+/// Группы, в которых есть видимые плитки [faces]: с какого номера ленты
+/// начинается, подпись с первым и последним номером ленты («Эмоции 1–12»,
+/// «Покой с настроением 13–18»…), цвет номера. Группа без видимых плиток —
+/// не показывается. Границы групп ([_allGroups]) — по месту в [BearFace].
+@visibleForTesting
+List<(int, String, Color)> emotionStripGroups(List<BearFace> faces) {
+  final groups = <(int, String, Color)>[];
+  for (final (from, to, name, color) in _allGroups) {
+    final shown = [
+      for (var i = 0; i < faces.length; i++)
+        if (faces[i].index + 1 >= from && faces[i].index + 1 <= to) i + 1,
+    ];
+    if (shown.isEmpty) continue;
+    final first = shown.first;
+    final last = shown.last;
+    final range = first == last ? '$first' : '$first–$last';
+    groups.add((first, '$name $range', color));
+  }
+  return groups;
+}
 
 class _EmotionTestStripState extends State<EmotionTestStrip> {
   final ScrollController _scroll = ScrollController();
   int _first = 1;
 
+  /// Плитки эмоций по порядку ([BearFace.stripFaces]) и их группы.
+  late List<BearFace> _faces;
+  late List<(int, String, Color)> _groups;
+
+  void _setFaces() {
+    _faces = BearFace.stripFaces(overKpShown: widget.overKpShown);
+    _groups = emotionStripGroups(_faces);
+  }
+
+  (int, String, Color) _groupOf(int number) =>
+      _groups.lastWhere((g) => number >= g.$1, orElse: () => _groups.first);
+
   @override
   void initState() {
     super.initState();
+    _setFaces();
     widget.cue.addListener(_changed);
     widget.cue.hero.addListener(_changed);
     widget.cue.stage.addListener(_changed);
@@ -97,6 +148,7 @@ class _EmotionTestStripState extends State<EmotionTestStrip> {
   @override
   void didUpdateWidget(EmotionTestStrip oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.overKpShown != widget.overKpShown) _setFaces();
     if (oldWidget.cue != widget.cue) {
       oldWidget.cue.removeListener(_changed);
       widget.cue.addListener(_changed);
@@ -130,17 +182,18 @@ class _EmotionTestStripState extends State<EmotionTestStrip> {
   /// Подпись группы — по первой плитке, которая видна слева больше чем
   /// наполовину; долистали до конца — последняя группа (иначе «Реакции
   /// 32–33» не показались бы никогда). Перед плиткой 1 — плитки без
-  /// номера ([_lead]: герой, стадия, «Подрос»).
+  /// номера ([_lead]: герой, стадия, «Подрос»). Место плитки в ленте и её
+  /// номер ленты — место среди видимых плиток + 1 ([emotionStripNumber]).
   void _scrolled() {
     const step = EmotionTestStrip.tileWidth + EmotionTestStrip.gap;
     final atEnd =
         _scroll.position.maxScrollExtent > 0 &&
         _scroll.offset >= _scroll.position.maxScrollExtent - step * 0.5;
-    final first = atEnd
-        ? BearFace.values.length
-        : ((_scroll.offset + step * 0.5) / step).floor() - _lead + 1;
-    final clamped = first.clamp(1, BearFace.values.length);
-    if (clamped != _first) setState(() => _first = clamped);
+    final place = atEnd
+        ? _faces.length - 1
+        : ((_scroll.offset + step * 0.5) / step).floor() - _lead;
+    final number = place.clamp(0, _faces.length - 1) + 1;
+    if (number != _first) setState(() => _first = number);
   }
 
   @override
@@ -221,7 +274,7 @@ class _EmotionTestStripState extends State<EmotionTestStrip> {
                   scrollDirection: Axis.horizontal,
                   // справа запас: последняя плитка выходит из-под затухания
                   padding: const EdgeInsets.only(left: 16, right: 56),
-                  itemCount: BearFace.values.length + _lead,
+                  itemCount: _faces.length + _lead,
                   separatorBuilder: (_, _) =>
                       const SizedBox(width: EmotionTestStrip.gap),
                   itemBuilder: (context, index) {
@@ -244,15 +297,15 @@ class _EmotionTestStripState extends State<EmotionTestStrip> {
                         onTap: widget.onGrow,
                       );
                     }
-                    // номер плитки — по [BearFace], не по месту в ленте:
-                    // по номерам пишут правки
-                    final i = index - _lead;
-                    final face = BearFace.values[i];
+                    // номер плитки — подряд по месту в ленте (заказчик
+                    // 11.12: скрытые сверх КП пропусков не оставляют)
+                    final face = _faces[index - _lead];
+                    final number = index - _lead + 1;
                     return _EmotionTile(
-                      number: i + 1,
+                      number: number,
                       face: face,
                       hero: widget.cue.heroOr(widget.skin),
-                      color: _groupOf(i + 1).$3,
+                      color: _groupOf(number).$3,
                       selected: face == current,
                       onTap: () => widget.cue.show(face),
                     );

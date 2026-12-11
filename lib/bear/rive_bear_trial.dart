@@ -48,6 +48,21 @@ String bearAsset(BearSkin skin) =>
 String bearArtboard(BearSkin skin) =>
     skin == BearSkin.girl ? 'Bear_Girl' : 'Bear_Boy';
 
+/// Показывать ли эмоции и жесты сверх КП 22 000 $ ([BearFace.overKp]).
+///
+/// Решение заказчика 11.12 (`CLAUDE.md`, «Строго по ТЗ»; памятка —
+/// `docs/over-kp.md`): из плиток проверочной ленты 18 — сверх КП: №13
+/// «Вздрогнул», №34–45 (мимика v2 по видео Ирины), №46–50 (лапки). Их
+/// «убираем, просто скрываем»: плиток в ленте нет, сцены играют замены по
+/// КП (радость — №2 «Смех», нежность — №10 «Любовь», огорчение — №4
+/// «Грусть»), «Вздрогнул» и жесты лапками не играют. Код, клипы рига и
+/// скрипты сборки остаются. №1 «Улыбка» и №9 «Обида» — не сверх КП, они
+/// остаются (уже у Ирины).
+///
+/// Вернуть всё как было — `true`. Это не заглушка испытаний: перед
+/// публикацией не трогать.
+const bool kOverKpShown = false;
+
 /// Выражения лица — кадр `face_demo` (секунда) и сколько его держать.
 enum BearFace {
   love(5.85, 1.8),
@@ -218,6 +233,57 @@ enum BearFace {
     pawUpLeft || pawUpRight || pawUpBoth || pawSweep || pawCheer => true,
     _ => false,
   };
+
+  /// Сверх КП 22 000 $ (решение заказчика 11.12, `docs/over-kp.md`): №13
+  /// «Вздрогнул», №34–45 (мимика v2 по видео Ирины), №46–50 (лапки) — 18
+  /// плиток. Пока [kOverKpShown] выключен, их нет ни в ленте, ни в сценах;
+  /// код и клипы остаются. №1 «Улыбка» и №9 «Обида» сюда не входят.
+  static const Set<BearFace> overKp = {
+    startle,
+    joy,
+    delight,
+    tender,
+    kiss,
+    sorry,
+    cry,
+    wink,
+    fear,
+    anger,
+    doubt,
+    shy,
+    confused,
+    pawUpLeft,
+    pawUpRight,
+    pawUpBoth,
+    pawSweep,
+    pawCheer,
+  };
+
+  /// Эмоция сверх КП ([overKp]).
+  bool get isOverKp => overKp.contains(this);
+
+  /// Что мишка играет вместо этой эмоции, пока сверх КП скрыто
+  /// ([kOverKpShown] = `false`): эмоции КП (п. 4.8) — радость — №2 «Смех»
+  /// (вместо «Радости» и «Восторга»), проявление любви — №10 «Любовь»
+  /// (вместо «Нежности»), огорчение — №4 «Грусть» (вместо «Огорчения»);
+  /// остальное сверх КП («Вздрогнул», лапки, прочая мимика v2) — `null`,
+  /// не играть. Не сверх КП или сверх КП показано — сама эмоция.
+  BearFace? kpStandIn({bool overKpShown = kOverKpShown}) {
+    if (overKpShown || !isOverKp) return this;
+    return switch (this) {
+      joy || delight => laugh,
+      tender => tenderness,
+      sorry => sad,
+      _ => null,
+    };
+  }
+
+  /// Плитки проверочной ленты по порядку: пока сверх КП скрыто — без
+  /// [overKp]. Номер плитки — по-прежнему `index + 1`.
+  static List<BearFace> stripFaces({bool overKpShown = kOverKpShown}) => [
+    for (final face in values)
+      if (overKpShown || !face.isOverKp) face,
+  ];
 
   /// Заказчик утвердил — кнопка на проверочной панели больше не нужна
   /// (заказчик 27.09: «которые утвердил — прятать, показывать только новые»).
@@ -602,9 +668,20 @@ class _RiveBearTrialState extends State<RiveBearTrial>
   BearFace? _bodyFace;
 
   /// Эмоция целиком: лицо из файла и поза корпуса.
-  void _react(BearFace face) {
+  void _react(BearFace requested) {
     // спящий не смеётся и не машет ушами по кнопкам
     if (widget.asleep) return;
+    // Сверх КП скрыто ([kOverKpShown], заказчик 11.12, `docs/over-kp.md`):
+    // если лишнее всё же попросили, мишка играет замену по КП или ничего.
+    // Сцены выбирают замены сами (свои длины клипов) — это страховка.
+    final face = requested.kpStandIn();
+    if (face == null) {
+      // Не играет ничего — но кто ждёт конца эмоции ([RiveBearTrial.onDone]),
+      // не повиснет до своей страховки: «доиграл» придёт в ближайшем кадре,
+      // как только мишка свободен.
+      _painter._owed = true;
+      return;
+    }
     final trait = face.trait;
     if (trait != null) {
       _painter.setTrait(trait);
@@ -639,7 +716,9 @@ class _RiveBearTrialState extends State<RiveBearTrial>
   // --- Поглаживание пальцем (ТЗ act_pet, заказчик 27.09) ---------------
   // Провели пальцем по голове — мишку гладят: лицо блаженное, голова
   // тянется к пальцу, на каждый проход проседает под ладонью. По животику —
-  // щекотно. Резкий быстрый мазок — вздрогнул. Тап — как раньше.
+  // щекотно. Резкий быстрый мазок — вздрогнул (№13, сверх КП: пока
+  // [kOverKpShown] выключен — не вздрагивает, ласка кончается как обычно).
+  // Тап — как раньше.
   Size _size = Size.zero;
   final Stopwatch _panClock = Stopwatch();
   bool _panActive = false;
@@ -698,12 +777,18 @@ class _RiveBearTrialState extends State<RiveBearTrial>
     final ms = _panClock.elapsedMilliseconds;
     _panClock.stop();
     if (_zone == null) return;
+    // «Вздрогнул» (№13) — сверх КП (заказчик 11.12, `docs/over-kp.md`):
+    // пока скрыт (в [BearFace.overKp] и [kOverKpShown] выключен), быстрый
+    // мазок до начала ласки — ничего, а резкий конец ласки — обычный конец
+    // поглаживания (КП 4.3). Идёт за набором: убрали `startle` из
+    // [BearFace.overKp] — вздрагивает снова.
+    final startle = BearFace.startle.kpStandIn();
     if (!_panActive) {
-      if (speed > 900) _react(BearFace.startle);
+      if (startle != null && speed > 900) _react(startle);
     } else if (_zone == _PetZone.head) {
-      if (ms < 250 && speed > 1500) {
+      if (startle != null && ms < 250 && speed > 1500) {
         _painter.petCancel();
-        _react(BearFace.startle);
+        _react(startle);
       } else {
         _painter.petEnd();
       }

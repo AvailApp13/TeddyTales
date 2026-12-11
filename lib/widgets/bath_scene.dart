@@ -34,7 +34,8 @@ enum BathStep {
 
   /// Лапки вверх (мальчик), щётка трёт бока под мышками — сначала под
   /// одной лапкой, потом под другой; мишке щекотно. Девочка — без лапок,
-  /// щётка трёт бока.
+  /// щётка трёт бока. Пока сверх КП скрыто ([BathScene.overKpShown]) —
+  /// лапки и у мальчика остаются на бортике, щётка трёт бока.
   cheer,
 
   /// Лапки опущены, встряхивает головой — уши и капюшон хлопают, капли в
@@ -243,6 +244,12 @@ class BathFoamLump {
 ///    и пока шторка задёргивается). Встряхивания в ванне нет (проверка
 ///    03.12: с закрытыми глазами читалось как «задремал»): мишка
 ///    встряхивается на коврике;
+///
+///    Пока сверх КП скрыто ([overKpShown] = `false`, заказчик 11.12,
+///    `docs/over-kp.md`): «Ура» и подъём лапок, «Восторг» и «Радость» —
+///    сверх КП. В шаге 4 лапки остаются на бортике, щётка так же трёт бока;
+///    мимика — [kpFaces] и [kpFinalFace]: «Смех», «Любовь», в конце снова
+///    «Смех» (заказчик 11.12). Шаги и сроки — те же.
 /// 6. [BathStep.close], [closeTime]: шторка задёргивается, пузыри, до
 ///    которых дошла ткань, лопаются;
 /// 7. [BathStep.rugIn] и [BathStep.rugShake]: пар у коврика — мишка снова
@@ -301,10 +308,16 @@ class BathScene extends StatefulWidget {
     this.onTap,
     this.onDone,
     this.onStep,
+    this.overKpShown = kOverKpShown,
   });
 
   /// Кадр ванной на сцене — от него все места: коврик, ванна, слои.
   final RoomFrame frame;
+
+  /// Играть ли сверх КП (заказчик 11.12, `docs/over-kp.md`): «Ура» и
+  /// подъём лапок, «Восторг», «Радость». По умолчанию — общий переключатель
+  /// [kOverKpShown]; тесты подставляют своё.
+  final bool overKpShown;
 
   final BearFaceCue cue;
   final BearMood mood;
@@ -670,16 +683,37 @@ class BathScene extends StatefulWidget {
   /// «Восторг — руки вверх»), пока лапки подняты и трут под мышками —
   /// если до конца лапок ещё больше [faceRoom] с; сразу за ним «Радость»
   /// ([finalFace]: бровки вверх, «Ах!» и «хи») — среди пузырей, пока
-  /// задёргивается шторка.
-  static const List<BearFace> faces = [BearFace.laugh, BearFace.delight];
-  static const BearFace finalFace = BearFace.joy;
+  /// задёргивается шторка. Это — со сверх КП ([overKpShown]).
+  static const List<BearFace> overKpFaces = [BearFace.laugh, BearFace.delight];
+  static const BearFace overKpFinalFace = BearFace.joy;
   static const double faceRoom = 1.2;
 
+  /// По КП (пока сверх КП скрыто, заказчик 11.12, `docs/over-kp.md`):
+  /// «Восторг» и «Радость» — сверх КП. Хохочет №2 «Смехом» (радость по КП
+  /// 4.8), пока открывается шторка и трёт спину; потом №10 «Любовь»
+  /// (проявление любви по КП 4.8, 3,6 с); в конце, среди пузырей и пока
+  /// задёргивается шторка, — снова «Смех».
+  ///
+  /// Решение заказчика 11.12: в ванне «Смех», потом №10 «Любовь» (обе —
+  /// эмоции КП 4.8, `emo_love` 3,6 с у обоих героев): пауз нет, в ванне
+  /// ≈9,6–9,8 с. «Улыбку» (№1, сверх КП) здесь не берём.
+  static const List<BearFace> kpFaces = [BearFace.laugh, BearFace.tenderness];
+  static const BearFace kpFinalFace = BearFace.laugh;
+
+  /// Мимика купания по общему переключателю [kOverKpShown].
+  static const List<BearFace> faces = kOverKpShown ? overKpFaces : kpFaces;
+  static const BearFace finalFace = kOverKpShown
+      ? overKpFinalFace
+      : kpFinalFace;
+
   /// Страховка эмоций, которые ждут конца клипа, с (клипы: «Смех»
-  /// 4,0–4,2, «Восторг» и «Радость» 3,0, «Встряхнулся» 1,4–2,0).
+  /// 4,0–4,2, «Любовь» 3,6, «Восторг» и «Радость» 3,0, «Улыбка» 2,8, «Встряхнулся»
+  /// 1,4–2,0).
   static double faceLimit(BearFace face) => switch (face) {
     BearFace.laugh => 4.8,
     BearFace.delight || BearFace.joy => 3.6,
+    BearFace.love => 3.4,
+    BearFace.tenderness => 4.2,
     BearFace.bonusShake => shakeLimit,
     _ => face.hold + 0.6,
   };
@@ -875,7 +909,7 @@ class _BathSceneState extends State<BathScene>
   bool _done = false;
 
   /// Эмоция, конца которой ждёт сцена, сколько она идёт и какая по счёту в
-  /// [BathScene.faces].
+  /// [_faceList].
   BearFace? _face;
   double _faceT = 0;
   int _faceIdx = 0;
@@ -897,6 +931,17 @@ class _BathSceneState extends State<BathScene>
 
   /// Девочка ли купается — решается в начале купания.
   bool _girl = false;
+
+  /// Поднимает ли мишка лапки в шаге [BathStep.cheer]: мальчик, и только
+  /// если сверх КП показано ([BathScene.overKpShown]; заказчик 11.12 —
+  /// «Ура» и подъём лапок сверх КП). Иначе лапки остаются на бортике.
+  bool get _pawsUp => !_girl && widget.overKpShown;
+
+  /// Мимика купания: со сверх КП или по КП ([BathScene.kpFaces]).
+  List<BearFace> get _faceList =>
+      widget.overKpShown ? BathScene.overKpFaces : BathScene.kpFaces;
+  BearFace get _finalFace =>
+      widget.overKpShown ? BathScene.overKpFinalFace : BathScene.kpFinalFace;
 
   /// Сколько мишка виден (0…1) — переходы под паром.
   final ValueNotifier<double> _bearOpacity = ValueNotifier(1);
@@ -963,7 +1008,7 @@ class _BathSceneState extends State<BathScene>
 
   void _start() {
     _girl = widget.cue.heroOr(widget.skin) == BearSkin.girl;
-    if (!_girl) {
+    if (_pawsUp) {
       RigClips.has(kBoyFaceV2Asset, BathScene.cheerClip).then((v) {
         if (mounted) _cheerInRig = v;
       });
@@ -974,7 +1019,7 @@ class _BathSceneState extends State<BathScene>
     // хохочет с самого начала — ещё на коврике, пока тает в паре: первые
     // 0,3 с «Смеха» — мягкий переход от покоя, а когда шторка открывает
     // мордочку, он уже смеётся вовсю
-    _play(BathScene.faces.first);
+    _play(_faceList.first);
     if (!_still) _fx.steam(_standBox, source: true);
     if (!_ticker.isActive) {
       _last = Duration.zero;
@@ -1044,11 +1089,10 @@ class _BathSceneState extends State<BathScene>
     };
     final left =
         BathScene.openTime + BathScene.scrubTime + BathScene.cheerTime - _tubT;
-    if (happy &&
-        _faceIdx + 1 < BathScene.faces.length &&
-        left > BathScene.faceRoom) {
+    final faces = _faceList;
+    if (happy && _faceIdx + 1 < faces.length && left > BathScene.faceRoom) {
       _faceIdx++;
-      _play(BathScene.faces[_faceIdx]);
+      _play(faces[_faceIdx]);
     }
   }
 
@@ -1060,7 +1104,14 @@ class _BathSceneState extends State<BathScene>
         break;
       case BathStep.vanish:
         if (_stepT >= BathScene.vanishTime) {
-          // в ванне, за закрытой шторкой: лапки на бортике
+          // в ванне, за закрытой шторкой: лапки на бортике (решение
+          // заказчика 01.12, A1). Это неподвижный кадр клипа плитки №48
+          // `paw_up_both` с рукавом `aop_*` — играет и пока сверх КП скрыто
+          // (поза купания, КП 4.3 «умывание», не жест лапками).
+          // ⚠ ждёт согласования (заказчик 11.12, `docs/over-kp.md`, «Что
+          // оставлено как было»): если позу тоже считать сверх КП —
+          // `_arms = _pawsUp ? BearArmPose(…) : null`, мальчик в ванне без
+          // слоя рук, как девочка.
           setState(() {
             _inTub = true;
             _tubT = 0;
@@ -1097,7 +1148,8 @@ class _BathSceneState extends State<BathScene>
         if (_stepT >= BathScene.scrubTime) {
           _go(BathStep.cheer);
           _lowering = false;
-          if (!_girl) {
+          // лапки вверх — сверх КП: пока скрыто, остаются на бортике
+          if (_pawsUp) {
             final a = BathScene.cheerArms(_cheerInRig);
             setState(
               () => _arms = BearArmPose(
@@ -1111,7 +1163,7 @@ class _BathSceneState extends State<BathScene>
         }
       case BathStep.cheer:
         final arms = _arms;
-        if (!_girl && !_lowering && arms != null) {
+        if (_pawsUp && !_lowering && arms != null) {
           final a = BathScene.cheerArms(arms.clip == BathScene.cheerClip);
           if (_stepT >= a.holdAt - a.from + BathScene.cheerHold) {
             _lowering = true;
@@ -1133,7 +1185,7 @@ class _BathSceneState extends State<BathScene>
         if (_stepT >= BathScene.cheerTime && _face == null) {
           _go(BathStep.shake);
           _doneAt = 0;
-          _play(BathScene.finalFace);
+          _play(_finalFace);
           _cheers();
         }
       case BathStep.shake:
@@ -1363,10 +1415,11 @@ class _BathSceneState extends State<BathScene>
   }
 
   /// Сколько ещё лапки подняты в шаге [BathStep.cheer], с; `null` — лапки
-  /// не поднимаются (другой шаг, девочка — у неё лапок пока нет).
+  /// не поднимаются (другой шаг, девочка — у неё лапок пока нет, сверх КП
+  /// скрыто — лапки на бортике).
   double? _clothLeft() {
     final arms = _arms;
-    if (_step != BathStep.cheer || _girl || arms == null) return null;
+    if (_step != BathStep.cheer || !_pawsUp || arms == null) return null;
     final a = BathScene.cheerArms(arms.clip == BathScene.cheerClip);
     return math.max(0.0, a.holdAt - a.from + BathScene.cheerHold - _stepT);
   }

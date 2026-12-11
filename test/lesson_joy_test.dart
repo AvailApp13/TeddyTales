@@ -2,6 +2,7 @@ import 'package:clock/clock.dart';
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:teddy_tales/bear/rive_bear_trial.dart' show kOverKpShown;
 import 'package:teddy_tales/widgets/growth_scene.dart';
 import 'package:teddy_tales/widgets/lesson_joy.dart';
 
@@ -62,8 +63,11 @@ void main() {
     }
   }
 
-  test('длина радости урока — длина клипа «Восторг»', () {
-    expect(GrowthDirector.joyLength, 3.0);
+  test('длина радости урока — длина клипа радости: «Восторг» со сверх КП, '
+      'иначе №2 «Смех»', () {
+    // заказчик 11.12 (`docs/over-kp.md`): «Восторг» — сверх КП
+    expect(GrowthDirector.joyLength, kOverKpShown ? 3.0 : 4.2);
+    expect(GrowthDirector.laughLength, 4.2);
   });
 
   test(
