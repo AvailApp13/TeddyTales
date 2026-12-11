@@ -79,8 +79,12 @@ def test_eye_never_empty_and_never_a_thread():
             # пустого кадра нет: бусина и черта / дужка на одном месте
             # вместе закрывают глаз (их общая непрозрачность)
             assert 1 - (1 - bead) * (1 - other) > 0.98, (key, bead, other)
-            # бусина не тоньше 15 % высоты
-            assert flat <= 1 - fv.SQ_MIN_H + 1e-9
+            # полупрозрачной бусины вне черты нет: бусина гаснет только под
+            # уже непрозрачной чертой / дужкой (листы для Ирины 11.12)
+            assert bead > 0.999 or other > 0.999, (key, bead, other)
+            # видимая бусина не тоньше толщины черты; тоньше — только под ней
+            assert flat <= 1 - fv.SQ_MIN_H + 1e-9 or other > 0.999, (key, flat, other)
+            assert flat <= 1 - fv.SQ_END + 1e-9
             assert 0.0 <= closed <= 1.0
     # пока проявляется черта, бусина уже на своём месте и сплющена
     flat, *_ = fv.eye_state({'shut': fv.EYE_SWAP[0]}, 'l')

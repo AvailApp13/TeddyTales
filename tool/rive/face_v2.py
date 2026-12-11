@@ -1821,10 +1821,22 @@ def smoothstep(a, b, v):
 # пустых кадров нет. По кадрам 0,05 с: при смене «в одно касание» обе
 # полупрозрачные читались серым двойным глазом, поэтому новый вид
 # проявляется раньше, чем гаснет бусина, — на месте одна тёмная черта.
+#
+# Листы для Ирины 11.12 (лист 5 «Жуёт», 3,70 с): в окне, где черта уже
+# видна, а бусина ещё гасла прозрачностью, глаз читался бледно-серой
+# полупрозрачной бусиной с чертой поперёк, торчащей за края (бусина 33 px
+# шириной и 5 высотой, черта 40 × 2,6). Теперь «сначала совпасть по форме,
+# потом смениться»: закрываясь, бусина сплющивается до толщины черты
+# (SQ_MIN_H) и вытягивается до её ширины (SHUT_WIDE), черта проявляется
+# поверх тёмной бусины (EYE_ON), и только когда черта непрозрачна, бусина
+# под ней гаснет и сплющивается дальше (EYE_OFF, SQ_END) — полупрозрачной
+# бусины вне черты нет.
 EYE_SWAP = (0.25, 0.5)
-EYE_ON = (0.25, 0.4)
+EYE_ON = (0.25, 0.35)
 EYE_OFF = (0.35, 0.5)
-SQ_MIN_H = 0.15
+SQ_MIN_H = 0.08             # 2,7 px мира: черта 2,6, дужка 3,2 (нить 0,3 % рисовалась пунктиром)
+SQ_END = 0.02               # под непрозрачной чертой, пока гаснет
+SHUT_WIDE = 2 * 20.0 / (2 * BEAD_R_PX * 0.63) - 1.0   # бусина 33,4 → черта 40 (SHUT_HALF)
 # слои с прозрачностью 1 в покое: их канал в выражении — сдвиг от 1
 REST_OP = {'face_beadfade_l': 1.0, 'face_beadfade_r': 1.0}
 
@@ -1836,8 +1848,9 @@ def eye_state(ex, s):
     shut, arc = ex.get('shut', 0.0), _side(ex, 'arc', s)
     k_arc, k_shut = min(1.0, arc / EYE_SWAP[0]), min(1.0, shut / EYE_SWAP[0])
     top = max(_side(ex, 'top', s), (ARC_DY / rr.BEAD_H) * k_arc)   # дужка: бусина к её линии
-    flat = min(1.0 - SQ_MIN_H, _side(ex, 'sq', s) + k_shut + k_arc + top)
-    bead = 1.0 - smoothstep(*EYE_OFF, max(shut, arc))
+    off = smoothstep(*EYE_OFF, max(shut, arc))
+    flat = min(1.0 - SQ_MIN_H, _side(ex, 'sq', s) + k_shut + k_arc + top) + (SQ_MIN_H - SQ_END) * off
+    bead = 1.0 - off
     closed = 1.0 - (1.0 - min(1.0, _side(ex, 'sq', s) + k_shut + k_arc + top)) * bead
     return flat, top, bead, smoothstep(*EYE_ON, shut), smoothstep(*EYE_ON, arc), closed
 
@@ -1863,8 +1876,10 @@ def channels(ex):
         out[(f'bead_{s}', SY)] = -flat * (1 + wide) + wide
         out[(f'face_beadfade_{s}', OP)] = bead - 1.0
         out[(f'es_{s}', Y)] = closed
-        if wide or _side(ex, 'bsx', s):           # bsx — шире / уже только по горизонтали
-            out[(f'bead_{s}', SX)] = wide + _side(ex, 'bsx', s)
+        # закрываясь чертой сна, бусина вытягивается до её ширины (листы 11.12)
+        sx = wide + _side(ex, 'bsx', s) + SHUT_WIDE * min(1.0, shut / EYE_SWAP[0])
+        if sx:                                    # bsx — шире / уже только по горизонтали
+            out[(f'bead_{s}', SX)] = sx
         if _side(ex, 'tilt', s):                  # наклон бусины, °: + — внутренний край ниже
             out[(f'bead_{s}', R)] = math.radians(_side(ex, 'tilt', s)) * (-1 if s == 'l' else 1)
         if top:
@@ -1894,8 +1909,8 @@ def channels(ex):
                     out[(bone, Y)] = out.get((bone, Y), 0.0) + ly
         out[(f'face_wet_{s}', OP)] = ex.get('wet', 0.0)
         out[(f'face_rim_{s}', OP)] = min(1.0, _side(ex, 'rim', s))
-        if not G.get('lash_rest'):                 # реснички черты сна
-            out[(f'face_lash_{s}', OP)] = min(1.0, _side(ex, 'lash', s))
+        if not G.get('lash_rest'):                 # реснички черты сна — вместе с ней, не на бусине
+            out[(f'face_lash_{s}', OP)] = min(1.0, _side(ex, 'lash', s)) * shut_op
         # срез бусины веком: край — прямая через lc_<s>o/i (X — вверх)
         cut, slant = _side(ex, 'cut', s), math.tan(math.radians(_side(ex, 'slant', s)))
         if cut or slant:
