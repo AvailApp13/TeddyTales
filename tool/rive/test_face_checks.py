@@ -91,6 +91,21 @@ def test_eye_never_empty_and_never_a_thread():
     assert abs(flat - (1 - fv.SQ_MIN_H)) < 1e-9
 
 
+def test_bead_never_fades_by_opacity():
+    # листы 11.12: прозрачность бусины смешивалась приложением на выходе из
+    # эмоции в покой — серая бусина во весь рост; глаз закрывается только
+    # сплющиванием под чертой
+    rr.BEAD_H = 17
+    for key in ('shut', 'arc_l', 'arc_r'):
+        for i in range(101):
+            ch = fv.channels({key: i / 100})
+            for s in 'lr':
+                assert ch.get((f'face_beadfade_{s}', fv.OP), 0.0) == 0.0, (key, i, s)
+    # закрытый глаз — бусина сплющена до нуля под чертой
+    flat, *_ = fv.eye_state({'shut': 1.0}, 'l')
+    assert abs(flat - (1 - fv.SQ_END)) < 1e-9
+
+
 def test_sleep_line_sits_where_the_sleepy_slit_is():
     rr.BEAD_H = 17
     ex = {'top': 0.6, 'shut': 1.0}
