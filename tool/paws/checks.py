@@ -1546,6 +1546,11 @@ def clip_theta(rig, side, only=None, skip=()):
 PAW_CLIPS = ('paw_up_', 'paw_cheer', 'arm_sweep_test', 'aop_')
 ANGLE_LIM = (-3.0, 110.0)
 ANGLE_EPS = 1e-5         # рад / ед.: ключ клипа от покоя своей кости — как у 31e1897 (запись в RML — до 1e-6)
+# Клипы, переделанные по решению заказчика 11.12 (`tool/rive/clips_bonus_v2.py`,
+# «Вздрогнул» и разбивки покоя): плечи, руки и ноги в них новые — с 31e1897 не
+# сверяются. Щели, подмышки, запас и отворот их кадров проверяются, как у всех
+# (`clip_frames`).
+REMADE_1112 = ('pet_startle', 'idle_bonus_1', 'idle_bonus_2', 'idle_bonus_3', 'idle_bonus_4', 'idle_bonus_6')
 
 
 def _rest_value(rig, oid, pk):
@@ -1589,7 +1594,7 @@ def check_angles(new, old):
     worst = 0.0
     for name, an in rn.anims.items():
         ao = ro.anims.get(name)
-        if ao is None or name.startswith(PAW_CLIPS):
+        if ao is None or name.startswith(PAW_CLIPS) or name in REMADE_1112:
             continue
         kn, ko = _keys_from_rest(rn, an, parts), _keys_from_rest(ro, ao, parts)
         same = set(kn) == set(ko)
@@ -1605,6 +1610,7 @@ def check_angles(new, old):
             diff.append(name)
     rep['approved_changed_clips'] = diff
     rep['approved_max_delta'] = float(f'{worst:.3g}')
+    rep['remade_1112'] = [n for n in REMADE_1112 if n in rn.anims]
     rep['limits'] = ANGLE_LIM
     rep['paw_clips'] = paw
     rep['passed'] = bool(ok and not diff)
