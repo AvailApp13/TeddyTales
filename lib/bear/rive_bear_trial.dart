@@ -6,6 +6,7 @@ import 'package:rive/rive.dart';
 import '../game/bear_figure.dart';
 import '../widgets/figure_hit.dart';
 import 'bear_arms.dart';
+import 'bear_face_logic.dart';
 import 'bear_file_cache.dart';
 import 'bear_idle_schedule.dart';
 import 'bear_rig_spec.dart';
@@ -1472,10 +1473,17 @@ final class _TrialPainter extends BasicArtboardPainter {
     // наклон к пальцу: цель — усреднённое положение пальца (0,35 с),
     // голова идёт к ней пружиной без перелёта (≈ 0,6 с)
     _leanAim = _ease(_leanAim, _petting ? _leanTarget : 0.0, dt, 0.35);
-    const w = 7.0;
-    final acc = w * w * (_leanAim * _maxLean - _lean) - 2 * w * _leanV;
-    _leanV += acc * dt;
-    _lean += _leanV * dt;
+    // шагами по 1/120 с, всего не больше 0,1 с за кадр (О7, разбор 11.12):
+    // одним шагом на долгом кадре пружина раскачивалась и голова кувыркалась
+    final (lean, leanV) = petLeanStep(
+      lean: _lean,
+      velocity: _leanV,
+      aim: _leanAim,
+      dt: dt,
+      maxLean: _maxLean,
+    );
+    _lean = lean;
+    _leanV = leanV;
     final head = _eHead;
     if (head != null &&
         (_petting || _lean.abs() > 1e-4 || _leanV.abs() > 1e-4)) {
@@ -1838,6 +1846,42 @@ final class _TrialPainter extends BasicArtboardPainter {
     _mouthOp[_mouthOn ?? 'rest']
       ?..time = 0
       ..apply(mix: 1);
+  }
+
+  // --- Моргание не поверх закрытого глаза (О3, разбор 11.12) ---------------
+  // Моргание покоя рисуется в обёртке бусины. Пока выражение держит глаз
+  // закрытым (дужки, черта сна, щёлочка тяжёлого века — датчик
+  // `es_<сторона>`), черта моргания мигала поверх «волоском» и «царапиной».
+  // Тогда поверх всего — клип `eye_still_<сторона>`: глаз без моргания.
+  // Решение — в начале моргания, до его конца ([EyeBlinkGate]). Нет
+  // датчиков (прежние файлы) — ничего не делает.
+  final List<(Component, Component, Animation, EyeBlinkGate)> _eyes = [];
+
+  void _loadEyes(Artboard artboard) {
+    for (final (_, _, still, _) in _eyes) {
+      still.dispose();
+    }
+    _eyes.clear();
+    for (final side in const ['l', 'r']) {
+      final sensor = artboard.component('es_$side');
+      final drop = artboard.component('e_bead_${side}_idle');
+      final still = artboard.animationNamed('eye_still_$side');
+      if (sensor == null || drop == null || still == null) {
+        still?.dispose();
+        continue;
+      }
+      _eyes.add((sensor, drop, still, EyeBlinkGate()));
+    }
+  }
+
+  void _resolveEyes() {
+    for (final (sensor, drop, still, gate) in _eyes) {
+      if (gate.step(closed: sensor.y, drop: drop.y)) {
+        still
+          ..time = 0
+          ..apply(mix: 1);
+      }
+    }
   }
 
   // --- Поднятые лапки (`docs/paws/plan.md`, п. 2.4, Р6; этап А2) ------------
@@ -2335,6 +2379,7 @@ final class _TrialPainter extends BasicArtboardPainter {
       if (signal != null) _mouthSignal[kind] = signal;
     }
     _loadArms(artboard);
+    _loadEyes(artboard);
     // слой рук — своя копия клипа нового артборда (у девочки клипа нет)
     _armAnim?.dispose();
     final armClip = _armPose?.clip;
@@ -2414,6 +2459,7 @@ final class _TrialPainter extends BasicArtboardPainter {
     _pawFadeApply(elapsedSeconds);
     _advancePet(elapsedSeconds);
     _resolveMouths();
+    _resolveEyes();
     _armsApply(elapsedSeconds);
     _resolveArms();
     _applySleepEyes();
@@ -2457,6 +2503,9 @@ final class _TrialPainter extends BasicArtboardPainter {
     _eyesShut?.dispose();
     _mouthZero?.dispose();
     _armAnim?.dispose();
+    for (final (_, _, still, _) in _eyes) {
+      still.dispose();
+    }
     for (final clip in [
       ..._moods.values,
       ..._clips.values,

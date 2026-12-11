@@ -30,11 +30,14 @@ EXPR = {
             'wide': 0.04, 'cheek': 4.5, 'cheek_sy': 0.05, 'corner': 4.0, 'muzzle': 1.5, 'blush': 0.35},
     # «Смех 3»: серпы ◠ в нижней половине глаза, бровки наклоном, малое «D»
     'laugh': {'arc': 1.0, 'arch': 9.0, 'brow': 0.9, 'b_laugh': 1.0, 'p_lip': 1.0, 'h_laugh': 0.3,
-              'w_laugh': 0.88, 'cheek': 5.0, 'cheek_sy': 0.06, 'pad': 0.4, 'blush': 0.7, 'muzzle': 1.5},
-    # «Смех 4»: большое «ХА» — «D» 62×43, бровки на 20 выше и бледнее
+              'w_laugh': 0.88, 'cheek': 5.0, 'cheek_sy': 0.06, 'pad': 0.4, 'blush': 0.7, 'muzzle': 1.5,
+              'chin': -2.0, 'jaw': -2.0},
+    # «Смех 4»: большое «ХА» — «D» 62×37 (было 43: под ртом не оставалось
+    # меха, заказчик 11.12), челюсть с подбородком вниз вместе с ним,
+    # бровки на 20 выше и бледнее
     'laugh_big': {'arc': 1.0, 'arch': 9.5, 'brow': 0.65, 'b_laugh': 1.0, 'blift': 20.0, 'p_lip': 1.0,
                   'h_laugh': 1.0, 'w_laugh': 1.0, 'cheek': 6.5, 'cheek_sy': 0.07, 'pad': 0.55, 'blush': 0.85,
-                  'muzzle': 2.5, 'chin': -4.5},
+                  'muzzle': 2.5, 'chin': -6.0, 'jaw': -5.0},
     # «Восторг 1–3»: глаза открыты и сплющены, бровок нет, «D» 100 × 38,5
     # начинается на 6,5 ниже конца стежка (поза 'dlip'); растёт по прыжкам
     'delight': {'p_dlip': 1.0, 'h_delight': 1.0, 'w_delight': 1.0, 'sq': 0.33, 'pad': 0.45, 'cheek': 6.0,
@@ -134,15 +137,19 @@ EXPR = {
                     'ulid': -2.0, 'chin': 1.5, 'shut': 1.0},
     'anger_glare': {'p_anger': 0.7, 'p_purse': 0.3, 'brow': 0.4, 'b_anger': 0.8, 'bup': -1.5, 'crease': 0.2, 'cut': 0.3,
                     'slant': 16.0, 'ulid': -3.0, 'gx': 3.0, 'chin': 1.8},
-    # «Обида 1–3»: надул губы ∩, тяжёлые веки наклоном к переносице, лицо
-    # наливается краской, отвернулся
-    'pout': {'p_pout': 1.0, 'flush': 1.0, 'top': 0.3, 'sq': 0.1, 'tilt': 6.0, 'chin': 2.5, 'cheek': 1.0, 'cheek_sy': 0.07,
-             'muzzle': 1.0},
-    'pout_soft': {'p_pout': 1.0, 'chin': 1.5, 'cheek': 0.5, 'cheek_sy': 0.05, 'muzzle': 0.5, 'blush': 0.25},
-    'pout_hmph': {'p_pout_side': 1.0, 'flush': 0.5, 'top': 0.3, 'sq': 0.1, 'tilt': 6.0, 'chin': 2.0, 'cheek': 1.0,
-                  'cheek_sy': 0.07, 'muzzle': 1.0},
-    'pout_flush': {'p_pout': 1.0, 'flush': 0.6, 'top': 0.3, 'sq': 0.1, 'tilt': 6.0, 'chin': 2.0, 'cheek': 1.0,
-                   'cheek_sy': 0.07, 'muzzle': 1.0},
+    # «Обида 1–3»: надулся — щёки раздуты (puff), губы ∩ поджаты, подбородок
+    # вверх; веки чуть тяжелее, бусины наклоном 3° (6° читались злостью),
+    # косится вбок; лицо наливается краской умножением — мех виден
+    # (заказчик 11.12: «надулся» с первой секунды, краснеет всё лицо)
+    'pout': {'p_pout': 1.0, 'flush': 1.0, 'puff': 1.0, 'top': 0.2, 'sq': 0.05, 'tilt': 3.0, 'chin': 2.5, 'cheek': 1.0,
+             'cheek_sy': 0.02, 'muzzle': 1.0},
+    'pout_puff': {'p_pout': 1.0, 'puff': 1.0, 'top': 0.15, 'cut': 0.08, 'slant': -10.0, 'tilt': 3.0, 'chin': 3.0,
+                  'cheek': 1.5, 'cheek_sy': 0.02, 'muzzle': 1.2, 'gx': -1.5, 'gy': 1.0, 'blush': 0.3, 'pad': 0.25},
+    'pout_soft': {'p_pout': 1.0, 'puff': 0.4, 'chin': 1.5, 'cheek': 0.5, 'cheek_sy': 0.02, 'muzzle': 0.5, 'blush': 0.2},
+    'pout_hmph': {'p_pout_side': 1.0, 'puff': 1.1, 'flush': 0.15, 'top': 0.3, 'sq': 0.05, 'tilt': 3.0, 'chin': 2.0,
+                  'cheek': 1.0, 'cheek_sy': 0.02, 'muzzle': 1.0, 'gx': -2.5},
+    'pout_flush': {'p_pout': 1.0, 'puff': 1.0, 'flush': 0.6, 'top': 0.2, 'sq': 0.05, 'tilt': 3.0, 'chin': 2.0,
+                   'cheek': 1.0, 'cheek_sy': 0.02, 'muzzle': 1.0},
     # «Сомнение 1–4»: «хм?» — косится вбок (белок), «ну не знаю…» — шов
     # подтянут к носу дугой ∩, бусины скошены наружу вниз
     'doubt': {'p_doubt': 1.0, 'tilt': -16.0, 'sq': 0.05, 'sq_r': 0.03, 'bsx': 0.08, 'chin': 1.5, 'muzzle': 0.5},
@@ -153,13 +160,15 @@ EXPR = {
     'pensive': {'gx': -3.0, 'gy': 1.5},
     # «Сонливость, зевок»: большое «U» с языком-куполом, глаза — черта
     # уголками вверх; тяжёлые светлые веки со щелью наклоном «/ \»
-    'yawn': {'shut': 1.0, 'sarch': -3.0, 'sbold': 1.0, 'p_yawnlip': 1.0, 'h_gape': 1.0, 'w_gape': 1.0, 'chin': -12.0,
-             'cheek': 2.5, 'cheek_sy': 0.04, 'bup': -1.5},
-    'yawn_start': {'sq': 0.6, 'p_yawnlip': 1.0, 'h_gape': 0.12, 'w_gape': 0.5, 'chin': -1.5, 'cheek': 0.8},
-    'yawn_in': {'shut': 0.6, 'p_yawnlip': 1.0, 'h_gape': 0.4, 'w_gape': 0.75, 'chin': -5.0, 'cheek': 1.5,
+    # (О4, разбор 11.12: «U» мельче и шире, челюсть с подбородком вниз
+    # вместе с ним — под ртом мех, как в листе «Сонливость, зевок 3»)
+    'yawn': {'shut': 1.0, 'sarch': -3.0, 'sbold': 1.0, 'p_yawnlip': 1.0, 'h_gape': 1.0, 'w_gape': 1.0, 'chin': -14.0,
+             'jaw': -10.0, 'cheek': 2.5, 'cheek_sy': 0.04, 'bup': -1.5},
+    'yawn_start': {'sq': 0.6, 'p_yawnlip': 1.0, 'h_gape': 0.12, 'w_gape': 0.5, 'chin': -1.5, 'jaw': -1.0, 'cheek': 0.8},
+    'yawn_in': {'shut': 0.6, 'p_yawnlip': 1.0, 'h_gape': 0.4, 'w_gape': 0.75, 'chin': -6.0, 'jaw': -4.0, 'cheek': 1.5,
                 'cheek_sy': 0.02, 'bup': -0.5},
     'yawn_out': {'shut': 1.0, 'sarch': -1.5, 'sbold': 0.4, 'p_yawnlip': 0.6, 'h_gape': 0.25, 'w_gape': 0.6, 'chin': -3.0,
-                 'cheek': 1.0, 'bup': -0.5},
+                 'jaw': -2.0, 'cheek': 1.0, 'bup': -0.5},
     'sleepy': {'top': 0.88, 'tilt': -6.0, 'lidcap': 1.0, 'p_sleepy': 1.0},
     'sleepy_heavy': {'top': 0.6, 'tilt': -3.5, 'lidcap': 1.0, 'p_sleepy': 0.6},
     'doze': {'shut': 1.0, 'stilt': 2.5, 'sbold': 0.25},
@@ -520,11 +529,18 @@ def anger_body(e):
 
 
 def upset_keys():
-    """«Обида 1–3», 4 с: надул губы ∩ → «хмф!» — отвернулся, губа вбок, лицо
-    порозовело → налился краской → повернулся обратно, краска сходит."""
-    return [(0, 'calm'), (3, 'calm', EIN), (16, 'pout_soft', EO), (112, 'pout_soft'), (128, 'pout_hmph', EO),
-            (142, 'pout_flush', EI), (188, 'pout', EI), (204, 'pout'), (220, ('pout_soft', {'flush': 0.4}), EI),
-            (236, 'calm', EO)]
+    """«Обида 1–3», 4 с (заказчик 11.12: «надулся» видно с первой секунды):
+    к 0,2 с надулся — щёки раздуты, губы ∩, косится вниз-вбок → два «пыха»
+    → 2,1–2,4 с «хмф!» — отвернулся, губа вбок, краска пошла → 2,4–3,2 с
+    косится обратно («заметили?»), лицо налилось краской (пик к 3,2 с) →
+    к 4 с краска сходит, щёки сдуваются."""
+    P = lambda **kw: ('pout_puff', kw)
+    return [(0, 'calm'), (3, 'calm', EIN), (12, 'pout_puff', EO), (40, P(puff=1.15, chin=2.8), EO), (54, 'pout_puff'),
+            (82, P(puff=1.15, chin=2.8), EO), (96, 'pout_puff'), (124, 'pout_puff'), (134, 'pout_hmph', EO),
+            (144, 'pout_hmph'),
+            (160, ('pout_flush', {'gx': 2.0, 'flush': 0.55}), EO), (176, ('pout_flush', {'gx': 2.0, 'flush': 0.8})),
+            (192, ('pout', {'gx': -1.5}), EO), (206, ('pout', {'gx': -1.5, 'flush': 0.9})),
+            (226, ('pout_soft', {'flush': 0.3}), EI), (238, ('calm', {'flush': 0.05}), EO)]
 
 
 def upset_body(e):
@@ -582,8 +598,11 @@ def yawn_body(e):
     """Зевок: голова запрокинута сильнее (макушка влево); челюсть тянет
     подбородок и мордочку."""
     tracks(e, {
-        ('face', X): [(30, 2.0), (74, 7.0, EO), (120, 6.5), (160, 0.0)],
-        ('head', R): [(30, -0.02), (74, -0.08, EO), (120, -0.07), (160, 0.0)],
+        # голова назад сильнее, лицо внутри капюшона выше, голова чуть
+        # вытянулась (О4, разбор 11.12)
+        ('face', X): [(30, 2.0), (74, 9.0, EO), (120, 8.5), (160, 0.0)],
+        ('head', R): [(30, -0.02), (74, -0.10, EO), (120, -0.09), (160, 0.0)],
+        ('head', SX): [(30, 0.0), (74, 0.02, EO), (120, 0.018), (160, 0.0)],
         ('muzzle', SX): [(74, 0.06, EO), (120, 0.055), (160, 0.0)],
         ('chin', SX): [(74, 0.05), (120, 0.045), (160, 0.0)],
     })
@@ -778,14 +797,29 @@ def sleepy_loop():
     ye = lambda t: min(1.0, yw(t) / 0.5)
     close = lambda t: min(1.0, slow(t) + ye(t))
     ex = {'top': 1.0, 'tilt': -6.0, 'lidcap': 1.0, 'p_sleepy': 1.0, 'shut': 1.0, 'stilt': 2.5, 'sbold': 1.0, 'sarch': -3.0,
-          'p_yawnlip': 1.0, 'h_gape': 1.0, 'w_gape': 1.0, 'chin': -12.0, 'cheek': 2.5, 'cheek_sy': 0.04, 'bup': -1.5}
+          'p_yawnlip': 1.0, 'h_gape': 1.0, 'w_gape': 1.0, 'chin': -14.0, 'jaw': -10.0, 'cheek': 2.5, 'cheek_sy': 0.04,
+          'bup': -1.5}
     mod = {'top': lambda t: 0.6 + 0.28 * nod(t), 'tilt': lambda t: (0.6 + 0.4 * nod(t)) * (1 - close(t)),
            'lidcap': lambda t: 1 - close(t), 'p_sleepy': lambda t: (0.6 + 0.4 * nod(t)) * (1 - min(1.0, yw(t) / 0.3)),
            'shut': close, 'stilt': lambda t: slow(t) * (1 - ye(t)), 'sbold': lambda t: 0.25 * slow(t) + 0.75 * yw(t),
-           'sarch': yw, 'cheek': yw, 'cheek_sy': yw, 'bup': yw, 'chin': yw,
+           'sarch': yw, 'cheek': yw, 'cheek_sy': yw, 'bup': yw, 'chin': yw, 'jaw': yw,
            'p_yawnlip': lambda t: min(1.0, yw(t) / 0.3), 'h_gape': lambda t: max(0.0, (yw(t) - 0.25) / 0.75),
            'w_gape': lambda t: min(1.0, yw(t) / 0.6)}
     return ex, mod
+
+
+def sleepy_body(fn):
+    """Зевок сонной петли (О4, разбор 11.12): лицо внутри капюшона выше на 5
+    (всего +9, как в плитке «Зевок») — открытый рот не ложится на кофту.
+    Голову назад здесь не запрокидываем: в петле она и так клюёт, и
+    проверка лапок `holes` находила новые впадины между ухом и капюшоном."""
+    def mood():
+        sp = fn()
+        yw = lambda t: rr.mbump(t, 540, 72)
+        prev = sp.get(('face', X))
+        sp[('face', X)] = lambda t: (prev(t) if prev else 0.0) + 5.0 * yw(t)
+        return sp
+    return mood
 
 
 def hungry_loop():
@@ -814,6 +848,46 @@ def tickle_keys(d):
         i += 1
     return keys + [(d - 30, ('laugh', {'h_laugh': 0.0, 'p_lip': 0.0, 'p_smile_wide': 1.0, 'brow': 0.2})),
                    (d - 16, ('smile', {'p_smile': 0.5})), (d - 4, 'calm')]
+
+
+# «Гладим» (разбор 11.12, пункт 11; ТЗ 7.2 act_pet: «жмурится, тянется к
+# руке»): лицо v2 «Нежность 1» — дужки ◠, улыбка-«лодочка», румянец.
+# Прежнее лицо (бусина сплющена на 80 %, мех нижнего века +16 — читалось
+# прищуром; у девочки — картинка дужек прежнего лица) снято.
+PET = ('tender', {'blush': 0.35, 'cheek': 4.0, 'cheek_sy': 0.05})
+
+
+def pet_face_keys():
+    """Лицо «гладят», 40 кадров: дужки и улыбка за 0,3 с, держит до конца
+    (`hold_end`): приложение держит последний кадр, пока гладят."""
+    return [(0, 'calm'), (6, ('tender', {'arc': 0.6, 'p_tender': 0.4, 'cheek': 1.5}), EO), (18, PET, EO)]
+
+
+def pet_out_keys():
+    """Отпустили, 60 кадров: начинается ровно с лица `pet_face`, 0,2 с ещё
+    блаженствует, к 34 кадру дужки сменяются бусинами (в одном окне, О2),
+    улыбка гаснет к 40-му; тело (взгляд вверх, ушко, подскок) — прежнее."""
+    return [(0, PET), (12, PET, EI), (34, ('tender', {'arc': 0.0, 'arch': 0.0, 'p_tender': 0.35, 'blush': 0.2,
+                                                     'cheek': 1.5, 'cheek_sy': 0.02, 'corner': 0.8}), EO),
+            (40, ('calm', {'blush': 0.12})), (52, 'calm', EO)]
+
+
+def pet_join(out_builder, face_builder):
+    """`pet_out` начинается ровно с последнего кадра `pet_face`: первый ключ
+    каждого общего канала — значение, на котором `pet_face` держится;
+    канала, которого у `pet_out` нет, — от него к покою за 12 кадров."""
+    def build():
+        dur, ch = out_builder()
+        _, held = face_builder()
+        for k, frames in held.items():
+            v = frames[-1][1]
+            if k in ch:
+                ch[k][0] = (0, v, ch[k][0][2])
+            else:
+                rest = frames[0][1]
+                ch[k] = [(0, v, EI), (12, v, EI), (34, rest, None)]
+        return dur, ch
+    return build
 
 
 def calm_mods():
@@ -862,13 +936,15 @@ def register(extra=None, girl=False):
         'emo_shy': re(base['emo_love'], shy_keys(), dur=216, body=boy(shy_body)),
         'emo_confused': re(base['idle_bonus_2'], confused_keys(), dur=180, body=boy(confused_body)),
         'act_pet_b': re(base['act_pet_b'], tickle_keys(tickle_d)),
+        'pet_face': re(base['pet_face'], pet_face_keys(), hold_end=True),
     })
+    CLIPS['pet_out'] = pet_join(re(base['pet_out'], pet_out_keys()), CLIPS['pet_face'])
     A.update(CLIPS)
     M = rr.MOODS
     sleep_brows = {k: (lambda t: rr.mhold(t, 440, 530, 30)) for k in ('brow', 'b_sad', 'bup')}
     M['mood_asleep'] = fv.reface_mood(M['mood_asleep'], 'sleep_dream', mod=sleep_brows)
     M['mood_sad'] = fv.reface_mood(M['mood_sad'], 'sad_loop', mod=sad_loop_mod())
-    M['mood_sleepy'] = fv.reface_mood(M['mood_sleepy'], *sleepy_loop())
+    M['mood_sleepy'] = sleepy_body(fv.reface_mood(M['mood_sleepy'], *sleepy_loop()))
     hx, hmod = hungry_loop()
     M['mood_hungry'] = fv.reface_mood(M['mood_hungry'], hx, mod=hmod, keep=('brows',))
     M['mood_happy'] = fv.reface_mood(M['mood_happy'], ('smile_wide', {'blush': 0.1}))
