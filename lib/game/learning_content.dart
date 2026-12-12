@@ -104,7 +104,7 @@ const List<List<EduTask>> _colorsTasks = [
   ],
   // Уровень 2
   [
-    EduTask('Какого цвета помидор?', 'What colour is a tomato?', '西红柿是什么颜色？', [
+    EduTask('Какого цвета помидор?', 'What colour is a tomato?', '番茄是什么颜色？', [
       '🟡',
       '🔴',
       '⚫️',
