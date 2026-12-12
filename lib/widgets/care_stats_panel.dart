@@ -143,6 +143,16 @@ class CareStatsPanel extends StatefulWidget {
   /// Сколько длится сворачивание.
   static const Duration closeDuration = Duration(milliseconds: 260);
 
+  /// За сколько кольца встают на новые значения, если шкала скакнула
+  /// больше чем на [blendJump] (макет быстрого запуска 12.12, п. 5): ответ
+  /// сервера после запуска из кеша, «умыли», «поиграли». Раньше кольцо
+  /// перескакивало в один кадр.
+  static const Duration blendDuration = Duration(milliseconds: 300);
+
+  /// Меньше — без перехода: шкалы убывают каждую секунду на сотые доли
+  /// пункта, и гонять ради этого анимацию незачем.
+  static const double blendJump = 1;
+
   /// Кегль подписей колец, пока все помещаются.
   static const double labelSize = 10;
 
@@ -200,6 +210,50 @@ class _CareStatsPanelState extends State<CareStatsPanel>
     duration: const Duration(milliseconds: 750),
   );
 
+  /// Переход колец к новым значениям ([CareStatsPanel.blendDuration]).
+  late final AnimationController _blend = AnimationController(
+    vsync: this,
+    duration: CareStatsPanel.blendDuration,
+  );
+
+  /// Откуда идёт переход — что было на экране в момент скачка.
+  BearCareStats _blendFrom = const BearCareStats();
+
+  /// Что на экране: во время перехода — между [_blendFrom] и живыми
+  /// значениями (за ними же переход и следует, если шкалы сползают),
+  /// иначе — живые.
+  BearCareStats get _shown => _shownFor(widget.stats);
+
+  BearCareStats _shownFor(BearCareStats live) {
+    if (!_blend.isAnimating) return live;
+    final t = Curves.easeOutCubic.transform(_blend.value);
+    double mix(double a, double b) => a + (b - a) * t;
+    return BearCareStats(
+      food: mix(_blendFrom.food, live.food),
+      hygiene: mix(_blendFrom.hygiene, live.hygiene),
+      sleep: mix(_blendFrom.sleep, live.sleep),
+      play: mix(_blendFrom.play, live.play),
+      love: mix(_blendFrom.love, live.love),
+    );
+  }
+
+  /// Шкалы скакнули — кольца идут к новым значениям от того, что на
+  /// экране, а не прыгают (макет 12.12, п. 5).
+  void _follow(BearCareStats before) {
+    final shown = _shownFor(before);
+    final live = widget.stats;
+    final jump = [
+      (shown.food - live.food).abs(),
+      (shown.hygiene - live.hygiene).abs(),
+      (shown.sleep - live.sleep).abs(),
+      (shown.play - live.play).abs(),
+      (shown.love - live.love).abs(),
+    ].reduce(math.max);
+    if (jump <= CareStatsPanel.blendJump) return;
+    _blendFrom = shown;
+    _blend.forward(from: 0);
+  }
+
   /// Открыт ли ряд. Отдельным полем, а не по значению анимации: в кадр
   /// нажатия контроллер ещё стоит на нуле, и проверка через него
   /// переключала бы состояние вхолостую.
@@ -248,6 +302,7 @@ class _CareStatsPanelState extends State<CareStatsPanel>
     // Окна запуска открылись — отсчёт стоит; закрылось последнее — 3 с
     // заново.
     if (oldWidget.hold != widget.hold) _armIdle();
+    if (oldWidget.stats != widget.stats) _follow(oldWidget.stats);
     // Показатель мог упасть ниже порога или подняться.
     _syncPulse();
   }
@@ -260,6 +315,7 @@ class _CareStatsPanelState extends State<CareStatsPanel>
     widget.fx?.removeListener(_onFx);
     _slide.dispose();
     _pulse.dispose();
+    _blend.dispose();
     super.dispose();
   }
 
@@ -356,32 +412,35 @@ class _CareStatsPanelState extends State<CareStatsPanel>
   /// Заказчик 21.09: «игра — это основная, после еда, гигиена и в конце сон».
   /// До этого первой шла еда. Порядок здесь — решение заказчика, а не
   /// следствие чего-то в коде, поэтому менять его на свой вкус нельзя.
+  ///
+  /// Значения — те, что на экране ([_shown]): во время перехода — между
+  /// прежними и новыми.
   List<CareStat> _tiles(AppLocalizations l10n) => [
     CareStat(
       label: l10n.statsPlay,
       icon: Icons.sports_baseball_outlined,
-      value: widget.stats.play,
+      value: _shown.play,
       color: AppColors.statPlay,
       action: BearAction.play,
     ),
     CareStat(
       label: l10n.statsFood,
       icon: Icons.restaurant,
-      value: widget.stats.food,
+      value: _shown.food,
       color: AppColors.statFood,
       action: BearAction.feed,
     ),
     CareStat(
       label: l10n.statsHygiene,
       icon: Icons.bathtub_outlined,
-      value: widget.stats.hygiene,
+      value: _shown.hygiene,
       color: AppColors.statHygiene,
       action: BearAction.wash,
     ),
     CareStat(
       label: l10n.statsSleep,
       icon: Icons.nightlight_round,
-      value: widget.stats.sleep,
+      value: _shown.sleep,
       color: AppColors.statSleep,
       action: BearAction.sleep,
     ),
@@ -389,9 +448,7 @@ class _CareStatsPanelState extends State<CareStatsPanel>
 
   @override
   Widget build(BuildContext context) {
-    final tiles = _tiles(context.l10n);
-    final lowest = _lowest(tiles);
-    final low = lowest.value < CareStatsPanel.lowThreshold;
+    final labels = [for (final tile in _tiles(context.l10n)) tile.label];
 
     return SizedBox(
       height: CareStatsPanel.height,
@@ -403,13 +460,14 @@ class _CareStatsPanelState extends State<CareStatsPanel>
           final pad = widget.edgePadding;
           final slot = (constraints.maxWidth - 2 * pad) / 5;
           final closed = pad + slot * 4;
-          final labelSize = CareStatsPanel.labelSizeFor(context, [
-            for (final tile in tiles) tile.label,
-          ], slot);
+          final labelSize = CareStatsPanel.labelSizeFor(context, labels, slot);
 
           return AnimatedBuilder(
-            animation: Listenable.merge([_slide, _pulse]),
+            animation: Listenable.merge([_slide, _pulse, _blend]),
             builder: (context, _) {
+              final tiles = _tiles(context.l10n);
+              final lowest = _lowest(tiles);
+              final low = lowest.value < CareStatsPanel.lowThreshold;
               final p = _pulse.value;
               // Покачивание: лёгкий вдох и пара наклонов, затихающих к концу.
               final pulseScale = 1 + 0.12 * math.sin(math.pi * p);
@@ -432,7 +490,7 @@ class _CareStatsPanelState extends State<CareStatsPanel>
                         child: Center(
                           child: _TotalButton(
                             key: const ValueKey('care.toggle'),
-                            value: CareStatsPanel.totalCare(widget.stats),
+                            value: CareStatsPanel.totalCare(_shown),
                             open: _open,
                             // Низкий показатель — кольцо его цвета.
                             color: low && !_open

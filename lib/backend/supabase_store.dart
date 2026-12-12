@@ -478,6 +478,14 @@ class SupabaseStore implements BootBackend {
             .eq('player_id', player)
             .eq('item_id', itemId);
       }
+    } on PostgrestException catch (error) {
+      // Сервер ответил отказом (42501 — вещи нет в инвентаре): по коду
+      // отложенное отличает отказ от обрыва связи (`Outbox.refused`).
+      throw ProgressStoreException(
+        'Не удалось изменить обстановку',
+        cause: error,
+        code: error.code,
+      );
     } on Object catch (error) {
       throw ProgressStoreException(
         'Не удалось изменить обстановку',
