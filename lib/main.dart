@@ -42,7 +42,6 @@ import 'game/first_run.dart';
 import 'game/last_visit.dart';
 import 'widgets/birth_intro.dart';
 import 'widgets/rename_pet_dialog.dart';
-import 'screens/dev_screen.dart';
 import 'screens/email_auth_screen.dart';
 import 'screens/home_screen.dart';
 import 'screens/loading_screen.dart';
@@ -967,25 +966,12 @@ class _TeddyTalesAppState extends State<TeddyTalesApp> {
       calendar: _calendar,
       language: _language,
       onLanguageChanged: _setLanguage,
-      // ВРЕМЕННО: настоящего рига ещё нет, поэтому показываем сторонний
-      // демонстрационный файл — он подтверждает, что пайплайн загрузки,
-      // выбора State Machine и рендера работает. Убрать, как только придёт
-      // bear_main.riv.
-      riveAssetPath: BearRigSpec.assetPath,
       onSignOut: _signOut,
       wakeAlarm: _wakeAlarm,
       // Переименование идёт через мост: имя проверяет сервер (КП 2.3), он
       // же возвращает снимок с новым именем, и оно доезжает до всех
       // экранов разом.
       onRename: _rename,
-      // Дев-панель со всеми входами State Machine — только в отладке.
-      onOpenDevPanel: kDebugMode
-          ? (context) => Navigator.of(context).push(
-              MaterialPageRoute<void>(
-                builder: (_) => BearDevScreen(controller: _bear),
-              ),
-            )
-          : null,
     );
   }
 }

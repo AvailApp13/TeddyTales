@@ -82,15 +82,6 @@
   "bedroomActionWake": "Разбудить",
   "bedroomAlarmDone": "Готово",
   "bathWashSoon": "Малыша пока не купаем — искупаем, когда подрастёт",
-  "@bearRigMissingHint": {
-    "placeholders": {
-      "path": {
-        "type": "String"
-      }
-    }
-  },
-  "bearRigMissingHint": "Положите {path}",
-  "bearRigMissingTitle": "Риг ещё не подключён",
   "birthCueAwakening": "Малыш открывает глаза и осматривается.",
   "birthCueCradle": "Тёплая кроватка. Кто-то тихо дышит под одеялом…",
   "birthCueFinale": "Он успокоился. Здравствуй, малыш.",
@@ -436,7 +427,6 @@
   },
   "growthTitle": "Рост и развитие",
   "homeCareButton": "Что будем делать?",
-  "homeDevPanelTooltip": "Дев-панель рига",
   "@homeScreenNotReady": {
     "placeholders": {
       "name": {

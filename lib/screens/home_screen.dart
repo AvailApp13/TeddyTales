@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 
 import '../bear/bear.dart';
+import '../bear/bear_accents.dart';
 import '../bear/rive_bear_trial.dart';
 import '../alarm/wake_alarm.dart';
 import '../game/app_section.dart';
@@ -144,10 +145,8 @@ class HomeScreen extends StatefulWidget {
     required this.language,
     required this.onLanguageChanged,
     this.calendar = const GameCalendar(),
-    this.onOpenDevPanel,
     this.onSignOut,
     this.onRename,
-    this.riveAssetPath = BearRigSpec.assetPath,
     this.wakeAlarm,
   });
 
@@ -163,20 +162,12 @@ class HomeScreen extends StatefulWidget {
   final BearLanguage language;
   final ValueChanged<BearLanguage> onLanguageChanged;
 
-  /// Открыть дев-панель со всеми входами State Machine. `null` в релизе —
-  /// кнопки просто нет.
-  final void Function(BuildContext context)? onOpenDevPanel;
-
   /// Выход из аккаунта (КП 14.2). `null` — пункта выхода нет ни в профиле,
   /// ни в настройках.
   final VoidCallback? onSignOut;
 
   /// Переименовать питомца (КП 2.3). `null` — карандаша рядом с именем нет.
   final Future<PetNameError?> Function(String name)? onRename;
-
-  /// Какой `.riv` показывать. Пока настоящий риг не собран, сюда можно
-  /// подставить [BearRigSpec.demoAssetPath] и убедиться, что пайплайн живой.
-  final String riveAssetPath;
 
   /// Будильник «проснёмся вместе»: ставит время в будильник телефона.
   /// `null` — только запомнить время (тесты, старые вызовы).
@@ -699,11 +690,78 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
 
   void _learnJoy() => _lessonJoy.correct();
 
-  /// Мишка доиграл (`RiveBearTrial.onDone`): цепочки «живого мишки» и
-  /// покой на время урока ([LessonStill]).
+  /// Мишка доиграл (`RiveBearTrial.onDone`): цепочки «живого мишки», покой
+  /// на время урока ([LessonStill]) и ждущий сигнал «обрадуйся» /
+  /// «удивись» ([_accents]).
   void _bearDone() {
     _lessonStill.bearDone();
     _life.bearDone();
+    _accents.poke();
+  }
+
+  // --- Сигналы «обрадуйся» и «удивись» (КП 4.8) -----------------------------
+
+  /// Сигналы контроллера (`BearController.showHappy`, `showSurprise`) —
+  /// видимому мишке (заказчик 12.12: «Начинай делать»; до этого они уходили
+  /// в риг старого файла `bear_main.riv`, которого не было на экране).
+  /// Радость — №2 «Смех», удивление — №3 «Удивление» ([BearAccent]).
+  late final BearAccentSink _accentSink = BearAccentSink(_onAccent);
+
+  /// Сигнал ждёт, пока мишка освободится, и своей минуты
+  /// ([BearAccentQueue]): сцены, которые сами ведут мишку, он не перебивает
+  /// и поверх идущей эмоции не начинается.
+  late final BearAccentQueue _accents = BearAccentQueue(
+    ready: _accentReady,
+    start: _playAccent,
+    nextFrame: (run) {
+      WidgetsBinding.instance
+        ..addPostFrameCallback((_) => run())
+        ..ensureVisualUpdate();
+    },
+  );
+
+  void _onAccent(BearAccent accent) {
+    if (!mounted) return;
+    // Урок: «обрадуйся» приходит с последним верным ответом уровня
+    // (`completeLevel`), и радость этого ответа уже идёт или вот-вот
+    // начнётся — ею сигнал и исполнен, второго «Смеха» подряд нет.
+    if (accent == BearAccent.happy && _lessonOpen && _lessonJoy.active) {
+      return;
+    }
+    _accents.signal(accent);
+  }
+
+  /// Мишка на экране и может показать акцент: не спит, своей сцены нет
+  /// (купание, подгузник, бутылочка, готовка, рост, обустройство), поверх
+  /// комнаты ничего не открыто — кроме урока, над листом которого мишка
+  /// виден (U-33), — и сам он ничего не играет ([BearFaceCue.bearBusy]).
+  bool _accentReady() {
+    if (!mounted) return false;
+    final shown = _lessonOpen || (ModalRoute.of(context)?.isCurrent ?? true);
+    return shown &&
+        !_launchHold &&
+        !_asleep &&
+        !_furnishing &&
+        (_life.present || _lessonOpen) &&
+        !_life.muted &&
+        !_growth.busy &&
+        !_bath.busy &&
+        !_diaper.busy &&
+        !_bottleBusy &&
+        _cooking == null &&
+        _cookPending == null &&
+        !_lessonJoy.active &&
+        !_faceCue.bearBusy;
+  }
+
+  void _playAccent(BearAccent accent) {
+    // В уроке радость — радостью урока: следующий верный ответ встанет за
+    // ней в очередь, а не начнёт «Смех» заново посреди этого (U-33).
+    if (accent == BearAccent.happy && _lessonOpen) {
+      _lessonJoy.cheer();
+      return;
+    }
+    _faceCue.show(accent.face);
   }
 
   /// Магазин — стеклянной панелью на полэкрана (заказчик 10.10): над ней
@@ -1190,10 +1248,13 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
       ..asleep = widget.game.asleep
       ..present = _bearShownIn(_room)
       ..inKitchen = _room == RoomKind.kitchen;
-    _lifeTimer = Timer.periodic(
-      const Duration(seconds: 1),
-      (_) => _life.tick(),
-    );
+    _lifeTimer = Timer.periodic(const Duration(seconds: 1), (_) {
+      _life.tick();
+      // кончилась сцена, закрылось окно — ждущий сигнал не пропустит минуту
+      _accents.poke();
+    });
+    // «Обрадуйся» и «удивись» — видимому мишке (КП 4.8, заказчик 12.12).
+    widget.controller.attachRig(_accentSink);
     // Долго не заходил — мишка гостил у бабушки (миграция 0016): одна
     // тёплая строка при входе вместо молчаливо подросших шкал.
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -1421,9 +1482,11 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
   void _onGrowthEvent(GrowthEvent event, GrowthStep step) {
     switch (event) {
       case GrowthEvent.begin:
-        // своё «живой мишка» не показывает — сцена ведёт мишку сама
+        // своё «живой мишка» не показывает — сцена ведёт мишку сама; у неё
+        // свои «Удивление» и радость — ждущий сигнал снимается
         _life.muted = true;
         _lessonJoy.drop();
+        _accents.drop();
       case GrowthEvent.react:
         // «Удивление» у всех, и у новорождённого: он сидит, как малыш, и на
         // вспышке остаётся тем же экземпляром рига — «Зевок» (3,6 с) не
@@ -1588,6 +1651,8 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
     _cover.dispose();
     _hungerTimer?.cancel();
     _lifeTimer?.cancel();
+    widget.controller.detachRig();
+    _accents.dispose();
     _life
       ..removeListener(_onLife)
       ..dispose();
@@ -1920,7 +1985,6 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                         language: widget.language,
                         onAcceptInitiative: (a) =>
                             _runAction(a, fromBubble: true),
-                        riveAssetPath: widget.riveAssetPath,
                         game: widget.game,
                         onSlotTap: _furnishing ? _useSlot : _openSlotSheet,
                         furnishing: _furnishing,
@@ -2137,15 +2201,6 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
               ),
             ),
           ),
-          // Дев-панель уехала влево: справа внизу теперь лапа.
-          floatingActionButtonLocation: FloatingActionButtonLocation.startFloat,
-          floatingActionButton: _furnishing || widget.onOpenDevPanel == null
-              ? null
-              : FloatingActionButton.small(
-                  onPressed: () => widget.onOpenDevPanel!(context),
-                  tooltip: context.l10n.homeDevPanelTooltip,
-                  child: const Icon(Icons.tune),
-                ),
         );
       },
     );
@@ -2290,7 +2345,6 @@ class _RoomScene extends StatelessWidget {
     required this.showBubble,
     required this.language,
     required this.onAcceptInitiative,
-    required this.riveAssetPath,
     required this.onOpenCare,
     required this.game,
     required this.onSlotTap,
@@ -2367,7 +2421,6 @@ class _RoomScene extends StatelessWidget {
   final bool showBubble;
   final BearLanguage language;
   final ValueChanged<BearAction> onAcceptInitiative;
-  final String riveAssetPath;
 
   /// Обстановка комнаты и кошелёк: сцена показывает, что где стоит.
   final GameState game;
@@ -2952,46 +3005,10 @@ class _RoomScene extends StatelessWidget {
             onTapEmpty: onSlotTap,
           ),
         ),
-        // Герой стоит на линии пола комнаты и занимает свою долю её кадра.
-        // Касания не ловит — их ловит слой под ним.
-        //
-        // Рисуется полосами: в кухне стол идёт от края до края, и мишка
-        // сидит за ним — видны голова с плечами над столешницей и лапы в
-        // просвете под скатертью, а сам стол проходит между ними. Мебель
-        // нарисована на фоне, то есть лежит под мишкой, и без этого его
-        // ноги оказались бы поверх столешницы.
-        //
-        // Заказчик 24.09: «убрать мишку с главного, где комната игра, и в
-        // душевой; во сне и на кухне оставляем». С тех пор мишка — часть
-        // живых сцен: игровой (Rive-мишка ниже), кухни, спальни и с 01.12 —
-        // ванной (`BathScene`); полосами здесь рисуется только прежний.
-        if ((room == RoomKind.kitchen && !asleep) || room == RoomKind.bedroom)
-          for (final slice in frame.bearSlices)
-            Positioned(
-              left: frame.bearCenterX - frame.rect.width / 2,
-              top: slice.top,
-              width: frame.rect.width,
-              height: slice.bottom - slice.top,
-              child: IgnorePointer(
-                child: ClipRect(
-                  child: OverflowBox(
-                    alignment: Alignment.topCenter,
-                    minHeight: frame.bearHeight,
-                    maxHeight: frame.bearHeight,
-                    child: Transform.translate(
-                      // Полоса показывает свой кусок одного и того же тела:
-                      // смещаем его так, чтобы в окне оказалась именно эта
-                      // часть, а не начало снова и снова.
-                      offset: Offset(0, frame.bearTop - slice.top),
-                      child: BearView(
-                        controller: controller,
-                        assetPath: riveAssetPath,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
+        // Прежний мишка полосами (`BearView`, старый файл `bear_main.riv`)
+        // убран 12.12: у кухни и спальни мишка «в картинке» (`bearInArt`),
+        // полос не было ни одной — живой мишка там свой (`KitchenBear`,
+        // `BedroomScene`).
         // ⚠ Проверка файла аниматора (заказчик 26.09: «ставь в игровую на
         // проверку»): Rive-мишка (`bearAsset`) — живой покой, касания —
         // выражения по кругу, «Игра» — смех.

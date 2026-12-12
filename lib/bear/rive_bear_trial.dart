@@ -619,6 +619,27 @@ class BearFaceCue extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Мишки, которые сейчас что-то играют: эмоцию, реакцию, своё движение
+  /// (разбивку покоя, эмоцию «сам по себе»), ласку. Сообщает каждый
+  /// Rive-мишка, слушающий этот cue ([RiveBearTrial]); ушёл с экрана —
+  /// снимается.
+  final Set<Object> _busyBears = <Object>{};
+
+  /// Кто-то из мишек на экране сейчас что-то играет. Сигналы «обрадуйся» и
+  /// «удивись» (КП 4.8, `BearAccentQueue`) ждут, пока все свободны: новая
+  /// эмоция поверх идущей вернула бы её в покой скачком.
+  bool get bearBusy => _busyBears.isNotEmpty;
+
+  /// Мишка [bear] занят или свободен. Слушателей не будит: они сыграли бы
+  /// [face] заново.
+  void reportBusy(Object bear, bool busy) {
+    if (busy) {
+      _busyBears.add(bear);
+    } else {
+      _busyBears.remove(bear);
+    }
+  }
+
   /// Герой на экране: проверочный, если выбран, иначе настоящий [skin].
   BearSkin heroOr(BearSkin skin) => hero.value ?? skin;
 
@@ -782,7 +803,8 @@ class _RiveBearTrialState extends State<RiveBearTrial>
     ..holdStill = widget.holdStill
     ..mouthSpot = widget.mouthSpot
     ..setAsleep(widget.asleep, instant: true)
-    ..onDone = (() => widget.onDone?.call());
+    ..onDone = (() => widget.onDone?.call())
+    ..onBusy = ((busy) => widget.cue.reportBusy(this, busy));
 
   /// Реакция корпуса на эмоцию — длиной с саму эмоцию. Создаётся сразу
   /// (не лениво): мишка, которого убрали раньше первой эмоции (ушли из
@@ -987,6 +1009,8 @@ class _RiveBearTrialState extends State<RiveBearTrial>
       widget.cue.addListener(_onCue);
       oldWidget.cue.hero.removeListener(_load);
       widget.cue.hero.addListener(_load);
+      oldWidget.cue.reportBusy(this, false);
+      widget.cue.reportBusy(this, _painter.busyReported);
     }
     if (oldWidget.touch != widget.touch) {
       oldWidget.touch?.removeListener(_onTouch);
@@ -1017,6 +1041,8 @@ class _RiveBearTrialState extends State<RiveBearTrial>
   void dispose() {
     widget.cue.removeListener(_onCue);
     widget.cue.hero.removeListener(_load);
+    _painter.onBusy = null;
+    widget.cue.reportBusy(this, false);
     widget.touch?.removeListener(_onTouch);
     _body.dispose();
     _painter.dispose();
@@ -2641,6 +2667,19 @@ final class _TrialPainter extends BasicArtboardPainter {
       _script != null ||
       _pending != null;
 
+  /// Кому сообщать, что мишка занят или свободен ([BearFaceCue.reportBusy]):
+  /// сигналы «обрадуйся» и «удивись» ждут, пока мишка освободится.
+  ValueChanged<bool>? onBusy;
+
+  /// Что сообщено в последний раз.
+  bool busyReported = false;
+
+  void _reportBusy(bool busy) {
+    if (busy == busyReported) return;
+    busyReported = busy;
+    onBusy?.call(busy);
+  }
+
   void play(BearFace face) {
     // ⚠ лапки девочки — в работе (`docs/paws/plan.md`, разд. 10): у её рига
     // клипов лапок нет — плитки 46–50 ничего не делают и идущую эмоцию не
@@ -2653,6 +2692,8 @@ final class _TrialPainter extends BasicArtboardPainter {
     if (seated && face.needsStanding) return;
     _ownClip = null;
     _owed = true;
+    // занят с этой минуты, а не с ближайшего кадра
+    _reportBusy(true);
     if (artboard == null) {
       _pending = face;
       return;
@@ -2826,6 +2867,9 @@ final class _TrialPainter extends BasicArtboardPainter {
     // «Жуёт») ложится в этом же кадре.
     if (_owed && !_busy) {
       _owed = false;
+      // свободен — сказать до «доиграл»: кто ждёт свободного мишку, узнаёт
+      // это в самом «доиграл»
+      _reportBusy(false);
       onDone?.call();
     }
     // Разбивку покоя запускаем до петли: сброс в покой при запуске
@@ -2837,6 +2881,8 @@ final class _TrialPainter extends BasicArtboardPainter {
     // копились бы от кадра к кадру и тело застывало в позе клипа
     _earlyBase(_clip, _clipExit, null);
     _earlyBase(_petOut, _outExit, _outOn ? _outT : null);
+    // занят ли после «доиграл» и своих движений этого кадра
+    _reportBusy(_busy);
     final idle = seated ? (_calm ?? _idle) : _idle;
     idle?.advanceAndApply(elapsedSeconds * _idleSpeed());
     // О6: под «Вздохнул», «Потянулся», «Прислушался» дыхание покоя — 20 %
@@ -3151,6 +3197,12 @@ final class BearPainterProbe {
 
   /// Эмоция начата, ждём, пока мишка доиграет.
   bool get owed => _painter._owed;
+
+  /// Кому сообщать «занят / свободен» ([BearFaceCue.reportBusy]).
+  set onBusy(ValueChanged<bool>? value) => _painter.onBusy = value;
+
+  /// Что сообщено в последний раз.
+  bool get busyReported => _painter.busyReported;
 
   void dispose() => _painter.dispose();
 }

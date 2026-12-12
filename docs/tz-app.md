@@ -178,10 +178,10 @@ Play · 17.3 Правки по бете единым списком · 17.4 Пу
 | 5.7 рост зависит от ухода | `BearController.growUp()` только исполняет, решает сервер |
 | 1.4 восстановление прогресса | `BearController.restoreState()` |
 | 1.5 серверное время | комментарий в `BearController` о локальном таймере |
-| 3.1 реакция на касание | `BearView.tapToReact` → `trg_pet` |
+| 3.1 реакция на касание | `RiveBearTrial.onTap` → `BearController.petBear()` |
 | 7.1 шесть характеров | `BearTrait` |
 | 10.5, 10.6 одежда и гардероб | `BearOutfit`, `BearController.setOutfit()` |
-| 9.3 радость после верного ответа | `BearController.showHappy()` |
+| 9.3 радость после верного ответа | `LessonJoy` (каждый ответ), `BearController.showHappy()` → `BearAccentSink` (уровень) |
 | 2.1 сцена рождения с субтитрами | `BirthSceneView`, `BirthSceneScript` |
 | 3.4 пузырь инициативы | `BearInitiativePolicy` |
 | 7.2 знаки зодиака | `BearZodiac`, `BearZodiacInfluence` (таблица за Заказчиком) |
