@@ -1022,6 +1022,12 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
       return;
     }
     if (_bottleBusy) return;
+    // Сытый — бутылочка не появляется, «Я сыт!» (только в приложении:
+    // сервер бутылочку не проверяет, решение заказчика 12.12).
+    if (widget.game.full) {
+      _refuseFull();
+      return;
+    }
     _bottleBusy = true;
     // голову до конца кормления ведёт кухня — реакции «живого мишки» молчат
     _life.muted = true;
@@ -1255,8 +1261,20 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
   Recipe? _cooking;
   int _cookRun = 0;
 
-  /// Сколько раз положили не тот продукт: мишка мотает головой.
+  /// Сколько раз мишка мотал головой: положили не тот продукт — или сытый
+  /// отказался от еды («Я сыт!», [_refuseFull]).
   int _refusals = 0;
+
+  /// «Я сыт!» (КП 6.4; макет 12.12, вариант А): сколько раз сытый мишка
+  /// отказался — по счётчику облачко на кухне печатает реплику заново;
+  /// [_fullCook] — отказ рецепту (своя реплика: «Давайте попозже?»).
+  int _fullRefusals = 0;
+  bool _fullCook = false;
+
+  /// Приготовленное, которое сервер не засчитал, потому что мишка сыт
+  /// (`TT409`, телефон не знал порога): мишка его не ест, пузыря с наградой
+  /// нет.
+  bool _cookRefused = false;
 
   /// Пузырь сытости (заказчик 24.09): съеденное летит пузырьком с «+N» в
   /// кружок «Еда», монеты делают «у-у» в момент удара. Заменил строку
@@ -1403,6 +1421,11 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
   void _onGame() {
     _life.asleep = widget.game.asleep;
     if (!mounted) return;
+    final refused = widget.game.fullRefused;
+    if (refused != null) {
+      widget.game.fullRefused = null;
+      _serverRefusedFull(refused);
+    }
     // Уснул посреди купания или смены подгузника (сон пришёл с сервера) —
     // сцены ванной нет.
     if (widget.game.asleep) {
@@ -1859,12 +1882,15 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
           _closeGap.value = 1;
         }
         // Мишка просит одно из любимых блюд — каждый раз случайное (КП 8.1,
-        // 7.4; заказчик 01.10).
-        _craving = pickCraving(
-          widget.controller.state.trait,
-          _random,
-          available: [for (final d in _table) d.id],
-        );
+        // 7.4; заказчик 01.10). Сытый не просит: просьба спорила бы с «Я
+        // сыт!» (макет 12.12).
+        _craving = widget.game.full
+            ? null
+            : pickCraving(
+                widget.controller.state.trait,
+                _random,
+                available: [for (final d in _table) d.id],
+              );
         _recipesShown = false;
         _cooking = null;
         _dropCookPending();
@@ -1891,12 +1917,45 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
   void _hideRecipes() => setState(() => _recipesShown = false);
 
   /// Нажали на рецепт перед мишкой — стол пустеет, под столом продукты.
+  /// Сытый отказывается сразу, до готовки ([_refuseFull]): рецепты остаются
+  /// на столе, продукты не выкладываются.
   void _startCooking(Recipe recipe) {
+    if (widget.game.full) {
+      _refuseFull(cook: true);
+      return;
+    }
     setState(() {
       _recipesShown = false;
       _cooking = recipe;
       _cookRun++;
+      _cookRefused = false;
     });
+  }
+
+  /// Сытый мишка отказывается от еды («Я сыт!», КП 6.4; макет 12.12,
+  /// вариант А): мотает головой — №23 «Встряхнулся», тот же счётчик, что
+  /// «не тот продукт», — и облачко слева у окна «Спасибо, я сыт!» (рецепту
+  /// — «Я уже наелся. Давайте попозже?»). Монеты, «Еда» и стол не меняются,
+  /// пузыря «+N» нет. Порог — с сервера ([FoodRules]).
+  void _refuseFull({bool cook = false}) {
+    setState(() {
+      _refusals++;
+      _fullRefusals++;
+      _fullCook = cook;
+    });
+  }
+
+  /// Сервер не накормил сытого (`TT409`): телефон ещё не знал порога —
+  /// настройки прочитаны раньше, чем его поставили (их уже перечитывает
+  /// `ProgressSync`). Монеты GameState вернул сам; блюдо возвращается на
+  /// стол, приготовленное мишка не ест — и тот же отказ.
+  void _serverRefusedFull(FullRefusal refused) {
+    if (refused.recipe) {
+      if (_cookPending?.id == refused.id) _cookRefused = true;
+    } else {
+      _eaten.uneat(refused.id);
+    }
+    _refuseFull(cook: refused.recipe);
   }
 
   /// Крестик во время готовки — бросить её.
@@ -1917,9 +1976,15 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
     _cookPending = recipe;
   }
 
-  /// Мишка доел приготовленное — тарелка тает, вылетает пузырь.
+  /// Мишка доел приготовленное — тарелка тает, вылетает пузырь. Сервер не
+  /// засчитал (сыт, [_cookRefused]) — пузыря нет, числа добегают до
+  /// настоящих: награды не было.
   void _cookEaten(Recipe recipe) {
     if (_cookPending == null) return;
+    if (_cookRefused) {
+      _dropCookPending();
+      return;
+    }
     _cookPending = null;
     _fx.launch(
       FeedLaunch(
@@ -1931,7 +1996,9 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
   }
 
   /// Блюдо стоит перед мишкой — он ест. Любимое блюдо характера нежит.
+  /// Сервер уже сказал «сыт» ([_cookRefused]) — не ест, отказ уже показан.
   void _serveCooked(Recipe recipe) {
+    if (_cookRefused) return;
     final dish = recipe.id == 'fruit_salad' ? 'fruit' : recipe.id;
     final favourite = isFavouriteDish(widget.controller.state.trait, dish);
     setState(
@@ -1956,13 +2023,22 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
   /// сразу он кушает»; само нажатие на блюдо и есть выбор). Монеты
   /// списываются, блюда уходят со стола, мишка ест и показывает эмоцию —
   /// любимое блюдо его характера нежит, остальное радует.
+  ///
+  /// Сытый ([GameState.full]) не ест: отказ «Я сыт!» ([_refuseFull]) —
+  /// тарелка на месте, монеты не списаны.
   void _buyDish(Dish dish) {
     final l10n = context.l10n;
     final food = widget.controller.stats.food;
     final coins = widget.game.profile.coins;
-    if (!widget.game.feedWithDish(dish)) {
-      _soon(l10n.feedNotEnoughCoins);
-      return;
+    switch (widget.game.offerDish(dish)) {
+      case FoodOffer.full:
+        _refuseFull();
+        return;
+      case FoodOffer.noCoins:
+        _soon(l10n.feedNotEnoughCoins);
+        return;
+      case FoodOffer.fed:
+        break;
     }
     // Тарелка уходит со стола — на её месте рождается пузырь с «+N». Числа
     // наверху сменятся, когда он ударит в кружок «Еда» (заказчик 24.09).
@@ -2115,6 +2191,8 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                         cooking: _cooking,
                         cookRun: _cookRun,
                         refusals: _refusals,
+                        fullRefusals: _fullRefusals,
+                        fullCook: _fullCook,
                         onToggleRecipes: _toggleRecipes,
                         onHideRecipes: _hideRecipes,
                         onStartCooking: _startCooking,
@@ -2401,6 +2479,62 @@ class _RoomReadyGate extends StatelessWidget {
   );
 }
 
+/// Место облачка «Я сыт!» на кухне: верх [top] и правый край [right] (к
+/// голове), [tail] — куда тянется хвостик. Левый край — у края экрана, его
+/// ставит [_RoomScene._kitchenBubble].
+///
+/// Меры — в единицах артборда головы за столом (1024 на сторону квадрата
+/// [KitchenBear.side] у «ребёнка», [KitchenBaby.side] у малыша), сняты по
+/// кадрам кухни (макет 12.12): облачко начинается на 115 ниже верха
+/// квадрата — между дверцей холодильника и капюшоном, у окна; правый край —
+/// 330 от левого края квадрата, левее капюшона; хвостик — к левому боку
+/// капюшона на уровне ушей (280, 320). Ниже облачка — блюда стола, лапа и
+/// кнопки кухни — внизу экрана.
+@visibleForTesting
+({double top, double right, Offset tail}) kitchenBubbleSpot(
+  RoomFrame frame, {
+  required bool baby,
+}) {
+  final r = frame.rect;
+  final left = baby ? KitchenBaby.left : KitchenBear.left;
+  final top = baby ? KitchenBaby.top : KitchenBear.top;
+  final side = (baby ? KitchenBaby.side : KitchenBear.side) * r.width;
+  final origin = Offset(r.left + left * r.width, r.top + top * r.height);
+  final u = side / 1024;
+  return (
+    top: origin.dy + 115 * u,
+    right: origin.dx + 330 * u,
+    tail: origin + const Offset(280, 320) * u,
+  );
+}
+
+/// Облачко «Я сыт!» в слое кухни ([SayBubble]): место — [kitchenBubbleSpot],
+/// левый край у края экрана (за вырезом [leftInset]), правый — к голове,
+/// хвостик к капюшону, как у облачка игровой ([_RoomScene._bubble]).
+@visibleForTesting
+Widget kitchenFullBubble({
+  required RoomFrame frame,
+  required bool baby,
+  required String text,
+  required int serial,
+  double leftInset = 0,
+}) {
+  final spot = kitchenBubbleSpot(frame, baby: baby);
+  final left = leftInset + 8;
+  final width = math.max(96.0, spot.right - left);
+  final tail = Offset(spot.tail.dx - (left + width), spot.tail.dy - spot.top);
+  return Positioned(
+    key: const ValueKey('kitchen-full-bubble'),
+    left: left,
+    top: spot.top,
+    width: width,
+    child: Align(
+      alignment: Alignment.topRight,
+      child: SayBubble(text: text, serial: serial, tailTo: tail),
+    ),
+  );
+}
+
 /// Где мишка на сцене — видимая фигура, приблизительно: по ней светит
 /// свет сцены роста, стоит окно в затемнении и растёт мишка (от стоп —
 /// низа коробки). «Ребёнок» — голова с ушами 230…795 и стопы на 978
@@ -2483,6 +2617,8 @@ class _RoomScene extends StatelessWidget {
     required this.cooking,
     required this.cookRun,
     required this.refusals,
+    this.fullRefusals = 0,
+    this.fullCook = false,
     required this.onToggleRecipes,
     required this.onHideRecipes,
     required this.onStartCooking,
@@ -2615,6 +2751,11 @@ class _RoomScene extends StatelessWidget {
   final Recipe? cooking;
   final int cookRun;
   final int refusals;
+
+  /// «Я сыт!»: счётчик отказов сытого — облачко на кухне печатает реплику
+  /// заново; [fullCook] — отказ рецепту.
+  final int fullRefusals;
+  final bool fullCook;
   final VoidCallback onToggleRecipes;
   final VoidCallback onHideRecipes;
   final ValueChanged<Recipe> onStartCooking;
@@ -3357,6 +3498,11 @@ class _RoomScene extends StatelessWidget {
               ),
             ),
           ),
+        // «Я сыт!» (КП 6.4; макет 12.12, вариант А): облачко слева от
+        // головы, у окна, хвостик к голове — как в игровой (CLAUDE.md,
+        // «Главный экран»). Касаний не ловит; лапу и кнопки не закрывает.
+        if (room == RoomKind.kitchen && !asleep && !furnishing)
+          _kitchenBubble(context, frame, look.isBaby || probe.isNotEmpty),
         if (room == RoomKind.kitchen && !asleep)
           Positioned(
             left: 16,
@@ -3585,6 +3731,22 @@ class _RoomScene extends StatelessWidget {
                 child: bubble,
               ),
             ),
+    );
+  }
+
+  /// Облачко «Я сыт!» на кухне ([kitchenFullBubble]). Реплика — от лица
+  /// героя на экране (у девочки — «сыта»), рецепту — своя.
+  Widget _kitchenBubble(BuildContext context, RoomFrame frame, bool baby) {
+    final girl = faceCue.heroOr(controller.state.skin) == BearSkin.girl;
+    final l10n = context.l10n;
+    return kitchenFullBubble(
+      frame: frame,
+      baby: baby,
+      leftInset: MediaQuery.paddingOf(context).left,
+      serial: fullRefusals,
+      text: fullCook
+          ? (girl ? l10n.kitchenFullCookGirl : l10n.kitchenFullCook)
+          : (girl ? l10n.kitchenFullDishGirl : l10n.kitchenFullDish),
     );
   }
 

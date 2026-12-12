@@ -69,6 +69,12 @@ class EatenDishes extends ChangeNotifier {
     _changed();
   }
 
+  /// Сервер блюдо не засчитал — мишка сыт («Я сыт!», `TT409`): оно снова на
+  /// столе.
+  void uneat(String id) {
+    if (_eatenAt.remove(id) != null) _changed();
+  }
+
   /// Вернуть блюда, которым пора: мишка проголодался — все; на испытаниях —
   /// те, что съедены дольше [returnAfter] назад.
   void refresh({required double food}) {

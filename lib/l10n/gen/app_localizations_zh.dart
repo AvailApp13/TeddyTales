@@ -2185,6 +2185,18 @@ class AppLocalizationsZh extends AppLocalizations {
   String get kitchenBottle => '奶瓶';
 
   @override
+  String get kitchenFullDish => '谢谢，我吃饱了！';
+
+  @override
+  String get kitchenFullDishGirl => '谢谢，我吃饱了！';
+
+  @override
+  String get kitchenFullCook => '我已经吃饱啦，等一会儿再吃吧？';
+
+  @override
+  String get kitchenFullCookGirl => '我已经吃饱啦，等一会儿再吃吧？';
+
+  @override
   String get bathActionDiaper => '尿布';
 
   @override

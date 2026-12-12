@@ -2307,6 +2307,18 @@ class AppLocalizationsEn extends AppLocalizations {
   String get kitchenBottle => 'Bottle';
 
   @override
+  String get kitchenFullDish => 'Thank you, I\'m full!';
+
+  @override
+  String get kitchenFullDishGirl => 'Thank you, I\'m full!';
+
+  @override
+  String get kitchenFullCook => 'I\'ve had enough. Maybe later?';
+
+  @override
+  String get kitchenFullCookGirl => 'I\'ve had enough. Maybe later?';
+
+  @override
   String get bathActionDiaper => 'Diaper';
 
   @override

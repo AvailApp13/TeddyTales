@@ -29,6 +29,35 @@ export 'test_stubs.dart' show kTestWallet;
 /// восстанавливается на новом устройстве; backend выбран (Supabase), но не
 /// подключён.
 
+/// Что сервер ответил на еду (блюдо или рецепт).
+enum FoodAnswer {
+  /// Накормил: списал за блюдо или начислил за рецепт.
+  fed,
+
+  /// Отказал по другой причине (не хватило монет, нет такого блюда).
+  rejected,
+
+  /// Отказал, потому что мишка сыт (`TT409`, `check_hungry` — «Я сыт!»):
+  /// телефон ещё не знал порога сервера ([FoodRules]).
+  full,
+}
+
+/// Что вышло, когда на кухне предложили готовое блюдо.
+enum FoodOffer {
+  /// Мишка ест: монеты списаны.
+  fed,
+
+  /// Мишка сыт и отказался — ничего не списано и не съедено («Я сыт!»).
+  full,
+
+  /// Не хватило монет.
+  noCoins,
+}
+
+/// Сервер не накормил сытого: блюдо или рецепт [id] (`recipe`). Главный
+/// экран забирает его из [GameState.fullRefused].
+typedef FullRefusal = ({String id, bool recipe});
+
 class GameState extends ChangeNotifier {
   GameState({
     required this.bear,
@@ -103,11 +132,12 @@ class GameState extends ChangeNotifier {
   /// Покупка предмета. Возвращает `false`, если сервер отказал.
   Future<bool> Function(String itemId)? onBuy;
 
-  /// Блюдо за монеты. Возвращает `false`, если сервер отказал.
-  Future<bool> Function(String dishId)? onDish;
+  /// Блюдо за монеты: что ответил сервер ([FoodAnswer]).
+  Future<FoodAnswer> Function(String dishId)? onDish;
 
-  /// Приготовленный рецепт: награду начисляет сервер.
-  void Function(String recipeId)? onRecipe;
+  /// Приготовленный рецепт: награду начисляет сервер; что он ответил —
+  /// [FoodAnswer].
+  Future<FoodAnswer> Function(String recipeId)? onRecipe;
 
   /// Бутылочка новорождённого: на сервер уходит уход «покормить».
   void Function()? onBottle;
@@ -383,6 +413,25 @@ class GameState extends ChangeNotifier {
 
   // --- Еда (КП 8) ----------------------------------------------------------
 
+  /// Мишка сыт — кухня отказывает («Я сыт!», КП 6.4): «Еда» на телефоне не
+  /// ниже порога сервера ([FoodRules]; 0 — отказа нет). Так отказывают и
+  /// блюдо ([offerDish]), и рецепт — до начала готовки, — и бутылочка.
+  bool get full => FoodRules.refuses(bear.stats.food);
+
+  /// Сервер не накормил сытого (`TT409`): телефон ещё не знал порога —
+  /// настройки прочитаны раньше, чем порог поставили на сервере. Главный
+  /// экран забирает это значение (и обнуляет): блюдо возвращается на стол,
+  /// приготовленное мишка не ест, и — тот же отказ «Я сыт!».
+  FullRefusal? fullRefused;
+
+  /// Предложили готовое блюдо на кухне. Сытый ([full]) отказывается сразу,
+  /// на телефоне: ни монет, ни «Еды», ни запроса на сервер. Иначе — как
+  /// [feedWithDish].
+  FoodOffer offerDish(Dish dish) {
+    if (full) return FoodOffer.full;
+    return feedWithDish(dish) ? FoodOffer.fed : FoodOffer.noCoins;
+  }
+
   /// Покормить готовым блюдом. Возвращает `false`, если не хватило монет.
   ///
   /// Как и покупка предмета: на экране списывается сразу, чтобы мишка ел
@@ -390,12 +439,16 @@ class GameState extends ChangeNotifier {
   /// присылает настоящий баланс (КП 11.1).
   bool feedWithDish(Dish dish) {
     if (!spend(dish.price)) return false;
+    final before = bear.stats.food;
     bear.feedBear(amount: dish.foodGain);
+    final gained = bear.stats.food - before;
 
-    onDish?.call(dish.id).then((ok) {
-      // Сервер отказал — монеты возвращаем. Сытость поправит следующий
-      // ответ сервера: съеденное на экране не отбираем.
-      if (!ok) earn(dish.price);
+    onDish?.call(dish.id).then((answer) {
+      if (answer == FoodAnswer.fed) return;
+      // Сервер отказал — монеты возвращаем. Сытость при другом отказе
+      // поправит следующий ответ сервера: съеденное на экране не отбираем.
+      earn(dish.price);
+      if (answer == FoodAnswer.full) _refusedFull(dish.id, gained);
     });
     return true;
   }
@@ -410,7 +463,9 @@ class GameState extends ChangeNotifier {
   /// (`record_care('feed')`: +35 сытости, монеты за уход в пределах
   /// дневного потолка) — для сытости новой серверной функции не нужно.
   /// Стадию проверяет приложение: кнопка «Бутылочка» — только у
-  /// новорождённого.
+  /// новорождённого. Сытому ([full]) бутылочку не дают — отказ на кухне
+  /// («Я сыт!», только в приложении: сервер бутылочку не проверяет, решение
+  /// заказчика 12.12).
   ///
   /// ⚠ ждёт согласования: задание дня «покорми» сервер считает только по
   /// блюдам (`dish:%`, миграция 0019) — бутылочка его не двигает, а блюд у
@@ -425,11 +480,42 @@ class GameState extends ChangeNotifier {
     if (toServer) onBottle?.call();
   }
 
-  /// Успешно приготовленное блюдо: награда монетами и кормление.
+  /// Успешно приготовленное блюдо: награда монетами и кормление. Сытому
+  /// готовить не дают ([full] — отказ при выборе рецепта).
+  ///
+  /// Сервер отказал (сыт — `TT409`, или нет связи с отказом) — награды не
+  /// было: монеты снимаются с экрана. Главный экран держит числа до
+  /// пузыря «+N», а ответ приходит раньше — награда не появляется и не
+  /// пропадает.
   void completeRecipe(Recipe recipe) {
     earn(recipe.reward);
+    final before = bear.stats.food;
     bear.feedBear(amount: recipe.foodGain);
-    onRecipe?.call(recipe.id);
+    final gained = bear.stats.food - before;
+    onRecipe?.call(recipe.id).then((answer) {
+      if (answer == FoodAnswer.fed) return;
+      _takeBack(recipe.reward);
+      if (answer == FoodAnswer.full) {
+        _refusedFull(recipe.id, gained, recipe: true);
+      }
+    });
+  }
+
+  /// Снять с экрана монеты, которых сервер не начислил.
+  void _takeBack(int amount) {
+    if (amount <= 0) return;
+    final coins = _profile.coins - amount;
+    _profile = _profile.copyWith(coins: coins < 0 ? 0 : coins);
+    notifyListeners();
+  }
+
+  /// Сервер сказал «сыт»: «Еда» на телефоне — без съеденного (сколько
+  /// прибавилось на самом деле, [gained]), и главный экран показывает отказ
+  /// ([fullRefused]).
+  void _refusedFull(String id, double gained, {bool recipe = false}) {
+    bear.takeBackFood(gained);
+    fullRefused = (id: id, recipe: recipe);
+    notifyListeners();
   }
 
   // --- Магазин (КП 11.2) ---------------------------------------------------

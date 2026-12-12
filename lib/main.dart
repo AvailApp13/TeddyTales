@@ -584,6 +584,8 @@ class _TeddyTalesAppState extends State<TeddyTalesApp> {
     try {
       final config = await widget.boot.store.config();
       FoodPrices.apply(config);
+      // Порог сытости «Я сыт!» (`food_rules.refuse_at`; 0 — отказа нет).
+      FoodRules.apply(config);
       ItemPrices.apply(config);
       // Монеты за новую стадию — в карточке анимации роста (ТЗ 5.6).
       StageRewards.apply(config);

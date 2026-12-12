@@ -4,7 +4,7 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 
 import '../bear/bear_controller.dart';
-import '../bear/bear_rig_spec.dart' show BearTrait;
+import '../bear/bear_rig_spec.dart' show BearSkin, BearTrait;
 import '../game/food.dart';
 import '../game/game_state.dart';
 import '../l10n/food_l10n.dart';
@@ -101,6 +101,11 @@ class _FeedScreenState extends State<FeedScreen> {
 
   Future<void> _eat(Dish dish) async {
     final l10n = context.l10n;
+    // Сытый не ест («Я сыт!», КП 6.4): ни окна покупки, ни списания.
+    if (widget.game.full) {
+      _toast(_full(l10n, cook: false));
+      return;
+    }
 
     // Каждое блюдо — с подтверждением (заказчик 24.09): окно показывает
     // цену и сколько останется на счету, а при нехватке — сколько не
@@ -137,6 +142,11 @@ class _FeedScreenState extends State<FeedScreen> {
   // --- Мини-игра готовки (КП 8.4) ------------------------------------------
 
   void _openRecipe(Recipe recipe) {
+    // Сытому не готовим — отказ до начала, как на кухне.
+    if (widget.game.full) {
+      _toast(_full(context.l10n, cook: true));
+      return;
+    }
     _wrongTimer?.cancel();
     setState(() {
       _recipe = recipe;
@@ -200,6 +210,13 @@ class _FeedScreenState extends State<FeedScreen> {
   // --- Служебное -----------------------------------------------------------
 
   void _toast(String text) => showTopToast(context, text);
+
+  /// Реплика сытого мишка — от лица героя (у девочки — «сыта»).
+  String _full(AppLocalizations l10n, {required bool cook}) {
+    final girl = widget.controller.state.skin == BearSkin.girl;
+    if (cook) return girl ? l10n.kitchenFullCookGirl : l10n.kitchenFullCook;
+    return girl ? l10n.kitchenFullDishGirl : l10n.kitchenFullDish;
+  }
 
   /// Покормили — экран закрывается, а результат показывается поверх комнаты:
   /// мишка ест именно там, смотреть надо на него. [mood] уходит наружу

@@ -118,6 +118,18 @@ class BearController extends ChangeNotifier {
     recordAction(BearAction.feed);
   }
 
+  /// Сервер не засчитал еду — мишка сыт (`TT409`, «Я сыт!»): «Еда» на
+  /// телефоне — без того, что прибавило кормление ([amount] — сколько
+  /// прибавилось на самом деле). Без анимаций и поводов для реплик.
+  void takeBackFood(double amount) {
+    if (amount <= 0) return;
+    _update(
+      _state.copyWith(
+        stats: stats.copyWith(food: max(0.0, stats.food - amount)),
+      ),
+    );
+  }
+
   /// Умыть. `act_wash`, стадии 2–5. У новорождённого этим же уходом
   /// засчитывается смена подгузника (`BathBaby`, главный экран): гигиена,
   /// монеты ухода и задание дня — по серверной механике

@@ -4030,6 +4030,30 @@ abstract class AppLocalizations {
   /// **'Бутылочка'**
   String get kitchenBottle;
 
+  /// НОВЫЙ 12.12 — «Я сыт!»: облачко сытого мишки, когда предлагают блюдо или бутылочку (КП 6.4)
+  ///
+  /// In ru, this message translates to:
+  /// **'Спасибо, я сыт!'**
+  String get kitchenFullDish;
+
+  /// НОВЫЙ 12.12 — то же для героини-девочки
+  ///
+  /// In ru, this message translates to:
+  /// **'Спасибо, я сыта!'**
+  String get kitchenFullDishGirl;
+
+  /// НОВЫЙ 12.12 — «Я сыт!»: облачко сытого мишки, когда выбирают рецепт (готовка не начинается)
+  ///
+  /// In ru, this message translates to:
+  /// **'Я уже наелся. Давайте попозже?'**
+  String get kitchenFullCook;
+
+  /// НОВЫЙ 12.12 — то же для героини-девочки
+  ///
+  /// In ru, this message translates to:
+  /// **'Я уже наелась. Давайте попозже?'**
+  String get kitchenFullCookGirl;
+
   /// No description provided for @bathActionDiaper.
   ///
   /// In ru, this message translates to:

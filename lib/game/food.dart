@@ -50,6 +50,44 @@ abstract final class FoodPrices {
       _field(_recipes, id, 'food')?.toDouble();
 }
 
+/// «Я сыт!» (КП 6.4; макет 12.12, заказчик: вариант А, порог 95 %): с какой
+/// «Еды» сытый мишка отказывается от блюда, рецепта и бутылочки.
+///
+/// Порог — на сервере, `game_config.food_rules.refuse_at` (миграция 0016):
+/// там же им пользуется `check_hungry` в `feed_dish` и `complete_recipe`
+/// (отказ — ошибка `TT409` «Мишка сыт», ничего не списано и не начислено).
+/// Приложение читает его вместе с ценами при входе и отказывает само, до
+/// всяких списаний: мишка мотает головой, облачко «Спасибо, я сыт!»
+/// (`docs/rive-bear.md`, «Я сыт!»). `0` — отказа нет, как до 12.12; пока на
+/// сервере 0, сборка с отказом ведёт себя по-прежнему. Порог правится в
+/// панели, без сборки.
+///
+/// Сервер ответил «сыт», а телефон думал иначе (порог поставили, пока
+/// приложение было открыто) — мост к серверу перечитывает настройки
+/// (`ProgressSync`), и дальше отказ — сразу на телефоне.
+abstract final class FoodRules {
+  static double _refuseAt = 0;
+
+  /// Порог «Еды», 0–100; `0` — отказ выключен.
+  static double get refuseAt => _refuseAt;
+
+  /// Взять порог из настроек сервера: `{food_rules: {refuse_at: 95}}`. Нет
+  /// настройки или она не числом — остаётся прежний.
+  static void apply(Map<String, dynamic> config) {
+    final rules = config['food_rules'];
+    if (rules is! Map) return;
+    final at = rules['refuse_at'];
+    if (at is num) _refuseAt = at.toDouble().clamp(0.0, 100.0);
+  }
+
+  /// Сыт ли мишка при «Еде» [food] — так же, как считает сервер
+  /// (`food >= refuse_at`, порог больше нуля).
+  static bool refuses(double food) => _refuseAt > 0 && food >= _refuseAt;
+
+  /// Забыть порог сервера — для тестов.
+  static void reset() => _refuseAt = 0;
+}
+
 /// Готовое блюдо из вкладки «Готовые блюда» (КП 8.2).
 class Dish implements TablePlate {
   const Dish({
