@@ -225,11 +225,12 @@ Vault. Значения из миграций вернутся сами, вкл�
 (`test_wallet_floor` = 5000, `food_rules.refuse_at` = 0).
 
 С 12.12 на сервере значения как в игре, не из миграций (план показа,
-п. 7): `food_rules.refuse_at` = 95, `test_wallet_floor` = 0,
-`stage_durations.growing` = 228. На базе, поднятой заново, — повторить:
+п. 7): `test_wallet_floor` = 0, `stage_durations.growing` = 228
+(`food_rules.refuse_at` = 0 — как в миграциях: 95 включать только вместе с
+видимым отказом «Я сыт!»). Задания дня («Поиграй», купание малыша) — в
+миграции 0042, вернутся сами. На базе, поднятой заново, — повторить:
 
 ```sql
-update public.game_config set value = jsonb_set(value, '{refuse_at}', '95'::jsonb) where key = 'food_rules';
 update public.game_config set value = '0'::jsonb where key = 'test_wallet_floor';
 update public.game_config set value = jsonb_set(value, '{growing}', '228'::jsonb) where key = 'stage_durations';
 ```
