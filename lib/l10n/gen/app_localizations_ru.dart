@@ -118,10 +118,6 @@ class AppLocalizationsRu extends AppLocalizations {
   String get birthCueAwakening => 'Малыш открывает глаза и осматривается.';
 
   @override
-  String get birthCueCradle =>
-      'Тёплая кроватка. Кто-то тихо дышит под одеялом…';
-
-  @override
   String get birthCueFinale => 'Он успокоился. Здравствуй, малыш.';
 
   @override
@@ -137,7 +133,20 @@ class AppLocalizationsRu extends AppLocalizations {
   String get birthCueFinaleGirl => 'Она успокоилась. Здравствуй, малышка.';
 
   @override
-  String get birthCueStars => 'Звёздочки кружатся в мягком свете.';
+  String get birthCueMoon => 'Ночь. Месяц качается, как колыбелька…';
+
+  @override
+  String get birthCueStarFall =>
+      'Звёздочки собираются вокруг — одна падает прямо в месяц!';
+
+  @override
+  String get birthCueHome => 'Месяц несёт малыша домой, в колыбельку…';
+
+  @override
+  String get birthCueHomeGirl => 'Месяц несёт малышку домой, в колыбельку…';
+
+  @override
+  String get birthCueWelcome => 'Добро пожаловать домой!';
 
   @override
   String get birthSceneNotReady => 'Сцена рождения ещё не собрана';

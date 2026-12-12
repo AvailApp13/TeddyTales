@@ -39,6 +39,12 @@ const double kTabletWindowBoost = 1.3;
 ///
 /// [dense] — стекло плотнее: сквозь окно не читаются мишка и его облачко
 /// (тест 06.12, U-09).
+///
+/// [backdrop] — слой на весь экран под окном, но не под его появлением:
+/// виден сразу, с первого кадра, пока окно проявляется. «Родился малыш!»
+/// кладёт сюда золото, которым кончился ролик рождения, — карточка
+/// проявляется поверх золота, затем золото тает (раскадровка 12.12).
+/// [transitionDuration] — за сколько окно появляется.
 Future<T?> showGlassPanel<T>({
   required BuildContext context,
   required WidgetBuilder builder,
@@ -49,87 +55,118 @@ Future<T?> showGlassPanel<T>({
   double tabletBoost = 1,
   double bottomReserve = 0,
   bool dense = false,
+  Widget? backdrop,
+  Duration transitionDuration = const Duration(milliseconds: 320),
 }) {
-  return showGeneralDialog<T>(
-    context: context,
-    barrierDismissible: dismissible,
-    barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
-    barrierColor: barrierColor ?? const Color(0x2E1E1410),
-    transitionDuration: const Duration(milliseconds: 320),
-    pageBuilder: (context, _, _) {
-      final size = MediaQuery.sizeOf(context);
-      final boost = TabletScale.isTablet(context) ? tabletBoost : 1.0;
-      final w = math.min(width, (size.width - 32) / boost);
-      final insets = MediaQuery.viewInsetsOf(context).bottom;
-      // Ниже этой линии лапа и лента: сколько ещё поднять окно сверх
-      // клавиатуры, безопасной зоны и поля раскладки (12).
-      final lift = math.max(
-        0.0,
-        bottomReserve -
-            math.max(insets, MediaQuery.paddingOf(context).bottom) -
-            _PanelLayout.margin,
-      );
-      final panel = SizedBox(
-        width: w,
-        child: GlassPanel(
-          dense: dense,
-          child: Builder(builder: builder),
-        ),
-      );
-      // Клавиатура поднимает панель над собой, а не прячет её.
-      return Padding(
-        padding: EdgeInsets.only(bottom: insets),
-        child: SafeArea(
-          child: Padding(
-            padding: EdgeInsets.only(bottom: insets > 0 ? 0 : lift),
-            child: CustomSingleChildLayout(
-              delegate: _PanelLayout(center: center),
-              child: boost == 1
-                  ? panel
-                  : LayoutBuilder(
-                      builder: (context, c) => SizedBox(
-                        width: w * boost,
-                        child: FittedBox(
-                          fit: BoxFit.fitWidth,
-                          alignment: Alignment.topCenter,
-                          // Высота — по месту на экране, в своих (уменьшенных)
-                          // точках: длинное окно листается, а не уходит за край.
-                          child: ConstrainedBox(
-                            constraints: BoxConstraints(
-                              maxHeight: c.maxHeight / boost,
+  // Как showGeneralDialog, но уходит окно всегда за 320 мс, даже если
+  // появляется дольше ([transitionDuration]).
+  return Navigator.of(context, rootNavigator: true).push<T>(
+    _GlassRoute<T>(
+      barrierDismissible: dismissible,
+      barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
+      barrierColor: barrierColor ?? const Color(0x2E1E1410),
+      transitionDuration: transitionDuration,
+      pageBuilder: (context, _, _) {
+        final size = MediaQuery.sizeOf(context);
+        final boost = TabletScale.isTablet(context) ? tabletBoost : 1.0;
+        final w = math.min(width, (size.width - 32) / boost);
+        final insets = MediaQuery.viewInsetsOf(context).bottom;
+        // Ниже этой линии лапа и лента: сколько ещё поднять окно сверх
+        // клавиатуры, безопасной зоны и поля раскладки (12).
+        final lift = math.max(
+          0.0,
+          bottomReserve -
+              math.max(insets, MediaQuery.paddingOf(context).bottom) -
+              _PanelLayout.margin,
+        );
+        final panel = SizedBox(
+          width: w,
+          child: GlassPanel(
+            dense: dense,
+            child: Builder(builder: builder),
+          ),
+        );
+        // Клавиатура поднимает панель над собой, а не прячет её.
+        return Padding(
+          padding: EdgeInsets.only(bottom: insets),
+          child: SafeArea(
+            child: Padding(
+              padding: EdgeInsets.only(bottom: insets > 0 ? 0 : lift),
+              child: CustomSingleChildLayout(
+                delegate: _PanelLayout(center: center),
+                child: boost == 1
+                    ? panel
+                    : LayoutBuilder(
+                        builder: (context, c) => SizedBox(
+                          width: w * boost,
+                          child: FittedBox(
+                            fit: BoxFit.fitWidth,
+                            alignment: Alignment.topCenter,
+                            // Высота — по месту на экране, в своих (уменьшенных)
+                            // точках: длинное окно листается, а не уходит за край.
+                            child: ConstrainedBox(
+                              constraints: BoxConstraints(
+                                maxHeight: c.maxHeight / boost,
+                              ),
+                              child: panel,
                             ),
-                            child: panel,
                           ),
                         ),
                       ),
-                    ),
+              ),
             ),
           ),
-        ),
-      );
-    },
-    transitionBuilder: (context, animation, _, child) {
-      final pop = CurvedAnimation(
-        parent: animation,
-        curve: Curves.easeOutBack,
-        reverseCurve: Curves.easeIn,
-      );
-      return FadeTransition(
-        opacity: CurvedAnimation(parent: animation, curve: Curves.easeOut),
-        child: AnimatedBuilder(
-          animation: pop,
-          builder: (context, child) => Transform.translate(
-            offset: Offset(0, 24 * (1 - pop.value)),
-            child: Transform.scale(
-              scale: 0.88 + 0.12 * pop.value,
-              child: child,
+        );
+      },
+      transitionBuilder: (context, animation, _, child) {
+        final pop = CurvedAnimation(
+          parent: animation,
+          curve: Curves.easeOutBack,
+          reverseCurve: Curves.easeIn,
+        );
+        final panel = FadeTransition(
+          opacity: CurvedAnimation(parent: animation, curve: Curves.easeOut),
+          child: AnimatedBuilder(
+            animation: pop,
+            builder: (context, child) => Transform.translate(
+              offset: Offset(0, 24 * (1 - pop.value)),
+              child: Transform.scale(
+                scale: 0.88 + 0.12 * pop.value,
+                child: child,
+              ),
             ),
+            child: child,
           ),
-          child: child,
-        ),
-      );
-    },
+        );
+        if (backdrop == null) return panel;
+        return Stack(
+          fit: StackFit.expand,
+          children: [
+            IgnorePointer(child: backdrop),
+            panel,
+          ],
+        );
+      },
+    ),
   );
+}
+
+/// Маршрут стеклянного окна: появляется за `transitionDuration`, уходит
+/// всегда за [closeDuration] — переходы интерфейса 200–350 мс.
+class _GlassRoute<T> extends RawDialogRoute<T> {
+  _GlassRoute({
+    required super.pageBuilder,
+    required super.barrierDismissible,
+    required super.barrierLabel,
+    required super.barrierColor,
+    required super.transitionDuration,
+    required super.transitionBuilder,
+  });
+
+  static const Duration closeDuration = Duration(milliseconds: 320);
+
+  @override
+  Duration get reverseTransitionDuration => closeDuration;
 }
 
 /// Ставит панель центром в [center] (доли экрана), но не даёт вылезти за

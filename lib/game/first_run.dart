@@ -4,6 +4,10 @@ library;
 
 /// Шаги первого запуска по порядку.
 enum FirstRunStep {
+  /// Ролик рождения на весь экран (КП 2.1, раскадровка «Луна-колыбель»
+  /// 12.12) — перед карточкой, один раз.
+  movie,
+
   /// «Родился малыш!» — карточка рождения (КП 2.1, 2.2).
   birth,
 
@@ -17,15 +21,23 @@ enum FirstRunStep {
 /// * Карточка рождения — один раз (тест 06.12, U-08): после «Позже» в окне
 ///   имени малыш «рождался» при каждом запуске. Дальше — только окно
 ///   имени, пока имя не дано.
+/// * Ролик рождения — тоже один раз, перед карточкой. Ролик видели, а
+///   карточку не закрыли (приложение закрылось на ней) — в следующий раз
+///   только карточка, ролик не возвращается ([movieSeen]).
 /// * «Тебя пригласил друг?» в первом запуске больше нет (решение 3): код
 ///   друга вводят в «Поделиться» → «Есть код друга?».
 List<FirstRunStep> firstRunSteps({
   required bool online,
   required bool named,
   required bool birthSeen,
+  bool movieSeen = false,
 }) {
   if (!online || named) return const [];
-  return [if (!birthSeen) FirstRunStep.birth, FirstRunStep.name];
+  return [
+    if (!birthSeen && !movieSeen) FirstRunStep.movie,
+    if (!birthSeen) FirstRunStep.birth,
+    FirstRunStep.name,
+  ];
 }
 
 /// Нужен ли экран «Для рождения малыша нужен интернет» (тест 06.12, U-16)

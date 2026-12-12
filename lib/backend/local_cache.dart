@@ -50,6 +50,7 @@ class LocalCache {
   }
 
   static const String _birthSeenKey = 'teddytales.birth_seen.v1';
+  static const String _birthMovieSeenKey = 'teddytales.birth_movie_seen.v1';
   static const String _lastSeenKey = 'teddytales.last_seen.v1';
 
   /// Карточку «Родился малыш!» этому мишке уже показывали (U-08, заказчик
@@ -58,15 +59,25 @@ class LocalCache {
   bool birthSeen(String pet) =>
       (_prefs.getStringList(_birthSeenKey) ?? const []).contains(pet);
 
-  Future<void> markBirthSeen(String pet) async {
-    final seen = _prefs.getStringList(_birthSeenKey) ?? const <String>[];
+  Future<void> markBirthSeen(String pet) => _markPet(_birthSeenKey, pet);
+
+  /// Ролик рождения этому мишке уже показывали (раскадровка 12.12): ролик —
+  /// один раз, даже если карточку после него не закрыли.
+  bool birthMovieSeen(String pet) =>
+      (_prefs.getStringList(_birthMovieSeenKey) ?? const []).contains(pet);
+
+  Future<void> markBirthMovieSeen(String pet) =>
+      _markPet(_birthMovieSeenKey, pet);
+
+  Future<void> _markPet(String key, String pet) async {
+    final seen = _prefs.getStringList(key) ?? const <String>[];
     if (seen.contains(pet)) return;
     try {
       // Последние несколько мишек: на одном телефоне могут входить разные
       // люди, список не растёт без конца.
       final next = [...seen, pet];
       await _prefs.setStringList(
-        _birthSeenKey,
+        key,
         next.sublist(next.length > 8 ? next.length - 8 : 0),
       );
     } on Object catch (error) {

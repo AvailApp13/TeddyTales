@@ -47,11 +47,26 @@ void main() {
   }
 
   group('Окна первого запуска (U-08, решение 3)', () {
-    test('новичку — рождение и имя, без «Тебя пригласил друг?»', () {
+    test('новичку — ролик, рождение и имя, без «Тебя пригласил друг?»', () {
       expect(firstRunSteps(online: true, named: false, birthSeen: false), [
+        FirstRunStep.movie,
         FirstRunStep.birth,
         FirstRunStep.name,
       ]);
+    });
+
+    // Раскадровка 12.12: ролик — один раз при рождении. Видели ролик, а
+    // карточку не закрыли (приложение закрылось) — только карточка и имя.
+    test('ролик видели — на повторный запуск не возвращается', () {
+      expect(
+        firstRunSteps(
+          online: true,
+          named: false,
+          birthSeen: false,
+          movieSeen: true,
+        ),
+        [FirstRunStep.birth, FirstRunStep.name],
+      );
     });
 
     test('после «Позже» — только имя, карточка рождения один раз', () {
@@ -76,6 +91,19 @@ void main() {
       // Перезапуск: то же хранилище.
       final again = (await LocalCache.open())!;
       expect(again.birthSeen('pet-1'), isTrue);
+    });
+
+    test('телефон помнит ролик рождения по мишке', () async {
+      SharedPreferences.setMockInitialValues({});
+      final cache = (await LocalCache.open())!;
+      expect(cache.birthMovieSeen('pet-1'), isFalse);
+      await cache.markBirthMovieSeen('pet-1');
+      expect(cache.birthMovieSeen('pet-1'), isTrue);
+      // Ролик и карточка помнятся отдельно.
+      expect(cache.birthSeen('pet-1'), isFalse);
+      expect(cache.birthMovieSeen('pet-2'), isFalse);
+      final again = (await LocalCache.open())!;
+      expect(again.birthMovieSeen('pet-1'), isTrue);
     });
 
     test('время последнего визита — для приветствия (U-42)', () async {
