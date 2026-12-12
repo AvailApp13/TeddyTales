@@ -1153,9 +1153,14 @@ void main() {
             tester.getRect(find.byType(RiveBearTrial)).topLeft,
             NurseryBaby.origin(frame),
           );
+          // свой покой по возрасту — тот же, что у мальчика (BabyIdle):
+          // голове — настоящее настроение, новорождённая дремлет
+          expect(rig.mood, BearMood.normal);
           expect(
-            rig.mood,
-            look == BabyLook.newborn ? BearMood.sleepy : BearMood.normal,
+            rig.baby,
+            look == BabyLook.newborn
+                ? BabyIdle.newbornRoom
+                : BabyIdle.sittingRoom,
           );
         },
       );
@@ -1182,10 +1187,10 @@ void main() {
       );
       await tester.pumpWidget(kitchen(0));
       expect(images(tester), [BabyBody.sitGirlAsset]);
-      expect(
-        tester.widget<RiveBearTrial>(find.byType(RiveBearTrial)).skin,
-        BearSkin.girl,
-      );
+      final rig = tester.widget<RiveBearTrial>(find.byType(RiveBearTrial));
+      expect(rig.skin, BearSkin.girl);
+      // свой покой новорождённой за столом — как у мальчика
+      expect(rig.baby, BabyIdle.newbornTable);
       await tester.pumpWidget(kitchen(1));
       await tester.pump(const Duration(milliseconds: 600));
       expect(
