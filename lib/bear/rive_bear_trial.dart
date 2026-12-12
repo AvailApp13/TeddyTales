@@ -352,8 +352,9 @@ enum BearFace {
   };
 
   /// Само по себе сидя не выпадает: «Потянулся» сидя — только проснувшись
-  /// в кровати (реакция «проснулся», `BearLife`): голова назад, зевок,
-  /// плечи; подъём таза сидя прибит ([_TrialPainter.seated]).
+  /// (пробуждение `BearLife.wakeSequence`: в кровати или за столом, куда
+  /// позвали): голова назад, зевок, плечи; подъём таза сидя прибит
+  /// ([_TrialPainter.seated]).
   bool get standingPick => needsStanding || this == bonusStretch;
 
   /// Плитка, чей клип — [name] (для краёв смеси, О5).
@@ -1436,11 +1437,22 @@ final class _TrialPainter extends BasicArtboardPainter {
   // закрываются как в моргании покоя: бусины сплющиваются в черту
   // (`pose_eyes_squash`), и когда они черта — разом закрытые глаза с
   // ресничками (`pose_eyes_shut`). Плавно проявлять закрытые глаза поверх
-  // открытых бусин нельзя — видно оба. Разбудили — за 0,3 с обратно.
+  // открытых бусин нельзя — видно оба. Разбудили — за [_wakeOut] обратно.
   // Засыпание целиком 3,8 с: облако мыслей спальни ждёт 4 с.
   static const double _dozeHold = 2.6;
   static const double _dozeIn = 1.2;
-  static const double _wakeOut = 0.3;
+
+  /// Пробуждение (КП 4.3, `act_wake`, 12.12): глаза открываются тем же
+  /// путём, что закрывались (черта → сплющенные бусины → открытые), голова
+  /// поднимается из сна, дыхание сна переходит в покой. До 12.12 — 0,3 с:
+  /// глаза распахивались разом, а две фазы дыхания сводились так быстро,
+  /// что одеяло могло дёрнуться на всю высоту вдоха (аудит 29.11, п. 8).
+  /// Эмоция, пришедшая за это время (первое движение пробуждения,
+  /// `BearLife.wakeSequence`), ждёт, пока мишка проснётся ([_waking]).
+  static const double _wakeOut = 0.8;
+
+  /// Сон снят, а мишка ещё просыпается.
+  bool get _waking => !_asleep && _sleepW > 0;
 
   bool _asleep = false;
   double _dozeT = 0;
@@ -2456,6 +2468,8 @@ final class _TrialPainter extends BasicArtboardPainter {
   /// Эмоция, которая пришла раньше файла мишка: мишка только что появился
   /// (вошли в комнату, проснулся), а файл ещё грузится. Играет, как только
   /// артборд готов ([artboardChanged]), — раньше терялась (аудит 29.11).
+  /// Так же ждёт, пока мишка в кровати проснётся ([_waking]): пробуждение
+  /// начинается с открытых глаз.
   BearFace? _pending;
 
   /// Эмоция или реакция начата, а мишка ещё не доиграл: как освободится —
@@ -2488,7 +2502,9 @@ final class _TrialPainter extends BasicArtboardPainter {
     if (seated && face.needsStanding) return;
     _ownClip = null;
     _owed = true;
-    if (artboard == null) {
+    // файл ещё грузится — или мишка ещё просыпается: эмоция начнётся, когда
+    // глаза открыты (пробуждение, 12.12), а не поверх закрытых глаз сна
+    if (artboard == null || _waking) {
       _pending = face;
       return;
     }
@@ -2653,6 +2669,12 @@ final class _TrialPainter extends BasicArtboardPainter {
     _pawFadeReset();
     _armsReset();
     _advanceSleep(elapsedSeconds);
+    // Проснулся — эмоция, ждавшая открытых глаз ([_waking]), начинается.
+    final waiting = _pending;
+    if (waiting != null && !_waking) {
+      _pending = null;
+      play(waiting);
+    }
     // Мишка доиграл в прошлом кадре — сказать здесь, до петли, по той же
     // причине, что и разбивка ниже: следующая эмоция цепочки (кухня: после
     // «Жуёт») ложится в этом же кадре.
@@ -2878,6 +2900,17 @@ final class BearPainterProbe {
 
   /// Эмоция начата, ждём, пока мишка доиграет.
   bool get owed => _painter._owed;
+
+  /// Уложили ([instant] — уже спит, как при открытии «Сна») или разбудили
+  /// — [RiveBearTrial.asleep].
+  void setAsleep(bool value, {bool instant = false}) =>
+      _painter.setAsleep(value, instant: instant);
+
+  /// Прошло [seconds] секунд сна или пробуждения — как в кадре мишка.
+  void advanceSleep(double seconds) => _painter._advanceSleep(seconds);
+
+  /// Сон снят, а мишка ещё просыпается: эмоции ждут открытых глаз.
+  bool get waking => _painter._waking;
 
   void dispose() => _painter.dispose();
 }

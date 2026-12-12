@@ -58,9 +58,16 @@ class KitchenBear extends StatefulWidget {
     this.refuse = 0,
     this.onTap,
     this.onAte,
+    this.onDone,
     this.skin = BearSkin.boy,
     this.random,
   });
+
+  /// Мишка доиграл не еду ([RiveBearTrial.onDone]) — пробуждение за
+  /// столом («Разбудить и позвать завтракать»): по нему `BearLife` ведёт
+  /// его шаг за шагом (`BearLife.wakeSequence`). Цепочку еды кухня ведёт
+  /// сама и наружу её не отдаёт.
+  final VoidCallback? onDone;
 
   /// Мишка доел — дожевал блюдо ([meal]). По нему стол подаёт следующее
   /// блюдо: раньше оно въезжало через 0,4 с, и мишка жевал уже перед ним
@@ -343,7 +350,10 @@ class _KitchenBearState extends State<KitchenBear>
   /// Мишка доиграл — следующий шаг цепочки еды; доиграл последний — еда
   /// кончилась.
   void _done() {
-    if (!_eating) return;
+    if (!_eating) {
+      widget.onDone?.call();
+      return;
+    }
     if (_next.isEmpty) {
       _eating = false;
       return;

@@ -48,7 +48,12 @@ class BedroomScene extends StatefulWidget {
     this.trait = BearTrait.active,
     this.skin = BearSkin.boy,
     this.headScale = 1,
+    this.onDone,
   });
+
+  /// Мишка доиграл ([RiveBearTrial.onDone]): по нему `BearLife` ведёт
+  /// пробуждение в кровати шаг за шагом (`BearLife.wakeSequence`).
+  final VoidCallback? onDone;
 
   /// Малыш (стадии 1–2, `docs/baby-stage.md`): голова мельче «ребёнка» в
   /// той же доле, что в игровой и на кухне ([BabyBody.headScale]) — воротник,
@@ -306,6 +311,7 @@ class _BedroomSceneState extends State<BedroomScene>
                   headOnly: true,
                   asleep: widget.asleep,
                   breath: _breath,
+                  onDone: widget.onDone,
                 ),
               ),
             ),

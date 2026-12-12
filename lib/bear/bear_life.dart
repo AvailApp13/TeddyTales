@@ -137,7 +137,7 @@ enum BearLifeEvent {
   /// Покормили (еда выросла).
   fed,
 
-  /// Проснулся.
+  /// Проснулся — пробуждение ([BearLife.wakeSequence]).
   woke,
 
   /// Вошли в игровую.
@@ -163,22 +163,61 @@ class BearLife extends ChangeNotifier {
   final BearFaceCue cue;
   final BearLifePolicy policy;
 
+  /// Пробуждение (КП 4.3 «пробуждение», ТЗ аниматора `act_wake`; заказчик
+  /// 12.12: «Начинай делать») — из готовых клипов рига, без новых рисунков
+  /// и без пересборки: глаза открываются (сон снят,
+  /// [RiveBearTrial.asleep]; клип ждёт, пока мишка проснётся) → №19
+  /// «Потянулся» (`idle_bonus_1`, 3 с) → №7 «Зевок» (`emo_yawn`, 3,6 с) →
+  /// №2 «Смех» (`emo_laugh`, 4,2 с). Шаги — по настоящему концу клипа
+  /// ([bearDone]), не по часам. Играет там, где мишка просыпается на
+  /// глазах: в кровати («Сон», [inBed]) и в комнате, куда его позвали
+  /// («Разбудить и позвать…», [present]).
+  static const List<BearFace> wakeSequence = [
+    BearFace.bonusStretch,
+    BearFace.yawn,
+    BearFace.laugh,
+  ];
+
+  /// Пробуждение новорождённого в колыбели (`CradleScene`) — без отдельного
+  /// «Зевка»: голова там лежит щекой на подушке, и в «Зевке» (голова назад
+  /// и вбок) раскрытый рот уходит под край одеяльца — та самая беда, что
+  /// заказчик уже отметил 02.12 («рта не видно, как он зевает»; съёмка
+  /// 12.12, кадры 120–132). Зевок в «Потянулся» виден целиком.
+  static const List<BearFace> cradleWakeSequence = [
+    BearFace.bonusStretch,
+    BearFace.laugh,
+  ];
+
+  static bool _never() => false;
+
+  /// Мишка в кровати — новорождённый в колыбели: пробуждение там —
+  /// [cradleWakeSequence]. Спрашивается в момент пробуждения: вид мог
+  /// смениться плиткой стадии или ростом.
+  bool Function() inCradle = _never;
+
   late BearCareStats _stats;
   late BearMood _mood;
   late DateTime _since;
   bool _asleep = false;
   bool _present = false;
+  bool _inBed = false;
   bool _disposed = false;
 
-  /// Второе движение цепочки — ждёт, пока мишка доиграет первое
-  /// ([bearDone]): покормили — «Угощение» → «Облизнулся»; проснулся —
-  /// «Потянулся» → «Зевает», если не выспался.
-  BearFace? _second;
+  /// Следующие движения цепочки — каждое ждёт, пока мишка доиграет
+  /// предыдущее ([bearDone]): покормили — «Угощение» → «Облизнулся»;
+  /// проснулся — [wakeSequence].
+  final List<BearFace> _chain = [];
+
+  /// Номер выражения ([BearFaceCue.serial]), которое цепочка показала
+  /// последним. Кто-то показал своё (кухня — еду, сцена роста, плитка
+  /// ленты) — цепочка снимается, а не перебивает чужое.
+  int? _chainSerial;
 
   /// Мишка так и не доиграл (файл не загрузился, мишки нет на экране) —
-  /// второе движение снимается, а не показывается с опозданием.
-  Timer? _secondGuard;
-  static const Duration _secondLimit = Duration(seconds: 20);
+  /// следующее движение снимается, а не показывается с опозданием. Срок —
+  /// на каждый шаг цепочки.
+  Timer? _chainGuard;
+  static const Duration _stepLimit = Duration(seconds: 20);
 
   /// Состояние покоя с гистерезисом.
   BearMood get mood => _mood;
@@ -194,6 +233,8 @@ class BearLife extends ChangeNotifier {
   set asleep(bool value) {
     if (value == _asleep) return;
     _asleep = value;
+    // уложили посреди цепочки — недоигранное снимается
+    if (value) _dropChain();
     if (!value) _reactAfterFrame(BearLifeEvent.woke);
     _tick();
   }
@@ -201,6 +242,19 @@ class BearLife extends ChangeNotifier {
   /// Мишка на экране — игровая или кухня (заказчик 27.09: мишка перенесён
   /// на кухню). Реакции на события — только когда он на экране.
   bool get present => _present;
+
+  /// Мишка лежит в кровати на экране — спальня («Сон», с 10.10 тот же
+  /// Rive-мишка; у новорождённого — колыбель). Из событий здесь только
+  /// «проснулся»: пробуждение ([wakeSequence]) он играет прямо в кровати.
+  /// Остальное — как было: при входе в спальню и по показателям мишка в
+  /// кровати ничего не показывает.
+  bool get inBed => _inBed;
+  set inBed(bool value) {
+    if (value == _inBed) return;
+    _inBed = value;
+    // ушли из спальни — недоигранная цепочка осталась там
+    _dropChain();
+  }
 
   /// Мишка занят своей сценой (купание, 01.12): реакции на события не
   /// показываются — они пришли бы через тот же [cue] и оборвали бы сцену.
@@ -213,8 +267,16 @@ class BearLife extends ChangeNotifier {
   set present(bool value) {
     if (value == _present) return;
     _present = value;
+    // сменилась комната — цепочка прежнего мишки снимается (в обычном
+    // состоянии «вошли» ничего не показывает и сам её не снял бы)
+    _dropChain();
     if (value) _reactAfterFrame(BearLifeEvent.entered);
   }
+
+  /// Реакция на [event] видна: мишка на экране, а «проснулся» — и в
+  /// кровати ([inBed]).
+  bool _shownFor(BearLifeEvent event) =>
+      _present || (_inBed && event == BearLifeEvent.woke);
 
   /// «Вошли» и «проснулся» — после ближайшего кадра. Экран сначала говорит
   /// о новой комнате (или что мишку разбудили) и только потом
@@ -276,7 +338,7 @@ class BearLife extends ChangeNotifier {
 
   /// Однократная реакция на событие — по состоянию и событию.
   void _react(BearLifeEvent event) {
-    if (!_present || _asleep || muted) return;
+    if (!_shownFor(event) || _asleep || muted) return;
     lastEvent = event;
     final face = switch (event) {
       BearLifeEvent.hungry => BearFace.upset,
@@ -284,7 +346,7 @@ class BearLife extends ChangeNotifier {
       BearLifeEvent.dirty => BearFace.bonusShake,
       BearLifeEvent.relieved => BearFace.love,
       BearLifeEvent.fed => BearFace.treat,
-      BearLifeEvent.woke => BearFace.bonusStretch,
+      BearLifeEvent.woke => wakeSequence.first,
       // при входе — только если есть что показать; в обычном состоянии
       // мишка просто стоит и дышит (заказчик 26.09)
       BearLifeEvent.entered => switch (_mood) {
@@ -297,42 +359,56 @@ class BearLife extends ChangeNotifier {
       },
     };
     if (face == null) return;
-    // покормили: угощение → облизнулся; проснулся: потянулся → и если ещё
-    // не выспался, зевнул. Новая реакция снимает недоигранную цепочку.
-    _dropSecond();
-    final second = switch (event) {
-      BearLifeEvent.fed => BearFace.lick,
-      BearLifeEvent.woke when _stats.sleep < policy.low => BearFace.yawn,
-      _ => null,
-    };
-    if (second != null) {
-      _second = second;
-      _secondGuard = Timer(_secondLimit, _dropSecond);
-    }
+    // покормили: угощение → облизнулся; проснулся: потянулся → зевнул →
+    // засмеялся ([wakeSequence]; до 12.12 — только «Потянулся» и, если не
+    // выспался, «Зевок»), в колыбели — без «Зевка». Новая реакция снимает
+    // недоигранную цепочку.
+    _dropChain();
+    _chain.addAll(switch (event) {
+      BearLifeEvent.fed => const [BearFace.lick],
+      BearLifeEvent.woke =>
+        (_inBed && inCradle() ? cradleWakeSequence : wakeSequence).skip(1),
+      _ => const <BearFace>[],
+    });
+    _show(face);
+  }
+
+  /// Показать движение цепочки и ждать, пока мишка его доиграет.
+  void _show(BearFace face) {
     cue.show(face);
+    _chainSerial = cue.serial;
+    _chainGuard?.cancel();
+    _chainGuard = _chain.isEmpty ? null : Timer(_stepLimit, _dropChain);
   }
 
-  /// Мишка доиграл ([RiveBearTrial.onDone]): если цепочка ждёт второе
-  /// движение — оно идёт сейчас. Раньше шло через 3,8 с по настенным
-  /// часам и при медленной загрузке файла срезало «Потянулся» (аудит
-  /// 29.11, как кухня).
+  /// Мишка доиграл ([RiveBearTrial.onDone]): если цепочка ждёт следующее
+  /// движение — оно идёт сейчас. Раньше второе шло через 3,8 с по
+  /// настенным часам и при медленной загрузке файла срезало «Потянулся»
+  /// (аудит 29.11, как кухня). Пока цепочка шла, кто-то показал своё
+  /// ([_chainSerial]) или мишку уложили, заняли сценой, — она снимается.
   void bearDone() {
-    final second = _second;
-    if (second == null) return;
-    _dropSecond();
-    if (_present && !_asleep) cue.show(second);
+    if (_chain.isEmpty) return;
+    if (cue.serial != _chainSerial ||
+        !(_present || _inBed) ||
+        _asleep ||
+        muted) {
+      _dropChain();
+      return;
+    }
+    _show(_chain.removeAt(0));
   }
 
-  void _dropSecond() {
-    _second = null;
-    _secondGuard?.cancel();
-    _secondGuard = null;
+  void _dropChain() {
+    _chain.clear();
+    _chainSerial = null;
+    _chainGuard?.cancel();
+    _chainGuard = null;
   }
 
   @override
   void dispose() {
     _disposed = true;
-    _dropSecond();
+    _dropChain();
     controller.removeListener(_onController);
     super.dispose();
   }

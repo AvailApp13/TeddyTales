@@ -46,10 +46,15 @@ class CradleScene extends StatefulWidget {
     required this.cue,
     this.mood = BearMood.normal,
     this.trait = BearTrait.active,
+    this.onDone,
   });
 
   /// Уложили спать: колыбель качается, малыш засыпает.
   final bool asleep;
+
+  /// Малыш доиграл ([RiveBearTrial.onDone]): по нему `BearLife` ведёт
+  /// пробуждение в колыбели (`BearLife.wakeSequence`).
+  final VoidCallback? onDone;
   final BearFaceCue cue;
   final BearMood mood;
   final BearTrait trait;
@@ -374,6 +379,7 @@ class _CradleSceneState extends State<CradleScene>
                       headOnly: true,
                       asleep: widget.asleep,
                       breath: _breath,
+                      onDone: widget.onDone,
                     ),
                   ),
                 ),

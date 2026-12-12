@@ -266,6 +266,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
     _cancelDiaper();
     _life
       ..present = _bearShownIn(room)
+      ..inBed = room == RoomKind.bedroom
       ..inKitchen = room == RoomKind.kitchen;
     setState(() {
       _room = room;
@@ -278,6 +279,18 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
       _resetArc();
     });
     _maybePlayGrowth();
+  }
+
+  /// На экране новорождённый — в спальне это колыбель (`CradleScene`), и
+  /// пробуждение там без отдельного «Зевка» (`BearLife.cradleWakeSequence`).
+  bool _newbornLook() {
+    final state = widget.controller.state;
+    return babyLook(
+          hero: _faceCue.heroOr(state.skin),
+          server: state.stage,
+          picked: _faceCue.stage.value,
+        ) ==
+        BabyLook.newborn;
   }
 
   /// Мишка на экране — в игровой, на кухне и в ванной (с 01.12 он стоит на
@@ -1189,6 +1202,8 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
       ..addListener(_onLife)
       ..asleep = widget.game.asleep
       ..present = _bearShownIn(_room)
+      ..inBed = _room == RoomKind.bedroom
+      ..inCradle = _newbornLook
       ..inKitchen = _room == RoomKind.kitchen;
     _lifeTimer = Timer.periodic(
       const Duration(seconds: 1),
@@ -2503,8 +2518,10 @@ class _RoomScene extends StatelessWidget {
   final BearArmPose? growthArms;
   final VoidCallback? onGrowTest;
 
-  /// Мишка игровой доиграл ([RiveBearTrial.onDone]) — по нему `BearLife`
-  /// ведёт цепочку: «Угощение» → «Облизнулся», «Потянулся» → «Зевает».
+  /// Мишка доиграл ([RiveBearTrial.onDone]) — в игровой, ванной, на кухне и
+  /// в кровати; по нему `BearLife` ведёт цепочку: «Угощение» →
+  /// «Облизнулся», пробуждение «Потянулся» → «Зевок» → «Смех»
+  /// (`BearLife.wakeSequence`).
   final VoidCallback? onBearDone;
 
   /// Подать на место съеденного блюда следующее: мишка на кухне доел
@@ -2765,6 +2782,7 @@ class _RoomScene extends StatelessWidget {
                     cue: faceCue,
                     mood: mood,
                     trait: controller.state.trait,
+                    onDone: onBearDone,
                   )
                 : BedroomScene(
                     asleep: asleep,
@@ -2773,6 +2791,7 @@ class _RoomScene extends StatelessWidget {
                     trait: controller.state.trait,
                     skin: controller.state.skin,
                     headScale: look.isBaby ? BabyBody.headScale : 1,
+                    onDone: onBearDone,
                   ),
           ),
           // Буквы z и облако мыслей ждут одного момента: мишку уложили и
@@ -2917,6 +2936,7 @@ class _RoomScene extends StatelessWidget {
                           onAte: onServeNext,
                           onBottleAway: onBottleAway,
                           onBottleDone: onBottleDone,
+                          onDone: onBearDone,
                           probe: probe == 'check' ? probe : '',
                         )
                       : KitchenBear(
@@ -2930,6 +2950,7 @@ class _RoomScene extends StatelessWidget {
                           refuse: refusals,
                           onTap: controller.petBear,
                           onAte: onServeNext,
+                          onDone: onBearDone,
                         ),
                 ),
               ),

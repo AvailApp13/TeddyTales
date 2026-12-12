@@ -60,8 +60,14 @@ class KitchenBaby extends StatefulWidget {
     this.onBottleAway,
     this.onBottleDone,
     this.onAte,
+    this.onDone,
     this.probe = '',
   });
+
+  /// Малыш доиграл не еду и не бутылочку ([RiveBearTrial.onDone]) —
+  /// пробуждение за столом: по нему `BearLife` ведёт его шаг за шагом
+  /// (`BearLife.wakeSequence`).
+  final VoidCallback? onDone;
 
   /// Малыш стадии 2 доел блюдо ([meal]) — дожевал: стол подаёт следующее
   /// (тест 06.12, U-55), как у «ребёнка» ([KitchenBear.onAte]).
@@ -407,7 +413,10 @@ class _KitchenBabyState extends State<KitchenBaby>
       case _Feed.none:
         break;
     }
-    if (!_eating) return;
+    if (!_eating) {
+      widget.onDone?.call();
+      return;
+    }
     if (_next.isEmpty) {
       _eating = false;
       return;
