@@ -142,8 +142,10 @@ class GameState extends ChangeNotifier {
   /// Бутылочка новорождённого: на сервер уходит уход «покормить».
   void Function()? onBottle;
 
-  /// Пройденный уровень обучения.
-  void Function(String categoryId, int level)? onLevelDone;
+  /// Пройденный уровень обучения и монеты за новый уровень, как их показал
+  /// экран: пока уровень не дошёл до сервера, они не откатываются
+  /// (`Outbox.overlay`).
+  void Function(String categoryId, int level, int reward)? onLevelDone;
 
   /// Предмет поставлен в комнату или убран.
   void Function(String itemId, {required bool placed, String? slot})? onPlace;
@@ -647,7 +649,7 @@ class GameState extends ChangeNotifier {
     bear.recordAction(BearAction.learn);
     // Награду на сервере считает своя функция — по таблице наград, а не по
     // числу, присланному отсюда (КП 9.5, 15.4).
-    onLevelDone?.call(categoryId, level);
+    onLevelDone?.call(categoryId, level, reward);
     notifyListeners();
     return fresh;
   }

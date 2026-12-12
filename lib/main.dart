@@ -298,6 +298,9 @@ class _TeddyTalesAppState extends State<TeddyTalesApp> {
     game: _game,
     onSnapshot: (snapshot) => widget.boot.cache?.save(snapshot),
     localOnly: !widget.boot.hasSession && !widget.boot.isOnline,
+    // Уровни и расстановка без связи — на телефоне, досылаются (макет
+    // 12.12, п. 6); с прошлого запуска — при старте (`retry` в initState).
+    outbox: widget.boot.outbox,
   );
 
   /// Язык: выбранный игроком этой учётки на этом телефоне, иначе выбранный

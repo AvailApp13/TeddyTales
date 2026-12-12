@@ -8,6 +8,7 @@ import '../game/food.dart' show FoodRules;
 import '../game/game_state.dart';
 import '../game/referral_info.dart';
 import 'memory_store.dart';
+import 'outbox.dart';
 import 'pet_snapshot.dart';
 import 'progress_store.dart';
 
@@ -40,6 +41,11 @@ import 'progress_store.dart';
 ///
 /// Очередь отправляется по порядку. «Покормить, потом умыть» и «умыть,
 /// потом покормить» дают разный итог, и переставлять их местами нельзя.
+///
+/// Уровни обучения и расстановка идут не через эту очередь, а через
+/// отложенное на телефоне ([outbox], макет 12.12, п. 6): без связи они
+/// переживают перезапуск и досылаются, а повтор сервер не засчитывает
+/// дважды.
 class ProgressSync {
   ProgressSync({
     required this.store,
@@ -47,7 +53,8 @@ class ProgressSync {
     required this.game,
     this.onSnapshot,
     this.localOnly = false,
-  }) {
+    Outbox? outbox,
+  }) : outbox = outbox ?? Outbox.memory() {
     bear.onAction = _onAction;
     // Гость без аккаунта и без сети (так открывается и приложение в панели
     // заказчика — там нет выхода в интернет): покупки и еда проводятся на
@@ -59,8 +66,8 @@ class ProgressSync {
       game.onDish = dish;
       game.onRecipe = recipe;
     }
-    game.onLevelDone = (categoryId, level) =>
-        unawaited(levelDone(categoryId, level));
+    game.onLevelDone = (categoryId, level, reward) =>
+        unawaited(levelDone(categoryId, level, reward: reward));
     game.onClaimGift = claimGift;
     if (!localOnly) {
       game.onRestoreStreak = restoreStreak;
@@ -80,6 +87,12 @@ class ProgressSync {
 
   /// Играть без сервера: гость без аккаунта и без сети.
   final bool localOnly;
+
+  /// Уровни обучения и расстановка, которые ещё не дошли до сервера. С
+  /// учёткой — на телефоне (`BootResult.outbox`), иначе в памяти.
+  final Outbox outbox;
+
+  bool _disposed = false;
 
   /// Вызывается после каждого успешного ответа сервера — например, чтобы
   /// положить свежий снимок в кеш на устройстве.
@@ -167,14 +180,16 @@ class ProgressSync {
 
   /// Сообщает о пройденном уровне обучения (КП 9.5).
   ///
-  /// Отдельно от очереди: награду считает своя функция, и порядок с
-  /// действиями ухода тут не важен.
-  Future<void> levelDone(String categoryId, int level) async {
-    try {
-      _apply(await store.completeLevel(categoryId, level));
-    } on Object catch (error) {
-      _offline(error);
-    }
+  /// Отдельно от очереди ухода: награду считает своя функция, и порядок с
+  /// действиями ухода тут не важен. Уровень сначала ложится в отложенное на
+  /// телефоне ([outbox]) и уходит оттуда (макет 12.12, п. 6): без связи —
+  /// ждёт её, в том числе после перезапуска; до тех пор ответы сервера не
+  /// откатывают монеты [reward] и прогресс ([Outbox.overlay]). До 12.12 без
+  /// связи уровень пропадал совсем. Повтор сервер не оплачивает
+  /// (`complete_level`, миграция 0010).
+  Future<void> levelDone(String categoryId, int level, {required int reward}) {
+    outbox.addLevel(categoryId, level, reward);
+    return flushOutbox();
   }
 
   /// Подарок дня (миграция 0017). `false` — уже забран или нет связи.
@@ -309,19 +324,89 @@ class ProgressSync {
   /// покупки (U-05): сервер не принимает место вещи, которой нет в
   /// инвентаре. Сервер покупку отклонил — место не записывается: вещи у
   /// игрока нет.
+  ///
+  /// Место уходит через отложенное на телефоне ([outbox], макет 12.12,
+  /// п. 6): без связи — ждёт её и переживает перезапуск. До 12.12 без связи
+  /// расстановка на сервер не уходила, и после перезапуска комната
+  /// возвращалась к прежней. Запись места повторять безопасно.
   Future<void> place(String itemId, {required bool placed, String? slot}) {
     final pendingBuy = _buying[itemId];
     final next = _room.then((_) async {
       if (pendingBuy != null && !await pendingBuy && placed) return;
-      try {
-        await store.setPlaced(itemId, placed: placed, slot: slot);
-        _online = true;
-      } on Object catch (error) {
-        _offline(error);
+      outbox.addPlace(itemId, placed: placed, slot: slot);
+      final current = store;
+      if (current is MemoryStore) {
+        // Без сервера — обстановка в памяти, как раньше; на сервер — из
+        // отложенного, когда он ответит ([reconnect]).
+        await current.setPlaced(itemId, placed: placed, slot: slot);
+        return;
       }
+      await flushOutbox();
     });
     _room = next;
     return next;
+  }
+
+  /// Проходы по отложенному — по одному и по порядку: уровень 3 после
+  /// уровня 2 (иначе сервер не оплатил бы второй), «поставить» до «убрать».
+  Future<void> _outboxRun = Future<void>.value();
+
+  /// Проход, который ещё не начался: второй такой же не нужен — он и так
+  /// заберёт всё, что успело лечь.
+  Future<void>? _outboxQueued;
+
+  /// Дослать отложенное ([outbox]): после каждого уровня и места, после
+  /// подключения к серверу ([reconnect]), при возвращении в приложение и
+  /// при запуске ([retry]), после удачного ухода. Нет связи — одна
+  /// попытка, остальное ждёт следующего раза, без лавины повторов.
+  Future<void> flushOutbox() {
+    final queued = _outboxQueued;
+    if (queued != null) return queued;
+    late final Future<void> next;
+    next = _outboxRun.then((_) {
+      if (identical(_outboxQueued, next)) _outboxQueued = null;
+      return _sendOutbox();
+    });
+    _outboxQueued = next;
+    _outboxRun = next;
+    return next;
+  }
+
+  Future<void> _sendOutbox() async {
+    while (!_disposed) {
+      final current = store;
+      if (current is MemoryStore) return;
+      final entry = outbox.first;
+      if (entry == null) return;
+      try {
+        switch (entry) {
+          case LevelEntry(:final category, :final level):
+            final snapshot = await current.completeLevel(category, level);
+            if (_disposed) return;
+            // Сначала снять: ответ на сам уровень уже засчитал его —
+            // монеты за него не прибавляются второй раз ([Outbox.overlay]).
+            outbox.remove(entry);
+            _apply(snapshot);
+          case PlaceEntry(:final item, :final placed, :final slot):
+            await current.setPlaced(item, placed: placed, slot: slot);
+            if (_disposed) return;
+            outbox.remove(entry);
+            _online = true;
+        }
+      } on Object catch (error) {
+        if (_disposed) return;
+        if (Outbox.refused(error)) {
+          // Сервер ответил и отказал — повтор не поможет: снимаем, чтобы
+          // не держать остальное. Монеты поправит его следующий ответ.
+          debugPrint('[TeddyTales] сервер отказал: $error');
+          _online = true;
+          outbox.remove(entry);
+          continue;
+        }
+        _offline(error);
+        return;
+      }
+    }
   }
 
   Future<void> _drain() async {
@@ -333,6 +418,8 @@ class ProgressSync {
         try {
           _apply(await job.send(store));
           job.done.complete(true);
+          // Связь есть — заодно уходит отложенное, если ждало её.
+          if (outbox.isNotEmpty) unawaited(flushOutbox());
         } on Object catch (error) {
           if (error is ProgressStoreException && error.isRejected) {
             // Сервер ответил отказом. Повтор не поможет — убираем и идём
@@ -358,9 +445,12 @@ class ProgressSync {
     }
   }
 
-  /// Пробует отправить накопленное. Зовётся, когда приложение вернулось из
-  /// фона: связь к этому моменту часто уже есть.
-  Future<void> retry() => _drain();
+  /// Пробует отправить накопленное. Зовётся при запуске (отложенное с
+  /// прошлого раза — [outbox]) и когда приложение вернулось из фона: связь
+  /// к этому моменту часто уже есть.
+  Future<void> retry() async {
+    await Future.wait([_drain(), flushOutbox()]);
+  }
 
   /// Сколько фон ждёт сервер (план 12.12). Игрок в это время играет, а не
   /// смотрит на колесо, поэтому предел длиннее, чем при запуске: раньше те
@@ -425,6 +515,8 @@ class ProgressSync {
         }
       }
       offline.pending.clear();
+      // Уровни и расстановка, сделанные без связи (и с прошлого запуска).
+      unawaited(flushOutbox());
       return true;
     } on Object catch (error) {
       debugPrint('[TeddyTales] сервер пока не отвечает: $error');
@@ -432,7 +524,7 @@ class ProgressSync {
     }
   }
 
-  void _apply(PetSnapshot snapshot) {
+  void _apply(PetSnapshot answer) {
     // Без сервера (гость без сети, песочница) «ответ» — снимок из памяти,
     // сделанный при запуске. Истиной он не является: применить его значило
     // бы после каждого «погладить» или «уложить спать» откатывать шкалы и
@@ -440,6 +532,11 @@ class ProgressSync {
     // телефоне и ждёт сервера в очереди.
     if (store is MemoryStore) return;
     _online = true;
+    // Уровень, который ещё не дошёл до сервера, не откатывается: монеты за
+    // него и прогресс остаются на экране, пока он не дойдёт (макет 12.12,
+    // п. 6). В кеш — ответ как есть ([onSnapshot]): отложенное хранится
+    // отдельно и накладывается при запуске.
+    final snapshot = outbox.overlay(answer);
     // Состояние с сервера главнее локального: показатели он пересчитал по
     // своим часам (КП 1.5), монеты начислил по своим правилам.
     // Сервер вырастил мишку (КП 5.6): стадия меняется не молча, а через
@@ -464,7 +561,7 @@ class ProgressSync {
     // Шкалы между ответами идут с теми скоростями, что прислал сервер:
     // во сне медленнее, у малыша быстрее (миграция 0016).
     if (snapshot.decay case final decay?) bear.setDecayConfig(decay);
-    onSnapshot?.call(snapshot);
+    onSnapshot?.call(answer);
   }
 
   void _offline(Object error) {
@@ -473,6 +570,9 @@ class ProgressSync {
   }
 
   void dispose() {
+    // Отложенное остаётся на телефоне: недошедшее уйдёт при следующем
+    // запуске. После этой точки мост его не трогает.
+    _disposed = true;
     bear.onAction = null;
     game.onBuy = null;
     game.onDish = null;

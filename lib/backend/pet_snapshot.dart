@@ -196,28 +196,37 @@ class PetSnapshot {
     return null;
   }
 
-  /// Тот же снимок с другим кабинетом — для кеша и тестов.
+  /// Тот же снимок с другим кабинетом — для кеша и тестов. Шкалы и момент
+  /// ([state], [serverTime]) — запуск из кеша досчитывает их до «сейчас»
+  /// (`Bootstrap.caughtUp`); места, уровни и монеты ([placed], [slots],
+  /// [eduProgress], [profile]) — то, что ещё не дошло до сервера
+  /// (`Outbox.overlay`).
   PetSnapshot copyWith({
+    PetProfile? profile,
+    BearState? state,
     Set<String>? placed,
     Map<String, String>? slots,
+    Map<String, int>? eduProgress,
+    DateTime? serverTime,
     AccountInfo? account,
+    Map<String, double>? rates,
   }) =>
       PetSnapshot(
         petId: petId,
-        profile: profile,
-        state: state,
+        profile: profile ?? this.profile,
+        state: state ?? this.state,
         inventory: inventory,
         placed: placed ?? this.placed,
         slots: slots ?? this.slots,
-        eduProgress: eduProgress,
-        serverTime: serverTime,
+        eduProgress: eduProgress ?? this.eduProgress,
+        serverTime: serverTime ?? this.serverTime,
         account: account ?? this.account,
         named: named,
         nameRejected: nameRejected,
         inclinations: inclinations,
         growth: growth,
         asleep: asleep,
-        rates: rates,
+        rates: rates ?? this.rates,
         daily: daily,
       );
 

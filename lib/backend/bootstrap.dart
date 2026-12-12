@@ -1,8 +1,10 @@
+import 'package:clock/clock.dart';
 import 'package:flutter/foundation.dart';
 
 import 'email_auth.dart';
 import 'local_cache.dart';
 import 'memory_store.dart';
+import 'outbox.dart';
 import 'pet_snapshot.dart';
 import 'progress_store.dart';
 import 'supabase_store.dart';
@@ -20,6 +22,7 @@ class BootResult {
     this.fromCache = false,
     this.playerId,
     this.pendingLoad,
+    this.outbox,
   });
 
   final ProgressStore store;
@@ -58,6 +61,12 @@ class BootResult {
   /// «гостил у бабушки» (миграция 0016). `null` — ждать нечего.
   final Future<PetSnapshot>? pendingLoad;
 
+  /// Уровни обучения и расстановка этого игрока, которые ещё не дошли до
+  /// сервера (в том числе с прошлого запуска, макет 12.12, п. 6). Уже
+  /// наложены на [snapshot]; мост досылает их (`ProgressSync`). `null` —
+  /// учётки нет.
+  final Outbox? outbox;
+
   /// Почему не вышло. Показывать пользователю не нужно, но в отладке это
   /// единственный способ отличить «нет сети» от «сломали схему».
   final String? error;
@@ -81,6 +90,11 @@ class BootResult {
 /// мишке из кеша, а начатый запрос догоняет в фоне ([BootResult.pendingLoad]).
 /// Раньше игрок смотрел на «Загружаем мишку…» до 8 с. Кеша нет (первый
 /// запуск) — показывать нечего, ждём сервер, как раньше, до [timeout] на шаг.
+///
+/// Свой мишка из кеша — не таким, каким его сняли, а таким, каким он стал
+/// бы сейчас ([caughtUp], макет 12.12, п. 5): шкалы досчитываются по
+/// скоростям сервера. И с тем, что сделано без связи и ещё не дошло до
+/// сервера ([BootResult.outbox]): вещи на местах, уровни пройдены.
 abstract final class Bootstrap {
   /// Предел каждого шага, когда показать нечего: подключение, вход,
   /// загрузка мишки.
@@ -132,9 +146,11 @@ abstract final class Bootstrap {
     // стирается, `AppRoot._signOut`). Гость, который только что нажал
     // «Пропустить», ждёт своего мишку с сервера.
     final saved = store.isSignedIn ? cache?.load() : null;
+    Outbox? outbox;
 
     try {
       await store.signIn().timeout(timeout);
+      outbox = _outboxOf(cache, store.playerId);
       final loading = store.load();
       final PetSnapshot snapshot;
       if (saved == null) {
@@ -147,9 +163,10 @@ abstract final class Bootstrap {
           // ошибка запуска: её примет фон (`ProgressSync.reconnect`).
           loading.ignore();
           debugPrint('[TeddyTales] сервер не ответил за $cacheWait — из кеша');
+          final shown = _restored(saved, outbox);
           return BootResult(
-            store: MemoryStore(initial: saved),
-            snapshot: saved,
+            store: MemoryStore(initial: shown),
+            snapshot: shown,
             isOnline: false,
             cache: cache,
             error: 'сервер не ответил за $cacheWait',
@@ -158,28 +175,32 @@ abstract final class Bootstrap {
             fromCache: true,
             playerId: store.playerId,
             pendingLoad: loading,
+            outbox: outbox,
           );
         }
         snapshot = quick;
       }
       // Свежий ответ сразу уходит в кеш: следующий запуск без сети покажет
-      // его, а не пустого новорождённого.
+      // его, а не пустого новорождённого. В кеш — как прислал сервер:
+      // недошедшее хранится отдельно и накладывается при каждом запуске.
       await cache?.save(snapshot);
       return BootResult(
         store: store,
-        snapshot: snapshot,
+        snapshot: outbox?.overlay(snapshot) ?? snapshot,
         isOnline: true,
         cache: cache,
         auth: store,
         hasSession: true,
         playerId: store.playerId,
+        outbox: outbox,
       );
     } on Object catch (error) {
       // Сюда попадает и отсутствие сети, и отказ сервера, и расхождение
       // схемы. Для пользователя разницы нет — игра в любом случае должна
       // открыться.
       debugPrint('[TeddyTales] офлайн: $error');
-      final offline = _offline(error.toString(), cache);
+      outbox ??= _outboxOf(cache, store.playerId);
+      final offline = _offline(error.toString(), cache, outbox: outbox);
       return BootResult(
         store: offline.store,
         snapshot: offline.snapshot,
@@ -190,8 +211,44 @@ abstract final class Bootstrap {
         hasSession: store.isSignedIn,
         fromCache: offline.fromCache,
         playerId: store.playerId,
+        outbox: outbox,
       );
     }
+  }
+
+  /// Отложенное игрока с телефона. Учётки нет — и слать некому.
+  static Outbox? _outboxOf(LocalCache? cache, String? player) =>
+      player == null ? null : Outbox.open(cache, player);
+
+  /// Свой мишка из кеша: шкалы — на «сейчас», недошедшее — на местах.
+  static PetSnapshot _restored(PetSnapshot saved, Outbox? outbox) {
+    final now = caughtUp(saved, clock.now());
+    return outbox?.overlay(now) ?? now;
+  }
+
+  /// Шкалы из кеша на момент [now] (макет 12.12, п. 5): кеш снят в
+  /// `serverTime`, и с тех пор мишка проголодался и устал так же, как
+  /// посчитает сервер, — по его же скоростям «прямо сейчас» (`rates`,
+  /// `needs_now`, миграция 0016) и не ниже безопасного предела (КП 6.3).
+  /// Раньше шкалы стояли такими, какими их сняли, а через 6–12 с ответ
+  /// сервера ронял их скачком.
+  ///
+  /// Это прикидка до ответа сервера, а не истина (КП 1.5): спит мишка
+  /// дольше 10 ч или сменилась стадия — сервер посчитает иначе, и кольца
+  /// плавно встанут на его значения (`CareStatsPanel`). Скоростей в кеше
+  /// нет (старая сборка) или часы телефона отстают — шкалы как в кеше.
+  @visibleForTesting
+  static PetSnapshot caughtUp(PetSnapshot saved, DateTime now) {
+    final decay = saved.decay;
+    final at = now.toUtc();
+    final elapsed = at.difference(saved.serverTime);
+    if (decay == null || elapsed <= Duration.zero) return saved;
+    return saved.copyWith(
+      state: saved.state.copyWith(
+        stats: decay.apply(saved.state.stats, elapsed),
+      ),
+      serverTime: at,
+    );
   }
 
   /// Ответ сервера — не дольше [wait]; не успел — `null`, ошибка — как есть.
@@ -205,10 +262,15 @@ abstract final class Bootstrap {
           .then<PetSnapshot?>((snapshot) => snapshot)
           .timeout(wait, onTimeout: () => null);
 
-  static BootResult _offline(String reason, LocalCache? cache) {
+  static BootResult _offline(
+    String reason,
+    LocalCache? cache, {
+    Outbox? outbox,
+  }) {
     // Последнее, что видел игрок, лучше пустого места: он вернётся к своему
     // подросшему мишке, а не к чужому новорождённому (КП 1.1).
-    final saved = cache?.load();
+    final cached = cache?.load();
+    final saved = cached == null ? null : _restored(cached, outbox);
     final store = MemoryStore(initial: saved);
     return BootResult(
       store: store,

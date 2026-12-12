@@ -49,6 +49,35 @@ class LocalCache {
     }
   }
 
+  static const String _outboxKey = 'teddytales.outbox.v1';
+
+  /// Что сделано без связи и ещё не дошло до сервера (`Outbox`): уровни
+  /// обучения и расстановка — переживают перезапуск (макет 12.12, п. 6).
+  /// `null` — ничего не ждёт.
+  Map<String, dynamic>? loadOutbox() {
+    final text = _prefs.getString(_outboxKey);
+    if (text == null) return null;
+    try {
+      final json = jsonDecode(text);
+      return json is Map ? Map<String, dynamic>.from(json) : null;
+    } on Object catch (_) {
+      return null;
+    }
+  }
+
+  /// [outbox] = `null` — всё дошло, запись стирается.
+  Future<void> saveOutbox(Map<String, dynamic>? outbox) async {
+    try {
+      if (outbox == null) {
+        await _prefs.remove(_outboxKey);
+      } else {
+        await _prefs.setString(_outboxKey, jsonEncode(outbox));
+      }
+    } on Object catch (error) {
+      debugPrint('[TeddyTales] отложенное не сохранилось: $error');
+    }
+  }
+
   static const String _birthSeenKey = 'teddytales.birth_seen.v1';
   static const String _birthMovieSeenKey = 'teddytales.birth_movie_seen.v1';
   static const String _lastSeenKey = 'teddytales.last_seen.v1';
