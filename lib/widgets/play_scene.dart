@@ -14,7 +14,13 @@
 /// | конец | покой характера; засчитано — `playWithBear` | петли №25–30 |
 ///
 /// Малыш стадии 2 — «Удивление» → «Смех», без №31 и без подскоков: живая у
-/// него только голова, тело — картинка. Шаги идут по настоящему концу клипа
+/// него только голова, тело — картинка.
+///
+/// Второй вариант (КП 4.7, заказчик 12.12: «Да, все действия»): первым шагом
+/// №21 «Прислушался» (2,8 с) — игрушка «зовёт», мишка замер и прислушался;
+/// дальше как обычно. Наугад поровну, не больше двух одинаковых подряд,
+/// первый раз после запуска — «Удивление» (`cue.variety.play`). Сцена
+/// 8,4–9,2 с вместо 7,8–8,6. Шаги идут по настоящему концу клипа
 /// ([bearDone]), как пробуждение: следующий начинается, когда предыдущий
 /// доиграл, — рот один в каждом кадре.
 library;
@@ -121,8 +127,13 @@ class PlayDirector extends ChangeNotifier {
   /// Шаги малыша стадии 2: «Удивление» → «Смех».
   static const List<BearFace> babyFaces = [BearFace.surprised, BearFace.laugh];
 
-  static List<BearFace> facesFor(PlayLook look) =>
-      look == PlayLook.baby ? babyFaces : childFaces;
+  /// Шаги сцены; [listen] — второй вариант: первым шагом №21
+  /// «Прислушался» вместо «Удивления».
+  static List<BearFace> facesFor(PlayLook look, {bool listen = false}) {
+    final faces = look == PlayLook.baby ? babyFaces : childFaces;
+    if (!listen) return faces;
+    return [BearFace.bonusListen, ...faces.skip(1)];
+  }
 
   /// Прыжок игрушки, секунды: присела — в воздухе — приземлилась.
   static const double hopLength = 0.36;
@@ -176,7 +187,7 @@ class PlayDirector extends ChangeNotifier {
     VoidCallback? onEnd,
   }) {
     if (busy) return false;
-    _faces = facesFor(look);
+    _faces = facesFor(look, listen: cue.variety.play.pickSecond());
     _bearHops = look == PlayLook.child;
     _toySlot = toySlot;
     _reduced = reduced;
@@ -240,7 +251,7 @@ class PlayDirector extends ChangeNotifier {
     });
     if (_reduced) return;
     switch (face) {
-      case BearFace.surprised:
+      case BearFace.surprised || BearFace.bonusListen:
         // игрушка «зовёт»: два скачка
         _hops
           ..add(_Hop(now, 0.42, -0.10))

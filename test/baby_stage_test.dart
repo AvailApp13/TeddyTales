@@ -720,6 +720,47 @@ void main() {
       );
       await tester.pump(const Duration(seconds: 20));
     });
+
+    testWidgets('второй способ поесть у малыша (КП 4.7): «Смакует» → «Жуёт» '
+        '→ реакция; доел — когда дожевал', (tester) async {
+      await tester.pumpWidget(kitchen(newborn: false));
+      cue.variety.eat.debugNext = true;
+      await tester.pumpWidget(
+        kitchen(
+          newborn: false,
+          meal: const KitchenMeal(id: 1, mood: KitchenMood.love),
+        ),
+      );
+      expect(cue.face, BearFace.lick);
+      await tester.pump(const Duration(seconds: 3));
+      expect(ate, 0, reason: 'пока смакует — не доел');
+      babyDone(tester);
+      expect(cue.face, BearFace.chew);
+      await tester.pump(const Duration(milliseconds: 4150));
+      expect(ate, 1);
+      babyDone(tester);
+      expect(cue.face, BearFace.tenderness);
+      babyDone(tester);
+      expect(shown, [BearFace.lick, BearFace.chew, BearFace.tenderness]);
+      await tester.pump(const Duration(seconds: 20));
+    });
+
+    testWidgets('после бутылочки вторым вариантом — тихая «Улыбка» (КП 4.7)', (
+      tester,
+    ) async {
+      await tester.pumpWidget(kitchen());
+      await warm(tester);
+      cue.variety.bottle.debugNext = true;
+      await tester.pumpWidget(kitchen(bottle: 1));
+      await tester.pump(const Duration(milliseconds: 1200));
+      await tester.pump(KitchenBaby.drinkTime);
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.pump(const Duration(milliseconds: 800));
+      expect(shown, [BearFace.love]);
+      babyDone(tester);
+      await tester.pump();
+      expect(done, 1);
+    });
   });
 
   // Малыш пьёт из бутылочки: соска у рта, голову ведёт кухня. «Полегчало»

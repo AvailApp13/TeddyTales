@@ -64,12 +64,17 @@ class KitchenBaby extends StatefulWidget {
     this.onDone,
     this.probe = '',
     this.skin = BearSkin.boy,
+    this.random,
   });
 
   /// Чей малыш (заказчик 12.12: малышка девочки, «Вариант №1»): голова
   /// рига, тело ([BabyBody.sitAssetOf]) и лапки с бутылочкой
   /// ([pawLeftOf], [pawRightOf]); бутылочка и все места — общие.
   final BearSkin skin;
+
+  /// Чем выбирать способ поесть ([_KitchenBabyState._eat]); `null` — общий
+  /// выбор приложения (`cue.variety.eat`, КП 4.7). Тесты дают свой.
+  final math.Random? random;
 
   /// Малыш доиграл не еду и не бутылочку ([RiveBearTrial.onDone]) —
   /// пробуждение за столом: по нему `BearLife` ведёт его шаг за шагом
@@ -337,7 +342,8 @@ class _KitchenBabyState extends State<KitchenBaby>
     if (widget.refuse != old.refuse) {
       widget.cue.show(BearFace.bonusShake);
     } else if (widget.pet != old.pet) {
-      widget.cue.show(BearFace.touch);
+      // касание игрока: ответ выбирает мишка (КП 4.7, [BearVariety.tapFace])
+      widget.cue.tap();
     }
   }
 
@@ -360,21 +366,38 @@ class _KitchenBabyState extends State<KitchenBaby>
     _cancelLater();
     _eating = true;
     _ateSent = false;
+    // Второй способ поесть, как у «ребёнка» (КП 4.7, заказчик 12.12): наугад
+    // поровну — сразу «Жуёт» или сначала «Смакует» (у малыша играет — кадры
+    // 12.12), потом «Жуёт»; один способ — не больше двух раз подряд.
+    final savor =
+        widget.random?.nextBool() ?? widget.cue.variety.eat.pickSecond();
     _next
       ..clear()
-      ..addAll(switch (mood) {
-        KitchenMood.love => const [BearFace.tenderness],
-        KitchenMood.surprise => const [BearFace.surprised, BearFace.treat],
-        KitchenMood.happy => const [BearFace.treat],
-      });
-    widget.cue.show(BearFace.chew);
-    // дожевал — доел (U-55); «Жуёт» — тот же клип, что у «ребёнка»
-    _after(const Duration(milliseconds: KitchenBear.chewMs), _ate);
+      ..addAll([
+        if (savor) BearFace.chew,
+        ...switch (mood) {
+          KitchenMood.love => const [BearFace.tenderness],
+          KitchenMood.surprise => const [BearFace.surprised, BearFace.treat],
+          KitchenMood.happy => const [BearFace.treat],
+        },
+      ]);
+    if (savor) {
+      widget.cue.show(BearFace.lick);
+    } else {
+      _chew();
+    }
+    // «Смакует» 3 с + «Жуёт» 4,1 с + реакция — меньше запаса
     _after(const Duration(seconds: 20), () {
       _next.clear();
       _eating = false;
       _ate();
     });
+  }
+
+  /// «Жуёт» — тот же клип, что у «ребёнка»; дожевал — доел (U-55).
+  void _chew() {
+    widget.cue.show(BearFace.chew);
+    _after(const Duration(milliseconds: KitchenBear.chewMs), _ate);
   }
 
   void _startBottle() {
@@ -416,9 +439,13 @@ class _KitchenBabyState extends State<KitchenBaby>
 
   void _outStatus(AnimationStatus status) {
     if (status != AnimationStatus.completed || _feed != _Feed.going) return;
-    // довольный: реакция характера на угощение («Вкусно»)
+    // довольный: реакция характера на угощение («Вкусно») или — вторым
+    // вариантом — тихая №1 «Улыбка» (КП 4.7, 60/40; новорождённому — только
+    // тихие ответы)
     setState(() => _feed = _Feed.reacting);
-    widget.cue.show(BearFace.treat);
+    widget.cue.show(
+      widget.cue.variety.bottle.pickSecond() ? BearFace.love : BearFace.treat,
+    );
     _after(const Duration(seconds: 8), _finishBottle);
   }
 
@@ -448,7 +475,12 @@ class _KitchenBabyState extends State<KitchenBaby>
       _eating = false;
       return;
     }
-    widget.cue.show(_next.removeAt(0));
+    final face = _next.removeAt(0);
+    if (face == BearFace.chew) {
+      _chew();
+    } else {
+      widget.cue.show(face);
+    }
   }
 
   @override

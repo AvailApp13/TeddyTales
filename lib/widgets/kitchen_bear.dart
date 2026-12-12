@@ -80,7 +80,9 @@ class KitchenBear extends StatefulWidget {
   static const int chewMs = 4100;
 
   /// Чем выбирать способ поесть ([_KitchenBearState._eat]); `null` —
-  /// обычный случайный. Тесты дают свой, чтобы выбор был предсказуем.
+  /// общий выбор приложения (`cue.variety.eat`: поровну, не больше двух
+  /// одинаковых подряд, КП 4.7). Тесты дают свой, чтобы выбор был
+  /// предсказуем.
   final math.Random? random;
 
   /// Герой (КП 2.4). У девочки за столом — её кофточка, рукава и лапы из
@@ -256,8 +258,10 @@ class _KitchenBearState extends State<KitchenBear>
   /// жевания (аудит 29.11, `docs/alive/raw/audit-dvizhenie-iz-prilozheniya.md`).
   final List<BearFace> _next = [];
 
-  /// Способ поесть — наугад ([KitchenBear.random]).
-  late final math.Random _random = widget.random ?? math.Random();
+  /// Способ поесть — наугад: свой генератор тестов ([KitchenBear.random])
+  /// или общий выбор (`cue.variety.eat`).
+  bool _savorWay() =>
+      widget.random?.nextBool() ?? widget.cue.variety.eat.pickSecond();
 
   /// Мишка так и не доиграл (файл не загрузился) — еда всё равно кончается,
   /// касания снова работают. Цепочку этот срок не двигает и клипы не режет:
@@ -285,7 +289,8 @@ class _KitchenBearState extends State<KitchenBear>
     if (widget.refuse != old.refuse) {
       widget.cue.show(BearFace.bonusShake);
     } else if (widget.pet != old.pet) {
-      widget.cue.show(BearFace.touch);
+      // касание игрока: ответ выбирает мишка (КП 4.7, [BearVariety.tapFace])
+      widget.cue.tap();
     }
   }
 
@@ -306,8 +311,9 @@ class _KitchenBearState extends State<KitchenBear>
     _ateSent = false;
     // Второй способ поесть (ТЗ аниматора 5.6, `act_eat_s45_b`; заказчик:
     // «делай»): наугад поровну — сразу «Жуёт» или сначала «Смакует»
-    // (утверждённый клип игровой), потом «Жуёт». Новых клипов нет.
-    final savor = _random.nextBool();
+    // (утверждённый клип игровой), потом «Жуёт». Новых клипов нет. С 12.12
+    // (КП 4.7) один способ — не больше двух раз подряд.
+    final savor = _savorWay();
     // после «Жуёт»: любимое — «Любовь»; приготовил сам — «Удивление» и
     // реакция на угощение; остальное — реакция на угощение
     _next

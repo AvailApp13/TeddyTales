@@ -188,10 +188,28 @@ class BearLife extends ChangeNotifier {
   /// `mood_sleepy`), без «Смеха».
   static const List<BearFace> sleepyWakeSequence = [BearFace.bonusStretch];
 
-  /// Пробуждение при этих показателях: выспался — [wakeSequence], нет —
+  /// Второй вариант пробуждения выспавшегося (КП 4.7, заказчик 12.12: «да»):
+  /// «Потянулся» → №10 «Любовь» (`emo_love`, 3,6 с) — рад вас видеть,
+  /// ≈ 7,4 с. Наугад поровну с [wakeSequence], не больше двух одинаковых
+  /// подряд, первое пробуждение после запуска — [wakeSequence]
+  /// (`cue.variety.wake`). Не выспался — без вариантов.
+  static const List<BearFace> wakeSequence2 = [
+    BearFace.bonusStretch,
+    BearFace.tenderness,
+  ];
+
+  /// Пробуждение при этих показателях: выспался — [wakeSequence] (или
+  /// вторым вариантом [wakeSequence2], выбор — при самом пробуждении), нет —
   /// [sleepyWakeSequence].
   List<BearFace> get wakeFaces =>
       _stats.sleep < policy.low ? sleepyWakeSequence : wakeSequence;
+
+  /// Пробуждение, которое играет сейчас: не выспался — [sleepyWakeSequence],
+  /// выспался — основной или второй вариант (`cue.variety.wake`).
+  List<BearFace> _wakeNow() {
+    if (_stats.sleep < policy.low) return sleepyWakeSequence;
+    return cue.variety.wake.pickSecond() ? wakeSequence2 : wakeSequence;
+  }
 
   late BearCareStats _stats;
   late BearMood _mood;
@@ -338,13 +356,14 @@ class BearLife extends ChangeNotifier {
   void _react(BearLifeEvent event) {
     if (!_shownFor(event) || _asleep || muted) return;
     lastEvent = event;
+    final wake = event == BearLifeEvent.woke ? _wakeNow() : wakeFaces;
     final face = switch (event) {
       BearLifeEvent.hungry => BearFace.upset,
       BearLifeEvent.sleepy => BearFace.yawn,
       BearLifeEvent.dirty => BearFace.bonusShake,
       BearLifeEvent.relieved => BearFace.love,
       BearLifeEvent.fed => BearFace.treat,
-      BearLifeEvent.woke => wakeFaces.first,
+      BearLifeEvent.woke => wake.first,
       // при входе — только если есть что показать; в обычном состоянии
       // мишка просто стоит и дышит (заказчик 26.09)
       BearLifeEvent.entered => switch (_mood) {
@@ -364,7 +383,7 @@ class BearLife extends ChangeNotifier {
     _dropChain();
     _chain.addAll(switch (event) {
       BearLifeEvent.fed => const [BearFace.lick],
-      BearLifeEvent.woke => wakeFaces.skip(1),
+      BearLifeEvent.woke => wake.skip(1),
       _ => const <BearFace>[],
     });
     _show(face);
