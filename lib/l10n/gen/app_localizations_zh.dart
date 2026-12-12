@@ -115,11 +115,11 @@ class AppLocalizationsZh extends AppLocalizations {
   String get careFeedTitle => '喂饭';
 
   @override
-  String get careFootnote => '想抚摸小熊，在主界面轻点它即可。';
+  String get careFootnote => '想抚摸小熊，在主界面点击即可。';
 
   @override
   String careLockedUntilStage(int stage) {
-    return '将在第 $stage 阶段解锁';
+    return '将在第$stage阶段解锁';
   }
 
   @override
@@ -166,7 +166,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String catalogPriceFrom(String price) {
-    return '$price 起';
+    return '$price起';
   }
 
   @override
@@ -174,7 +174,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String catalogSizeLabel(String size) {
-    return '$size 厘米';
+    return '$size厘米';
   }
 
   @override
@@ -214,7 +214,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get categoryFurniture => '家具';
 
   @override
-  String get categoryHeadwear => '帽饰';
+  String get categoryHeadwear => '帽子';
 
   @override
   String get categoryOutfit => '套装';
@@ -229,7 +229,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get categoryToy => '玩具';
 
   @override
-  String get categoryWallpaper => '壁纸';
+  String get categoryWallpaper => '墙纸';
 
   @override
   String get commonBack => '返回';
@@ -239,7 +239,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String commonCoins(int count) {
-    return '$count 金币';
+    return '$count金币';
   }
 
   @override
@@ -295,7 +295,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String cookSteps(int count) {
-    return '$count 步';
+    return '$count步';
   }
 
   @override
@@ -341,12 +341,12 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String feedCookResult(String recipe, int reward, int gain) {
-    return '做好啦！$recipe · +$reward 金币，食物 +$gain';
+    return '做好啦！$recipe · +$reward金币，食物 +$gain';
   }
 
   @override
   String feedEatResult(String dish, int gain, int price) {
-    return '$dish · 食物 +$gain，−$price 金币';
+    return '$dish · 食物 +$gain，−$price金币';
   }
 
   @override
@@ -358,21 +358,21 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get feedNotEnoughCoins => '金币不够';
+  String get feedNotEnoughCoins => '金币不足';
 
   @override
   String feedRecipeSteps(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: '$count 步',
+      other: '$count步',
     );
     return '$_temp0';
   }
 
   @override
   String feedStepProgress(int step, int total, int reward, int gain) {
-    return '第 $step 步，共 $total 步。奖励：$reward 金币，食物 +$gain。';
+    return '第$step步，共$total步。奖励：$reward金币，食物 +$gain。';
   }
 
   @override
@@ -395,7 +395,7 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get game2048StuckHint => '没有可走的步了——点下方按钮重新开始。';
+  String get game2048StuckHint => '没有可走的步了——点击下方按钮重新开始。';
 
   @override
   String game2048Title(int level) {
@@ -428,7 +428,7 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get gamePuzzleHint => '点按滑动拼块，拼出完整照片。';
+  String get gamePuzzleHint => '点击滑动拼块，拼出完整照片。';
 
   @override
   String get gamePuzzleSolvedHint => '拼好了！领取奖励吧 🎉';
@@ -448,16 +448,16 @@ class AppLocalizationsZh extends AppLocalizations {
   String get growthDurationAdult => '之后不再受限';
 
   @override
-  String get growthDurationCrawling => '约 2 天';
+  String get growthDurationCrawling => '约2天';
 
   @override
-  String get growthDurationFirstSteps => '1–2 天';
+  String get growthDurationFirstSteps => '1–2天';
 
   @override
-  String get growthDurationGrowing => '到第 14 天';
+  String get growthDurationGrowing => '到第14天';
 
   @override
-  String get growthDurationNewborn => '1 天';
+  String get growthDurationNewborn => '1天';
 
   @override
   String get growthGrowUp => '长大一步';
@@ -475,7 +475,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String growthSizeNow(String cm, String g, String cm0, String g0) {
-    return '现在身高 $cm 厘米，体重 $g 克。出生时 $cm0 厘米、$g0 克。';
+    return '现在身高$cm厘米，体重$g克。出生时$cm0厘米、$g0克。';
   }
 
   @override
@@ -664,7 +664,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get itemCubes => '积木';
 
   @override
-  String get itemDresser => '斗柜';
+  String get itemDresser => '抽屉柜';
 
   @override
   String get itemDrum => '小鼓';
@@ -826,7 +826,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String learnCatLocked(String stage) {
-    return '到「$stage」阶段开放';
+    return '到“$stage”阶段解锁';
   }
 
   @override
@@ -843,7 +843,7 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get learnCorrectRepeatToast => '答对了！此关已通过，新关卡才有金币';
+  String get learnCorrectRepeatToast => '答对了！此关已通过，新关卡才有金币。';
 
   @override
   String learnLevelDoneToast(int coins) {
@@ -896,7 +896,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String learnTaskProgress(int current, int total) {
-    return '第 $current 题，共 $total 题';
+    return '第$current题，共$total题';
   }
 
   @override
@@ -931,14 +931,14 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String nameChanged(String name) {
-    return '宝宝现在叫 $name';
+    return '宝宝现在叫$name';
   }
 
   @override
-  String get nameFirstLead => '小宝宝出生了。给它起个名字吧？之后可以在个人资料里修改。';
+  String get nameFirstLead => '小宝宝出生了。给宝宝起个名字吧？之后可以在“我的”里修改。';
 
   @override
-  String get nameRejectedLead => '这个名字没有通过审核。请另起一个名字——现在宝宝暂时叫“我的宝宝”。';
+  String get nameRejectedLead => '这个名字没有通过审核。请另起一个名字——现在宝宝暂时叫“我的宝贝”。';
 
   @override
   String get nameFirstSave => '起名';
@@ -951,7 +951,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String nameDialogNote(int min, int max) {
-    return '$min 到 $max 个字符，仅限字母、空格和连字符。';
+    return '$min到$max个字符，仅限字母、空格和连字符。';
   }
 
   @override
@@ -971,7 +971,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String nameErrorLong(int max) {
-    return '最多 $max 个字符';
+    return '最多$max个字符';
   }
 
   @override
@@ -979,7 +979,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String nameErrorShort(int min) {
-    return '至少 $min 个字符';
+    return '至少$min个字符';
   }
 
   @override
@@ -1021,11 +1021,11 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String profileHeightValue(String cm) {
-    return '$cm 厘米';
+    return '$cm厘米';
   }
 
   @override
-  String get profileHeightStub => '15 厘米';
+  String get profileHeightStub => '15厘米';
 
   @override
   String get profileLinkDiary => '日记';
@@ -1085,7 +1085,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get profileTraitHowLabel => '计算方式';
 
   @override
-  String get profileTraitHowValue => '根据最近 3 天的互动';
+  String get profileTraitHowValue => '根据最近3天的互动';
 
   @override
   String get profileTraitNowLabel => '当前';
@@ -1095,11 +1095,11 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String profileWeightValue(String g) {
-    return '$g 克';
+    return '$g克';
   }
 
   @override
-  String get profileWeightStub => '180 克';
+  String get profileWeightStub => '180克';
 
   @override
   String get profileZodiacLabel => '星座';
@@ -1121,17 +1121,17 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String roomItemBought(String name) {
-    return '已购买「$name」';
+    return '已购买“$name”';
   }
 
   @override
   String roomItemPlaced(String name) {
-    return '已摆放「$name」';
+    return '已摆放“$name”';
   }
 
   @override
   String roomItemRemoved(String name) {
-    return '已收起「$name」';
+    return '已收起“$name”';
   }
 
   @override
@@ -1144,7 +1144,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get roomKindNursery => '儿童房';
 
   @override
-  String get roomNotEnoughCoins => '金币不够';
+  String get roomNotEnoughCoins => '金币不足';
 
   @override
   String get roomOwnedLabel => '已拥有';
@@ -1195,7 +1195,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsNotifTask => '任务';
 
   @override
-  String get settingsQuietHours => '免打扰时段 22:00 — 8:00';
+  String get settingsQuietHours => '免打扰时段：22:00–8:00';
 
   @override
   String get legalPrivacy => '隐私政策';
@@ -1254,7 +1254,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get shopGroupNow => '现在适合宝宝';
 
   @override
-  String get shopNotEnoughCoins => '金币不够';
+  String get shopNotEnoughCoins => '金币不足';
 
   @override
   String get furnishPickItem => '选一件家居';
@@ -1304,7 +1304,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String shopBoughtInRoom(String name) {
-    return '已购买「$name」，已摆进房间';
+    return '已购买“$name”，已摆进房间';
   }
 
   @override
@@ -1322,16 +1322,16 @@ class AppLocalizationsZh extends AppLocalizations {
   String get signInGoogle => '通过 Google 登录';
 
   @override
-  String get signInLegalPrefix => '继续即表示您接受';
+  String get signInLegalPrefix => '继续即表示你接受';
 
   @override
-  String get signInLegalTermsLink => '使用条款';
+  String get signInLegalTermsLink => '《使用条款》';
 
   @override
   String get signInLegalAnd => '和';
 
   @override
-  String get signInLegalPrivacyLink => '隐私政策';
+  String get signInLegalPrivacyLink => '《隐私政策》';
 
   @override
   String get signInPrompt => '请选择登录方式';
@@ -1465,7 +1465,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get zodiacInfluencePisces => '爱做梦又敏感：能悄悄读懂你的心情。';
 
   @override
-  String get zodiacInfluenceSagittarius => '快乐的小冒险家：游戏和出门撒欢是他的最爱。';
+  String get zodiacInfluenceSagittarius => '快乐的小冒险家：最爱游戏和出门撒欢。';
 
   @override
   String get zodiacInfluenceScorpio => '深情又专一：一旦认定你，就是认真而长久的感情。';
@@ -1555,7 +1555,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get shopGroupOutfits => '套装';
 
   @override
-  String get shopGroupTops => '上衣';
+  String get shopGroupTops => '上装';
 
   @override
   String get shopGroupBottoms => '下装';
@@ -1596,17 +1596,17 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String wakeAlarmClock(String time) {
-    return '已在手机「时钟」中设置$time的闹钟';
+    return '已在手机“时钟”中设置$time的闹钟';
   }
 
   @override
   String wakeAlarmClockTablet(String time) {
-    return '已在平板「时钟」中设置$time的闹钟';
+    return '已在平板“时钟”中设置$time的闹钟';
   }
 
   @override
   String wakeAlarmClockOld(String time) {
-    return '之前$time的闹钟仍在「时钟」里，请在那里关闭';
+    return '之前$time的闹钟仍在“时钟”里，请在那里关闭';
   }
 
   @override
@@ -1619,24 +1619,24 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String wakeAlarmNotification(String time) {
-    return '将在$time用有声通知叫醒你。静音模式下只会振动';
+    return '将在$time用有声通知叫醒你。静音模式下只会振动。';
   }
 
   @override
   String wakeAlarmPreview(String time) {
-    return '在手机上，$time的闹钟会加入安卓「时钟」，或在iPhone上作为系统闹钟响起。此预览版不会响铃';
+    return '在手机上，$time的闹钟会加入安卓“时钟”，或在 iPhone 上作为系统闹钟响起。此预览版不会响铃。';
   }
 
   @override
   String wakeAlarmPreviewTablet(String time) {
-    return '在平板上，$time的闹钟会加入安卓「时钟」，或在iPad上作为系统闹钟响起。此预览版不会响铃';
+    return '在平板上，$time的闹钟会加入安卓“时钟”，或在 iPad 上作为系统闹钟响起。此预览版不会响铃。';
   }
 
   @override
-  String get wakeAlarmDenied => '需要权限才能设置闹钟。请在手机设置中为Teddy Tales开启通知';
+  String get wakeAlarmDenied => '需要权限才能设置闹钟。请在手机设置中为 TeddyTales 开启通知。';
 
   @override
-  String get wakeAlarmDeniedTablet => '需要权限才能设置闹钟。请在平板设置中为Teddy Tales开启通知';
+  String get wakeAlarmDeniedTablet => '需要权限才能设置闹钟。请在平板设置中为 TeddyTales 开启通知。';
 
   @override
   String get wakeAlarmFailed => '无法设置闹钟，请重试';
@@ -1661,7 +1661,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String emailPasswordHint(int min) {
-    return '至少 $min 个字符';
+    return '至少$min个字符';
   }
 
   @override
@@ -1671,7 +1671,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get emailSubmitSignIn => '登录';
 
   @override
-  String get emailLeadSignUp => '宝宝在您注册的那天出生——年龄和星座从这一天开始计算。';
+  String get emailLeadSignUp => '宝宝在你注册的那天出生——年龄和星座从这一天开始计算。';
 
   @override
   String get emailLeadSignIn => '登录后，小熊、金币和购买记录会在任何手机上恢复。';
@@ -1684,7 +1684,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String emailErrorPassword(int min) {
-    return '密码至少 $min 个字符';
+    return '密码至少$min个字符';
   }
 
   @override
@@ -1712,7 +1712,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get profileBirthdayLabel => '生日';
 
   @override
-  String get profileSectionAccount => '个人账户';
+  String get profileSectionAccount => '账号';
 
   @override
   String get profileAccountLogin => '登录方式';
@@ -1736,7 +1736,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String emailCodeBody(String email, int length) {
-    return '我们已向 $email 发送了 $length 位验证码。如果没有收到，请查看垃圾邮件。';
+    return '我们已向 $email 发送了$length位验证码。如果没有收到，请查看垃圾邮件。';
   }
 
   @override
@@ -1750,7 +1750,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String emailCodeResendIn(int seconds) {
-    return '$seconds 秒后可重新发送';
+    return '$seconds秒后可重新发送';
   }
 
   @override
@@ -1770,7 +1770,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String buyConfirmBalance(int coins, int left) {
-    return '余额 $coins · 购买后剩余 $left';
+    return '余额：$coins · 购买后剩余$left';
   }
 
   @override
@@ -1784,7 +1784,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String buyNotEnough(int missing) {
-    return '还差 $missing 枚金币';
+    return '还差$missing金币';
   }
 
   @override
@@ -1860,7 +1860,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String stageUpCelebrate(String name, String stage) {
-    return '$name长大了！现在是「$stage」。奖励金币';
+    return '$name长大了！现在是“$stage”。奖励金币。';
   }
 
   @override
@@ -1877,7 +1877,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String giftCoinsCaption(int coins) {
-    return '+$coins 金币！';
+    return '+$coins金币！';
   }
 
   @override
@@ -1898,7 +1898,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String shareBirthday(String date) {
-    return '生日 $date';
+    return '生日：$date';
   }
 
   @override
@@ -1907,11 +1907,11 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get shareFailed => '分享失败，请再试一次。';
+  String get shareFailed => '分享失败，请重试。';
 
   @override
   String inviteLead(int coins) {
-    return '好友安装 TeddyTales 并输入你的邀请码——你们各得 $coins 金币。';
+    return '好友安装 TeddyTales 并输入你的邀请码——你们各得$coins金币。';
   }
 
   @override
@@ -1922,7 +1922,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String inviteShareText(String code, int coins, String link) {
-    return '来 TeddyTales 养一只小熊吧！在「分享」窗口里输入我的邀请码 $code，我们各得 $coins 金币。$link';
+    return '来 TeddyTales 养一只小熊吧！在“分享”窗口里输入我的邀请码 $code，我们各得$coins金币。$link';
   }
 
   @override
@@ -1933,7 +1933,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String inviteDone(int coins) {
-    return '你和好友各得 +$coins 金币！';
+    return '你和好友各得 +$coins金币！';
   }
 
   @override
@@ -1959,7 +1959,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String dailyStreakRestore(int price) {
-    return '花 $price 恢复';
+    return '花$price恢复';
   }
 
   @override
@@ -1979,7 +1979,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String inviteNextBonus(int left, int bonus) {
-    return '再邀请 $left 位，额外奖励 +$bonus';
+    return '再邀请$left位，额外奖励 +$bonus';
   }
 
   @override
@@ -1990,12 +1990,12 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String friendCodeFound(String code, int coins) {
-    return '找到了好友的邀请码 $code。你们各得 $coins 金币。';
+    return '找到了好友的邀请码 $code。你们各得$coins金币。';
   }
 
   @override
   String friendCodeAsk(int coins) {
-    return '输入好友的邀请码，你们各得 $coins 金币。';
+    return '输入好友的邀请码，你们各得$coins金币。';
   }
 
   @override
@@ -2019,32 +2019,32 @@ class AppLocalizationsZh extends AppLocalizations {
   String get sleepAwayLead => '正在卧室里香甜地睡着。';
 
   @override
-  String get sleepAwayWakeBreakfast => '叫醒它吃早饭';
+  String get sleepAwayWakeBreakfast => '叫醒小熊吃早饭';
 
   @override
-  String get sleepAwayWakeLunch => '叫醒它吃午饭';
+  String get sleepAwayWakeLunch => '叫醒小熊吃午饭';
 
   @override
-  String get sleepAwayWakeDinner => '叫醒它吃晚饭';
+  String get sleepAwayWakeDinner => '叫醒小熊吃晚饭';
 
   @override
-  String get sleepAwayWakeSnack => '叫醒它吃点东西';
+  String get sleepAwayWakeSnack => '叫醒小熊吃点东西';
 
   @override
-  String get sleepAwayWakePlay => '叫醒它一起玩';
+  String get sleepAwayWakePlay => '叫醒小熊一起玩';
 
   @override
-  String get sleepAwayWakeBath => '叫醒它洗澡';
+  String get sleepAwayWakeBath => '叫醒小熊洗澡';
 
   @override
-  String get sleepAwayLetSleep => '让它继续睡';
+  String get sleepAwayLetSleep => '让小熊继续睡';
 
   @override
   String get sleepAwayNight => '现在是夜里，最好让小熊睡觉。';
 
   @override
   String sleepAwayTired(int pct) {
-    return '还没睡够——睡眠 $pct%';
+    return '还没睡够——睡眠：$pct%';
   }
 
   @override
@@ -2076,7 +2076,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String notifyAskLead(String name) {
-    return '$name饿了、想玩或该睡觉时会告诉你。只在需要时提醒，安静时段不打扰。';
+    return '$name饿了、想玩或该睡觉时会告诉你。只在需要时提醒，免打扰时段内不提醒。';
   }
 
   @override
@@ -2179,7 +2179,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get restorePurchasesHint => '找回在 App Store 或 Google Play 购买的物品';
 
   @override
-  String get restorePurchasesStarted => '正在检查购买记录…';
+  String get restorePurchasesStarted => '正在检查购买记录……';
 
   @override
   String get kitchenBottle => '奶瓶';
@@ -2390,12 +2390,12 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String growthCardHeight(String cm) {
-    return '身高：$cm 厘米';
+    return '身高：$cm厘米';
   }
 
   @override
   String growthCardCoins(int coins) {
-    return '礼物：$coins 枚金币';
+    return '礼物：$coins金币';
   }
 
   @override
@@ -2448,7 +2448,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String stageUpCelebrateGirl(String name, String stage) {
-    return '$name长大了！现在是「$stage」。奖励金币';
+    return '$name长大了！现在是“$stage”。奖励金币。';
   }
 
   @override
@@ -2458,7 +2458,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String sleepAwayTiredGirl(int pct) {
-    return '还没睡够——睡眠 $pct%';
+    return '还没睡够——睡眠：$pct%';
   }
 
   @override
