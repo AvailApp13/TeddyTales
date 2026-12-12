@@ -8,6 +8,10 @@
 | `bear_boy_v3.riv` | мальчик SLOW: артборд `Bear_Boy`, мимика v2, клипы эмоций, покоя, характера, лапок | `kBoyFaceV2Asset` (`lib/bear/rive_bear_trial.dart`) |
 | `bear_girl_v2.riv` | девочка JOY: артборд `Bear_Girl`, те же клипы | `kGirlFaceV2Asset` |
 
+Картинки внутри ригов — WebP без потерь (12.12, `tool/rive/riv_webp.py`;
+после сборки рига в другой ветке — запустить ещё раз, `docs/rive-bear.md`,
+«WebP в ригах»).
+
 Собираются скриптами `tool/rive/` (`docs/rive-bear.md`, `docs/rive-girl.md`),
 руками не правятся.
 
