@@ -6,6 +6,7 @@ import 'package:rive/rive.dart';
 import '../game/bear_figure.dart';
 import '../widgets/figure_hit.dart';
 import 'bear_arms.dart';
+import 'bear_face_logic.dart';
 import 'bear_file_cache.dart';
 import 'bear_idle_schedule.dart';
 import 'bear_rig_spec.dart';
@@ -313,6 +314,56 @@ enum BearFace {
     'mood_dirty': [bonusEar, bonusShake],
   };
 
+  /// Вход клипа в смесь с покоем, секунды (О5, разбор 11.12). «Вздрогнул» —
+  /// толчок: кадр 0 его клипа — покой, рывок — на 3–6 кадре, и прежний
+  /// плавный вход 0,35 с съедал его целиком (пик виден был на 12 %).
+  /// Разбивки покоя — 0,3 с, остальные — 0,35 с, как было.
+  double get blendIn => switch (this) {
+    startle => 0.03,
+    _ when bonus => 0.3,
+    _ => 0.35,
+  };
+
+  /// Выход клипа в покой, секунды (О5); null — от закрытия рта клипа, как
+  /// было ([_TrialPainter._mouthCloseAt]): у эмоций улыбка перетекает в
+  /// улыбку петли. У толчка и разбивок тело ещё доигрывает после рта
+  /// (осел, отпустил, перелёт в центр) — выход по своему времени.
+  double? get blendOut => switch (this) {
+    startle => 0.35,
+    _ when bonus => 0.4,
+    _ => null,
+  };
+
+  /// Пока играет клип, дыхание покоя приглушено до 20 % (О6): своё дыхание
+  /// клипа — долгий вдох «Вздохнул», вытяжение «Потянулся», замер
+  /// «Прислушался» — не спорит с обычным вдохом-выдохом.
+  bool get quietBreath => switch (this) {
+    bonusStretch || bonusListen || bonusSigh => true,
+    _ => false,
+  };
+
+  /// Нужен мишка во весь рост (разбор 11.12): шаг с ноги на ногу и наклон
+  /// корпусом к плечу. Сидя (кухня, кровать, ванна) тело спрятано или
+  /// прибито, и голова поехала бы над нарисованной кофтой — сидя эти
+  /// разбивки не играют совсем, даже по кнопке.
+  bool get needsStanding => switch (this) {
+    bonusEar || bonusStep => true,
+    _ => false,
+  };
+
+  /// Само по себе сидя не выпадает: «Потянулся» сидя — только проснувшись
+  /// в кровати (реакция «проснулся», `BearLife`): голова назад, зевок,
+  /// плечи; подъём таза сидя прибит ([_TrialPainter.seated]).
+  bool get standingPick => needsStanding || this == bonusStretch;
+
+  /// Плитка, чей клип — [name] (для краёв смеси, О5).
+  static BearFace? ofClip(String name) => _byClip[name];
+
+  static final Map<String, BearFace> _byClip = {
+    for (final face in values)
+      if (face.clip != null) face.clip!: face,
+  };
+
   /// Петля настроения в файле, если это кнопка настроения.
   String? get mood => switch (this) {
     moodHappy => 'mood_happy',
@@ -416,6 +467,79 @@ enum BearFace {
     tenderness => const BodyPose(tilt: 3.5, stretch: 0.02, lift: 0.01),
     _ => const BodyPose(),
   };
+}
+
+/// Сила клипа поверх покоя в момент [t] (О5, разбор 11.12): вход за
+/// [blendIn] с от начала, выход за [blendOut] с до конца, по плавной
+/// кривой. У короткого клипа вход и выход перекрываются — берётся меньшее
+/// (w = min), без скачка с ветки на ветку: раньше у «Вздрогнул» на 0,35 с
+/// сила за кадр падала с 97 до 78 %.
+@visibleForTesting
+double clipEdgeWeight(
+  double t,
+  double duration,
+  double blendIn,
+  double blendOut,
+) {
+  final rise = blendIn <= 0 ? 1.0 : t / blendIn;
+  final fall = blendOut <= 0 ? 1.0 : (duration - t) / blendOut;
+  return Curves.easeInOut.transform(math.min(rise, fall).clamp(0.0, 1.0));
+}
+
+/// События петель настроения и характера (О6, разбор 11.12): когда в
+/// 12-секундной петле что-то происходит — клевок, зевок, медленное моргание,
+/// подскок, тяжёлый вздох, причмокивание, отряхивание, кивок, взгляд
+/// украдкой; секунды петли, с запасом, у мальчика и девочки вместе
+/// (`tool/rive/rebuild_rig.py`, `girl_emotions.py`, `clips_v2.py`).
+/// Ровное покачивание, оглядывание по сторонам и пружинка на носочках —
+/// не события: это сам характер.
+const Map<String, List<(double, double)>> kLoopEvents = {
+  // медленное моргание 1,9–3,1 и 6,6–8,1; клевок 3,8–6,2; зевок 7,8–10,2
+  'mood_sleepy': [(1.8, 3.2), (3.8, 6.4), (6.5, 10.4)],
+  'mood_happy': [(9.3, 10.6)],
+  'mood_sad': [(5.3, 9.2)],
+  'mood_hungry': [(5.6, 9.0), (9.4, 11.6)],
+  'mood_dirty': [(3.6, 8.2)],
+  'idle_trait_active': [(9.5, 11.0)],
+  'idle_trait_curious': [(5.6, 7.2)],
+  'idle_trait_affectionate': [(2.4, 4.3), (8.4, 10.3)],
+  'idle_trait_calm': [(1.8, 10.5)],
+  'idle_trait_independent': [(5.9, 6.8)],
+  'idle_trait_reserved': [(4.0, 5.4), (9.3, 10.3)],
+};
+
+/// Петля [loop] в момент [t] (с) — в тихом месте: события нет, и следующее
+/// начнётся не раньше чем через [lead] с (успеет погаснуть тихая копия).
+/// Петля без событий тиха всегда.
+@visibleForTesting
+bool loopQuietAt(
+  String loop,
+  double t, {
+  double lead = 0.6,
+  double period = 12,
+}) {
+  final x = t % period;
+  for (final (a, b) in kLoopEvents[loop] ?? const <(double, double)>[]) {
+    if ((x - a) % period <= b - a) return false;
+    if ((a - x) % period < lead) return false;
+  }
+  return true;
+}
+
+/// Самый длинный тихий отрезок петли [loop]: (откуда, сколько секунд) —
+/// от конца события до начала следующего; null — у петли нет событий.
+@visibleForTesting
+(double, double)? loopQuietSpan(String loop, {double period = 12}) {
+  final events = [...?kLoopEvents[loop]]..sort((p, q) => p.$1.compareTo(q.$1));
+  if (events.isEmpty) return null;
+  (double, double)? best;
+  for (var i = 0; i < events.length; i++) {
+    final end = events[i].$2;
+    final next = events[(i + 1) % events.length].$1;
+    final gap = (next - end) % period;
+    if (best == null || gap > best.$2) best = (end, gap);
+  }
+  return best;
 }
 
 /// Где гладят: голова — ласка, животик — щекотно.
@@ -1131,6 +1255,18 @@ final class _TrialPainter extends BasicArtboardPainter {
   /// Поза «тело спрятано» (`pose_body_off`) — ставится поверх всего.
   Animation? _bodyOff;
 
+  /// Середина дыхания покоя (`pose_breath_hold`, `tool/rive/clips_bonus_v2.py`):
+  /// каналы `idle_life` в своём среднем — поверх покоя с силой 0,8 гасит
+  /// вдох-выдох и оглядывание до 20 % (О6), моргание не трогает.
+  Animation? _breathHold;
+
+  /// С какой силой сейчас приглушать дыхание покоя: сила клипа с
+  /// [BearFace.quietBreath] в прошлом кадре — та же кривая входа и выхода.
+  double _quietBreathW = 0;
+
+  /// Плитка каждого клипа — края смеси (О5).
+  final Map<Animation, BearFace> _clipFace = {};
+
   /// Кость вдоха: покой и сон двигают `b_breath`, эмоции — `e_breath`.
   /// Масштаб по высоте в покое 1 … 1,065 (`breathing` в rebuild_rig.py):
   /// середина [_breathMid], полразмаха [_breathHalf].
@@ -1557,10 +1693,17 @@ final class _TrialPainter extends BasicArtboardPainter {
     // наклон к пальцу: цель — усреднённое положение пальца (0,35 с),
     // голова идёт к ней пружиной без перелёта (≈ 0,6 с)
     _leanAim = _ease(_leanAim, _petting ? _leanTarget : 0.0, dt, 0.35);
-    const w = 7.0;
-    final acc = w * w * (_leanAim * _maxLean - _lean) - 2 * w * _leanV;
-    _leanV += acc * dt;
-    _lean += _leanV * dt;
+    // шагами по 1/120 с, всего не больше 0,1 с за кадр (О7, разбор 11.12):
+    // одним шагом на долгом кадре пружина раскачивалась и голова кувыркалась
+    final (lean, leanV) = petLeanStep(
+      lean: _lean,
+      velocity: _leanV,
+      aim: _leanAim,
+      dt: dt,
+      maxLean: _maxLean,
+    );
+    _lean = lean;
+    _leanV = leanV;
     final head = _eHead;
     if (head != null &&
         (_petting || _lean.abs() > 1e-4 || _leanV.abs() > 1e-4)) {
@@ -1727,14 +1870,33 @@ final class _TrialPainter extends BasicArtboardPainter {
   double _stillEnd = 0;
   String? _stillFor;
 
+  // О6 (разбор 11.12): пока играет клип — эмоция, разбивка, реакция —
+  // события петли (клевок, зевок, медленное моргание, подскок, вздох) не
+  // начинаются: поверх петли ложится та же тихая копия, с самого длинного
+  // тихого отрезка петли ([kLoopEvents], [loopQuietSpan]). Клип кончился —
+  // копия держится, пока сама петля не придёт в тихое место
+  // ([loopQuietAt]), и только потом гаснет: раньше сразу за «Вздрогнул»
+  // шёл зевок сонной петли («открыл глаза и зевнул»).
+  bool _stillByClip = false;
+
   void _applyStill(double dt) {
     // на какой петле держаться; начинаем с её тихого отрезка
-    final want = _holdStill && _quietSpan.containsKey(_mood) ? _mood : null;
+    final hold = _holdStill && _quietSpan.containsKey(_mood);
+    final byClip = !hold && _clip != null && kLoopEvents.containsKey(_mood);
+    final linger =
+        !hold &&
+        !byClip &&
+        _stillByClip &&
+        _stillFor == _mood &&
+        _stillW > 0 &&
+        !loopQuietAt(_mood, _moodT % (_moods[_mood]?.duration ?? 12));
+    final want = hold || byClip || linger ? _mood : null;
     if (want != null && _stillFor != want && _stillW <= 0) {
-      final (from, length) = _quietSpan[want]!;
+      final (from, length) = hold ? _quietSpan[want]! : loopQuietSpan(want)!;
       _stillFor = want;
       _stillT = from;
       _stillEnd = from + length;
+      _stillByClip = !hold;
     }
     final loop = _moods[_stillFor];
     if (loop == null) {
@@ -1803,7 +1965,9 @@ final class _TrialPainter extends BasicArtboardPainter {
       for (final face
           in BearFace.bonusByMood[_moodPick] ??
               BearFace.values.where((f) => f.bonus))
-        if (face != _lastBonus && _clips.containsKey(face.clip))
+        if (face != _lastBonus &&
+            _clips.containsKey(face.clip) &&
+            !(seated && face.standingPick))
           for (var i = 0; i < (like.contains(face) ? 3 : 1); i++) face,
     ];
     if (pool.isEmpty) return;
@@ -1923,6 +2087,42 @@ final class _TrialPainter extends BasicArtboardPainter {
     _mouthOp[_mouthOn ?? 'rest']
       ?..time = 0
       ..apply(mix: 1);
+  }
+
+  // --- Моргание не поверх закрытого глаза (О3, разбор 11.12) ---------------
+  // Моргание покоя рисуется в обёртке бусины. Пока выражение держит глаз
+  // закрытым (дужки, черта сна, щёлочка тяжёлого века — датчик
+  // `es_<сторона>`), черта моргания мигала поверх «волоском» и «царапиной».
+  // Тогда поверх всего — клип `eye_still_<сторона>`: глаз без моргания.
+  // Решение — в начале моргания, до его конца ([EyeBlinkGate]). Нет
+  // датчиков (прежние файлы) — ничего не делает.
+  final List<(Component, Component, Animation, EyeBlinkGate)> _eyes = [];
+
+  void _loadEyes(Artboard artboard) {
+    for (final (_, _, still, _) in _eyes) {
+      still.dispose();
+    }
+    _eyes.clear();
+    for (final side in const ['l', 'r']) {
+      final sensor = artboard.component('es_$side');
+      final drop = artboard.component('e_bead_${side}_idle');
+      final still = artboard.animationNamed('eye_still_$side');
+      if (sensor == null || drop == null || still == null) {
+        still?.dispose();
+        continue;
+      }
+      _eyes.add((sensor, drop, still, EyeBlinkGate()));
+    }
+  }
+
+  void _resolveEyes() {
+    for (final (sensor, drop, still, gate) in _eyes) {
+      if (gate.step(closed: sensor.y, drop: drop.y)) {
+        still
+          ..time = 0
+          ..apply(mix: 1);
+      }
+    }
   }
 
   // --- Поднятые лапки (`docs/paws/plan.md`, п. 2.4, Р6; этап А2) ------------
@@ -2240,7 +2440,9 @@ final class _TrialPainter extends BasicArtboardPainter {
     final like = _spontLike[_trait];
     final pool = [
       for (final face in _spontByMood[_moodPick] ?? const <BearFace>[])
-        if (face != _lastSpont && _clips.containsKey(face.clip))
+        if (face != _lastSpont &&
+            _clips.containsKey(face.clip) &&
+            !(seated && face.standingPick))
           for (var i = 0; i < (face == like ? 3 : 1); i++) face,
     ];
     if (pool.isEmpty) return;
@@ -2281,6 +2483,9 @@ final class _TrialPainter extends BasicArtboardPainter {
     if (face.paw && (artboard == null || !_clips.containsKey(face.clip))) {
       return;
     }
+    // сидя шаг с ноги на ногу и наклон корпусом к плечу не играют: тело
+    // спрятано или прибито ([BearFace.needsStanding]), идущее не прерывают
+    if (seated && face.needsStanding) return;
     _ownClip = null;
     _owed = true;
     if (artboard == null) {
@@ -2326,6 +2531,9 @@ final class _TrialPainter extends BasicArtboardPainter {
     _calm = artboard.animationNamed('idle_calm');
     _bodyOff?.dispose();
     _bodyOff = artboard.animationNamed('pose_body_off');
+    _breathHold?.dispose();
+    _breathHold = artboard.animationNamed('pose_breath_hold');
+    _quietBreathW = 0;
     _bBreath = artboard.component('b_breath');
     _eBreath = artboard.component('e_breath');
     _faces = artboard.animationNamed('face_demo');
@@ -2333,6 +2541,7 @@ final class _TrialPainter extends BasicArtboardPainter {
       clip.dispose();
     }
     _clips.clear();
+    _clipFace.clear();
     for (final name in [
       for (final face in BearFace.values) ?face.clip,
       for (final trait in BearTrait.values)
@@ -2341,7 +2550,10 @@ final class _TrialPainter extends BasicArtboardPainter {
     ]) {
       if (_clips.containsKey(name)) continue;
       final animation = artboard.animationNamed(name);
-      if (animation != null) _clips[name] = animation;
+      if (animation == null) continue;
+      _clips[name] = animation;
+      final face = BearFace.ofClip(name);
+      if (face != null) _clipFace[animation] = face;
     }
     _petFace?.dispose();
     _petPass?.dispose();
@@ -2420,6 +2632,7 @@ final class _TrialPainter extends BasicArtboardPainter {
       if (signal != null) _mouthSignal[kind] = signal;
     }
     _loadArms(artboard);
+    _loadEyes(artboard);
     // слой рук — своя копия клипа нового артборда (у девочки клипа нет)
     _armAnim?.dispose();
     final armClip = _armPose?.clip;
@@ -2452,6 +2665,13 @@ final class _TrialPainter extends BasicArtboardPainter {
     _advanceQuiet(elapsedSeconds);
     final idle = seated ? (_calm ?? _idle) : _idle;
     idle?.advanceAndApply(elapsedSeconds * _idleSpeed());
+    // О6: под «Вздохнул», «Потянулся», «Прислушался» дыхание покоя — 20 %
+    final quiet = _quietBreathW;
+    if (quiet > 0) {
+      _breathHold
+        ?..time = 0
+        ..apply(mix: 0.8 * quiet);
+    }
     _applySleepIdle(elapsedSeconds);
     // Кончилась анимация — вернуть её кости в покой до петли настроения,
     // а не после: иначе на один кадр мишка вставал в «чистый» покой поверх
@@ -2466,19 +2686,28 @@ final class _TrialPainter extends BasicArtboardPainter {
     }
     _advanceMood(elapsedSeconds);
     final live = _clip;
+    _quietBreathW = 0;
     if (live != null) {
-      // Своя анимация поверх покоя. Края смешиваются за 0,35 с плавной
-      // кривой: поза характера или настроения (голова ниже, взгляд в
-      // сторону) перетекает в анимацию, а не перескакивает за 0,15 с.
-      final t = live.time;
-      final left = live.duration - t;
-      const edge = 0.35;
+      // Своя анимация поверх покоя. Края смешиваются плавной кривой: поза
+      // характера или настроения (голова ниже, взгляд в сторону) перетекает
+      // в анимацию, а не перескакивает. Вход и выход — свои у плитки (О5,
+      // разбор 11.12): «Вздрогнул» входит за 0,03 с, разбивки — за 0,3 с и
+      // выходят за 0,4 с, остальные — 0,35 с и выход от закрытия рта.
+      final face = _clipFace[live];
       final closeAt = _mouthCloseAt[live];
-      final outLen = closeAt == null
-          ? edge
-          : math.min(0.9, live.duration - closeAt + 0.25);
-      final w = t < edge ? t / edge : (left < outLen ? left / outLen : 1.0);
-      live.apply(mix: Curves.easeInOut.transform(w.clamp(0.0, 1.0)));
+      final outLen =
+          face?.blendOut ??
+          (closeAt == null
+              ? 0.35
+              : math.min(0.9, live.duration - closeAt + 0.25));
+      final w = clipEdgeWeight(
+        live.time,
+        live.duration,
+        face?.blendIn ?? 0.35,
+        outLen,
+      );
+      live.apply(mix: w);
+      if (face != null && face.quietBreath) _quietBreathW = w;
     }
     final face = _face;
     final faces = _faces;
@@ -2499,6 +2728,7 @@ final class _TrialPainter extends BasicArtboardPainter {
     _pawFadeApply(elapsedSeconds);
     _advancePet(elapsedSeconds);
     _resolveMouths();
+    _resolveEyes();
     _armsApply(elapsedSeconds);
     _resolveArms();
     _applySleepEyes();
@@ -2533,6 +2763,7 @@ final class _TrialPainter extends BasicArtboardPainter {
     _idle?.dispose();
     _calm?.dispose();
     _bodyOff?.dispose();
+    _breathHold?.dispose();
     _faces?.dispose();
     _petFace?.dispose();
     _petPass?.dispose();
@@ -2542,6 +2773,9 @@ final class _TrialPainter extends BasicArtboardPainter {
     _eyesShut?.dispose();
     _mouthZero?.dispose();
     _armAnim?.dispose();
+    for (final (_, _, still, _) in _eyes) {
+      still.dispose();
+    }
     for (final clip in [
       ..._moods.values,
       ..._clips.values,
@@ -2635,6 +2869,9 @@ final class BearPainterProbe {
   final _TrialPainter _painter;
 
   void play(BearFace face) => _painter.play(face);
+
+  /// Сидит (кухня, кровать, ванна) — [RiveBearTrial.seated].
+  set seated(bool value) => _painter.seated = value;
 
   /// Эмоция в очереди до загрузки файла.
   BearFace? get pending => _painter._pending;

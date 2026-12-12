@@ -159,6 +159,14 @@ E_IDS = {}    # имя → id кости эмоции / обёртки
 # Поправки поверх рига (мимика v2, `face_v2.py`): функции ctx → None, их
 # вызывает main, когда лицо, веки и рты построены, — до весов сеток.
 HOOKS = []
+# Набор глаз (О1, разбор 11.12): функция имя → входит ли канал в глаза
+# (`face_v2.family`); ставит `face_v2.install`. Клип, который трогает глаза,
+# ключует весь набор (`own_eyes`), иначе сквозь него просвечивает петля
+# настроения. None — прежние сборки (`bear_boy_v2`, `bear_girl`).
+EYE_FAMILY = None
+# Проверки после записи сцены: функции папки проекта → None, падают сами
+# (`face_v2` — подбородок под ртом, `chin.check`).
+POST = []
 # Поднятые лапки (`docs/paws/plan.md`, Р0): всё новое для лапок — оси
 # плеча, веса, швы `SEAMS`, слои, клипы — только при PAWS. Включает
 # `face_v2.install` (мимика v2: `bear_boy_v3.riv`, `bear_girl_v2.riv`);
@@ -1202,6 +1210,8 @@ class Emo:
                 self.track(name, self.SY, pts)
                 continue
             self.track(name, self.SY, [(p[0], -p[1], *p[2:]) for p in pts])
+            if f'es_{side}' in E_IDS:          # датчик закрытого глаза (лицо v2, О3)
+                self.track(f'es_{side}', self.Y, pts)
             # нижнее веко глаз не поднимает — бусина сплющивается к середине
             # (заказчик 10.10, увидев подъём: «это ужас»); верхнее — опускает
             shift = {'low': 0, 'top': BEAD_H, 'both': 0}[lid]
@@ -2254,6 +2264,8 @@ MOODS.update({'idle_trait_active': idle_trait_active, 'idle_trait_curious': idle
 def _mood_base(name, key):
     if name.startswith('mouth_') and name.endswith('_img'):
         return 0.0
+    if name.startswith('face_beadfade_'):  # бусина видна в покое (О2, `face_v2.REST_OP`)
+        return 1.0
     if name.startswith('face_'):          # накладки лица (румянец девочки) в покое скрыты
         return 0.0
     r = E_REST[name]
@@ -2942,6 +2954,61 @@ def check_eyes(root):
         raise SystemExit('глаза уходят вверх (нижнее веко): ' + ', '.join(sorted(bad)))
 
 
+def _eye_ids():
+    """{id: имя} объектов набора глаз (у одного id может быть несколько имён)."""
+    out = {}
+    for name, oid in E_IDS.items():
+        if EYE_FAMILY(name):
+            out.setdefault(oid, name)
+    return out
+
+
+def own_eyes(ab, built, loops):
+    """О1 «Один хозяин глаз» (разбор 11.12). Приложение кладёт петлю
+    настроения с силой 1, клип поверх — с силой w, а Rive смешивает только
+    ключованные клипом каналы: что клип не ключует, остаётся от петли.
+    Так через «Смех» проходила черта сна сонной петли («✕»), через
+    «Обиду» — «усики», в «Гладим» было два глаза сразу. Клипу, который
+    трогает хоть один канал глаз, — весь набор глаз (все каналы глаз, какие
+    ключует хоть один клип или петля) значениями покоя там, где у него
+    своего нет. Клип без лица («Переступил») глаза не трогает — сонное лицо
+    петли на нём остаётся. Петли и служебные клипы (`loops`) не трогаются."""
+    eye = _eye_ids()
+    full = {(oid, key) for _, ch in built.values() for oid, key in ch if oid in eye}
+    els = {e.get('id'): e for e in ab.iter() if e.get('id')}
+    n = 0
+    for name, (dur, ch) in built.items():
+        if name in loops or not any(oid in eye for oid, _ in ch):
+            continue
+        for oid, key in full - ch.keys():
+            if key == Emo.OP:
+                rest = float(els[oid].get('opacity', '1'))
+            else:
+                rest = _rest_of(eye[oid], key)
+            ch[(oid, key)] = [(0, rest, None)]
+            n += 1
+    print('набор глаз (О1): каналов', len(full), '— дописано', n)
+
+
+def check_eye_family(root, clips):
+    """Клип с глазами ключует весь набор глаз (О1) — иначе ошибка сборки.
+    clips — какие клипы проверять (эмоции, реакции, разбивки, «Гладим»)."""
+    eye = _eye_ids()
+    by = {}
+    for an in root.iter('LinearAnimation'):
+        if an.get('name') not in clips:
+            continue
+        keys = {(ko.get('objectId'), kp.get('propertyKey')) for ko in an.findall('KeyedObject')
+                if ko.get('objectId') in eye for kp in ko.findall('KeyedProperty')}
+        if keys:
+            by[an.get('name')] = keys
+    full = set().union(*by.values()) if by else set()
+    bad = {n: len(full - k) for n, k in by.items() if full - k}
+    if bad:
+        raise SystemExit('клип трогает глаза не целиком (клип: каналов не хватает): '
+                         + ', '.join(f'{n}: {k}' for n, k in sorted(bad.items())))
+
+
 def check_mouths(root):
     """Два рта — никогда: в каждом кадре каждого клипа ротик покоя и любой
     другой рот не видны оба больше чем наполовину. Иначе — ошибка сборки."""
@@ -3255,14 +3322,17 @@ def main(project):
     builders['mop_zero'] = lambda: (1, {(E_IDS[f'mouth_{k}_img'], Emo.OP): [(0, 0.0, None)] for k in layers})
     for k in layers:
         builders[f'mop_{k}'] = (lambda k: lambda: (1, {(E_IDS[f'mouth_{k}_img'], Emo.OP): [(0, 1.0, None)]}))(k)
-    for name, fn in builders.items():
+    built = {name: fn() for name, fn in builders.items()}
+    loops = {n for n in built if n.startswith(('mood_', 'idle_trait_', 'mop_'))}
+    if EYE_FAMILY is not None:
+        own_eyes(ab, built, loops)
+    for name, (dur, ch) in built.items():
         emo = anims.get(name)
         if emo is None:
             emo = ET.Element('LinearAnimation', {'duration': '1', 'loopValue': '0', 'name': name})
             ab.insert(list(ab).index(anims['idle_life']), emo)
         for ko in list(emo.findall('KeyedObject')):
             emo.remove(ko)
-        dur, ch = fn()
         emo.set('duration', str(dur))
         for (target, key), frames in ch.items():
             oid = target
@@ -3276,8 +3346,12 @@ def main(project):
     check_mouths(root)
     check_keys(root)
     check_eyes(root)
+    if EYE_FAMILY is not None:
+        check_eye_family(root, set(built) - loops)
     ET.indent(tree, space='    ')
     tree.write(path, encoding='unicode')
+    for post in POST:
+        post(project)
     print('bones', len(B), 'followers', len(followers), 'paws', PAWS)
 
 

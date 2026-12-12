@@ -315,7 +315,9 @@ POSES = {
     # «Еда 2»: сомкнутые губы при жевании «‿», уголки загнуты вверх (рот «munch»)
     'munch': ((0.0, 2.0), lambda s, t: (s * 23.0 * t, 11.0 * math.sin(0.75 * math.pi * t))),
     # «Зевок 3»: линия губы большого «U» (рот «gape»)
-    'yawnlip': ((0.0, 0.0), lambda s, t: (s * 32.0 * t, _table(GAPE_Y, t))),
+    # (в зевке верхняя губа тянется к носу: рот целиком на 4 выше, под ним
+    # больше меха — О4, разбор 11.12)
+    'yawnlip': ((0.0, -4.0), lambda s, t: (s * 32.0 * GAPE_W * t, _table(GAPE_Y, t))),
     # «Огорчение», «Плач»: дрожащий узкий ∧ — уголки чуть волной
     'wobble': ((0.0, 6.5), lambda s, t: (s * 12.5 * t, 8.0 * t + 4.0 * t * t - 1.6 * math.sin(math.pi * t))),
     # «Сомнение»: уголок одной стороны вверх, другой — домиком
@@ -462,6 +464,10 @@ VMOUTHS = {'o': (0.35, 0.08), 'kiss': (0.3, 0.25), 'd': (0.45, 0.06), 'laugh': (
 # середины линии губы, а не из конца стежка
 VPIVOT = {'delight': (0.0, 6.5)}
 MOUTH_DARK, MOUTH_LINE, TONGUE = '#3c1b10', '#2a1208', '#e58f97'
+# глубина «D» смеха (О4, разбор 11.12): 43 → 34 ед. По плану было 37, но
+# по замеру `chin.py` у мальчика под «D» смеха и щекотки оставалось 9 ед.
+# меха — меньше, чем под утверждёнными ртами «Радости» и «Удивления»
+LAUGH_K = 0.8
 
 
 # Рты-линзы («Грусть 5», «Огорчение 2» — хмурость ⌒, «Плач 2» — всхлип,
@@ -470,9 +476,18 @@ MOUTH_DARK, MOUTH_LINE, TONGUE = '#3c1b10', '#2a1208', '#e58f97'
 # В покое кости глубины на месте: низ лежит на верхе, рот сомкнут ровно по
 # шву; раскрываясь, рот уходит вниз от шва на глубину depth(t)·h (t — доля
 # ножки). Рот растёт из шва и в него же смыкается — подмены нет.
+# Глубина «U» зевка (О4, разбор 11.12): было 62 ед. от развилки — дно и
+# язык ложились на кофту (край меха — в 45–52 ед.). Теперь ×0,74 (46 ед.),
+# зато рот на 8 % шире (поза 'yawnlip') — зевок остаётся большим, как в
+# листе «Сонливость, зевок 3»: челюсть опущена, под ртом мех.
+GAPE_DEPTH_K = 0.74
+GAPE_W = 1.08
+
+
 def _gape_depth(t):
     """Глубина «U» зевка под линией губы (кадр 3): низ (x; y) от развилки."""
-    bot = ((0, 62.0), (8, 60.0), (16, 55.0), (22, 48.0), (26.5, 37.0), (28.5, 25.0), (30, 13.0), (32, 5.0))
+    bot = tuple((x_, y_ * GAPE_DEPTH_K) for x_, y_ in
+                ((0, 62.0), (8, 60.0), (16, 55.0), (22, 48.0), (26.5, 37.0), (28.5, 25.0), (30, 13.0), (32, 5.0)))
     x = 32.0 * t
     for (x0, y0), (x1, y1) in zip(bot, bot[1:]):
         if x <= x1:
@@ -537,8 +552,10 @@ def _lens_shapes(kind, common):
         # язык-купол на кости глубины у развилки: нарисован на полную глубину
         # выше, опускается вместе с дном; виден только внутри полости
         d0 = _gape_depth(0.0)
-        dome = [(-17, 46.0), (-14, 40.0), (-8, 36.0), (0, 34.0), (8, 36.0), (14, 40.0), (17, 46.0)]
-        tg = _spline(dome, 3) + [(x, 60.5 - 0.03 * x * x) for x in [17 - 34 * i / 8 for i in range(1, 8)]]
+        k = GAPE_DEPTH_K
+        dome = [(-17, 46.0 * k), (-14, 40.0 * k), (-8, 36.0 * k), (0, 34.0 * k), (8, 36.0 * k), (14, 40.0 * k),
+                (17, 46.0 * k)]
+        tg = _spline(dome, 3) + [(x, (60.5 - 0.03 * x * x) * k) for x in [17 - 34 * i / 8 for i in range(1, 8)]]
         tongue = vec.shape('gape_tongue', [(jx + x, jy + y - d0) for x, y in tg], weights=lambda x, y: {'sd_c': 1.0},
                            closed=True, fill=('#8a3536',), stroke=(1.0, '#5b1619'), **common)
         ET.SubElement(tongue, 'ClippingShape', {'sourceId': cavity.get('id'), 'name': 'clip',
@@ -672,12 +689,16 @@ def _vmouth_shapes(kind, common):
     if kind == 'laugh':
         # «Смех 3–4»: большое «D» — линия губы с крючками уголков вверх
         # (середина у стежка), проём вниз до 43, язык-купол в нижней половине
+        # О4 (заказчик 11.12: «рот смеха чуть мельче… под ртом остаётся мех»):
+        # проём 43 → 37 ед. (LAUGH_K по высоте), ширина прежняя
         lip_l = [(-38.5, -9.0), (-37.5, -6.5), (-35, -4.5), (-31, -3.0), (-20, -1.5), (-10, -0.4)]
         lip = lip_l + [(0, 0.0)] + [(-x, y) for x, y in lip_l[::-1]]
-        side = [(-31, -3.0), (-30.5, 3.0), (-27, 21.0), (-21, 34.0), (-11, 41.0), (0, 43.0)]
+        side = [(-31, -3.0)] + [(x, y * LAUGH_K) for x, y in
+                                 ((-30.5, 3.0), (-27, 21.0), (-21, 34.0), (-11, 41.0), (0, 43.0))]
         bot = side + [(-x, y) for x, y in side[::-1][1:]]
         cav = lip[3:-3] + bot[::-1][1:-1]          # верх слева направо, низ — обратно
-        dome = [(19 * math.cos(math.pi * (1 - i / 12)), 35 - 13 * math.sin(math.pi * (1 - i / 12))) for i in range(13)]
+        dome = [(19 * math.cos(math.pi * (1 - i / 12)), (35 - 13 * math.sin(math.pi * (1 - i / 12))) * LAUGH_K)
+                for i in range(13)]
         tongue = dome + [(x, y) for x, y in bot[::-1] if abs(x) < 19]
         return _mouth_parts(jx, jy, one, common, cav, bot, lip, tongue, '#4a1a0c', '#2e1008')
     # «Поцелуй 1–2»: губки «ε» 18,4 × 43,5 во весь рот под носом —
@@ -959,35 +980,49 @@ def _shut_line(s, B):
     return ring, w_at, lashes
 
 
+FLUSH_MULTIPLY = 'multiply'  # blendModeValue «умножение» (`rive schema Image`)
+
+
+def _flush_gain(to_tex, shape):
+    """Сила краски по лицу (заказчик 11.12, «Обида» как в видео Ирины):
+    0,7 на лбу и мордочке, к 1,0 — на щеках и под глазами (плитка в
+    пикселях текстуры, shape — её размер)."""
+    k = abs(to_tex(1, 0)[0] - to_tex(0, 0)[0])
+    yy, xx = np.mgrid[0:shape[0], 0:shape[1]] + 0.5
+    g = np.zeros(shape)
+    blobs = [(x, y, 42.0, 34.0) for x, y in G['blush'].values()]
+    blobs += [(x, y + 30.0, 30.0, 18.0) for x, y in G['beads'].values()]
+    for bx, by, sx, sy in blobs:
+        tx, ty = to_tex(bx, by)
+        g = np.maximum(g, np.exp(-0.5 * (((xx - tx) / (sx * k)) ** 2 + ((yy - ty) / (sy * k)) ** 2)))
+    return 0.7 + 0.3 * g
+
+
 def _flush_tile(png, to_tex, face=True):
-    """Краска на всё лицо («Обида 1–2»): мех ровной заливкой. Лицо (face) —
-    мягкий край 12 px у капюшона, нос не краснеет (маска по цвету носа);
-    заплатка века (face=False) — по её же альфе, иначе вокруг глаз остаются
-    светлые «очки»: плитка во всю текстуру (обрезка по альфе выкидывала
-    треугольники сетки, выходящие за край), альфа с поправкой на наложение —
-    на полупрозрачном краю заплатки краска та же, что на лице под ней.
-    to_tex — своей картинки. flush_oval (x, y, rx, ry мира) — краска пятном
-    на лице, к краям овала сходит на нет (девочка: на белом меху у банта и
-    ушей иначе видна светлая кромка)."""
+    """Краска на всё лицо («Обида 1–2», видео Ирины): лицо краснеет, а мех и
+    тени видны сквозь цвет — слой умножается на мех (`FLUSH_MULTIPLY`),
+    цвет плитки — множитель цвета меха (`flush_mul`: мех мальчика
+    (225, 190, 160) → (225, 120, 94), как в листе «Обида 2»). До 11.12 —
+    сплошной цвет обычным наложением: мех пропадал, край был как у
+    наклейки. Сила — 0,7 на лбу, 1,0 на щеках и под глазами
+    (`_flush_gain`), пик `flush_peak`. Лицо (face) — мягкий край 12 px у
+    капюшона, нос не краснеет (маска по цвету носа); заплатка века
+    (face=False) — по её же альфе (иначе вокруг глаз светлые «очки»),
+    плитка во всю текстуру (обрезка по альфе выкидывала треугольники
+    сетки, выходящие за край). to_tex — своей картинки."""
     im = np.asarray(Image.open(png).convert('RGBA'), np.float64)
     a = im[..., 3] / 255
-    p = G.get('flush_peak', 0.8)
+    p = G.get('flush_peak', 0.85)
     k = abs(to_tex(1, 0)[0] - to_tex(0, 0)[0])
-    fall = 1.0
-    if 'flush_oval' in G:
-        cx, cy, rx, ry = G['flush_oval']
-        tx, ty = to_tex(cx, cy)
-        yy, xx = np.mgrid[0:a.shape[0], 0:a.shape[1]]
-        u = np.clip((1.0 - np.hypot((xx - tx) / (rx * k), (yy - ty) / (ry * k))) / 0.45, 0, 1)
-        fall = u * u * (3 - 2 * u)
+    mul = np.array(G.get('flush_mul', (1.0, 0.63, 0.59)))
+    gain = _flush_gain(to_tex, a.shape)
     if not face:
-        q = p * fall
         tile = np.zeros(im.shape, np.uint8)
-        tile[..., :3] = G.get('flush_rgb', G['red_rgb'])
-        tile[..., 3] = (q * a / ((1 - q) + q * a) * 255).round().astype(np.uint8)
+        tile[..., :3] = (mul * 255).round()
+        tile[..., 3] = (p * gain * a * 255).round().astype(np.uint8)
         return tile, (0, 0)
     inner = ndimage.distance_transform_edt(a > 0.5)
-    m = np.clip(inner / (12.0 * k), 0, 1) * fall
+    m = np.clip(inner / (12.0 * k), 0, 1) * gain
     x0, y0, x1, y1 = NOSE_BOX_TEX[0]
     box = np.zeros(a.shape, bool)
     box[int(y0) - 12:int(y1) + 12, int(x0) - 12:int(x1) + 12] = True
@@ -998,7 +1033,7 @@ def _flush_tile(png, to_tex, face=True):
     ys, xs = np.nonzero(m > 0.003)
     bx0, by0, bx1, by1 = xs.min(), ys.min(), xs.max() + 1, ys.max() + 1
     tile = np.zeros((by1 - by0, bx1 - bx0, 4), np.uint8)
-    tile[..., :3] = G.get('flush_rgb', G['red_rgb'])
+    tile[..., :3] = (mul * 255).round()
     tile[..., 3] = (m[by0:by1, bx0:bx1] * p * 255).round().astype(np.uint8)
     return tile, (int(bx0), int(by0))
 
@@ -1025,6 +1060,23 @@ def _local_shape(name, pts, fill=None, stroke=None, nid=None, closed=True):
         st = ET.SubElement(sh, 'Stroke', {'thickness': f'{w}', 'cap': 'round', 'join': 'round', 'name': 'S', 'id': nid()})
         ET.SubElement(st, 'SolidColor', {'colorValue': vec.argb(*c), 'name': 'C', 'id': nid()})
     return sh
+
+
+def _face_outline(ctx, face_img, fa, hw):
+    """Невидимый замкнутый путь по краю меха лица (альфа текстуры ≥ 160) на
+    весах сетки лица (`weights_for('face_img')`): контур для обрезки ртов."""
+    path = os.path.join(ctx['project'], fa.get('file'))
+    a = np.asarray(Image.open(path).convert('RGBA'))[..., 3]
+    H, W = a.shape
+    cs, _ = cv2.findContours((a >= 160).astype(np.uint8), cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)
+    c = max(cs, key=cv2.contourArea)
+    c = cv2.approxPolyDP(c, 1.5, True)[:, 0, :].astype(np.float64)
+    m = _shirt_map(face_img)
+    pts = [m.apply(px + 0.5 - W / 2, py + 0.5 - H / 2) for px, py in c]
+    pts = [(round(x, 3), round(y, 3)) for x, y in pts]
+    B = ctx['B']
+    return vec.shape('face_outline', pts, weights=lambda x, y: rr.weights_for('face_img', x, y, B), closed=True,
+                     bones=B, pack=rr.pack, next_id=ctx['next_id'], holder_world=hw)
 
 
 def parts(ctx):
@@ -1066,11 +1118,13 @@ def parts(ctx):
     to_tex = _to_tex(face_img, int(fa.get('width')), int(fa.get('height')))
     jx, jy = G['junction']
     tile, origin = _flush_tile(os.path.join(ctx['project'], fa.get('file')), to_tex)
-    layer(face_img, tile, origin, 'face_flush_img', 'bear_flush.png', '9900306', fh, face_img)
+    layer(face_img, tile, origin, 'face_flush_img', 'bear_flush.png', '9900306', fh, face_img).set(
+        'blendModeValue', FLUSH_MULTIPLY)
     la = assets[lid.get('assetId')]
     tile, origin = _flush_tile(os.path.join(ctx['project'], la.get('file')),
                                _to_tex(lid, int(la.get('width')), int(la.get('height'))), face=False)
-    layer(lid, tile, origin, 'face_flush_lid_img', 'bear_flush_lid.png', '9900307', holder, lid)
+    layer(lid, tile, origin, 'face_flush_lid_img', 'bear_flush_lid.png', '9900307', holder, lid).set(
+        'blendModeValue', FLUSH_MULTIPLY)
     tile, origin = _gauss_tile(to_tex, [(jx, jy - 40, 70.0, 48.0)] + [(x, y, 22.0, 16.0) for x, y in G['blush'].values()],
                                G['red_rgb'], G.get('red_peak', 0.42))
     layer(face_img, tile, origin, 'face_red_img', 'bear_red.png', '9900301', fh, face_img)
@@ -1198,11 +1252,18 @@ def parts(ctx):
                              stroke=(1.8, '#7a4a2c', 0.55), bones=B, pack=rr.pack, next_id=nid, holder_world=hw))
     top.append(grp)
 
-    # свои рты — над полостями: группа на вид, её прозрачность — прозрачность рта
+    # свои рты — над полостями: группа на вид, её прозрачность — прозрачность рта.
+    # Страховка О4 (разбор 11.12): все рты обрезаны контуром мордочки —
+    # невидимый путь по краю меха лица на тех же весах, что сетка лица, и
+    # за подбородок рот не выйдет ни в клипе, ни в смеси (сам зазор под
+    # ртом держит проверка `chin.check`)
+    outline = _face_outline(ctx, face_img, fa, hw)
+    holder.insert(list(holder).index(lid), outline)
     for kind in VMOUTHS:
         grp = ET.Element('Node', {'x': '0', 'y': '0', 'opacity': '0', 'name': f'face_mouth_{kind}', 'id': nid()})
         for sh in _vmouth_shapes(kind, dict(bones=B, pack=rr.pack, next_id=nid, holder_world=hw)):
             grp.append(sh)
+        ET.SubElement(grp, 'ClippingShape', {'sourceId': outline.get('id'), 'name': 'face_clip', 'id': nid()})
         top.append(grp)
         rr.E_IDS[f'mouth_{kind}_img'] = grp.get('id')
 
@@ -1288,8 +1349,11 @@ def parts(ctx):
         arc = [(cx + 20 * math.cos(f), cy + 12 - 24 * math.sin(f)) for f in [math.pi * (1 - i / 20) for i in range(21)]]
         fur = lambda x, y: rr.weights_for('face_arc', x, y, B)
         cap = ET.Element('Node', {'x': '0', 'y': '0', 'opacity': '0', 'name': f'face_lidcap_{s}', 'id': nid()})
-        cap.append(vec.shape('lidcap_edge', arc[3:-3], weights=fur, stroke=(1.2, G.get('lidcap_edge', '#7a4e33'), 0.3),
-                             **gcommon))
+        # кромка века: тонкая дуга над глазом читалась «полукругом» — у девочки
+        # на белом меху, у мальчика над сонной щёлочкой и в «Гладим» поверх
+        # сонного покоя (разбор 11.12); у обоих кромка почти прозрачная (было 30 %)
+        cap.append(vec.shape('lidcap_edge', arc[3:-3], weights=fur,
+                             stroke=(1.2, G.get('lidcap_edge', '#7a4e33'), G.get('lidcap_edge_op', 0.08)), **gcommon))
         lidcap = vec.shape('lidcap', arc, weights=fur, closed=True, fill=(G.get('lidcap_rgb', '#e4ccb4'),), **gcommon)
         # мягкий край: веко — мех, а не наклейка
         ET.SubElement(lidcap.find('Fill'), 'Feather', {'strength': '3', 'name': 'soft', 'id': nid()})
@@ -1347,6 +1411,27 @@ def parts(ctx):
         wrap.insert(0, line)
         IDLE_OWN[f'bead_{s}'] = own.get('id')
         IDLE_OWN[f'line_{s}'] = line.get('id')
+        # О2 (разбор 11.12): закрываясь, бусина сплющивается не тоньше
+        # SQ_MIN_H своей высоты и дальше гаснет прозрачностью этого узла —
+        # нить в 0,3 % высоты рисовалась пунктиром, а дужка и черта
+        # проявлялись позже, чем бусина пропадала (пустые кадры). Всё
+        # содержимое обёртки (бусина, накладки, черта моргания) — внутри;
+        # обрезка веком (ClippingShape) остаётся на обёртке.
+        fade = ET.Element('Node', {'x': '0', 'y': '0', 'name': f'face_beadfade_{s}', 'id': nid()})
+        for ch in [c for c in wrap if c.tag != 'ClippingShape']:
+            wrap.remove(ch)
+            fade.append(ch)
+        wrap.insert(0, fade)
+        rr.E_IDS[f'face_beadfade_{s}'] = fade.get('id')
+    # датчики глаз `es_<сторона>` (О3, как датчики ртов `mh_*`): невидимые
+    # кости, их y — насколько выражение закрыло глаз (0 — открыт, 1 —
+    # закрыт: бусина сплющена или погасла, видна дужка или черта). По ним
+    # приложение не даёт морганию покоя рисоваться поверх закрытого глаза.
+    for s in 'lr':
+        eid = nid()
+        ab.insert(0, ET.Element('RootBone', {'x': '0', 'y': '0', 'length': '0', 'name': f'es_{s}', 'id': eid}))
+        rr.E_IDS[f'es_{s}'] = eid
+        rr.E_REST[f'es_{s}'] = dict(x=0.0, y=0.0)
 
 
 def prune(img):
@@ -1452,7 +1537,11 @@ def install(geom):
             ko = ET.SubElement(pose, 'KeyedObject', {'objectId': rr.E_IDS[f'face_lash_{s}']})
             kp = ET.SubElement(ko, 'KeyedProperty', {'propertyKey': '18'})
             ET.SubElement(kp, 'KeyFrameDouble', {'value': '1', 'frame': '0', 'interpolationType': 'hold'})
+        _eye_still(ab, idle)
     rr.sleep_clips = sleep_clips
+    rr.EYE_FAMILY = lambda name: family(name) == 'eyes'
+    import chin
+    rr.POST.append(chin.check)
     rr.saccades = saccades
 
     closed = mouth.closed
@@ -1536,6 +1625,27 @@ def _blink_drop(idle):
                                                   'interpolationType': 'linear'})
 
 
+def _eye_still(ab, idle):
+    """О3 (разбор 11.12): однокадровые клипы `eye_still_<сторона>` — глаз
+    без моргания покоя: бусина и её накладки своего размера и видны, черта
+    моргания погашена, опускание к черте — ноль (взгляд покоя, x, не
+    трогается). Приложение (`_resolveEyes`) кладёт клип поверх всего,
+    пока выражение держит глаз закрытым (дужка, черта, щёлочка тяжёлого
+    века): моргание покоя рисовалось внутри сплющенной бусины «волоском» и
+    «царапиной» и мигало поверх дужек."""
+    at = list(ab).index(idle) + 1
+    for img, s in ((rr.BEAD_L, 'l'), (rr.BEAD_R, 'r')):
+        an = ET.Element('LinearAnimation', {'duration': '1', 'loopValue': '0', 'name': f'eye_still_{s}'})
+        for oid, key, v in ((img, 17, rr.BEAD_REST[img]), (img, 18, 1.0),
+                            (rr.E_IDS[f'bead_blink_top_{s}'], 17, 1.0), (rr.E_IDS[f'bead_blink_top_{s}'], 18, 1.0),
+                            (rr.E_IDS[f'bead_blink_bot_{s}'], 17, 1.0), (rr.E_IDS[f'bead_blink_bot_{s}'], 18, 1.0),
+                            (IDLE_OWN[f'line_{s}'], 18, 0.0), (IDLE_OWN[f'bead_{s}'], 14, 0.0)):
+            ko = ET.SubElement(an, 'KeyedObject', {'objectId': oid})
+            kp = ET.SubElement(ko, 'KeyedProperty', {'propertyKey': str(key)})
+            ET.SubElement(kp, 'KeyFrameDouble', {'value': rr.fmt(v), 'frame': '0', 'interpolationType': 'hold'})
+        ab.insert(at, an)
+
+
 def _idle_own(idle):
     """Моргание и взгляд покоя — на свои узлы (`parts`): ключи x/y обёрток
     бусин (быстрые движения глаз, опускание к черте) — на узел сдвига покоя,
@@ -1593,8 +1703,10 @@ def _patch_emo():
             end = self.dur - 2
             frames = sorted(set(range(0, end + 1, 2)) | {f for _, amt in seams for f, _, _ in amt if 0 < f < end})
             tracks = {}
+            hold = self.__dict__.get('_hold_end', False)
             for pose, amt in seams:
-                curve = [(0, 0.0, rr.EI)] + [p for p in amt if 0 < p[0] < end] + [(end, 0.0, None)]
+                last = amt[-1][1] if hold and amt else 0.0
+                curve = [(0, 0.0, rr.EI)] + [p for p in amt if 0 < p[0] < end] + [(end, last, None)]
                 for fr in frames:
                     a = rr.track_at(curve, fr)
                     for bone, (dx, dy) in pose_offsets(pose, a).items():
@@ -1695,22 +1807,88 @@ def _side(e, ch, s):
     return e.get(ch, 0.0) + e.get(f'{ch}_{s}', 0.0)
 
 
+def smoothstep(a, b, v):
+    """0 при v ≤ a, 1 при v ≥ b, гладко между."""
+    u = min(1.0, max(0.0, (v - a) / (b - a)))
+    return u * u * (3 - 2 * u)
+
+
+# Глаз закрывается в одном окне (О2, разбор 11.12): пока параметр закрытия
+# (shut — черта, arc — дужка) идёт от 0 до EYE_SWAP[0], бусина опускается
+# на линию черты или дужки и сплющивается (не тоньше SQ_MIN_H своей высоты:
+# нить в 0,3 % рисовалась пунктиром); в окне EYE_SWAP черта или дужка
+# проявляются на том же месте (EYE_ON), а бусина под ними гаснет (EYE_OFF) —
+# пустых кадров нет. По кадрам 0,05 с: при смене «в одно касание» обе
+# полупрозрачные читались серым двойным глазом, поэтому новый вид
+# проявляется раньше, чем гаснет бусина, — на месте одна тёмная черта.
+#
+# Листы для Ирины 11.12 (лист 5 «Жуёт», 3,70 с): в окне, где черта уже
+# видна, а бусина ещё гасла прозрачностью, глаз читался бледно-серой
+# полупрозрачной бусиной с чертой поперёк, торчащей за края (бусина 33 px
+# шириной и 5 высотой, черта 40 × 2,6). Теперь «сначала совпасть по форме,
+# потом смениться»: закрываясь, бусина сплющивается до толщины черты
+# (SQ_MIN_H) и вытягивается до её ширины (SHUT_WIDE), черта проявляется
+# поверх тёмной бусины (EYE_ON), и только когда черта непрозрачна, бусина
+# под ней гаснет и сплющивается дальше (EYE_OFF, SQ_END) — полупрозрачной
+# бусины вне черты нет.
+#
+# Проверка по кадрам (лист 5, девочка, 3,55–3,85 с): даже так глаз серел —
+# приложение смешивает конец эмоции с покоем линейно, и прозрачность бусины
+# (0 в эмоции, 1 в покое) давала полупрозрачную бусину во весь рост. Поэтому
+# бусина прозрачностью больше НЕ гаснет вовсе: под непрозрачной чертой она
+# сплющивается до нуля (SQ_END = 0). При любом смешивании глаз тёмный, только
+# приоткрыт на разную величину; узел `face_beadfade_*` остаётся в риге, но
+# выражения его не меняют.
+EYE_SWAP = (0.25, 0.5)
+EYE_ON = (0.25, 0.35)
+EYE_OFF = (0.35, 0.5)
+SQ_MIN_H = 0.08             # 2,7 px мира: черта 2,6, дужка 3,2 (нить 0,3 % рисовалась пунктиром)
+SQ_END = 0.0                # под непрозрачной чертой — до нуля, без прозрачности
+BEAD_FADE = False           # гасить бусину прозрачностью (О2) — нет: серела в смешиваниях
+SHUT_WIDE = 2 * 20.0 / (2 * BEAD_R_PX * 0.63) - 1.0   # бусина 33,4 → черта 40 (SHUT_HALF)
+# слои с прозрачностью 1 в покое: их канал в выражении — сдвиг от 1
+REST_OP = {'face_beadfade_l': 1.0, 'face_beadfade_r': 1.0}
+
+
+def eye_state(ex, s):
+    """Глаз s выражения ex: (сплющивание бусины 0…1−SQ_MIN_H, опускание
+    верхним веком top, видимость бусины 0…1, черта сна 0…1, дужка 0…1,
+    закрытость для датчика 0…1)."""
+    shut, arc = ex.get('shut', 0.0), _side(ex, 'arc', s)
+    k_arc, k_shut = min(1.0, arc / EYE_SWAP[0]), min(1.0, shut / EYE_SWAP[0])
+    top = max(_side(ex, 'top', s), (ARC_DY / rr.BEAD_H) * k_arc)   # дужка: бусина к её линии
+    off = smoothstep(*EYE_OFF, max(shut, arc))
+    flat = min(1.0 - SQ_MIN_H, _side(ex, 'sq', s) + k_shut + k_arc + top) + (SQ_MIN_H - SQ_END) * off
+    bead = 1.0 - off
+    closed = 1.0 - (1.0 - min(1.0, _side(ex, 'sq', s) + k_shut + k_arc + top)) * bead
+    return flat, top, bead, smoothstep(*EYE_ON, shut), smoothstep(*EYE_ON, arc), closed
+
+
+def shut_drop(ex, s):
+    """Насколько ниже своего места встаёт черта сна: туда, где сонная
+    щёлочка под тяжёлым веком (`top`), — глаз закрывается там, где был,
+    а не прыгает вверх к черте (пункт 17, разбор 11.12)."""
+    return max(0.0, rr.BEAD_H * _side(ex, 'top', s) - SHUT_DY)
+
+
 def channels(ex):
     """Выражение → {(имя, ключ): значение} — сдвиги от покоя (кости), прозрачности
     (слои `face_*`), рты: ('_mouth', вид): (ширина, высота), ('_pose', поза): доля."""
     out = {}
     shut = ex.get('shut', 0.0)
     for s in SIDES:
-        # закрываясь, бусина сплющивается в черту раньше, чем проявляется
-        # дужка или вышитая черта: на половине — уже черта
-        arc = _side(ex, 'arc', s)
-        k_arc = min(1.0, 2.0 * arc)          # серп: веко опускает бусину к его линии
-        sq = min(1.0, _side(ex, 'sq', s) + 2.0 * shut + k_arc)
-        top, wide = max(_side(ex, 'top', s), (ARC_DY / rr.BEAD_H) * k_arc), ex.get('wide', 0.0)
-        sy = -min(0.997, sq + top) * (1 + wide) + wide
-        out[(f'bead_{s}', SY)] = sy
-        if wide or _side(ex, 'bsx', s):           # bsx — шире / уже только по горизонтали
-            out[(f'bead_{s}', SX)] = wide + _side(ex, 'bsx', s)
+        # закрываясь, бусина опускается к линии дужки или черты и
+        # сплющивается (не тоньше SQ_MIN_H), а в окне EYE_SWAP гаснет —
+        # дужка или черта проявляются в том же окне (О2)
+        flat, top, bead, shut_op, arc_op, closed = eye_state(ex, s)
+        wide = ex.get('wide', 0.0)
+        out[(f'bead_{s}', SY)] = -flat * (1 + wide) + wide
+        out[(f'face_beadfade_{s}', OP)] = (bead - 1.0) if BEAD_FADE else 0.0
+        out[(f'es_{s}', Y)] = closed
+        # закрываясь чертой сна, бусина вытягивается до её ширины (листы 11.12)
+        sx = wide + _side(ex, 'bsx', s) + SHUT_WIDE * min(1.0, shut / EYE_SWAP[0])
+        if sx:                                    # bsx — шире / уже только по горизонтали
+            out[(f'bead_{s}', SX)] = sx
         if _side(ex, 'tilt', s):                  # наклон бусины, °: + — внутренний край ниже
             out[(f'bead_{s}', R)] = math.radians(_side(ex, 'tilt', s)) * (-1 if s == 'l' else 1)
         if top:
@@ -1719,9 +1897,11 @@ def channels(ex):
             out[(f'bead_{s}', X)] = ex['gx']
         if ex.get('gy'):
             out[(f'bead_{s}', Y)] = out.get((f'bead_{s}', Y), 0.0) + max(0.0, ex['gy'])
-        if shut:                               # бусина сплющивается к черте сна
-            out[(f'bead_{s}', Y)] = out.get((f'bead_{s}', Y), 0.0) + SHUT_DY * min(1.0, 2.0 * shut)
-        out[(f'face_arc_{s}', OP)] = min(1.0, max(0.0, (arc - 0.4) / 0.6))
+        if shut:                               # бусина опускается к черте сна (вверх — никогда)
+            line = SHUT_DY + shut_drop(ex, s)
+            out[(f'bead_{s}', Y)] = (out.get((f'bead_{s}', Y), 0.0)
+                                     + max(0.0, line - rr.BEAD_H * top) * min(1.0, shut / EYE_SWAP[0]))
+        out[(f'face_arc_{s}', OP)] = arc_op
         out[(f'arc_{s}', X)] = _side(ex, 'arch', s)
         out[(f'face_brow_{s}', OP)] = min(1.0, _side(ex, 'brow', s))
         out[(f'brow_{s}', X)] = _side(ex, 'bup', s)
@@ -1738,8 +1918,8 @@ def channels(ex):
                     out[(bone, Y)] = out.get((bone, Y), 0.0) + ly
         out[(f'face_wet_{s}', OP)] = ex.get('wet', 0.0)
         out[(f'face_rim_{s}', OP)] = min(1.0, _side(ex, 'rim', s))
-        if not G.get('lash_rest'):                 # реснички черты сна
-            out[(f'face_lash_{s}', OP)] = min(1.0, _side(ex, 'lash', s))
+        if not G.get('lash_rest'):                 # реснички черты сна — вместе с ней, не на бусине
+            out[(f'face_lash_{s}', OP)] = min(1.0, _side(ex, 'lash', s)) * shut_op
         # срез бусины веком: край — прямая через lc_<s>o/i (X — вверх)
         cut, slant = _side(ex, 'cut', s), math.tan(math.radians(_side(ex, 'slant', s)))
         if cut or slant:
@@ -1748,9 +1928,11 @@ def channels(ex):
             out[(f'lc_{s}i', X)] = -(down + CUT_HALF * slant)
         if _side(ex, 'ulid', s):                  # мех верхнего века наползает
             out[(f'ulid_{s}', X)] = _side(ex, 'ulid', s)
-        # черта сна: прогиб (sarch), наклон (stilt, slant), толщина (sbold)
-        so, sm, si = (_side(ex, 'stilt', s) + SHUT_HALF * slant, _side(ex, 'sarch', s),
-                      -_side(ex, 'stilt', s) / 2 - SHUT_HALF * slant)
+        # черта сна: прогиб (sarch), наклон (stilt, slant), толщина (sbold);
+        # под тяжёлым веком — ниже, на месте щёлочки (shut_drop)
+        drop = shut_drop(ex, s)
+        so, sm, si = (_side(ex, 'stilt', s) + SHUT_HALF * slant - drop, _side(ex, 'sarch', s) - drop,
+                      -_side(ex, 'stilt', s) / 2 - SHUT_HALF * slant - drop)
         for p, v in (('o', so), ('m', sm), ('i', si)):
             if v:
                 out[(f'shut_{s}{p}', X)] = v
@@ -1761,8 +1943,10 @@ def channels(ex):
         out[(f'face_white_{s}', OP)] = min(1.0, _side(ex, 'white', s))
         out[(f'face_dull_{s}', OP)] = min(1.0, _side(ex, 'dull', s))
         out[(f'face_olash_{s}', OP)] = 0.9 * min(1.0, _side(ex, 'olash', s))
+        # светлое тяжёлое веко — только над открытой бусиной: гаснет в том
+        # же окне, что и она (иначе над чертой оставался его полукруг)
         out[(f'face_lidcap_{s}', OP)] = (min(1.0, _side(ex, 'lidcap', s))
-                                         * min(1.0, max(0.0, (_side(ex, 'top', s) - 0.4) / 0.45)))
+                                         * min(1.0, max(0.0, (_side(ex, 'top', s) - 0.4) / 0.45)) * bead)
         brow = min(1.0, _side(ex, 'brow', s))
         out[(f'face_browk_{s}', OP)] = brow * min(1.0, _side(ex, 'bthick', s))
         out[(f'face_bshade_{s}', OP)] = 0.35 * brow * min(1.0, _side(ex, 'b_anger', s))
@@ -1772,18 +1956,24 @@ def channels(ex):
                 out[(f'{name}_{s}', key)] = _side(ex, ch, s)
         if ex.get('corner_out'):
             out[(f'mouth_{s}', Y)] = ex['corner_out'] * (-1 if s == 'l' else 1)
+        if ex.get('puff'):                         # «надулся»: щёки шире (кость щеки — вверх, ширина — SY)
+            out[(f'cheek_{s}', SY)] = out.get((f'cheek_{s}', SY), 0.0) + PUFF_CHEEK * ex['puff']
     for ch, layer in LAYER_CH.items():
         out[(layer, OP)] = min(1.0, ex.get(ch, 0.0))
-    out[('face_shut', OP)] = min(1.0, max(0.0, (shut - 0.4) / 0.6))
+    out[('face_shut', OP)] = smoothstep(*EYE_ON, shut)
     out[('face_heart_glow', OP)] = min(1.0, ex.get('heart', 0.0) * ex.get('glow', 1.0))
     out[('face_crease', OP)] = min(1.0, ex.get('crease', 0.0))
     out[('face_flush_lid', OP)] = min(1.0, ex.get('flush', 0.0))   # краска и на заплатке века
     if ex.get('tongue'):                        # большой язык «вкусно!» («Еда 4»)
         out[('d_tongue', Y)] = -5.5 * ex['tongue']
         out[('d_tongue', SX)] = 0.45 * ex['tongue']
-    for name in ('chin', 'muzzle'):
+    # подбородок, мордочка, челюсть (jaw — нижняя часть лица под ртом вниз
+    # вместе с раскрытым ртом: зевок, смех, О4 разбора 11.12)
+    for name in ('chin', 'muzzle', 'jaw'):
         if ex.get(name):
             out[(name, X)] = ex[name]
+    if ex.get('puff'):
+        out[('muzzle', SY)] = PUFF_MUZZLE * ex['puff']
     for k, v in ex.items():
         if k.startswith('p_') and v:
             out[('_pose', k[2:])] = v
@@ -1798,10 +1988,11 @@ FAMILY = ('eyes', 'brows', 'mouth', 'cheeks', 'layers')
 def family(name):
     """К какой части лица относится канал (для `reface`); None — тело."""
     if name in ('bead_l', 'bead_r', 'sock_l', 'sock_r', 'eye_l', 'eye_r', 'lid_l', 'lid_r', 'ulid_l', 'ulid_r',
-                'face_shut', 'face_blink') or name.startswith(('arc_', 'face_arc_', 'face_wet_', 'face_rim_',
-                                                               'face_lash_', 'shut_', 'lc_', 'face_pool_',
-                                                               'face_white_', 'face_dull_', 'face_olash_',
-                                                               'face_lidcap_')):
+                'face_shut', 'face_blink', 'face_happy', 'face_surprised') or name.startswith(
+                    ('arc_', 'face_arc_', 'face_wet_', 'face_rim_', 'face_lash_', 'shut_', 'lc_', 'face_pool_',
+                     'face_white_', 'face_dull_', 'face_olash_', 'face_lidcap_', 'face_beadfade_', 'es_')):
+        # face_happy, face_surprised — глаза прежнего лица девочки и
+        # удивления (картинки поверх глаз): в наборе глаз клипа (О1)
         return 'eyes'
     if name.startswith(('brow_', 'bw_', 'face_brow_', 'face_browk_', 'face_bshade_')) or name == 'face_crease':
         return 'brows'
@@ -1834,29 +2025,37 @@ def _tears(e, spans):
             fade(e, f'face_tear_{s}{i}', [p for p in op if 0 < p[0] < e.dur - 2])
 
 
-def fade(e, name, pts):
-    """Прозрачность своего слоя (в покое 0): pts [(кадр, значение[, кривая])]."""
-    e.ch[(rr.E_IDS[name], OP)] = ([(0, 0.0, rr.EI)] + [(p[0], p[1], p[2] if len(p) > 2 else rr.EI) for p in pts]
-                                  + [(e.dur - 2, 0.0, None)])
+def fade(e, name, pts, rest=0.0):
+    """Прозрачность своего слоя (в покое rest, обычно 0): pts [(кадр,
+    значение[, кривая])]."""
+    e.ch[(rr.E_IDS[name], OP)] = ([(0, rest, rr.EI)] + [(p[0], p[1], p[2] if len(p) > 2 else rr.EI) for p in pts]
+                                  + [(e.dur - 2, rest, None)])
 
 
 TOL_OP = 0.01
+# «надулся» (`puff`, «Обида», заказчик 11.12): щёки шире на 12 %, мордочка на 5 %
+PUFF_CHEEK, PUFF_MUZZLE = 0.12, 0.05
 
 
-def face(e, keys, step=2, mouth=True):
+def face(e, keys, step=2, mouth=True, hold_end=False):
     """Лицо клипа по ключам [(кадр, выражение[, кривая])]: параметры
     выражений перетекают от ключа к ключу по кривой ключа (как в Rive —
     кривая ведёт отрезок до следующего), каналы считаются по кадрам и
     прореживаются; начало и конец клипа — покой. Рты: позы шва складываются
     (`_seam`), полости и свои рты — `Emo.mouth_open` (шов гаснет под ними сам);
     клип с лицом закрывает рты петли (как клипы со ртом). mouth=False — рот
-    клипа свой (не трогать шов и рты)."""
+    клипа свой (не трогать шов и рты). hold_end — клип держит последнюю
+    позу («Гладим», `pet_face`): лицо и шов в конце в покой не
+    возвращаются (ключ конца снимает `rr._drop_end`); иначе улыбка шва
+    к концу клипа силой уходила в ∧ (разбор 11.12)."""
     end = e.dur - 2
     ks = [(k[0], expr(k[1]), k[2] if len(k) > 2 else rr.EI) for k in keys if 0 <= k[0] <= end]
     if not ks or ks[0][0] > 0:
         ks.insert(0, (0, {}, rr.EI))
+    if hold_end:
+        e.__dict__['_hold_end'] = True
     if ks[-1][0] < end:
-        ks.append((end, {}, None))
+        ks.append((end, dict(ks[-1][1]) if hold_end else {}, None))
     params = sorted({p for _, ex, _ in ks for p in ex})
     curves = {p: [(f, ex.get(p, 0.0), ez) for f, ex, ez in ks] for p in params}
     frames = sorted(set(range(0, end + 1, step)) | {f for f, _, _ in ks})
@@ -1891,7 +2090,8 @@ def face(e, keys, step=2, mouth=True):
         pts = rr._simplify(pts, TOL_OP if name.startswith('face_') else rr._TOL.get(key, 0.001))
         vals = [(f, v, rr.LIN) for f, v in pts if 0 < f < end]
         if name.startswith('face_'):
-            fade(e, name, vals)
+            r0 = REST_OP.get(name, 0.0)
+            fade(e, name, [(f, r0 + v, z) for f, v, z in vals], rest=r0)
         else:
             e.track(name, key, vals)
     if mouth:
@@ -1918,11 +2118,12 @@ def face(e, keys, step=2, mouth=True):
     return e
 
 
-def reface(builder, keys, keep=(), dur=None, body=None):
+def reface(builder, keys, keep=(), dur=None, body=None, hold_end=False):
     """Клип builder с новым лицом: каналы лица (кроме семейств keep — eyes,
     brows, mouth, cheeks, layers) убираются, на их место — `face(keys)`;
     тело, голова, уши — как были. keys — список или функция длины клипа;
-    dur — своя длина (не короче тела); body(e) — свои дорожки тела поверх."""
+    dur — своя длина (не короче тела); body(e) — свои дорожки тела поверх;
+    hold_end — клип держит последнюю позу (`face`, `rr._drop_end`)."""
     def build():
         d0, ch = builder()
         dur_ = max(d0, dur or d0)
@@ -1935,10 +2136,12 @@ def reface(builder, keys, keep=(), dur=None, body=None):
             drop.add(rr.E_IDS['mouth_rest_img'])
         ch = {k: v for k, v in ch.items() if k[0] not in drop}
         e = rr.Emo(dur_)
-        face(e, keys(dur_) if callable(keys) else keys, mouth='mouth' not in keep)
+        face(e, keys(dur_) if callable(keys) else keys, mouth='mouth' not in keep, hold_end=hold_end)
         if body:
             body(e)
         ch.update(e.build()[1])
+        if hold_end:
+            rr._drop_end(dur_, ch)
         return dur_, ch
     return build
 
@@ -1984,6 +2187,7 @@ def main():
     # у мальчика, до лапок (`paws_rig.install` читает `rr.SEAMS`)
     boy_ears.install(rr)
     clips_v2.register()
+    __import__('clips_bonus_v2').register()      # движения 13, 20–23, 25 (11.12) — после clips_v2
     if rr.PAWS and os.environ.get('PAWS', '1') != '0':
         # поднятые лапки мальчика, вариант (А) — решение 30.11
         # (`docs/paws/plan.md`, Р2–Р5, проверки Р8): bear_boy_v3.riv пишется,
