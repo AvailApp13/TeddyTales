@@ -50,6 +50,13 @@ class NotificationService {
   /// запасной будильник. Ставит [setLanguage].
   BearLanguage _language = BearLanguage.ru;
 
+  /// Значок уведомлений в строке состояния Android — белый знак «голова
+  /// мишки» (`res/drawable/ic_stat_teddy.xml`, `tool/android_icon.py`).
+  /// Android берёт у значка только прозрачность: фото-иконка приложения
+  /// здесь была бы белым квадратом (12.12). Имя — без «@drawable/»: так
+  /// плагин ищет картинку; в релизе её хранит `res/raw/keep.xml`.
+  static const String statusIcon = 'ic_stat_teddy';
+
   /// Канал напоминаний об уходе (КП 13). Название и описание канала
   /// Android показывает в настройках телефона, поэтому они на языке
   /// приложения, а не на русском всегда (05.12).
@@ -139,7 +146,7 @@ class NotificationService {
 
       final plugin = FlutterLocalNotificationsPlugin();
       const settings = InitializationSettings(
-        android: AndroidInitializationSettings('@mipmap/ic_launcher'),
+        android: AndroidInitializationSettings(statusIcon),
         iOS: DarwinInitializationSettings(
           // Разрешение спрашиваем не при запуске, а когда игрок включает
           // напоминания в настройках: просьба в первую секунду знакомства

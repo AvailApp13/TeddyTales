@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Заставка Android 12+ в тёмной теме телефона — тот же ковёр: сцена
+     загрузки одна при любой теме (values-v31/styles.xml). -->
+<resources>
+    <style name="LaunchTheme" parent="@android:style/Theme.Black.NoTitleBar">
+        <item name="android:windowBackground">@drawable/launch_background</item>
+        <item name="android:windowSplashScreenBackground">#FFECC9BC</item>
+    </style>
+</resources>

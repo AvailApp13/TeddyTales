@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Имя приложения под иконкой на русском: название — торговая марка,
+     латиницей, как в App Store (docs/release/store-listing.ru.md). -->
+<resources>
+    <string name="app_name">Teddy Tales</string>
+</resources>
