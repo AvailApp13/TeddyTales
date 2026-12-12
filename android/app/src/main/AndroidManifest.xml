@@ -10,10 +10,13 @@
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.VIBRATE" />
 
+    <!-- Имя под иконкой — res/values*/strings.xml на трёх языках. Иконка —
+         адаптивная из иконки iPhone (tool/android_icon.py, 12.12). -->
     <application
-        android:label="Teddy Tales"
+        android:label="@string/app_name"
         android:name="${applicationName}"
-        android:icon="@mipmap/ic_launcher">
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher_round">
         <!-- Только вертикально (заказчик 10.10). Android 16 на планшетах
              и раскладушках (от 600dp) для targetSdk 36 запрет поворота
              игнорирует — это свойство его возвращает. -->

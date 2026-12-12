@@ -21,11 +21,53 @@ definitions:
   # сборка, которая шла вчера, завтра падает на чужом релизе.
   flutter_version: &flutter_version 3.44.9
 
+  # Общее у двух сценариев APK (с ключом и для показа).
+  android_cache: &android_cache
+    cache_paths:
+      - $HOME/.pub-cache
+      - $HOME/.gradle/caches
+
+  android_apk_scripts: &android_apk_scripts
+    - name: Зависимости
+      script: flutter pub get
+
+    - name: Анализ и тесты
+      # Тесты с настоящим мишкой (метка «rive») — на Linux перед отправкой,
+      # не здесь (dart_test.yaml, 05.12).
+      script: |
+        flutter analyze
+        flutter test --exclude-tags rive
+
+    - name: Сборка APK
+      # BUILD_NUMBER Codemagic растёт сам от сборки к сборке — Android
+      # требует, чтобы номер версии только увеличивался. Подпись выбирает
+      # android/app/build.gradle.kts: ключ Codemagic, а без него — отладочная
+      # с предупреждением в журнале.
+      script: |
+        flutter build apk --release --build-number=$BUILD_NUMBER
+
+  android_apk_artifacts: &android_apk_artifacts
+    - build/app/outputs/flutter-apk/app-release.apk
+
+  android_apk_email: &android_apk_email
+    email:
+      recipients:
+        - ru.life3@gmail.com
+      notify:
+        success: true
+        failure: true
+
 workflows:
-  # Android: APK для тестировщиков. Ставится на телефон напрямую из письма
-  # или из раздела Artifacts сборки (в настройках телефона разрешить
-  # установку из этого источника). Подпись пока отладочная — для Google
-  # Play понадобится свой ключ, это отдельный шаг.
+  # Android: APK для тестировщиков. Ставится на телефон напрямую — по
+  # ссылке из письма или из раздела Artifacts сборки (в настройках телефона
+  # разрешить установку из этого источника).
+  #
+  # Подпись — ключом `teddytales_upload` из Codemagic (Teams → codemagic.yaml
+  # settings → Code signing identities → Android keystores; как создать —
+  # docs/release-android.md). С постоянным ключом каждая новая сборка
+  # ставится поверх прежней, мишка и настройки остаются. Пока ключ не
+  # загружен, сценарий падает на старте (нет ключа) — тогда «Android → APK
+  # для показа» ниже.
   android-apk:
     name: Android → APK
     instance_type: linux_x2
@@ -34,39 +76,32 @@ workflows:
     environment:
       flutter: *flutter_version
       java: 21
+      android_signing:
+        - teddytales_upload
 
-    cache:
-      cache_paths:
-        - $HOME/.pub-cache
-        - $HOME/.gradle/caches
+    cache: *android_cache
+    scripts: *android_apk_scripts
+    artifacts: *android_apk_artifacts
+    publishing: *android_apk_email
 
-    scripts:
-      - name: Зависимости
-        script: flutter pub get
+  # Android: APK для показа, без ключа (12.12, к встрече с Ириной).
+  # Подписан отладочным ключом машины сборки (в журнале — предупреждение
+  # «⚠ TeddyTales: ключа подписи нет»): на телефон ставится, но следующая
+  # сборка встанет только после удаления прежней. Когда ключ загружен —
+  # пользоваться «Android → APK».
+  android-apk-preview:
+    name: Android → APK для показа (без ключа)
+    instance_type: linux_x2
+    max_build_duration: 45
 
-      - name: Анализ и тесты
-        # Тесты с настоящим мишкой (метка «rive») — на Linux перед отправкой,
-        # не здесь (dart_test.yaml, 05.12).
-        script: |
-          flutter analyze
-          flutter test --exclude-tags rive
+    environment:
+      flutter: *flutter_version
+      java: 21
 
-      - name: Сборка APK
-        # BUILD_NUMBER Codemagic растёт сам от сборки к сборке — Android
-        # требует, чтобы номер версии только увеличивался.
-        script: |
-          flutter build apk --release --build-number=$BUILD_NUMBER
-
-    artifacts:
-      - build/app/outputs/flutter-apk/app-release.apk
-
-    publishing:
-      email:
-        recipients:
-          - ru.life3@gmail.com
-        notify:
-          success: true
-          failure: true
+    cache: *android_cache
+    scripts: *android_apk_scripts
+    artifacts: *android_apk_artifacts
+    publishing: *android_apk_email
 
   # Android: бета во внутреннем канале Google Play (КП 17.2).
   #

@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Монохромный слой иконки (тематические значки Android 13+): знак «голова мишки».
+     Создано tool/android_icon.py — руками не править. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#FF000000"
+        android:fillType="evenOdd"
+        android:pathData="M35.280,58.560 a18.720,15.840 0 1,0 37.440,0 a18.720,15.840 0 1,0 -37.440,0 z M45.120,56.640 a2.640,2.640 0 1,0 5.280,0 a2.640,2.640 0 1,0 -5.280,0 z M57.600,56.640 a2.640,2.640 0 1,0 5.280,0 a2.640,2.640 0 1,0 -5.280,0 z M50.640,64.320 a3.360,2.400 0 1,0 6.720,0 a3.360,2.400 0 1,0 -6.720,0 z" />
+    <path
+        android:fillColor="#FF000000"
+        android:fillType="evenOdd"
+        android:pathData="M31.920,41.760 a8.160,8.160 0 1,0 16.320,0 a8.160,8.160 0 1,0 -16.320,0 z M35.520,40.560 a3.600,3.600 0 1,0 7.200,0 a3.600,3.600 0 1,0 -7.200,0 z" />
+    <path
+        android:fillColor="#FF000000"
+        android:fillType="evenOdd"
+        android:pathData="M59.760,41.760 a8.160,8.160 0 1,0 16.320,0 a8.160,8.160 0 1,0 -16.320,0 z M65.280,40.560 a3.600,3.600 0 1,0 7.200,0 a3.600,3.600 0 1,0 -7.200,0 z" />
+</vector>
