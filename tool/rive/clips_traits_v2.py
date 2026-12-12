@@ -46,6 +46,12 @@ BOY_EAR_TRAIT = 0.4
 
 
 # --- Помощники петель -------------------------------------------------------------
+def _late(k, start=0.7):
+    """Изгиб дужки ◠ — только в конце закрытия (0 до start, затем до 1):
+    дужка выгибается, когда бусина под ней уже погасла (check_arc_flat)."""
+    return max(0.0, (k - start) / (1.0 - start))
+
+
 def _ears(sp, girl, l1=None, l2=None):
     """Уши зеркально (у левого плюс — вниз-наружу, минус — торчком)."""
     k = 1.0 if girl else BOY_EAR_TRAIT
@@ -126,7 +132,9 @@ def trait_active(girl):
                'muzzle': lambda t: (0.55 + 0.25 * j(t)) / 0.8, 'corner': lambda t: (1.7 + 0.8 * j(t)) / 2.5,
                'corner_out': lambda t: 0.5 + 0.5 * j(t), 'blush': lambda t: (0.15 + 0.15 * j(t)) / 0.3,
                'wide': lambda t: 1.0 - j(t), 'rim': lambda t: 1.0 - j(t),
-               'arc': lambda t: min(1.0, 1.6 * j(t)), 'arch': lambda t: min(1.0, 1.6 * j(t))}
+               # изгиб дужки — позже закрытия (п. 2 списка 12.12, check_arc_flat):
+               # между ключами бусина ещё на 1–2 % видна, когда дужка уже гнулась
+               'arc': lambda t: min(1.0, 1.6 * j(t)), 'arch': lambda t: _late(min(1.0, 1.6 * j(t)))}
         return fv.loop_face(sp, ex, mod)
     return mood
 
@@ -191,7 +199,7 @@ def trait_affectionate(girl):
         ex = {'p_tender': 1.0, 'cheek': 4.0, 'cheek_sy': 0.05, 'muzzle': 0.8, 'corner': 2.0, 'blush': 0.6,
               'sq': 0.38, 'arc': 1.0, 'arch': 4.5}
         shut = lambda t: min(1.0, 1.4 * sigh(t))
-        mod = {'sq': lambda t: 1.0 - shut(t), 'arc': shut, 'arch': shut,
+        mod = {'sq': lambda t: 1.0 - shut(t), 'arc': shut, 'arch': lambda t: _late(shut(t)),
                'blush': lambda t: (0.38 + 0.22 * sigh(t)) / 0.6}
         return fv.loop_face(sp, ex, mod)
     return mood
