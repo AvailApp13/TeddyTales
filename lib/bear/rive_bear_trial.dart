@@ -942,6 +942,13 @@ class _RiveBearTrialState extends State<RiveBearTrial>
     final trait = face.trait;
     if (trait != null) {
       _painter.setTrait(trait);
+      // Малыш стадий 1–2: петли характера в покое нет ([BabyIdle], решение
+      // 12.12) — плитка 25–30 играет один раз реакцию этого характера на
+      // касание, чтобы было видно, что выбрано (ночь 12→13.12, список по
+      // TestFlight, п. 3.11; плитка проверочная).
+      if (_painter._baby != null) {
+        _painter.playReaction(treat: false);
+      }
       _bodyFace = null;
       return;
     }
