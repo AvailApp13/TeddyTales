@@ -575,6 +575,8 @@ class _KitchenBabyState extends State<KitchenBaby>
                       keepSkin: true,
                       seated: true,
                       headOnly: true,
+                      // руки рига не тянут углы капюшона (п. 5 списка 12.12)
+                      armsAtRest: true,
                       holdStill: _holding,
                       breath: _breath,
                       mouthSpot: _mouthNow,
