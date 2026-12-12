@@ -50,6 +50,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get bathActionWash => '洗澡';
 
   @override
+  String get nurseryActionPlay => '一起玩';
+
+  @override
   String get bedroomActionSleep => '哄睡';
 
   @override

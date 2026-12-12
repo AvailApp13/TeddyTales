@@ -7,6 +7,7 @@ import '../game/game_state.dart';
 import '../game/hit_mask.dart';
 import '../game/item_metrics.dart';
 import '../game/item_shapes.dart';
+import '../game/play_toy.dart';
 import '../game/room_kind.dart';
 import '../game/room_render.dart';
 import '../game/room_slots.dart';
@@ -16,6 +17,7 @@ import '../l10n/l10n.dart';
 import '../game/room_camera.dart';
 import '../theme/app_colors.dart';
 import 'item_picture.dart';
+import 'play_scene.dart';
 
 /// По какую сторону от мишки лежит место.
 enum SlotDepth {
@@ -286,10 +288,15 @@ class RoomSlotLayer extends StatelessWidget {
     this.hint = false,
     this.picked,
     this.visibleBottom,
+    this.play,
   });
 
   final GameState game;
   final RoomKind room;
+
+  /// «Поиграть» (заказчик 12.12): игрушка у ковра, с которой играет мишка,
+  /// подпрыгивает ([PlayDirector.toySlot]); `null` — сцены нет.
+  final PlayDirector? play;
 
   /// Показывать ли свободные места. Постоянной подсветки в комнате нет —
   /// заказчик 20.09: «убери эти квадраты подсказки»; она включается только
@@ -383,6 +390,7 @@ class RoomSlotLayer extends StatelessWidget {
                   deaf: picked != null && !slot.takes(picked!),
                   onTapItem: onTapItem,
                   onTapEmpty: onTapEmpty,
+                  play: play?.toySlot == slot.id ? play : null,
                 ),
           ],
         );
@@ -409,9 +417,14 @@ class RoomSlotLayer extends StatelessWidget {
     required bool deaf,
     required void Function(RoomSlot, ShopItem) onTapItem,
     required ValueChanged<RoomSlot> onTapEmpty,
+    PlayDirector? play,
   }) {
     final item = _standing(game, slot);
     final render = item == null ? null : roomRenderOf(slot.id, item.id);
+    // Игрушка, с которой играет мишка: в прыжке — без тени, тень на полу.
+    final toy = play == null || item == null
+        ? null
+        : playToyOf(slot.id, item.id);
 
     return Positioned(
       left: box.left * width,
@@ -430,6 +443,15 @@ class RoomSlotLayer extends StatelessWidget {
                 // углы картинки (заказчик 09.10: нажатие по комоду
                 // открывало кресло).
                 shape: render != null ? render.hit : itemShapes[item.id],
+                hop: toy == null
+                    ? null
+                    : (still) => PlayToyHop(
+                        director: play!,
+                        toy: toy,
+                        toyAsset: playToyAsset(slot.id, item.id),
+                        shadowAsset: playShadowAsset(slot.id, item.id),
+                        still: still,
+                      ),
                 // Занятое место, куда выбранная вещь тоже встанет, обводится
                 // пунктиром: иначе человек с кроваткой в руках не видит на
                 // экране ни одной подсказки — единственное место, где она
@@ -457,9 +479,13 @@ class _FilledSlot extends StatelessWidget {
     this.layer,
     this.shape,
     this.replaceable = false,
+    this.hop,
   });
 
   final ShopItem item;
+
+  /// Игрушка в «Поиграть»: прыжок поверх прежней картинки ([PlayToyHop]).
+  final Widget Function(Widget still)? hop;
 
   /// Слой вещи, посчитанной в 3D на этом месте; `null` — картинка магазина.
   final String? layer;
@@ -467,9 +493,12 @@ class _FilledSlot extends StatelessWidget {
   /// Где на картинке сама вещь; `null` — нажимается весь прямоугольник.
   final HitMask? shape;
 
-  Widget _picture() => layer == null
-      ? ItemPicture(item: item)
-      : Image.asset(layer!, fit: BoxFit.fill, gaplessPlayback: true);
+  Widget _picture() {
+    final still = layer == null
+        ? ItemPicture(item: item)
+        : Image.asset(layer!, fit: BoxFit.fill, gaplessPlayback: true);
+    return hop == null ? still : hop!(still);
+  }
 
   /// Сюда встанет и то, что сейчас в руках: тап заменит одно другим.
   final bool replaceable;

@@ -20,6 +20,7 @@ import '../game/food.dart';
 import '../game/game_state.dart';
 import '../game/growth_steps.dart';
 import '../game/pet_name.dart';
+import '../game/play_toy.dart';
 import '../game/test_stubs.dart';
 import '../game/room_kind.dart';
 import '../game/room_slots.dart';
@@ -65,6 +66,7 @@ import '../widgets/paw_menu.dart';
 import '../widgets/paw_zone.dart';
 import '../widgets/pet_header.dart';
 import '../widgets/pet_speech_bubble.dart';
+import '../widgets/play_scene.dart';
 import '../widgets/tablet_scale.dart';
 import '../widgets/baby_body.dart';
 import '../widgets/kitchen_baby.dart';
@@ -210,6 +212,19 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
   int _growthArmsSerial = 0;
   Timer? _growthArmsTimer;
 
+  /// «Поиграть» (КП 4.3 «действия ухода — игра», 6.4; ТЗ аниматора
+  /// `act_play`, стадии 2–5; заказчик 12.12: «Да, делай „Поиграть“»): кнопка
+  /// в игровой и облачко «Поиграем?» — игрушка у ковра подпрыгивает, мишка
+  /// «Удивление» → реакция характера → «Смех»; в конце засчитано
+  /// (`playWithBear`). Сцена — [PlayDirector], `docs/rive-bear.md`,
+  /// «Поиграть».
+  late final PlayDirector _play = PlayDirector(vsync: this, cue: _faceCue);
+
+  /// Облачко «Поиграем?» нажали в другой комнате — игра начнётся, когда
+  /// игровая будет на экране (мишка игровой слушает [_faceCue] с её
+  /// появления).
+  bool _playPending = false;
+
   /// Облачко-реплика мишки над кольцами (КП 3.4, 13.3). Заказчик 26.09:
   /// пока скрыто во всех комнатах, вернём позже — включить здесь.
   /// Пузырь вернулся в игровую (заказчик 27.09, живой мишка): реплика по
@@ -246,6 +261,11 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
 
   void _swapRoom(RoomKind room) {
     if (room == _room) return;
+    // Облачко «Поиграем?» нажали не в игровой — игра начнётся в ней.
+    final playNext = _playPending && room == RoomKind.nursery;
+    // Ушли из игровой посреди игры — она снимается; уже смеялся —
+    // засчитана ([PlayDirector.abort]).
+    _cancelPlay();
     // Ушли из игровой посреди анимации роста — сцена снимается (вид —
     // новый, стадия считается показанной).
     _growth.abort();
@@ -270,6 +290,11 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
       _resetArc();
     });
     _maybePlayGrowth();
+    if (playNext) {
+      WidgetsBinding.instance
+        ..addPostFrameCallback((_) => _startPlay())
+        ..ensureVisualUpdate();
+    }
   }
 
   /// Мишка на экране — в игровой, на кухне и в ванной (с 01.12 он стоит на
@@ -448,8 +473,11 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
       // должно пополняться до 100%». Уложить — кнопкой на ковре.
       case BearAction.sleep:
         break;
+      // «Поиграем?» в пузыре (КП 3.4) — то же, что кнопка «Поиграть» в
+      // игровой (заказчик 12.12). Кольцо «Игра» по-прежнему только приводит
+      // в игровую (заказчик 27.09).
       case BearAction.play:
-        break;
+        if (fromBubble) _startPlay();
       // «Погладь меня» в пузыре — то же касание, что по мишке (КП 7.6).
       // Кольцо «Любовь» сюда не попадает: у него своя комната.
       case BearAction.pet:
@@ -569,7 +597,8 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
       _cancelBath();
       _cancelDiaper();
     }
-    // В обустройстве мишки нет — анимация роста снимается.
+    // В обустройстве мишки нет — анимация роста и игра снимаются.
+    _cancelPlay();
     _growth.abort();
     setState(() {
       if (toNursery) _room = RoomKind.nursery;
@@ -643,6 +672,8 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
   /// настолько, чтобы голова мишки была видна: у новорождённого и малыша
   /// она ниже, чем у «ребёнка» на макете ([LessonLift]).
   Future<void> _openLearning() async {
+    // урок ведёт мишка сам (радость верного ответа) — игра снимается
+    _cancelPlay();
     setState(() => _lessonOpen = true);
     _lessonStill.open();
     await showSectionSheet<void>(
@@ -696,6 +727,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
   /// «удивись» ([_accents]).
   void _bearDone() {
     _lessonStill.bearDone();
+    _play.bearDone();
     _life.bearDone();
     _accents.poke();
   }
@@ -746,6 +778,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
         (_life.present || _lessonOpen) &&
         !_life.muted &&
         !_growth.busy &&
+        !_play.busy &&
         !_bath.busy &&
         !_diaper.busy &&
         !_bottleBusy &&
@@ -774,6 +807,8 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
   /// было видно над панелью целиком ([_shopSlot], [_shopCover]); магазин
   /// не закрывается. Закрыли магазин — комната опускается на место.
   Future<void> _openShop({ShopSection? section}) async {
+    // купленное встаёт в комнату на глазах — игра снимается
+    _cancelPlay();
     await showShopSheet(
       context,
       game: widget.game,
@@ -1057,6 +1092,59 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
     _life.muted = false;
   }
 
+  // --- «Поиграть» (КП 4.3, 6.4; заказчик 12.12) -------------------------------
+
+  /// «Поиграть» — кнопка в игровой или облачко «Поиграем?»: игрушка у ковра
+  /// подпрыгивает, мишка — №3 «Удивление» → №31 реакция своего характера →
+  /// №2 «Смех» с двумя подскоками; малыш стадии 2 — «Удивление» → «Смех».
+  /// Игрушка — ближняя к мишке, справа; её нет — слева; нет обеих — играет
+  /// без игрушки (решения заказчика 12.12, [playToySlot]). Новорождённому
+  /// игры нет (ТЗ аниматора: `act_play` — со стадии 2), кнопки у него нет.
+  void _startPlay() {
+    if (!mounted || _play.busy) return;
+    if (_room != RoomKind.nursery) {
+      _playPending = true;
+      return;
+    }
+    _playPending = false;
+    if (_asleep || _furnishing || _growth.busy || _lessonOpen) return;
+    final state = widget.controller.state;
+    final look = playLookOf(
+      hero: _faceCue.heroOr(state.skin),
+      server: state.stage,
+      picked: _faceCue.stage.value,
+    );
+    if (look == null) return;
+    // Сцена ведёт мишку сама: реакции «живого мишки» и ждущие сигналы её
+    // не перебивают (как купание).
+    _life.muted = true;
+    _accents.drop();
+    _play.start(
+      look: look,
+      toySlot: playToySlot(widget.game),
+      reduced: _reduceMotion,
+      onCredit: widget.controller.playWithBear,
+      onEnd: _playEnded,
+    );
+  }
+
+  /// Игра кончилась (доиграл или сняли): «живой мишка» снова слышен.
+  /// Засчитано — `playWithBear` (сервер `record_care('play')`: «Игра» +30,
+  /// «Гигиена» −10, монеты +5, задание дня), облачко «Это было весело!» /
+  /// «Ещё разок, ещё!», ряд колец раскрывается на 3 с.
+  void _playEnded() {
+    _life.muted = false;
+    if (!mounted) return;
+    setState(() {});
+    _maybePlayGrowth();
+  }
+
+  /// Снять игру (ушли из игровой, «Обставить», магазин, урок, рост, уснул).
+  void _cancelPlay() {
+    _playPending = false;
+    _play.abort();
+  }
+
   /// Сцену малыша в ванной сняли посреди смены каким-то ещё путём
   /// ([BathBaby.onDiaperAbort]: сменился вид, герой) — то же, что
   /// [_cancelDiaper]. Если уход уже учтён, ничего не делает.
@@ -1322,6 +1410,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
     if (widget.game.asleep) {
       _cancelBath();
       _cancelDiaper();
+      _cancelPlay();
       _growth.abort();
     }
     setState(() {});
@@ -1484,6 +1573,8 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
   void _onGrowthEvent(GrowthEvent event, GrowthStep step) {
     switch (event) {
       case GrowthEvent.begin:
+        // началась сцена роста — игра снимается (уже смеялся — засчитана)
+        _cancelPlay();
         // своё «живой мишка» не показывает — сцена ведёт мишку сама; у неё
         // свои «Удивление» и радость — ждущий сигнал снимается
         _life.muted = true;
@@ -1668,6 +1759,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
     _growth
       ..onEvent = null
       ..dispose();
+    _play.dispose();
     _faceCue.dispose();
     _roomSwap.dispose();
     _lessonSheet.dispose();
@@ -1944,6 +2036,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
         _faceCue.hero,
         _faceCue.stage,
         _growth.revision,
+        _play,
       ]),
       builder: (context, _) {
         final state = widget.controller.state;
@@ -2057,6 +2150,8 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                         onGrowTest: _growTest,
                         onBearDone: _bearDone,
                         onServeNext: _releaseGap,
+                        play: _play,
+                        onPlay: _startPlay,
                         onOpenCare: () => _open(
                           CareScreen(
                             controller: widget.controller,
@@ -2124,7 +2219,14 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                               // спрячется (заказчик 10.10). Искупали или
                               // сменили подгузник — тоже: видно, как выросла
                               // «Гигиена» (01.12).
-                              revealKey: (_room, _bath.washes, _diaper.changes),
+                              // Поиграли — то же, видно, как выросла «Игра»
+                              // (12.12).
+                              revealKey: (
+                                _room,
+                                _bath.washes,
+                                _diaper.changes,
+                                _play.credits,
+                              ),
                               // анимация роста началась — ряд сворачивается
                               collapseKey: _growth.serial,
                               edgePadding: AppDimens.pagePadding,
@@ -2409,6 +2511,8 @@ class _RoomScene extends StatelessWidget {
     this.onGrowTest,
     this.onBearDone,
     this.onServeNext,
+    required this.play,
+    required this.onPlay,
   });
 
   final BearController controller;
@@ -2568,6 +2672,11 @@ class _RoomScene extends StatelessWidget {
   /// ([KitchenBear.onAte]) или стола коснулись, пока место пустует
   /// (тест 06.12, U-55).
   final VoidCallback? onServeNext;
+
+  /// «Поиграть» (заказчик 12.12): сцена ([PlayDirector]) и кнопка в
+  /// игровой слева внизу, как «Искупаться» в ванной.
+  final PlayDirector play;
+  final VoidCallback onPlay;
 
   /// Открыть список действий ухода (КП 6.4). На макете это отдельный экран
   /// «Что будем делать?», но кнопки, ведущей туда, в макете не видно —
@@ -2758,6 +2867,9 @@ class _RoomScene extends StatelessWidget {
         !shopLift &&
         !lessonOpen &&
         (!tablet || ModalRoute.isCurrentOf(context) != false);
+    // «Поиграть» (заказчик 12.12): пока идёт игра, мишка своих движений не
+    // начинает, облачко молчит, плитки ленты не нажимаются.
+    final playing = play.busy;
     return Stack(
       children: [
         // Потолок — всё, что выше кадра комнаты. Рисуется кодом, пока нет
@@ -3011,6 +3123,7 @@ class _RoomScene extends StatelessWidget {
             visibleBottom: slotBottom,
             onTapItem: (slot, _) => onSlotTap(slot),
             onTapEmpty: onSlotTap,
+            play: room == RoomKind.nursery ? play : null,
           ),
         ),
         // Прежний мишка полосами (`BearView`, старый файл `bear_main.riv`)
@@ -3046,51 +3159,58 @@ class _RoomScene extends StatelessWidget {
                   ? frame.bearHeight
                   : frame.grownBearHeight(grownK),
               resize: growthResize,
-              child: AnimatedSwitcher(
-                duration: Duration(
-                  milliseconds: growth.visible && growth.reduced ? 500 : 300,
-                ),
-                child: look.isBaby || probe.isNotEmpty
-                    ? NurseryBaby(
-                        key: ValueKey('nursery-baby-$probe'),
-                        look: look.isBaby ? look : BabyLook.sitting,
-                        frame: frame,
-                        cue: faceCue,
-                        trait: controller.state.trait,
-                        mood: mood,
-                        onTap: controller.petBear,
-                        onDone: onBearDone,
-                        holdStill: growth.busy || lessonHold,
-                        probe: probe,
-                      )
-                    : Stack(
-                        key: const ValueKey('nursery-child'),
-                        children: [
-                          // Мельче общего роста, стопы на прежней линии:
-                          // девочка 0,85 (заказчик 07.12), мальчик по
-                          // стадиям 0,80 / 0,88 / 0,95 (заказчик 08.12,
-                          // [grownBearScale]).
-                          Positioned.fromRect(
-                            rect: frame.grownBearBox(grownK),
-                            // Без приветственной эмоции при входе (заказчик
-                            // 26.09): мишка просто стоит и дышит.
-                            child: RiveBearTrial(
-                              cue: faceCue,
-                              trait: controller.state.trait,
-                              mood: mood,
-                              skin: controller.state.skin,
-                              // в сцене роста и на уроке — без своих
-                              // разбивок и эмоций
-                              holdStill: growth.busy || lessonHold,
-                              arms: growthArms,
-                              onTap: controller.petBear,
-                              onDone: onBearDone,
-                              // только по фигуре (U-22)
-                              hitFigureOnly: true,
+              // «Поиграть»: два подскока в «Смехе» (у «ребёнка»).
+              child: PlayBearMotion(
+                director: play,
+                height: look.isBaby
+                    ? frame.bearHeight
+                    : frame.grownBearHeight(grownK),
+                child: AnimatedSwitcher(
+                  duration: Duration(
+                    milliseconds: growth.visible && growth.reduced ? 500 : 300,
+                  ),
+                  child: look.isBaby || probe.isNotEmpty
+                      ? NurseryBaby(
+                          key: ValueKey('nursery-baby-$probe'),
+                          look: look.isBaby ? look : BabyLook.sitting,
+                          frame: frame,
+                          cue: faceCue,
+                          trait: controller.state.trait,
+                          mood: mood,
+                          onTap: controller.petBear,
+                          onDone: onBearDone,
+                          holdStill: growth.busy || lessonHold || playing,
+                          probe: probe,
+                        )
+                      : Stack(
+                          key: const ValueKey('nursery-child'),
+                          children: [
+                            // Мельче общего роста, стопы на прежней линии:
+                            // девочка 0,85 (заказчик 07.12), мальчик по
+                            // стадиям 0,80 / 0,88 / 0,95 (заказчик 08.12,
+                            // [grownBearScale]).
+                            Positioned.fromRect(
+                              rect: frame.grownBearBox(grownK),
+                              // Без приветственной эмоции при входе (заказчик
+                              // 26.09): мишка просто стоит и дышит.
+                              child: RiveBearTrial(
+                                cue: faceCue,
+                                trait: controller.state.trait,
+                                mood: mood,
+                                skin: controller.state.skin,
+                                // в сцене роста, на уроке и в игре — без
+                                // своих разбивок и эмоций
+                                holdStill: growth.busy || lessonHold || playing,
+                                arms: growthArms,
+                                onTap: controller.petBear,
+                                onDone: onBearDone,
+                                // только по фигуре (U-22)
+                                hitFigureOnly: true,
+                              ),
                             ),
-                          ),
-                        ],
-                      ),
+                          ],
+                        ),
+                ),
               ),
             ),
           ),
@@ -3108,7 +3228,7 @@ class _RoomScene extends StatelessWidget {
             frame,
             look,
             grownScale: grownK,
-            hidden: growth.visible,
+            hidden: growth.visible || playing,
           ),
         // Ближние места — поверх мишки. Слой занимает только площадь мест,
         // остальное прозрачно для касаний: погладить мишку по-прежнему
@@ -3123,6 +3243,7 @@ class _RoomScene extends StatelessWidget {
             visibleBottom: slotBottom,
             onTapItem: (slot, _) => onSlotTap(slot),
             onTapEmpty: onSlotTap,
+            play: room == RoomKind.nursery ? play : null,
           ),
         ),
         // Действия стоят в самой комнате, а не открываются поверх неё:
@@ -3282,6 +3403,29 @@ class _RoomScene extends StatelessWidget {
               changing: changing,
             ),
           ),
+        // Игровая — «Поиграть» (заказчик 12.12): слева внизу, как
+        // «Искупаться» в ванной и «Уложить спать» в спальне; на телефоне —
+        // под лентой эмоций, слева от лапы, на планшете — над лентой (там
+        // она в нижнем ряду). Лапу и ленту не закрывает. Новорождённому
+        // кнопки нет (`act_play` — со стадии 2, как «Искупаться», U-48). Пока
+        // открыт магазин или урок, идёт сцена роста — кнопка гаснет.
+        if (room == RoomKind.nursery &&
+            !asleep &&
+            !furnishing &&
+            !newborn &&
+            probe.isEmpty)
+          Positioned(
+            left: 16,
+            right: _pawSpace,
+            bottom: tablet
+                ? stripBottom + EmotionTestStrip.height + 8
+                : 34 + navLift,
+            child: _NurseryMenu(
+              shown: !shopLift && !lessonOpen && !growth.visible,
+              playing: playing,
+              onPlay: onPlay,
+            ),
+          ),
         // ⚠ Проверка показателей живого мишки — снять перед публикацией.
         // Одной строкой над лентой эмоций, под ногами мишки (заказчик
         // 10.10: столбиком справа закрывала шкаф и полку). С 10.10
@@ -3338,7 +3482,7 @@ class _RoomScene extends StatelessWidget {
               child: _GrowthGate(
                 director: growth,
                 child: IgnorePointer(
-                  ignoring: !stripShown,
+                  ignoring: !stripShown || playing,
                   child: AnimatedOpacity(
                     opacity: stripShown ? 1 : 0,
                     duration: const Duration(milliseconds: 250),
@@ -3638,6 +3782,45 @@ class _BathMenu extends StatelessWidget {
           },
         ],
       ],
+    );
+  }
+}
+
+/// Кнопка игровой: «Поиграть» (КП 4.3, 6.4; заказчик 12.12). Пока игра
+/// идёт — залита зелёным и не нажимается, как «Искупаться».
+class _NurseryMenu extends StatelessWidget {
+  const _NurseryMenu({
+    required this.shown,
+    required this.playing,
+    required this.onPlay,
+  });
+
+  /// Видна ли: гаснет, пока открыт магазин или урок, идёт сцена роста.
+  final bool shown;
+
+  /// Игра идёт.
+  final bool playing;
+  final VoidCallback onPlay;
+
+  @override
+  Widget build(BuildContext context) {
+    return IgnorePointer(
+      ignoring: !shown,
+      child: AnimatedOpacity(
+        opacity: shown ? 1 : 0,
+        duration: const Duration(milliseconds: 250),
+        child: _ActionRow(
+          children: [
+            _Pill(
+              key: const ValueKey('nursery-play'),
+              label: context.l10n.nurseryActionPlay,
+              icon: Icons.sports_baseball_outlined,
+              selected: playing,
+              onTap: playing ? null : onPlay,
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

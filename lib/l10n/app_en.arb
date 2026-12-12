@@ -9,6 +9,7 @@
   "ageYears": "{count, plural, one{{count} year} other{{count} years}}",
   "appTitle": "TeddyTales",
   "bathActionWash": "Take a bath",
+  "nurseryActionPlay": "Play",
   "bedroomActionSleep": "Put to bed",
   "bedroomWakeTogether": "Let's wake up together",
   "bedroomAlarmQuestion": "What time should the alarm ring?",

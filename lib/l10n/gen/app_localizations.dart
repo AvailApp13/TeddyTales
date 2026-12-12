@@ -154,6 +154,12 @@ abstract class AppLocalizations {
   /// **'Искупаться'**
   String get bathActionWash;
 
+  /// Кнопка в игровой слева внизу: мишка играет с игрушкой у ковра (КП 4.3, 6.4; заказчик 12.12)
+  ///
+  /// In ru, this message translates to:
+  /// **'Поиграть'**
+  String get nurseryActionPlay;
+
   /// No description provided for @bedroomActionSleep.
   ///
   /// In ru, this message translates to:
