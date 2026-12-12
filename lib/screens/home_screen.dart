@@ -1450,6 +1450,10 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
     }
     _maybePlayGrowth();
     _toastBonuses();
+    // Запуск был из кеша, а «гостил у бабушки» пришло с поздним ответом
+    // сервера (план 12.12). Окна запуска ещё идут — строка дождётся их
+    // конца там же, где обычно ([_maybeWelcomeBack] последним).
+    if (!_launching && widget.game.welcomeBack) _maybeWelcomeBack();
   }
 
   /// Монеты-бонус пришли с сервера — короткой плашкой сверху, откуда они:

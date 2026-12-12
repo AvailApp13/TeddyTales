@@ -239,6 +239,12 @@ class ProgressSync {
   }
 
   Future<bool> _buy(String itemId) async {
+    // Запуск из кеша, сервер ещё догоняется (заказчик 12.12: «ждёт
+    // сервер»): вещь уже в комнате, покупка ждёт подключения, а не
+    // откатывается у игрока на глазах. Не подключились — отказ, как без
+    // сети: списать монеты может только сервер (КП 11.1).
+    final catchUp = _catchUp;
+    if (catchUp != null) await catchUp;
     try {
       _apply(await store.buyItem(itemId));
       return true;
@@ -331,22 +337,60 @@ class ProgressSync {
   /// фона: связь к этому моменту часто уже есть.
   Future<void> retry() => _drain();
 
-  bool _reconnecting = false;
+  /// Сколько фон ждёт сервер (план 12.12). Игрок в это время играет, а не
+  /// смотрит на колесо, поэтому предел длиннее, чем при запуске: раньше те
+  /// же 8 с на 2–3 запроса подряд из Китая почти не укладывались, и
+  /// подключение растягивалось на минуты.
+  static const Duration backgroundWait = Duration(seconds: 30);
+
+  /// Подключение, которое идёт сейчас. Пока оно идёт, покупки ждут его
+  /// ([_buy]), а повторный [reconnect] получает тот же итог.
+  Future<bool>? _catchUp;
+
+  /// Идёт ли подключение к серверу после запуска без него.
+  bool get catchingUp => _catchUp != null;
+
+  /// Снимок, с которым подключились ([reconnect] вернул `true`): по нему
+  /// игра включает то, что без сервера выключено (имя, «гостил у
+  /// бабушки»). `null` — ещё не подключались.
+  PetSnapshot? get connectedWith => _connectedWith;
+  PetSnapshot? _connectedWith;
 
   /// Запуск был без сети, а теперь сервер отвечает: дальше работаем с ним
   /// (проверка 17.11 — раньше приложение до перезапуска оставалось в
   /// памяти, а действия терялись). Уход, сыгранный без сети, уходит на
   /// сервер по порядку; снимок сервера становится истиной. `true` —
   /// подключились.
+  ///
+  /// [loading] — запрос, начатый ещё при запуске (`BootResult.pendingLoad`):
+  /// его ответ и берётся, нового не шлём. Мишка подрос, пока сервер
+  /// догонялся, — играет сцена роста, как при росте в игре ([_apply];
+  /// заказчик 12.12).
   Future<bool> reconnect(
     ProgressStore online, {
-    Duration timeout = const Duration(seconds: 8),
-  }) async {
+    Future<PetSnapshot>? loading,
+    Duration timeout = backgroundWait,
+  }) {
+    if (store is! MemoryStore) return Future.value(false);
+    final running = _catchUp;
+    if (running != null) return running;
+    late final Future<bool> next;
+    next = _connect(online, loading ?? online.load(), timeout).whenComplete(() {
+      if (identical(_catchUp, next)) _catchUp = null;
+    });
+    return _catchUp = next;
+  }
+
+  Future<bool> _connect(
+    ProgressStore online,
+    Future<PetSnapshot> loading,
+    Duration timeout,
+  ) async {
     final offline = store;
-    if (offline is! MemoryStore || _reconnecting) return false;
-    _reconnecting = true;
+    if (offline is! MemoryStore) return false;
     try {
-      final snapshot = await online.load().timeout(timeout);
+      final snapshot = await loading.timeout(timeout);
+      _connectedWith = snapshot;
       store = online;
       _apply(snapshot);
       for (final action in [...offline.pending]) {
@@ -360,8 +404,6 @@ class ProgressSync {
     } on Object catch (error) {
       debugPrint('[TeddyTales] сервер пока не отвечает: $error');
       return false;
-    } finally {
-      _reconnecting = false;
     }
   }
 

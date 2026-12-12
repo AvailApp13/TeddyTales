@@ -38,13 +38,21 @@ abstract final class BackendConfig {
   static bool get isConfigured => url.isNotEmpty && publishableKey.isNotEmpty;
 }
 
+/// Что запуску нужно от сервера: вход, загрузка мишки, учётная запись. В
+/// приложении — [SupabaseStore]; в тестах запуска — подмена с задержками
+/// вместо настоящей сети (`test/fast_start_test.dart`).
+abstract interface class BootBackend implements ProgressStore, AccountAuth {
+  /// Id игрока, если на телефоне есть его вход (и без связи тоже).
+  String? get playerId;
+}
+
 /// Прогресс на сервере (КП 1.4).
 ///
 /// Класс намеренно тонкий: он переводит вызовы в запросы и обратно, но сам
 /// ничего не считает. Вся игровая арифметика — начисление монет, падение
 /// показателей, цена предмета — живёт в функциях базы, потому что считать
 /// это на клиенте значит позволить клиенту считать это как ему выгодно.
-class SupabaseStore implements ProgressStore, AccountAuth {
+class SupabaseStore implements BootBackend {
   SupabaseStore(this._client);
 
   /// Поднимает Supabase и отдаёт хранилище. Вызывается один раз при старте.
@@ -65,6 +73,7 @@ class SupabaseStore implements ProgressStore, AccountAuth {
 
   /// Id игрока, под которым вошли на этом телефоне (сохранённый вход есть и
   /// без связи). `null` — не входили.
+  @override
   String? get playerId => _client.auth.currentUser?.id;
 
   @override
@@ -295,16 +304,36 @@ class SupabaseStore implements ProgressStore, AccountAuth {
     // и отдаёт снимок. Отсюда же берётся id мишки для всех действий.
     // Пояс — для распорядка дня: завтрак, обед, ужин и «пора спать» по
     // местному времени (миграция 0016).
-    final snapshot = await _snapshot('open_account', {
-      'p_tz_offset_min': DateTime.now().timeZoneOffset.inMinutes,
-    });
+    final snapshot = await loadTogether(
+      account: () => _snapshot('open_account', {
+        'p_tz_offset_min': DateTime.now().timeZoneOffset.inMinutes,
+      }),
+      slots: _roomSlots,
+    );
+    _petId = snapshot.petId;
+    return snapshot;
+  }
+
+  /// Мишка и места вещей — двумя запросами одновременно, а не по очереди
+  /// (план 12.12, быстрый запуск): из Китая до Сингапура запрос идёт
+  /// 3–6 с, и по очереди загрузка не укладывалась в 8 с запуска. Места
+  /// вещей мишки не ждут: им нужен только вход (`room_layout` по id
+  /// игрока), а стартовую комнату сервер ставит ещё при регистрации.
+  @visibleForTesting
+  static Future<PetSnapshot> loadTogether({
+    required Future<PetSnapshot> Function() account,
+    required Future<Map<String, String>> Function() slots,
+  }) async {
+    // Места ошибок не бросают (`_roomSlots` ловит их сам): если мишка не
+    // пришёл, брошенный запрос мест никого не роняет.
+    final places = slots();
+    final snapshot = await account();
     if (snapshot.petId.isEmpty) {
       throw const ProgressStoreException(
         'open_account вернула снимок без мишки',
       );
     }
-    _petId = snapshot.petId;
-    return snapshot.copyWith(slots: await _roomSlots());
+    return snapshot.copyWith(slots: await places);
   }
 
   /// Где что стоит в игровой (`room_layout.slot`, миграция 0032): снимок
@@ -459,6 +488,12 @@ class SupabaseStore implements ProgressStore, AccountAuth {
 
   @override
   Future<Map<String, dynamic>> config() async {
+    // Четыре таблицы — одновременно, а не по очереди (план 12.12): при
+    // медленной связи цены и тексты приходят за время одного запроса.
+    // Тексты ошибок не бросают (`_content` ловит их сам).
+    final phrases = _content('phrases');
+    final notificationTexts = _content('notification_texts');
+    final eduTasks = _content('edu_tasks');
     try {
       final rows = await _client.from('game_config').select('key, value');
       return {
@@ -466,9 +501,9 @@ class SupabaseStore implements ProgressStore, AccountAuth {
         // Реплики и тексты уведомлений из панели (КП 15.3) — рядом с
         // настройками, под своими ключами. Не прочитались — приложение
         // говорит текстами из кода, настройки от этого не страдают.
-        kPhrasesKey: await _content('phrases'),
-        kNotificationTextsKey: await _content('notification_texts'),
-        kEduTasksKey: await _content('edu_tasks'),
+        kPhrasesKey: await phrases,
+        kNotificationTextsKey: await notificationTexts,
+        kEduTasksKey: await eduTasks,
       };
     } on Object catch (error) {
       throw ProgressStoreException(

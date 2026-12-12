@@ -19,6 +19,7 @@ class BootResult {
     this.hasSession = false,
     this.fromCache = false,
     this.playerId,
+    this.pendingLoad,
   });
 
   final ProgressStore store;
@@ -50,6 +51,13 @@ class BootResult {
   /// нему выбор языка на телефоне привязан к учётке (U-01).
   final String? playerId;
 
+  /// Сервер не успел за [Bootstrap.cacheWait], и игра открылась на своём
+  /// мишке из кеша: это тот самый запрос, начатый при запуске, — он ещё
+  /// идёт, и игра дожидается его в фоне (`ProgressSync.reconnect`). Новый
+  /// запрос вместо него не шлётся: второй `open_account` подряд не вернул бы
+  /// «гостил у бабушки» (миграция 0016). `null` — ждать нечего.
+  final Future<PetSnapshot>? pendingLoad;
+
   /// Почему не вышло. Показывать пользователю не нужно, но в отладке это
   /// единственный способ отличить «нет сети» от «сломали схему».
   final String? error;
@@ -66,22 +74,42 @@ class BootResult {
 /// неотвечающей сетью висит на пустом экране до срабатывания системного
 /// таймаута, а это десятки секунд — пользователь успевает решить, что оно
 /// сломано, и закрыть его.
+///
+/// Быстрый запуск (заказчик 12.12, перед показом в Китае: сервер в
+/// Сингапуре, запрос оттуда идёт 3–6 с). Вход и свой мишка в кеше есть —
+/// сервер ждём не дольше [cacheWait], дальше игра открывается на своём
+/// мишке из кеша, а начатый запрос догоняет в фоне ([BootResult.pendingLoad]).
+/// Раньше игрок смотрел на «Загружаем мишку…» до 8 с. Кеша нет (первый
+/// запуск) — показывать нечего, ждём сервер, как раньше, до [timeout] на шаг.
 abstract final class Bootstrap {
+  /// Предел каждого шага, когда показать нечего: подключение, вход,
+  /// загрузка мишки.
   static const Duration timeout = Duration(seconds: 8);
+
+  /// Вход и кеш есть: столько ждём сервер, прежде чем открыть своего мишку
+  /// из кеша (заказчик 12.12: «2 с»). При обычной сети сервер успевает —
+  /// игра открывается сразу с ним, как раньше.
+  static const Duration cacheWait = Duration(seconds: 2);
 
   /// [guest] — человек нажал «Пропустить» (или способ входа, который ещё
   /// не подключён): пускаем без регистрации, анонимно (КП 1.2). Иначе без
   /// сохранённой сессии ничего не заводим — сначала стартовая страница.
-  static Future<BootResult> start({bool guest = false}) async {
-    final cache = await LocalCache.open();
+  ///
+  /// [connect] и [openCache] — подмена сервера и кеша в тестах запуска.
+  static Future<BootResult> start({
+    bool guest = false,
+    @visibleForTesting Future<BootBackend> Function()? connect,
+    @visibleForTesting Future<LocalCache?> Function()? openCache,
+  }) async {
+    final cache = await (openCache ?? LocalCache.open)();
 
-    if (!BackendConfig.isConfigured) {
+    if (connect == null && !BackendConfig.isConfigured) {
       return _offline('бэкенд не настроен', cache);
     }
 
-    final SupabaseStore store;
+    final BootBackend store;
     try {
-      store = await SupabaseStore.connect().timeout(timeout);
+      store = await (connect ?? SupabaseStore.connect)().timeout(timeout);
     } on Object catch (error) {
       debugPrint('[TeddyTales] офлайн: $error');
       return _offline(error.toString(), cache);
@@ -99,9 +127,41 @@ abstract final class Bootstrap {
       );
     }
 
+    // Открыть из кеша, не дожидаясь сервера, можно только тому, кто уже
+    // входил на этом телефоне: кеш — его мишка (после «Выйти» кеш
+    // стирается, `AppRoot._signOut`). Гость, который только что нажал
+    // «Пропустить», ждёт своего мишку с сервера.
+    final saved = store.isSignedIn ? cache?.load() : null;
+
     try {
       await store.signIn().timeout(timeout);
-      final snapshot = await store.load().timeout(timeout);
+      final loading = store.load();
+      final PetSnapshot snapshot;
+      if (saved == null) {
+        snapshot = await loading.timeout(timeout);
+      } else {
+        final quick = await _within(loading, cacheWait);
+        if (quick == null) {
+          // Сервер не успел — свой мишка из кеша (КП 1.1), запрос
+          // дожидается в фоне. Ошибка запроса после этой точки — не
+          // ошибка запуска: её примет фон (`ProgressSync.reconnect`).
+          loading.ignore();
+          debugPrint('[TeddyTales] сервер не ответил за $cacheWait — из кеша');
+          return BootResult(
+            store: MemoryStore(initial: saved),
+            snapshot: saved,
+            isOnline: false,
+            cache: cache,
+            error: 'сервер не ответил за $cacheWait',
+            auth: store,
+            hasSession: true,
+            fromCache: true,
+            playerId: store.playerId,
+            pendingLoad: loading,
+          );
+        }
+        snapshot = quick;
+      }
       // Свежий ответ сразу уходит в кеш: следующий запуск без сети покажет
       // его, а не пустого новорождённого.
       await cache?.save(snapshot);
@@ -133,6 +193,17 @@ abstract final class Bootstrap {
       );
     }
   }
+
+  /// Ответ сервера — не дольше [wait]; не успел — `null`, ошибка — как есть.
+  static Future<PetSnapshot?> _within(
+    Future<PetSnapshot> loading,
+    Duration wait,
+  ) =>
+      // Через then<…?>: у Future<PetSnapshot> timeout с ответом `null`
+      // падал бы на проверке типа (так же в `launch_wait.dart`).
+      loading
+          .then<PetSnapshot?>((snapshot) => snapshot)
+          .timeout(wait, onTimeout: () => null);
 
   static BootResult _offline(String reason, LocalCache? cache) {
     // Последнее, что видел игрок, лучше пустого места: он вернётся к своему

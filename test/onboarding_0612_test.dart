@@ -128,40 +128,32 @@ void main() {
   });
 
   group('Без интернета при первом запуске (U-16)', () {
-    test('экран «нужен интернет» — только у новичка без сети', () {
+    test('экран «нужен интернет» — когда своего мишки нет', () {
       expect(
         needsInternetForBirth(
           hasRealSnapshot: false,
-          hasSession: false,
           artifact: false,
           demo: false,
         ),
         isTrue,
       );
-      // Свой мишка в кеше или уже входил — играет офлайн, как раньше.
+      // Свой мишка в кеше — играет офлайн, как раньше.
       expect(
         needsInternetForBirth(
           hasRealSnapshot: true,
-          hasSession: false,
           artifact: false,
           demo: false,
         ),
         isFalse,
       );
-      expect(
-        needsInternetForBirth(
-          hasRealSnapshot: false,
-          hasSession: true,
-          artifact: false,
-          demo: false,
-        ),
-        isFalse,
-      );
+      // Вход есть, а мишки нет (план 12.12: вход гостем успел, мишка —
+      // нет) — тоже «нужен интернет», не показной «подросший» мишка.
+      // Входил ли человек, функция больше не спрашивает: до 12.12 вход
+      // спасал от этого экрана — `test/fast_start_test.dart`.
       // Живое приложение заказчика и демо-съёмки — показ остаётся.
       expect(
         needsInternetForBirth(
           hasRealSnapshot: false,
-          hasSession: false,
           artifact: true,
           demo: false,
         ),
@@ -170,7 +162,6 @@ void main() {
       expect(
         needsInternetForBirth(
           hasRealSnapshot: false,
-          hasSession: false,
           artifact: false,
           demo: true,
         ),
