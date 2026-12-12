@@ -86,6 +86,8 @@ class _FakeStore implements ProgressStore {
   @override
   Future<PetSnapshot> completeRecipe(String recipeId) async {
     if (failing) throw const ProgressStoreException('нет сети');
+    final code = rejectWith;
+    if (code != null) throw ProgressStoreException('отказ', code: code);
     recipes.add(recipeId);
     return answer;
   }
@@ -136,8 +138,15 @@ class _FakeStore implements ProgressStore {
     if (placed && slot != null) slots[slot] = itemId;
   }
 
+  /// Настройки сервера (`game_config`) и сколько раз их читали.
+  Map<String, dynamic> configAnswer = const {};
+  int configReads = 0;
+
   @override
-  Future<Map<String, dynamic>> config() async => const {};
+  Future<Map<String, dynamic>> config() async {
+    configReads++;
+    return configAnswer;
+  }
 
   int gifts = 0;
 
@@ -526,6 +535,82 @@ void main() {
       it.store.failing = false;
       await it.sync.retry();
       expect(it.store.dishes, [FoodCatalog.dishes.first.id]);
+    });
+  });
+
+  group('«Я сыт!»: сервер не кормит сытого (TT409)', () {
+    tearDown(FoodRules.reset);
+
+    test('блюдо: монеты и «Еда» — как до нажатия, порог перечитан', () async {
+      final it = _setUp();
+      it.game.earn(50);
+      it.bear.takeBackFood(it.bear.stats.food - 90);
+      expect(it.bear.stats.food, 90);
+      it.store.rejectWith = ProgressStoreException.bearFull;
+      it.store.configAnswer = {
+        'food_rules': {'refuse_at': 95},
+      };
+      final dish = FoodCatalog.dishes.first;
+
+      // Телефон порога ещё не знает (настройки прочитаны при 0) — ест.
+      expect(it.game.offerDish(dish), FoodOffer.fed);
+      expect(it.game.coins, 50 - dish.price);
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+
+      expect(it.game.coins, 50, reason: 'списания нет');
+      expect(it.bear.stats.food, closeTo(90, 1e-9), reason: 'не съедено');
+      expect(it.game.fullRefused, (id: dish.id, recipe: false));
+      expect(it.store.configReads, 1, reason: 'порог перечитан');
+      expect(FoodRules.refuseAt, 95);
+      expect(it.sync.pendingCount, 0);
+
+      // Дальше отказ — сразу на телефоне, без сервера.
+      it.bear.feedBear(amount: 96 - it.bear.stats.food);
+      expect(it.game.offerDish(dish), FoodOffer.full);
+      expect(it.game.coins, 50);
+    });
+
+    test('рецепт: награда снята, приготовленное не съедено', () async {
+      final it = _setUp();
+      it.game.earn(30);
+      it.bear.takeBackFood(it.bear.stats.food - 80);
+      it.store.rejectWith = ProgressStoreException.bearFull;
+      final recipe = FoodCatalog.recipes.first;
+
+      it.game.completeRecipe(recipe);
+      expect(it.game.coins, 30 + recipe.reward, reason: 'на экране сразу');
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+
+      expect(it.game.coins, 30, reason: 'награды не было');
+      expect(it.bear.stats.food, closeTo(80, 1e-9));
+      expect(it.game.fullRefused, (id: recipe.id, recipe: true));
+      expect(it.store.recipes, isEmpty);
+    });
+
+    test('рецепт: другой отказ — награда тоже снята, но не «сыт»', () async {
+      final it = _setUp();
+      it.game.earn(30);
+      it.store.rejectWith = ProgressStoreException.notFound;
+      final recipe = FoodCatalog.recipes.first;
+
+      it.game.completeRecipe(recipe);
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+
+      expect(it.game.coins, 30);
+      expect(it.game.fullRefused, isNull);
+      expect(it.store.configReads, 0);
+    });
+
+    test('принят — награда остаётся, баланс с сервера', () async {
+      final it = _setUp();
+      final recipe = FoodCatalog.recipes.first;
+
+      it.game.completeRecipe(recipe);
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+
+      expect(it.store.recipes, [recipe.id]);
+      expect(it.game.coins, 100, reason: 'баланс — с сервера');
+      expect(it.game.fullRefused, isNull);
     });
   });
 

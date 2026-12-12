@@ -1497,6 +1497,22 @@
   "restorePurchasesHint": "Вернуть купленное в App Store или Google Play",
   "restorePurchasesStarted": "Проверяем покупки…",
   "kitchenBottle": "Бутылочка",
+  "kitchenFullDish": "Спасибо, я сыт!",
+  "@kitchenFullDish": {
+    "description": "Облачко «Я сыт!» на кухне: сытому мишке предлагают блюдо или бутылочку (КП 6.4). ⚠ zh — новый (12.12), вычитка носителем"
+  },
+  "kitchenFullDishGirl": "Спасибо, я сыта!",
+  "@kitchenFullDishGirl": {
+    "description": "То же для героини-девочки. ⚠ zh — новый (12.12), вычитка носителем"
+  },
+  "kitchenFullCook": "Я уже наелся. Давайте попозже?",
+  "@kitchenFullCook": {
+    "description": "Облачко «Я сыт!» на кухне: сытому мишке выбирают рецепт, готовка не начинается. ⚠ zh — новый (12.12), вычитка носителем"
+  },
+  "kitchenFullCookGirl": "Я уже наелась. Давайте попозже?",
+  "@kitchenFullCookGirl": {
+    "description": "То же для героини-девочки. ⚠ zh — новый (12.12), вычитка носителем"
+  },
   "bathActionDiaper": "Подгузник",
   "dishFish": "Рыба",
   "dishChicken": "Курица",

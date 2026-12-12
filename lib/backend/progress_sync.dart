@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 
 import '../bear/bear_action.dart';
 import '../bear/bear_controller.dart';
+import '../game/food.dart' show FoodRules;
 import '../game/game_state.dart';
 import '../game/referral_info.dart';
 import 'memory_store.dart';
@@ -56,7 +57,7 @@ class ProgressSync {
     if (!localOnly) {
       game.onBuy = buy;
       game.onDish = dish;
-      game.onRecipe = (recipeId) => unawaited(recipe(recipeId));
+      game.onRecipe = recipe;
     }
     game.onLevelDone = (categoryId, level) =>
         unawaited(levelDone(categoryId, level));
@@ -122,13 +123,14 @@ class ProgressSync {
     return job.done.future;
   }
 
-  /// Блюдо за монеты (КП 8.2). `true` — сервер списал и накормил, `false`
-  /// — отказал (не хватило монет, нет такого блюда).
+  /// Блюдо за монеты (КП 8.2): [FoodAnswer.fed] — сервер списал и
+  /// накормил, [FoodAnswer.full] — отказал, мишка сыт («Я сыт!»),
+  /// [FoodAnswer.rejected] — другой отказ (не хватило монет, нет блюда).
   ///
   /// Без связи ответ ждёт, пока блюдо не уедет: монеты уже списаны на
   /// экране, и вернуть их можно только по отказу сервера.
-  Future<bool> dish(String dishId) =>
-      _enqueue(_Job((store) => store.feedDish(dishId)));
+  Future<FoodAnswer> dish(String dishId) =>
+      _food(_Job((store) => store.feedDish(dishId)));
 
   /// Бутылочка новорождённого — уход «покормить» (КП 6.4): сервер
   /// прибавляет сытость и монеты за уход своей функцией `record_care`. Через
@@ -137,9 +139,31 @@ class ProgressSync {
   Future<bool> bottle() =>
       _enqueue(_Job((store) => store.recordCare(BearAction.feed)));
 
-  /// Приготовленный рецепт (КП 8.4): награду начисляет сервер.
-  Future<bool> recipe(String recipeId) =>
-      _enqueue(_Job((store) => store.completeRecipe(recipeId)));
+  /// Приготовленный рецепт (КП 8.4): награду начисляет сервер. Ответ — как
+  /// у [dish].
+  Future<FoodAnswer> recipe(String recipeId) =>
+      _food(_Job((store) => store.completeRecipe(recipeId)));
+
+  /// Еда в общей очереди и что ответил сервер. «Сыт» (`TT409`) — порог у
+  /// сервера не тот, что телефон прочитал при входе (его поставили, пока
+  /// приложение было открыто): настройки перечитываются, и следующий отказ —
+  /// сразу на телефоне ([FoodRules]).
+  Future<FoodAnswer> _food(_Job job) async {
+    if (await _enqueue(job)) return FoodAnswer.fed;
+    if (job.rejectedCode != ProgressStoreException.bearFull) {
+      return FoodAnswer.rejected;
+    }
+    unawaited(_refreshFoodRules());
+    return FoodAnswer.full;
+  }
+
+  Future<void> _refreshFoodRules() async {
+    try {
+      FoodRules.apply(await store.config());
+    } on Object catch (error) {
+      debugPrint('[TeddyTales] порог сытости не перечитан: $error');
+    }
+  }
 
   /// Сообщает о пройденном уровне обучения (КП 9.5).
   ///
@@ -315,6 +339,7 @@ class ProgressSync {
             // дальше, а тот, кто ждёт ответа, откатит своё.
             debugPrint('[TeddyTales] сервер отказал: $error');
             _online = true;
+            job.rejectedCode = error.code;
             job.done.complete(false);
             _queue.removeAt(0);
             continue;
@@ -469,4 +494,7 @@ class _Job {
 
   final Future<PetSnapshot> Function(ProgressStore store) send;
   final Completer<bool> done = Completer<bool>();
+
+  /// Код отказа сервера (`TT409` и др.), если отказал.
+  String? rejectedCode;
 }

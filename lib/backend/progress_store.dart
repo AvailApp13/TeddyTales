@@ -125,6 +125,10 @@ class ProgressStoreException implements Exception {
   static const String notYourPet = 'TT403';
   static const String notFound = 'TT404';
   static const String alreadyOwned = 'TT409';
+
+  /// Тот же код у еды: «Мишка сыт» (`check_hungry` в `feed_dish` и
+  /// `complete_recipe`, миграция 0016; «Я сыт!»).
+  static const String bearFull = 'TT409';
   static const String tooLate = 'TT410';
   static const String limitReached = 'TT429';
 

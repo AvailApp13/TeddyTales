@@ -343,6 +343,138 @@ class _PetSpeechBubbleState extends State<PetSpeechBubble>
   }
 }
 
+/// Реплика по событию, текст которой задаёт сцена, — «Спасибо, я сыт!» на
+/// кухне (КП 6.4; макет 12.12, вариант А). Облачко то же, что в игровой
+/// ([PetSpeechBubble], CLAUDE.md «Главный экран»): всплывает за 250 мс,
+/// печатается по [PetSpeechBubble.msPerChar] мс на букву, через
+/// [PetSpeechBubble.hold] тает, чуть поднимаясь; хвостик из кружков — к
+/// голове ([tailTo]). Касаний не ловит.
+///
+/// Говорит, когда растёт [serial]. Появилось заново (вернулись на кухню) —
+/// молчит: прошлый отказ не повторяется.
+class SayBubble extends StatefulWidget {
+  const SayBubble({
+    super.key,
+    required this.text,
+    required this.serial,
+    this.tailTo,
+  });
+
+  final String text;
+
+  /// Номер реплики: вырос — облачко печатает [text] заново.
+  final int serial;
+
+  /// Куда тянется хвостик — как у [PetSpeechBubble.tailTo].
+  final Offset? tailTo;
+
+  @override
+  State<SayBubble> createState() => _SayBubbleState();
+}
+
+class _SayBubbleState extends State<SayBubble> with TickerProviderStateMixin {
+  late final AnimationController _in = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 250),
+  );
+  late final AnimationController _type = AnimationController(vsync: this);
+  late final AnimationController _hold = AnimationController(
+    vsync: this,
+    duration: PetSpeechBubble.hold,
+  );
+  late final AnimationController _out = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 320),
+  );
+
+  /// Говорит ли сейчас (от всплытия до конца таяния).
+  bool _shown = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _in.addStatusListener((s) {
+      if (s == AnimationStatus.completed) _type.forward(from: 0);
+    });
+    _type.addStatusListener((s) {
+      if (s == AnimationStatus.completed) _hold.forward(from: 0);
+    });
+    _hold.addStatusListener((s) {
+      if (s == AnimationStatus.completed) _out.forward(from: 0);
+    });
+    _out.addStatusListener((s) {
+      if (s == AnimationStatus.completed && mounted) {
+        setState(() => _shown = false);
+      }
+    });
+  }
+
+  @override
+  void didUpdateWidget(SayBubble old) {
+    super.didUpdateWidget(old);
+    if (widget.serial != old.serial && widget.text.isNotEmpty) _say();
+  }
+
+  void _say() {
+    _type.duration = Duration(
+      milliseconds: PetSpeechBubble.msPerChar * widget.text.length,
+    );
+    _hold.reset();
+    _out.reset();
+    _type.reset();
+    _shown = true;
+    _in.forward(from: 0);
+  }
+
+  @override
+  void dispose() {
+    _in.dispose();
+    _type.dispose();
+    _hold.dispose();
+    _out.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!_shown) return const SizedBox.shrink();
+    final text = widget.text;
+    final style = glassText(12.5, 700, color: AppColors.textPrimary);
+    return IgnorePointer(
+      child: AnimatedBuilder(
+        animation: Listenable.merge([_in, _type, _out]),
+        builder: (context, _) {
+          final appear = Curves.easeOutBack.transform(_in.value);
+          final leave = Curves.easeIn.transform(_out.value);
+          final shown = (text.length * _type.value).round();
+          return Opacity(
+            opacity: (_in.value * (1 - leave)).clamp(0.0, 1.0),
+            child: Transform.translate(
+              offset: Offset(0, -14 * leave),
+              child: Transform.scale(
+                scale: 0.8 + 0.2 * appear,
+                alignment: Alignment.bottomRight,
+                child: CustomPaint(
+                  painter: _CloudPainter(tailTo: widget.tailTo),
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 15, 16, 15),
+                    child: TypedText(
+                      text: text,
+                      shown: shown,
+                      caret: shown < text.length,
+                      style: style,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
 /// Реплика, напечатанная до [shown] букв, с курсором после последней.
 ///
 /// Тест 06.12, U-45: перед концом фразы слово вместе с курсором на миг

@@ -2325,6 +2325,18 @@ class AppLocalizationsRu extends AppLocalizations {
   String get kitchenBottle => 'Бутылочка';
 
   @override
+  String get kitchenFullDish => 'Спасибо, я сыт!';
+
+  @override
+  String get kitchenFullDishGirl => 'Спасибо, я сыта!';
+
+  @override
+  String get kitchenFullCook => 'Я уже наелся. Давайте попозже?';
+
+  @override
+  String get kitchenFullCookGirl => 'Я уже наелась. Давайте попозже?';
+
+  @override
   String get bathActionDiaper => 'Подгузник';
 
   @override
