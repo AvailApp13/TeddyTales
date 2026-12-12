@@ -2,6 +2,7 @@
   "permissions": {
     "allow": [
       "mcp__ElevenLabs",
+      "mcp__ElevenLabs__*",
       "mcp__Higgsfield",
       "mcp__32fb6f4f-19f5-43a7-93e7-08f67a96af7b",
       "mcp__Higgsfield__balance",
@@ -39,7 +40,23 @@
       "Bash",
       "Read",
       "Write",
-      "Edit"
+      "Edit",
+      "mcp__ElevenLabs__creative_run_flow_nodes",
+      "mcp__ElevenLabs__creative_generate_image",
+      "mcp__ElevenLabs__creative_generate_video",
+      "mcp__ElevenLabs__creative_edit_image",
+      "mcp__ElevenLabs__creative_get_flow_run_status",
+      "mcp__ElevenLabs__creative_get_flow",
+      "mcp__ElevenLabs__creative_get_generations",
+      "mcp__ElevenLabs__creative_update_node",
+      "mcp__ElevenLabs__creative_add_flow_node",
+      "mcp__ElevenLabs__creative_add_flow_asset_node",
+      "mcp__ElevenLabs__creative_connect_flow_nodes",
+      "mcp__ElevenLabs__creative_create_flow",
+      "mcp__ElevenLabs__creative_get_model_schema",
+      "mcp__ElevenLabs__creative_get_model_guide",
+      "mcp__ElevenLabs__creative_get_available_assets",
+      "mcp__ElevenLabs__account_get_usage"
     ]
   }
 }
