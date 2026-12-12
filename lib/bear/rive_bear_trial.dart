@@ -11,6 +11,7 @@ import 'bear_face_logic.dart';
 import 'bear_file_cache.dart';
 import 'bear_idle_schedule.dart';
 import 'bear_rig_spec.dart';
+import 'bear_variety.dart';
 
 /// ⚠ ПРОВЕРКА ФАЙЛА АНИМАТОРА — не финальный мишка (заказчик 26.09:
 /// «ставь в игровую на проверку»).
@@ -592,11 +593,24 @@ class BearArmPose {
 
 /// Кто просит выражение: экран дёргает [show], мишка откликается.
 class BearFaceCue extends ChangeNotifier {
+  BearFaceCue({BearVariety? variety}) : variety = variety ?? BearVariety();
+
   BearFace? _face;
   int _serial = 0;
+  bool _userTap = false;
 
   BearFace? get face => _face;
   int get serial => _serial;
+
+  /// Разные реакции на повторные действия (КП 4.7, заказчик 12.12): один
+  /// счёт «подряд» на все комнаты — тап, еда, бутылочка, игра, купание,
+  /// пробуждение.
+  final BearVariety variety;
+
+  /// Последний сигнал — касание игрока ([tap]): мишка сам выбирает ответ
+  /// ([BearVariety.tapFace]). Сигнал [show] с [BearFace.touch] — ровно №31
+  /// (шаг «Поиграть», плитка ленты).
+  bool get userTap => _userTap;
 
   /// ⚠ Проверка второго героя (заказчик 14.10): какого героя показать
   /// вместо настоящего (пол выдаёт сервер при рождении, КП 2.4) — плитка
@@ -617,6 +631,16 @@ class BearFaceCue extends ChangeNotifier {
 
   void show(BearFace face) {
     _face = face;
+    _userTap = false;
+    _serial++;
+    notifyListeners();
+  }
+
+  /// Игрок коснулся мишка (кухня — тап по мишку за столом): ответ — по
+  /// правилам [BearVariety.tapFace], один на всех мишек этого сигнала.
+  void tap() {
+    _face = BearFace.touch;
+    _userTap = true;
     _serial++;
     notifyListeners();
   }
@@ -675,7 +699,12 @@ class RiveBearTrial extends StatefulWidget {
     this.hitFigureOnly = false,
     this.touch,
     this.baby,
+    this.newborn = false,
   });
+
+  /// Новорождённый (колыбель; в игровой и на кухне это говорит [baby]):
+  /// на тап — только тихие ответы (КП 4.7, `BearVariety.tapFace`).
+  final bool newborn;
 
   /// Свой покой малыша стадий 1–2 ([BabyIdle], КП 4.2, заказчик 12.12):
   /// темп дыхания по возрасту, без характера в покое, новорождённый
@@ -824,6 +853,19 @@ class _RiveBearTrialState extends State<RiveBearTrial>
   late final AnimationController _body;
   BearFace? _bodyFace;
 
+  /// Ответ на касание игрока (КП 4.7, заказчик 12.12): №31 своего
+  /// характера или второй ответ — по правилам [BearVariety.tapFace].
+  /// [key] — номер сигнала, если касание пришло через cue (его слушают все
+  /// мишки на экране — выбор один).
+  BearFace _tapFace({int? key}) => widget.cue.variety.tapFace(
+    trait: _painter._trait,
+    mood: _painter._moodPick,
+    newborn: widget.newborn || (widget.baby?.newborn ?? false),
+    seated: widget.seated,
+    girl: (_fileSkin ?? widget.skin) == BearSkin.girl,
+    key: key,
+  );
+
   /// Эмоция целиком: лицо из файла и поза корпуса.
   void _react(BearFace requested) {
     // спящий не смеётся и не машет ушами по кнопкам
@@ -966,7 +1008,9 @@ class _RiveBearTrialState extends State<RiveBearTrial>
     _load();
   }
 
-  void _onTouch() => _react(BearFace.touch);
+  void _onTouch() {
+    if (!widget.asleep) _react(_tapFace());
+  }
 
   /// Файл героя на экране; сменился герой — грузится его файл, прежний
   /// показывается, пока новый не готов. Файл берётся у общего кэша
@@ -1009,7 +1053,12 @@ class _RiveBearTrialState extends State<RiveBearTrial>
 
   void _onCue() {
     final face = widget.cue.face;
-    if (face != null) _react(face);
+    if (face == null) return;
+    if (face == BearFace.touch && widget.cue.userTap) {
+      if (!widget.asleep) _react(_tapFace(key: widget.cue.serial));
+      return;
+    }
+    _react(face);
   }
 
   @override
@@ -1095,9 +1144,10 @@ class _RiveBearTrialState extends State<RiveBearTrial>
       key: const ValueKey('rive-bear-trial'),
       behavior: HitTestBehavior.opaque,
       // Тап — реакция характера на касание (ТЗ `reaction_trait_*_touch`;
-      // заказчик 27.09: «тап переключи на реакцию»).
+      // заказчик 27.09: «тап переключи на реакцию»), с 12.12 — или второй
+      // ответ, подсказка нужды, «пасхалка» (КП 4.7, [BearVariety.tapFace]).
       onTap: () {
-        _react(BearFace.touch);
+        if (!widget.asleep) _react(_tapFace());
         widget.onTap?.call();
       },
       onPanStart: _panStart,

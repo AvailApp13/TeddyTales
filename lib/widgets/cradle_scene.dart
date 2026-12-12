@@ -383,6 +383,8 @@ class _CradleSceneState extends State<CradleScene>
                       keepSkin: true,
                       seated: true,
                       headOnly: true,
+                      // на тап — только тихие ответы (КП 4.7)
+                      newborn: true,
                       asleep: widget.asleep,
                       breath: _breath,
                       onDone: widget.onDone,

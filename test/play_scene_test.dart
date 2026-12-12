@@ -54,6 +54,39 @@ void main() {
 
   group('Шаги сцены', () {
     testWidgets(
+      'второй вариант (КП 4.7): «Прислушался» → №31 → «Смех», игрушка '
+      '«зовёт» так же; первый раз после запуска — «Удивление»',
+      (tester) async {
+        setUpPlay();
+        expect(start(PlayLook.child), isTrue);
+        expect(cue.face, BearFace.surprised, reason: 'первый раз — основной');
+        play.abort();
+        cue.variety.play.debugNext = true;
+        expect(start(PlayLook.child), isTrue);
+        expect(cue.face, BearFace.bonusListen);
+        final first = play.toyPoseAt(play.time.value + PlayDirector.hopLength / 2);
+        expect(first, isNotNull, reason: 'игрушка зовёт и во втором варианте');
+        play.bearDone();
+        expect(cue.face, BearFace.touch, reason: 'шаг игры — ровно №31');
+        expect(cue.userTap, isFalse);
+        play.bearDone();
+        expect(cue.face, BearFace.laugh);
+        play.bearDone();
+        expect(play.busy, isFalse);
+        expect(credits, 1);
+        // малыш стадии 2: «Прислушался» → «Смех»
+        cue.variety.play.debugNext = true;
+        expect(start(PlayLook.baby), isTrue);
+        expect(cue.face, BearFace.bonusListen);
+        play.bearDone();
+        expect(cue.face, BearFace.laugh);
+        play.bearDone();
+        expect(credits, 2);
+        tearDownPlay();
+      },
+    );
+
+    testWidgets(
       '«ребёнок»: «Удивление» → №31 «Касание» → «Смех», засчитано в конце',
       (tester) async {
         setUpPlay();

@@ -593,14 +593,17 @@ void main() {
       BearFace.joy: 3.0,
     },
   };
-  for (final overKp in [false, true]) {
+  for (final (overKp, second) in [(false, false), (false, true), (true, false)]) {
     for (final skin in [BearSkin.boy, BearSkin.girl]) {
       testWidgets('купание ≈11 с, в ванне ≈9 с; радуется без пауз '
           '(клипы доигрывают) — ${skin.name}'
-          '${overKp ? ', со сверх КП' : ''}', (tester) async {
+          '${overKp ? ', со сверх КП' : ''}'
+          '${second ? ', второй вариант (КП 4.7)' : ''}', (tester) async {
         final clip = clips[skin]!;
-        // (в ванне по КП — «Смех», «Любовь», «Смех»; со сверх КП — «Смех»,
-        // «Восторг», «Радость»; «Встряхнулся» — на коврике)
+        // (в ванне по КП — «Смех», «Любовь», «Смех»; вторым вариантом —
+        // «Любовь», «Смех», «Любовь» (КП 4.7, заказчик 12.12); со сверх КП —
+        // «Смех», «Восторг», «Радость»; «Встряхнулся» — на коврике)
+        if (second) cue.variety.bath.debugNext = true;
         await tester.pumpWidget(bath(skin: skin, overKp: overKp));
         await tester.pumpWidget(bath(skin: skin, run: 1, overKp: overKp));
         var t = 0.0;
@@ -647,8 +650,19 @@ void main() {
         expect(idle, lessThan(0.05));
         expect(
           atClose,
-          overKp ? BathScene.overKpFinalFace : BathScene.kpFinalFace,
+          overKp
+              ? BathScene.overKpFinalFace
+              : second
+              ? BathScene.kpFinalFace2
+              : BathScene.kpFinalFace,
         );
+        if (!overKp) {
+          final inTub = second
+              ? [...BathScene.kpFaces2, BathScene.kpFinalFace2]
+              : [...BathScene.kpFaces, BathScene.kpFinalFace];
+          expect(shown.take(3), inTub);
+          expect(shown.last, BearFace.bonusShake, reason: 'на коврике');
+        }
         expect(steps.last, BathStep.stand);
       });
     }

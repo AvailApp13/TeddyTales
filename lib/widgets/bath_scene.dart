@@ -724,6 +724,15 @@ class BathScene extends StatefulWidget {
   static const List<BearFace> kpFaces = [BearFace.laugh, BearFace.tenderness];
   static const BearFace kpFinalFace = BearFace.laugh;
 
+  /// Второй вариант купания (КП 4.7, заказчик 12.12: «Да, все действия»):
+  /// те же две эмоции КП в другом порядке — «Любовь» (тёплая вода, ещё на
+  /// коврике в паре) → «Смех» (щётка трёт) → «Любовь» среди пузырей. Длина
+  /// та же (3,6 + 4,2 = 4,2 + 3,6), в ванне ≈9,6–9,8 с. Наугад поровну, не
+  /// больше двух одинаковых подряд, первое купание после запуска — по
+  /// [kpFaces] (`cue.variety.bath`). «Улыбку» в ванне не берём (11.12).
+  static const List<BearFace> kpFaces2 = [BearFace.tenderness, BearFace.laugh];
+  static const BearFace kpFinalFace2 = BearFace.tenderness;
+
   /// Мимика купания по общему переключателю [kOverKpShown].
   static const List<BearFace> faces = kOverKpShown ? overKpFaces : kpFaces;
   static const BearFace finalFace = kOverKpShown
@@ -961,11 +970,22 @@ class _BathSceneState extends State<BathScene>
   /// «Ура» и подъём лапок сверх КП). Иначе лапки остаются на бортике.
   bool get _pawsUp => !_girl && widget.babyLook == null && widget.overKpShown;
 
-  /// Мимика купания: со сверх КП или по КП ([BathScene.kpFaces]).
-  List<BearFace> get _faceList =>
-      widget.overKpShown ? BathScene.overKpFaces : BathScene.kpFaces;
-  BearFace get _finalFace =>
-      widget.overKpShown ? BathScene.overKpFinalFace : BathScene.kpFinalFace;
+  /// Второй вариант мимики этого купания ([BathScene.kpFaces2]) —
+  /// выбирается в начале купания.
+  bool _second = false;
+
+  /// Мимика купания: со сверх КП или по КП ([BathScene.kpFaces], вторым
+  /// вариантом — [BathScene.kpFaces2]).
+  List<BearFace> get _faceList => widget.overKpShown
+      ? BathScene.overKpFaces
+      : _second
+      ? BathScene.kpFaces2
+      : BathScene.kpFaces;
+  BearFace get _finalFace => widget.overKpShown
+      ? BathScene.overKpFinalFace
+      : _second
+      ? BathScene.kpFinalFace2
+      : BathScene.kpFinalFace;
 
   /// Сколько мишка виден (0…1) — переходы под паром.
   final ValueNotifier<double> _bearOpacity = ValueNotifier(1);
@@ -1037,12 +1057,13 @@ class _BathSceneState extends State<BathScene>
         if (mounted) _cheerInRig = v;
       });
     }
+    _second = !widget.overKpShown && widget.cue.variety.bath.pickSecond();
     _faceIdx = 0;
     _face = null;
     _go(BathStep.vanish);
     // хохочет с самого начала — ещё на коврике, пока тает в паре: первые
     // 0,3 с «Смеха» — мягкий переход от покоя, а когда шторка открывает
-    // мордочку, он уже смеётся вовсю
+    // мордочку, он уже смеётся вовсю (вторым вариантом — так же «Любовь»)
     final first = _faceList.first;
     if (widget.babyLook != null) {
       // у малыша риг в ванне ставится этой же сборкой ([_busy]) и слушает
