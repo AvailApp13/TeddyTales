@@ -123,8 +123,13 @@ void main() {
   // Малышка девочки в той же колыбели (заказчик 12.12: «Вариант №1»;
   // «колыбель — голубая, как сейчас»): голова рига — девочки, держится до
   // конца затухания (ключ на главном экране — с героем).
+  // Метка «rive»: тест грузит настоящий риг через rive_native — на Mac-машине
+  // Codemagic движка нет (librive_native.dylib), тест там падал (сборка 12.12);
+  // идёт здесь, на Linux, перед отправкой (dart_test.yaml).
   for (final skin in BearSkin.values) {
-    testWidgets('в колыбели голова рига героя: $skin', (tester) async {
+    testWidgets('в колыбели голова рига героя: $skin', tags: 'rive', (
+      tester,
+    ) async {
       final cue = BearFaceCue();
       addTearDown(cue.dispose);
       Widget scene({bool asleep = false}) => MediaQuery(
