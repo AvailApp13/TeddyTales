@@ -219,7 +219,7 @@ class _TeddyTalesAppState extends State<TeddyTalesApp> {
           ),
     // Скорости с сервера: сон, возраст, распорядок (миграция 0016).
     decay: widget.boot.snapshot.decay ?? const BearDecayConfig(),
-    // Заглушка на испытания: еда закреплена, см. `lib/game/test_stubs.dart`.
+    // С 12.12 «Еда» живая (`kTestFood` = null, `lib/game/test_stubs.dart`).
     pinnedFood: kTestFood,
     // Склонности знака зодиака смещают характер, который считается из
     // действий (КП 7.2, 7.3). Таблица с сервера; нет сервера — не влияет.
