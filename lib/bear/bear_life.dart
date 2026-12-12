@@ -167,33 +167,31 @@ class BearLife extends ChangeNotifier {
   /// 12.12: «Начинай делать») — из готовых клипов рига, без новых рисунков
   /// и без пересборки: глаза открываются (сон снят,
   /// [RiveBearTrial.asleep]; клип ждёт, пока мишка проснётся) → №19
-  /// «Потянулся» (`idle_bonus_1`, 3 с) → №7 «Зевок» (`emo_yawn`, 3,6 с) →
-  /// №2 «Смех» (`emo_laugh`, 4,2 с). Шаги — по настоящему концу клипа
+  /// «Потянулся» (`idle_bonus_1`, 3 с, в нём свой зевок) → №2 «Смех»
+  /// (`emo_laugh`, 4,2 с), ≈ 8 с. Шаги — по настоящему концу клипа
   /// ([bearDone]), не по часам. Играет там, где мишка просыпается на
-  /// глазах: в кровати («Сон», [inBed]) и в комнате, куда его позвали
-  /// («Разбудить и позвать…», [present]).
+  /// глазах: в кровати («Сон», [inBed]; у новорождённого — колыбель) и в
+  /// комнате, куда его позвали («Разбудить и позвать…», [present]).
+  ///
+  /// Решения заказчика 12.12: «Один зевок» — отдельного №7 «Зевок» нет
+  /// (в первом варианте шёл после «Потянулся» и читался вторым зевком
+  /// подряд; в колыбели ещё и уводил рот под одеяльце); «Без смеха» — не
+  /// выспался ([sleepyWakeSequence]).
   static const List<BearFace> wakeSequence = [
     BearFace.bonusStretch,
-    BearFace.yawn,
     BearFace.laugh,
   ];
 
-  /// Пробуждение новорождённого в колыбели (`CradleScene`) — без отдельного
-  /// «Зевка»: голова там лежит щекой на подушке, и в «Зевке» (голова назад
-  /// и вбок) раскрытый рот уходит под край одеяльца — та самая беда, что
-  /// заказчик уже отметил 02.12 («рта не видно, как он зевает»; съёмка
-  /// 12.12, кадры 120–132). Зевок в «Потянулся» виден целиком.
-  static const List<BearFace> cradleWakeSequence = [
-    BearFace.bonusStretch,
-    BearFace.laugh,
-  ];
+  /// Пробуждение невыспавшегося (сон ниже порога нужды
+  /// [BearLifePolicy.low], 30 %; заказчик 12.12, «Без смеха»): только
+  /// «Потянулся» — и сразу сонный покой (состояние по показателям, петля
+  /// `mood_sleepy`), без «Смеха».
+  static const List<BearFace> sleepyWakeSequence = [BearFace.bonusStretch];
 
-  static bool _never() => false;
-
-  /// Мишка в кровати — новорождённый в колыбели: пробуждение там —
-  /// [cradleWakeSequence]. Спрашивается в момент пробуждения: вид мог
-  /// смениться плиткой стадии или ростом.
-  bool Function() inCradle = _never;
+  /// Пробуждение при этих показателях: выспался — [wakeSequence], нет —
+  /// [sleepyWakeSequence].
+  List<BearFace> get wakeFaces =>
+      _stats.sleep < policy.low ? sleepyWakeSequence : wakeSequence;
 
   late BearCareStats _stats;
   late BearMood _mood;
@@ -205,7 +203,7 @@ class BearLife extends ChangeNotifier {
 
   /// Следующие движения цепочки — каждое ждёт, пока мишка доиграет
   /// предыдущее ([bearDone]): покормили — «Угощение» → «Облизнулся»;
-  /// проснулся — [wakeSequence].
+  /// проснулся — [wakeFaces].
   final List<BearFace> _chain = [];
 
   /// Номер выражения ([BearFaceCue.serial]), которое цепочка показала
@@ -346,7 +344,7 @@ class BearLife extends ChangeNotifier {
       BearLifeEvent.dirty => BearFace.bonusShake,
       BearLifeEvent.relieved => BearFace.love,
       BearLifeEvent.fed => BearFace.treat,
-      BearLifeEvent.woke => wakeSequence.first,
+      BearLifeEvent.woke => wakeFaces.first,
       // при входе — только если есть что показать; в обычном состоянии
       // мишка просто стоит и дышит (заказчик 26.09)
       BearLifeEvent.entered => switch (_mood) {
@@ -359,15 +357,14 @@ class BearLife extends ChangeNotifier {
       },
     };
     if (face == null) return;
-    // покормили: угощение → облизнулся; проснулся: потянулся → зевнул →
-    // засмеялся ([wakeSequence]; до 12.12 — только «Потянулся» и, если не
-    // выспался, «Зевок»), в колыбели — без «Зевка». Новая реакция снимает
-    // недоигранную цепочку.
+    // покормили: угощение → облизнулся; проснулся: потянулся → засмеялся,
+    // не выспался — только потянулся ([wakeFaces]; до 12.12 — «Потянулся»
+    // и, если не выспался, «Зевок»). Новая реакция снимает недоигранную
+    // цепочку.
     _dropChain();
     _chain.addAll(switch (event) {
       BearLifeEvent.fed => const [BearFace.lick],
-      BearLifeEvent.woke =>
-        (_inBed && inCradle() ? cradleWakeSequence : wakeSequence).skip(1),
+      BearLifeEvent.woke => wakeFaces.skip(1),
       _ => const <BearFace>[],
     });
     _show(face);

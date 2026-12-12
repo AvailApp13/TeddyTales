@@ -281,18 +281,6 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
     _maybePlayGrowth();
   }
 
-  /// На экране новорождённый — в спальне это колыбель (`CradleScene`), и
-  /// пробуждение там без отдельного «Зевка» (`BearLife.cradleWakeSequence`).
-  bool _newbornLook() {
-    final state = widget.controller.state;
-    return babyLook(
-          hero: _faceCue.heroOr(state.skin),
-          server: state.stage,
-          picked: _faceCue.stage.value,
-        ) ==
-        BabyLook.newborn;
-  }
-
   /// Мишка на экране — в игровой, на кухне и в ванной (с 01.12 он стоит на
   /// коврике и купается); реакции «живого мишки» — только при нём.
   static bool _bearShownIn(RoomKind room) =>
@@ -1203,7 +1191,6 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
       ..asleep = widget.game.asleep
       ..present = _bearShownIn(_room)
       ..inBed = _room == RoomKind.bedroom
-      ..inCradle = _newbornLook
       ..inKitchen = _room == RoomKind.kitchen;
     _lifeTimer = Timer.periodic(
       const Duration(seconds: 1),
@@ -2520,7 +2507,7 @@ class _RoomScene extends StatelessWidget {
 
   /// Мишка доиграл ([RiveBearTrial.onDone]) — в игровой, ванной, на кухне и
   /// в кровати; по нему `BearLife` ведёт цепочку: «Угощение» →
-  /// «Облизнулся», пробуждение «Потянулся» → «Зевок» → «Смех»
+  /// «Облизнулся», пробуждение «Потянулся» → «Смех»
   /// (`BearLife.wakeSequence`).
   final VoidCallback? onBearDone;
 

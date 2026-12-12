@@ -331,13 +331,31 @@ void main() {
       expect(heard, [BearFace.treat, BearFace.lick]);
     });
 
-    // Пробуждение (КП 4.3, `act_wake`, заказчик 12.12): «Потянулся» →
-    // «Зевок» → «Смех», каждый шаг — когда мишка доиграл прежний.
-    const wake = [BearFace.bonusStretch, BearFace.yawn, BearFace.laugh];
+    // Пробуждение (КП 4.3, `act_wake`, заказчик 12.12): «Потянулся» (в нём
+    // свой зевок) → «Смех», каждый шаг — когда мишка доиграл прежний.
+    // Решения 12.12: «Один зевок» — отдельного «Зевка» нет; «Без смеха» —
+    // не выспался (сон ниже 30): только «Потянулся».
+    const wake = [BearFace.bonusStretch, BearFace.laugh];
 
-    testWidgets('проснулся невыспавшимся — потянулся, зевнул, засмеялся', (
+    testWidgets('выспался — потянулся и засмеялся, один зевок', (
       tester,
     ) async {
+      await enter(tester);
+      life.asleep = true;
+      await tester.pump();
+      life.asleep = false;
+      await tester.pump();
+      expect(heard, [BearFace.bonusStretch]);
+      life.bearDone();
+      expect(heard, wake);
+      // пробуждение доиграно — дальше мишка сам по себе
+      life.bearDone();
+      expect(heard, wake);
+      expect(BearLife.wakeSequence, wake);
+      expect(heard, isNot(contains(BearFace.yawn)));
+    });
+
+    testWidgets('не выспался — только потянулся, без смеха', (tester) async {
       // не выспался — сонный: при входе зевнул бы, поэтому входим спящим
       await enter(
         tester,
@@ -353,29 +371,30 @@ void main() {
       life.asleep = false;
       await tester.pump();
       expect(heard, [BearFace.bonusStretch]);
-
+      // доиграл — и сразу сонный покой (состояние по показателям)
       life.bearDone();
-      expect(heard, [BearFace.bonusStretch, BearFace.yawn]);
-      life.bearDone();
-      expect(heard, wake);
-      // пробуждение доиграно — дальше мишка сам по себе
-      life.bearDone();
-      expect(heard, wake);
+      expect(heard, [BearFace.bonusStretch]);
+      expect(life.mood, BearMood.sleepy);
+      expect(BearLife.sleepyWakeSequence, heard);
     });
 
-    testWidgets('выспался — пробуждение то же: до 12.12 было без зевка', (
+    testWidgets('порог «не выспался» — 30: на 30 пробуждение полное', (
       tester,
     ) async {
-      await enter(tester);
-      life.asleep = true;
-      await tester.pump();
-      life.asleep = false;
-      await tester.pump();
-      life.bearDone();
-      life.bearDone();
-      life.bearDone();
-      expect(heard, wake);
-      expect(BearLife.wakeSequence, wake);
+      await enter(
+        tester,
+        stats: const BearCareStats(
+          food: 60,
+          hygiene: 60,
+          sleep: 30,
+          play: 60,
+          love: 60,
+        ),
+        asleep: true,
+      );
+      expect(life.wakeFaces, wake);
+      controller.setStats(controller.state.stats.copyWith(sleep: 29.5));
+      expect(life.wakeFaces, BearLife.sleepyWakeSequence);
     });
 
     testWidgets('пробуждение: срок «не доиграл» — на каждый шаг, не на всё', (
@@ -384,9 +403,7 @@ void main() {
       await enter(tester, asleep: true);
       life.asleep = false;
       await tester.pump();
-      // каждый шаг короче срока, все вместе — длиннее
-      await tester.pump(const Duration(seconds: 15));
-      life.bearDone();
+      // шаг короче срока — следующий идёт; срок не на всё пробуждение
       await tester.pump(const Duration(seconds: 15));
       life.bearDone();
       expect(heard, wake);
@@ -535,34 +552,13 @@ void main() {
       expect(heard, BearLife.wakeSequence);
     });
 
-    testWidgets('новорождённый в колыбели — без отдельного «Зевка»', (
-      tester,
-    ) async {
+    testWidgets('в кровати не выспался — только потянулся', (tester) async {
       await inBed(tester);
-      life.inCradle = () => true;
+      controller.setStats(controller.state.stats.copyWith(sleep: 12));
       life.asleep = false;
       await tester.pump();
       life.bearDone();
-      life.bearDone();
-      expect(heard, [BearFace.bonusStretch, BearFace.laugh]);
-      expect(BearLife.cradleWakeSequence, heard);
-    });
-
-    testWidgets('новорождённый, позванный в игровую, — пробуждение полное', (
-      tester,
-    ) async {
-      // колыбель — только в спальне: в игровой малыш сидит, «Зевок» виден
-      await inBed(tester);
-      life
-        ..inCradle = (() => true)
-        ..inBed = false
-        ..present = true;
-      await tester.pump();
-      life.asleep = false;
-      await tester.pump();
-      life.bearDone();
-      life.bearDone();
-      expect(heard, BearLife.wakeSequence);
+      expect(heard, BearLife.sleepyWakeSequence);
     });
 
     testWidgets('в кровати других реакций нет — как до 12.12', (tester) async {
