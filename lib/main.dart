@@ -831,8 +831,7 @@ class _TeddyTalesAppState extends State<TeddyTalesApp> {
   ///
   /// Только при связи: имя проверяет сервер по списку модератора, без него
   /// принять имя нельзя, а спрашивать и отказывать — хуже, чем подождать.
-  /// Сцена рождения (КП 2.1, 2.2) встанет перед этим окном, когда придёт
-  /// её анимация.
+  /// Перед ним — ролик и карточка рождения (КП 2.1, 2.2).
   void _askNameOnFirstRun() {
     if (_askedName || !_signedIn) return;
     // Веб-песочница без сервера (живое приложение в панели заказчика): после
@@ -863,13 +862,16 @@ class _TeddyTalesAppState extends State<TeddyTalesApp> {
     // имени малыш «рождался» при каждом запуске. Дальше — только окно
     // имени, пока имя не дано.
     final pet = _petKey;
+    final cache = widget.boot.cache;
     final steps = firstRunSteps(
       online: widget.boot.isOnline,
       named: widget.boot.snapshot.named,
-      birthSeen: widget.boot.cache?.birthSeen(pet) ?? false,
+      birthSeen: cache?.birthSeen(pet) ?? false,
+      movieSeen: cache?.birthMovieSeen(pet) ?? false,
     );
     if (steps.isEmpty) return;
     final birth = steps.contains(FirstRunStep.birth);
+    final movie = steps.contains(FirstRunStep.movie);
     _askedName = true;
     // Остальные окна ждут конца первого запуска (см. GameState.onboarding).
     _game.onboarding.value = true;
@@ -882,10 +884,18 @@ class _TeddyTalesAppState extends State<TeddyTalesApp> {
         final context = _navigator.currentContext;
         if (context == null) return;
         if (birth) {
-          // «Родился малыш!» — видео рождения и карточка (КП 2.1, 2.2),
-          // потом имя. Видео ждёт согласования с Ириной — пока заглушка.
-          await showBirthIntro(context, game: _game, trait: _bear.state.trait);
-          unawaited(widget.boot.cache?.markBirthSeen(pet));
+          // Ролик рождения на весь экран, «Родился малыш!» на его золоте
+          // (КП 2.1, 2.2; раскадровка 12.12), потом имя. Ролик — один раз:
+          // отмечается, как только кончился. Готовых файлов пока нет —
+          // заглушка с субтитрами (docs/birth-scene.md).
+          await showBirthIntro(
+            context,
+            game: _game,
+            trait: _bear.state.trait,
+            movie: movie,
+            onMovieEnded: () => unawaited(cache?.markBirthMovieSeen(pet)),
+          );
+          unawaited(cache?.markBirthSeen(pet));
           if (!context.mounted) return;
         }
         await showRenamePetDialog(

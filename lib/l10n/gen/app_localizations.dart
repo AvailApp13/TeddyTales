@@ -214,12 +214,6 @@ abstract class AppLocalizations {
   /// **'Малыш открывает глаза и осматривается.'**
   String get birthCueAwakening;
 
-  /// No description provided for @birthCueCradle.
-  ///
-  /// In ru, this message translates to:
-  /// **'Тёплая кроватка. Кто-то тихо дышит под одеялом…'**
-  String get birthCueCradle;
-
   /// No description provided for @birthCueFinale.
   ///
   /// In ru, this message translates to:
@@ -250,11 +244,35 @@ abstract class AppLocalizations {
   /// **'Она успокоилась. Здравствуй, малышка.'**
   String get birthCueFinaleGirl;
 
-  /// No description provided for @birthCueStars.
+  /// Субтитр ролика рождения «Луна-колыбель», 0–4 с. ⚠ zh — новый (12.12), вычитка носителем
   ///
   /// In ru, this message translates to:
-  /// **'Звёздочки кружатся в мягком свете.'**
-  String get birthCueStars;
+  /// **'Ночь. Месяц качается, как колыбелька…'**
+  String get birthCueMoon;
+
+  /// Субтитр ролика рождения «Луна-колыбель», 4–11 с. ⚠ zh — новый (12.12), вычитка носителем
+  ///
+  /// In ru, this message translates to:
+  /// **'Звёздочки собираются вокруг — одна падает прямо в месяц!'**
+  String get birthCueStarFall;
+
+  /// Субтитр ролика рождения «Луна-колыбель», 23,5–27,5 с, мальчик. ⚠ zh — новый (12.12), вычитка носителем
+  ///
+  /// In ru, this message translates to:
+  /// **'Месяц несёт малыша домой, в колыбельку…'**
+  String get birthCueHome;
+
+  /// Субтитр ролика рождения «Луна-колыбель», 23,5–27,5 с, для героини-девочки. ⚠ zh — новый (12.12), вычитка носителем
+  ///
+  /// In ru, this message translates to:
+  /// **'Месяц несёт малышку домой, в колыбельку…'**
+  String get birthCueHomeGirl;
+
+  /// Субтитр ролика рождения «Луна-колыбель», 27,5–29 с. ⚠ zh — новый (12.12), вычитка носителем
+  ///
+  /// In ru, this message translates to:
+  /// **'Добро пожаловать домой!'**
+  String get birthCueWelcome;
 
   /// No description provided for @birthSceneNotReady.
   ///

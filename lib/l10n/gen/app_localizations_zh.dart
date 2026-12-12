@@ -82,9 +82,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get birthCueAwakening => '小家伙睁开眼睛，四处张望。';
 
   @override
-  String get birthCueCradle => '温暖的小床。被子下有人在轻轻呼吸……';
-
-  @override
   String get birthCueFinale => '他安静下来了。你好呀，小家伙。';
 
   @override
@@ -100,7 +97,19 @@ class AppLocalizationsZh extends AppLocalizations {
   String get birthCueFinaleGirl => '她安静下来了。你好呀，小家伙。';
 
   @override
-  String get birthCueStars => '小星星在柔和的光里飘着。';
+  String get birthCueMoon => '夜深了，月亮像摇篮一样轻轻摇晃……';
+
+  @override
+  String get birthCueStarFall => '小星星围拢过来——有一颗落进了月亮里！';
+
+  @override
+  String get birthCueHome => '月亮把小家伙送回家，送进小摇篮……';
+
+  @override
+  String get birthCueHomeGirl => '月亮把小家伙送回家，送进小摇篮……';
+
+  @override
+  String get birthCueWelcome => '欢迎回家！';
 
   @override
   String get birthSceneNotReady => '出生场景尚未完成';
