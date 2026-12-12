@@ -746,6 +746,15 @@ def frame_state(rig, spec):
     return R.State(rig, spec.get('animation', [('idle_life', 0.0)]), spec.get('pose'))
 
 
+def ref_spec(ro, spec):
+    """Кадр для эталона 31e1897: клипов, которых у эталона нет (появились
+    после него — сидячие замены «Ушко о плечо» и «Переступил», 12.12), он
+    не знает — сверка, как у развёртки и клипов лапок, с покоем той же фазы:
+    их дорожки убираются, остаётся покой."""
+    anims = [a for a in spec.get('animation', []) if a[0] in ro.anims]
+    return dict(spec, animation=anims or [('idle_life', 0.0)])
+
+
 def axis_world(rig, st, s):
     w, p0, _ = R.bone_world(rig, f'b_arm_{s}1', st)
     return np.array(p0)
@@ -1068,7 +1077,7 @@ def check_motion(new, old, frames, scale=0.5):
         reg = np.ones(full.shape, bool)          # весь силуэт (fix_boy: было — только у оси и у P)
         holes, thin = _group_holes(rn, st, v, r20, reg, full)
         ap = armpit_defects(rn, st)
-        apo = ap0 if synthetic else armpit_defects(ro, frame_state(ro, spec))
+        apo = ap0 if synthetic else armpit_defects(ro, frame_state(ro, ref_spec(ro, spec)))
         pits = spec.get('pits') if synthetic else None
         if pits and any(p is not None and math.hypot(p[0] - GEOM['boy']['P'][q][0], p[1] - GEOM['boy']['P'][q][1]) > 8
                         for q, p in pits.items()):
@@ -1120,7 +1129,7 @@ def check_motion(new, old, frames, scale=0.5):
                 holes &= ~moved
                 thin &= ~moved
             else:                                # клип: против 31e1897 в том же кадре, по всему силуэту
-                so = frame_state(ro, spec)
+                so = frame_state(ro, ref_spec(ro, spec))
                 fo = _alpha(ro, so, v)
                 ho, to = _full_holes(fo, r20, reg, v)
                 hn, tn = _full_holes(full, r20, reg, v)

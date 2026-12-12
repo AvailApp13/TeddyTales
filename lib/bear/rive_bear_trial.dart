@@ -344,13 +344,27 @@ enum BearFace {
     _ => false,
   };
 
-  /// Нужен мишка во весь рост (разбор 11.12): шаг с ноги на ногу и наклон
-  /// корпусом к плечу. Сидя (кухня, кровать, ванна) тело спрятано или
-  /// прибито, и голова поехала бы над нарисованной кофтой — сидя эти
-  /// разбивки не играют совсем, даже по кнопке.
+  /// Свой клип нужен мишке во весь рост (разбор 11.12): шаг с ноги на ногу
+  /// и наклон корпусом к плечу. Сидя (кухня, кровать, ванна, малыш стадий
+  /// 1–2 — всегда) тело спрятано или прибито, и голова поехала бы над
+  /// нарисованной кофтой — сидя эти клипы не играют; по плитке играет
+  /// сидячая замена ([seatedClip]).
   bool get needsStanding => switch (this) {
     bonusEar || bonusStep => true,
     _ => false,
+  };
+
+  /// Сидячая замена (пункты 3.5, 3.8; заказчик 12.12: «сидячая замена»):
+  /// вместо «Переступил» — покачивание головой в ритме тех же двух шагов,
+  /// вместо «Ушко о плечо» — мягкий наклон головы, ушко к плечу, те же три
+  /// «потёрся». Только голова, лицо, уши и капюшон — корпус, таз, плечи и
+  /// стопы сидя не двигаются. Клипы собраны из дорожек стоячих
+  /// (`tool/rive/clips_bonus_v2.py`: `ear_seat_body`, `step_seat_body`); в
+  /// файле без них — ничего.
+  String? get seatedClip => switch (this) {
+    bonusEar => 'idle_bonus_2_seat',
+    bonusStep => 'idle_bonus_4_seat',
+    _ => null,
   };
 
   /// Само по себе сидя не выпадает: «Потянулся» сидя — только проснувшись
@@ -363,8 +377,10 @@ enum BearFace {
   static BearFace? ofClip(String name) => _byClip[name];
 
   static final Map<String, BearFace> _byClip = {
-    for (final face in values)
+    for (final face in values) ...{
       if (face.clip != null) face.clip!: face,
+      if (face.seatedClip != null) face.seatedClip!: face,
+    },
   };
 
   /// Петля настроения в файле, если это кнопка настроения.
@@ -494,8 +510,10 @@ double clipEdgeWeight(
 /// подскок, тяжёлый вздох, причмокивание, отряхивание, кивок, взгляд
 /// украдкой; секунды петли, с запасом, у мальчика и девочки вместе
 /// (`tool/rive/rebuild_rig.py`, `girl_emotions.py`, `clips_v2.py`).
-/// Ровное покачивание, оглядывание по сторонам и пружинка на носочках —
-/// не события: это сам характер.
+/// Ровное покачивание, оглядывание по сторонам, наклоны головы и пружинка
+/// на носочках — не события: это сам характер. Петли характера — с 12.12
+/// заново (`tool/rive/clips_traits_v2.py`, список по TestFlight, п. 3.11,
+/// 3.13), окна — по их кадрам.
 const Map<String, List<(double, double)>> kLoopEvents = {
   // медленное моргание 1,9–3,1 и 6,6–8,1; клевок 3,8–6,2; зевок 7,8–10,2
   'mood_sleepy': [(1.8, 3.2), (3.8, 6.4), (6.5, 10.4)],
@@ -503,12 +521,18 @@ const Map<String, List<(double, double)>> kLoopEvents = {
   'mood_sad': [(5.3, 9.2)],
   'mood_hungry': [(5.6, 9.0), (9.4, 11.6)],
   'mood_dirty': [(3.6, 8.2)],
-  'idle_trait_active': [(9.5, 11.0)],
-  'idle_trait_curious': [(5.6, 7.2)],
-  'idle_trait_affectionate': [(2.4, 4.3), (8.4, 10.3)],
-  'idle_trait_calm': [(1.8, 10.5)],
-  'idle_trait_independent': [(5.9, 6.8)],
-  'idle_trait_reserved': [(4.0, 5.4), (9.3, 10.3)],
+  // присел — прыжок — приземлился, широкая улыбка 9,7–11,2
+  'idle_trait_active': [(9.6, 11.3)],
+  // взгляд вверх с «о» 6,05–7,45
+  'idle_trait_curious': [(6.0, 7.5)],
+  // счастливые вздохи с дужками 2,3–4,4 и 8,3–10,4
+  'idle_trait_affectionate': [(2.3, 4.4), (8.3, 10.4)],
+  // кивки 2,0–4,7 и 7,7–10,3, медленное моргание 5,8–6,6
+  'idle_trait_calm': [(1.9, 4.7), (5.8, 6.6), (7.6, 10.4)],
+  // дёрнул ухом 4,1–4,3 и 10,6–10,8, вскинул голову 8,3–9,0
+  'idle_trait_independent': [(4.0, 4.3), (8.3, 9.1), (10.5, 10.8)],
+  // робкие взгляды на зрителя 3,5–5,4 и 9,0–10,3
+  'idle_trait_reserved': [(3.4, 5.4), (9.0, 10.4)],
 };
 
 /// Петля [loop] в момент [t] (с) — в тихом месте: события нет, и следующее
@@ -543,6 +567,25 @@ bool loopQuietAt(
     if (best == null || gap > best.$2) best = (end, gap);
   }
   return best;
+}
+
+/// Петля покоя «ребёнка» (стадии 3–5; малыш и сон — свои): особое
+/// настроение [moodPick] важнее характера, при обычном играет петля
+/// характера `idle_trait_*`. [traitOverMood] — характер выбран проверочной
+/// плиткой позже плитки настроения (пункты 3.11 и 3.13 списка по TestFlight
+/// 12.12): тогда петля характера и при особом настроении. [has] — есть ли
+/// петля в файле.
+@visibleForTesting
+String childLoopName({
+  required String moodPick,
+  required BearTrait trait,
+  required bool traitOverMood,
+  required bool Function(String) has,
+}) {
+  if (moodPick != 'mood_normal' && !traitOverMood) return moodPick;
+  final name = 'idle_trait_${trait.name}';
+  if (has(name)) return name;
+  return has(moodPick) ? moodPick : 'mood_normal';
 }
 
 /// Где гладят: голова — ласка, животик — щекотно.
@@ -1924,6 +1967,16 @@ final class _TrialPainter extends BasicArtboardPainter {
   bool _traitForced = false;
   bool _moodForced = false;
 
+  /// Плитка характера нажата позже плитки настроения (список по TestFlight
+  /// 12.12, пункты 3.11 и 3.13): петля характера играет и при особом
+  /// настоящем настроении. Заказчик смотрел плитки 25–30 на счёте, где
+  /// среднее ухода 81–95 % — настроение «радость» (`BearLife`, от 80 %), и
+  /// плитка меняла только темп дыхания: «сидит, нет действия», «все
+  /// одинаковые». Решает последняя плитка: плитка настроения (13–18)
+  /// снимает это, перезапуск — тоже. У малыша стадий 1–2 характер в покое
+  /// не виден всё равно ([BabyIdle], решение 12.12).
+  bool _traitOverMood = false;
+
   /// Выбранное настроение (`mood_*`); играет [_mood] — оно же или петля
   /// характера.
   String _moodPick = 'mood_normal';
@@ -1931,7 +1984,10 @@ final class _TrialPainter extends BasicArtboardPainter {
   /// [real] — характер мишки из состояния; кнопка проверки его подменяет.
   void setTrait(BearTrait trait, {bool real = false}) {
     if (real && _traitForced) return;
-    if (!real) _traitForced = true;
+    if (!real) {
+      _traitForced = true;
+      _traitOverMood = true;
+    }
     _trait = trait;
     _loopTo(_loopName());
   }
@@ -1948,9 +2004,12 @@ final class _TrialPainter extends BasicArtboardPainter {
       final name = baby.loopFor(_moodPick);
       return _moods.containsKey(name) ? name : 'mood_normal';
     }
-    if (_moodPick != 'mood_normal') return _moodPick;
-    final name = 'idle_trait_${_trait.name}';
-    return _moods.containsKey(name) ? name : 'mood_normal';
+    return childLoopName(
+      moodPick: _moodPick,
+      trait: _trait,
+      traitOverMood: _traitOverMood,
+      has: _moods.containsKey,
+    );
   }
 
   /// Реакция характера на касание или угощение.
@@ -1973,7 +2032,10 @@ final class _TrialPainter extends BasicArtboardPainter {
   /// подменяет его до перезапуска.
   void setMood(String name, {bool real = false}) {
     if (real && _moodForced) return;
-    if (!real) _moodForced = true;
+    if (!real) {
+      _moodForced = true;
+      _traitOverMood = false;
+    }
     _moodPick = name;
     _loopTo(_loopName());
   }
@@ -2974,8 +3036,16 @@ final class _TrialPainter extends BasicArtboardPainter {
       return;
     }
     // сидя шаг с ноги на ногу и наклон корпусом к плечу не играют: тело
-    // спрятано или прибито ([BearFace.needsStanding]), идущее не прерывают
-    if (seated && face.needsStanding) return;
+    // спрятано или прибито ([BearFace.needsStanding]) — играет сидячая
+    // замена ([BearFace.seatedClip]); в файле её нет — ничего, идущее не
+    // прерывают
+    final seat = seated && face.needsStanding;
+    if (seat) {
+      final name = face.seatedClip;
+      if (name == null || (artboard != null && !_clips.containsKey(name))) {
+        return;
+      }
+    }
     _ownClip = null;
     _owed = true;
     // занят с этой минуты, а не с ближайшего кадра
@@ -2991,7 +3061,7 @@ final class _TrialPainter extends BasicArtboardPainter {
     // остаются поверх новой (заказчик 26.09: после каждой кнопки мишка
     // должен возвращаться в обычное состояние).
     _interrupt(_clip);
-    final name = face.clip;
+    final name = seat ? face.seatedClip : face.clip;
     final clip = name == null ? null : _clips[name];
     if (clip != null) {
       clip.time = 0;
@@ -3038,6 +3108,7 @@ final class _TrialPainter extends BasicArtboardPainter {
     _clipFace.clear();
     for (final name in [
       for (final face in BearFace.values) ?face.clip,
+      for (final face in BearFace.values) ?face.seatedClip,
       for (final trait in BearTrait.values)
         for (final kind in const ['touch', 'treat'])
           'reaction_trait_${trait.name}_$kind',
@@ -3555,12 +3626,6 @@ final class BearPainterProbe {
   /// Кадр мишка: [seconds] с прошло с прошлого.
   void advance(double seconds) => _painter.advance(seconds);
 
-  /// Настроение (`mood_*`) — как кнопка проверки.
-  void setMood(String name) => _painter.setMood(name);
-
-  /// Характер — как кнопка проверки.
-  void setTrait(BearTrait trait) => _painter.setTrait(trait);
-
   /// Малыш стадий 1–2 ([RiveBearTrial.baby]).
   set baby(BabyIdle? value) => _painter.baby = value;
 
@@ -3584,6 +3649,18 @@ final class BearPainterProbe {
 
   /// Играет ли сейчас клип (эмоция, разбивка, реакция).
   bool get clipOn => _painter._clip != null;
+
+  /// Характер: [real] — настоящий (сервер), иначе плитка 25–30.
+  void setTrait(BearTrait trait, {bool real = false}) =>
+      _painter.setTrait(trait, real: real);
+
+  /// Настроение: [real] — по показателям (`BearLife`), иначе плитка 13–18.
+  void setMood(String name, {bool real = false}) =>
+      _painter.setMood(name, real: real);
+
+  /// Петля характера играет и при особом настроении (плитка характера
+  /// нажата позже плитки настроения).
+  bool get traitOverMood => _painter._traitOverMood;
 
   void dispose() => _painter.dispose();
 }

@@ -89,6 +89,7 @@ def main():
     fv.install(GIRL)
     clips_v2.register(extra=GIRL_EXPR, girl=True)
     __import__('clips_bonus_v2').register(girl=True)      # движения 13, 20–23, 25 (11.12) — после clips_v2
+    __import__('clips_traits_v2').register(girl=True)     # характер 25–32 заново (12.12) — последним
     try:
         build_bear.main(out=GIRL['out'], prepare=prepare)
     finally:
