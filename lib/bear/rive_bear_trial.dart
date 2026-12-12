@@ -5,6 +5,7 @@ import 'package:rive/rive.dart';
 
 import '../game/bear_figure.dart';
 import '../widgets/figure_hit.dart';
+import 'baby_idle.dart';
 import 'bear_arms.dart';
 import 'bear_face_logic.dart';
 import 'bear_file_cache.dart';
@@ -673,7 +674,14 @@ class RiveBearTrial extends StatefulWidget {
     this.arms,
     this.hitFigureOnly = false,
     this.touch,
+    this.baby,
   });
+
+  /// Свой покой малыша стадий 1–2 ([BabyIdle], КП 4.2, заказчик 12.12):
+  /// темп дыхания по возрасту, без характера в покое, новорождённый
+  /// дремлет. null — «ребёнок», как было. [mood] — настоящее настроение:
+  /// что из него показать малышу, решает [BabyIdle].
+  final BabyIdle? baby;
 
   /// Нажатие ловится только по фигуре мишка, а не во всём его квадрате
   /// (U-22, заказчик 06.12): рядом стоящая мебель и пустая стена касание
@@ -802,6 +810,7 @@ class _RiveBearTrialState extends State<RiveBearTrial>
     ..headOnly = widget.headOnly
     ..breath = widget.breath
     ..holdStill = widget.holdStill
+    ..baby = widget.baby
     ..mouthSpot = widget.mouthSpot
     ..setAsleep(widget.asleep, instant: true)
     ..onDone = (() => widget.onDone?.call())
@@ -1027,6 +1036,7 @@ class _RiveBearTrialState extends State<RiveBearTrial>
     if (oldWidget.holdStill != widget.holdStill) {
       _painter.holdStill = widget.holdStill;
     }
+    if (oldWidget.baby != widget.baby) _painter.baby = widget.baby;
     if (oldWidget.asleep != widget.asleep) {
       _painter.setAsleep(widget.asleep);
     }
@@ -1831,6 +1841,12 @@ final class _TrialPainter extends BasicArtboardPainter {
       if (!_deepSleep) return 'mood_sleepy';
       return _moods.containsKey('mood_asleep') ? 'mood_asleep' : 'mood_normal';
     }
+    // малыш: петля по возрасту, характера в покое нет ([BabyIdle])
+    final baby = _baby;
+    if (baby != null) {
+      final name = baby.loopFor(_moodPick);
+      return _moods.containsKey(name) ? name : 'mood_normal';
+    }
     if (_moodPick != 'mood_normal') return _moodPick;
     final name = 'idle_trait_${_trait.name}';
     return _moods.containsKey(name) ? name : 'mood_normal';
@@ -1871,6 +1887,7 @@ final class _TrialPainter extends BasicArtboardPainter {
   }
 
   double _idleSpeed() {
+    if (_baby != null) return _babySpeed;
     final a = _moodSpeed[_moodPrev] ?? 1.0;
     final b = _moodSpeed[_mood] ?? 1.0;
     return (a + (b - a) * _moodW) * (_traitSpeed[_trait] ?? 1.0);
@@ -1895,7 +1912,86 @@ final class _TrialPainter extends BasicArtboardPainter {
         ..time = _moodT % cur.duration
         ..apply(mix: 1);
     }
+    _babyLoopApply(cur, w);
     _applyStill(dt);
+    _babyStrengthApply();
+  }
+
+  // --- Свой покой малыша (стадии 1–2; КП 4.2, заказчик 12.12) ---------------
+  // Что показать — [BabyIdle] (`baby_idle.dart`), здесь — как: темп
+  // `idle_calm`, приглушение покоя позой `pose_breath_hold`, «дрёма»
+  // (тихая копия сонной петли поверх клевка и зевка, которых в этом круге
+  // нет), «дремотная улыбка» (петля радости вполсилы поверх сонной) и
+  // сила петли настроения (смесь с `mood_normal`). Всё перетекает за
+  // ≈1,5 с, как смена настроения: новорождённый → малыш — тот же экземпляр.
+
+  /// Малыш стадий 1–2 ([RiveBearTrial.baby]); null — «ребёнок».
+  BabyIdle? get baby => _baby;
+  BabyIdle? _baby;
+  set baby(BabyIdle? value) {
+    if (identical(value, _baby)) return;
+    if (_baby == null) _babyFresh = true;
+    _baby = value;
+    _loopTo(_loopName());
+  }
+
+  /// Первый кадр с малышом — параметры сразу на месте, без перетекания.
+  bool _babyFresh = true;
+  double _babySpeed = 1;
+  double _babyHush = 0;
+  double _babyK = 1;
+  double _babySmile = 0;
+  double _babyDoze = 0;
+
+  /// Параметры малыша к выбранному настроению — плавно (постоянная 0,5 с:
+  /// за 1,5 с проходят 95 % пути).
+  void _advanceBaby(double dt) {
+    final baby = _baby;
+    if (baby == null) return;
+    final pick = _moodPick;
+    final k = _babyFresh ? 1.0 : math.min(1.0, dt / 0.5);
+    _babyFresh = false;
+    double ease(double v, double to) => v + (to - v) * k;
+    _babySpeed = ease(_babySpeed, baby.idleSpeed(pick));
+    _babyHush = ease(_babyHush, baby.hush(pick));
+    _babyK = ease(_babyK, baby.loopStrength(pick));
+    _babySmile = ease(_babySmile, baby.smile(pick));
+    _babyDoze = ease(_babyDoze, baby.dozes(pick) ? 1.0 : 0.0);
+  }
+
+  /// Приглушение покоя малыша сейчас (0 — у «ребёнка»).
+  double get _babyHushNow => _baby == null ? 0 : _babyHush;
+
+  void _babyLoopApply(Animation cur, double w) {
+    if (_baby == null) return;
+    // дрёма: в круге без клевка или зевка поверх них — тихий отрезок петли
+    if (_babyDoze > 0.001 && _mood == BabyIdle.sleepyLoop) {
+      final d = cur.duration;
+      final skip = BabyIdle.dozeSkip(_moodT % d, (_moodT / d).floor());
+      if (skip != null) {
+        final (k, from) = skip;
+        cur
+          ..time = from % d
+          ..apply(mix: Curves.easeInOut.transform(k) * _babyDoze * w);
+      }
+    }
+    // дремотная улыбка: радость вполсилы поверх сонной петли
+    final happy = _moods['mood_happy'];
+    if (_babySmile > 0.001 && happy != null && _mood != 'mood_happy') {
+      happy
+        ..time = _moodT % happy.duration
+        ..apply(mix: _babySmile);
+    }
+  }
+
+  /// Петля настроения тише: смесь с покоем `mood_normal` (все петли ключуют
+  /// один набор каналов) — сила петли [_babyK].
+  void _babyStrengthApply() {
+    final normal = _moods['mood_normal'];
+    if (_baby == null || normal == null || _babyK > 0.999) return;
+    normal
+      ..time = 0
+      ..apply(mix: 1 - _babyK);
   }
 
   // --- Тихий отрезок петли ([holdStill]) ------------------------------------
@@ -1986,6 +2082,9 @@ final class _TrialPainter extends BasicArtboardPainter {
   Animation? _ownClip;
 
   void _advanceQuiet(double dt) {
+    // новорождённый своих движений не начинает ([BabyIdle.still])
+    final baby = _baby;
+    if (baby != null && baby.still) return;
     final clip = _clip;
     final busy =
         _holdStill ||
@@ -2002,6 +2101,7 @@ final class _TrialPainter extends BasicArtboardPainter {
       busy: busy,
       own: clip != null && identical(clip, _ownClip),
       settling: _moodW < 1,
+      babyRange: baby == null ? null : BabyIdle.bonusRange,
     )) {
       case BearIdlePick.bonus:
         _playBonus();
@@ -2013,11 +2113,16 @@ final class _TrialPainter extends BasicArtboardPainter {
   }
 
   void _playBonus() {
-    final like = _bonusLike[_trait] ?? const <BearFace>[];
+    // малыш: без любимых разбивок характера, только свои ([BabyIdle])
+    final baby = _baby;
+    final like = baby == null
+        ? _bonusLike[_trait] ?? const <BearFace>[]
+        : const <BearFace>[];
+    final byMood =
+        BearFace.bonusByMood[_moodPick] ??
+        BearFace.values.where((f) => f.bonus);
     final pool = [
-      for (final face
-          in BearFace.bonusByMood[_moodPick] ??
-              BearFace.values.where((f) => f.bonus))
+      for (final face in baby == null ? byMood : baby.bonusPool(byMood))
         if (face != _lastBonus &&
             _clips.containsKey(face.clip) &&
             !(seated && face.standingPick))
@@ -2638,9 +2743,16 @@ final class _TrialPainter extends BasicArtboardPainter {
   BearFace? _lastSpont;
 
   void _playSpont() {
+    // малыш: характер в покое не виден ([BabyIdle]); новорождённый молчит
+    final baby = _baby;
+    if (baby != null && !baby.spont) return;
     // замкнутый в семи случаях из десяти оставляет всё при себе
-    if (_trait == BearTrait.reserved && _random.nextDouble() < 0.7) return;
-    final like = _spontLike[_trait];
+    if (baby == null &&
+        _trait == BearTrait.reserved &&
+        _random.nextDouble() < 0.7) {
+      return;
+    }
+    final like = baby == null ? _spontLike[_trait] : null;
     final pool = [
       for (final face in _spontByMood[_moodPick] ?? const <BearFace>[])
         if (face != _lastSpont &&
@@ -2878,6 +2990,7 @@ final class _TrialPainter extends BasicArtboardPainter {
     _pawFadeReset();
     _armsReset();
     _advanceSleep(elapsedSeconds);
+    _advanceBaby(elapsedSeconds);
     // Проснулся — эмоция, ждавшая открытых глаз ([_waking]), начинается.
     final waiting = _pending;
     if (waiting != null && !_waking) {
@@ -2907,12 +3020,14 @@ final class _TrialPainter extends BasicArtboardPainter {
     _reportBusy(_busy);
     final idle = seated ? (_calm ?? _idle) : _idle;
     idle?.advanceAndApply(elapsedSeconds * _idleSpeed());
-    // О6: под «Вздохнул», «Потянулся», «Прислушался» дыхание покоя — 20 %
+    // О6: под «Вздохнул», «Потянулся», «Прислушался» дыхание покоя — 20 %;
+    // новорождённый ([BabyIdle.hush]) — покой на 40 % тише всегда
     final quiet = _quietBreathW;
-    if (quiet > 0) {
+    final hold = 1 - (1 - _babyHushNow) * (1 - 0.8 * quiet);
+    if (hold > 0.001) {
       _breathHold
         ?..time = 0
-        ..apply(mix: 0.8 * quiet);
+        ..apply(mix: hold);
     }
     _applySleepIdle(elapsedSeconds);
     // Кончилась анимация — вернуть её кости в покой до петли настроения,
