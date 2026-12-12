@@ -2,8 +2,11 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<!-- 60 кадров в секунду и на iPhone с экраном 120 Гц (заказчик 12.12,
+	     список по TestFlight, п. 1: телефон грелся — мишка дышит без
+	     остановки, на 120 Гц сцена рисовалась вдвое чаще). true — до 120. -->
 	<key>CADisableMinimumFrameDurationOnPhone</key>
-	<true/>
+	<false/>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<!-- Языки приложения (КП 16.1) — по ним App Store показывает список
