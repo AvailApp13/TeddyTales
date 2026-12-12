@@ -24,7 +24,7 @@ import 'package:teddy_tales/widgets/share_card.dart';
 /// Профиль, рост, настройки, «Поделиться» — исправления по пользовательскому
 /// тесту 06.12 (`docs/ux-test-2026-12-06.md`, решения заказчика в «Статусе»
 /// пунктов U-06, U-17, U-18, U-19, U-29, U-30, U-31, U-32, U-34, U-58,
-/// U-59, U-60, U-61; U-61 — в `progress_sync_test.dart`).
+/// U-59, U-60, U-61, U-64; U-61 — в `progress_sync_test.dart`).
 void main() {
   late BearController bear;
   late GameState game;
@@ -315,6 +315,134 @@ void main() {
       expect(cover.blur, 0);
       expect(filter().enabled, isFalse);
       expect(views.sigmas.last, 0, reason: 'размытие с холстов снято');
+    });
+  });
+
+  group('U-64: размытие уходит вместе с профилем, без скачка', () {
+    // Кадры по 16 мс — 60 к/с, как на телефоне.
+    const frame = Duration(milliseconds: 16);
+
+    late GlassCover cover;
+    late GlobalKey<NavigatorState> nav;
+    late _FakeViews views;
+    // Завершится, когда профиль закроют.
+    late Future<void> opened;
+
+    /// Главный экран, поверх — профиль; открыт до конца.
+    Future<void> openProfile(WidgetTester tester) async {
+      nav = GlobalKey<NavigatorState>();
+      views = _FakeViews();
+      await tester.pumpWidget(
+        MaterialApp(
+          navigatorKey: nav,
+          home: _CoverHost(onCover: (c) => cover = c, views: views),
+        ),
+      );
+      opened = cover.over(
+        () => nav.currentState!.push<void>(glassRoute(const Text('профиль'))),
+      );
+      await tester.pumpAndSettle();
+      expect(cover.blur, GlassCover.sigma);
+    }
+
+    testWidgets('к последнему кадру размытие сошло на нет, кадр в кадр с '
+        'экраном, за 200–350 мс', (tester) async {
+      await openProfile(tester);
+
+      // Фон профиля: размытие 16 × t и светлая дымка 0,38 × t — t по дымке.
+      double routeBlur() {
+        final haze = tester.widget<ColoredBox>(
+          find.descendant(
+            of: find.byType(BackdropFilter),
+            matching: find.byType(ColoredBox),
+          ),
+        );
+        return GlassCover.sigma * haze.color.a / 0.38;
+      }
+
+      double panel() => tester
+          .widget<FadeTransition>(
+            find
+                .ancestor(
+                  of: find.text('профиль'),
+                  matching: find.byType(FadeTransition),
+                )
+                .first,
+          )
+          .opacity
+          .value;
+
+      nav.currentState!.pop();
+      await tester.pump();
+      final frames = <({double cover, double route, double panel})>[];
+      var elapsed = Duration.zero;
+      while (find.text('профиль').evaluate().isNotEmpty) {
+        frames.add((cover: cover.blur, route: routeBlur(), panel: panel()));
+        await tester.pump(frame);
+        elapsed += frame;
+      }
+      await opened;
+
+      expect(elapsed.inMilliseconds, inInclusiveRange(200, 350));
+      expect(frames.first.cover, GlassCover.sigma);
+      for (final f in frames) {
+        // Главный экран и фон профиля размыты одинаково, а размытие
+        // гаснет ровно так же, как сам профиль.
+        expect(f.cover, closeTo(f.route, 0.05));
+        expect(f.route / GlassCover.sigma, closeTo(f.panel, 1e-6));
+      }
+      for (var i = 1; i < frames.length; i++) {
+        expect(frames[i].cover, lessThanOrEqualTo(frames[i - 1].cover));
+      }
+      // Последняя треть ухода: профиль почти прозрачен — размытие гаснет
+      // мягко, ни одного шага больше точки (было 1,2–2,8 точки за кадр).
+      for (var i = frames.length * 2 ~/ 3; i < frames.length; i++) {
+        expect(frames[i - 1].cover - frames[i].cover, lessThan(1));
+      }
+      // Последний кадр с профилем — размытие уже почти ноль: в резкость
+      // комната не «щёлкает» (было ~3 точки на главном экране и ~3 на фоне
+      // профиля, снимались одним кадром).
+      expect(frames.last.cover, lessThan(0.5));
+      expect(frames.last.route, lessThan(0.5));
+      expect(cover.blur, 0);
+      expect(views.sigmas.last, 0);
+    });
+
+    testWidgets('открыли снова, не дождавшись ухода, — размытие не прыгает', (
+      tester,
+    ) async {
+      await openProfile(tester);
+
+      nav.currentState!.pop();
+      await tester.pump();
+      for (var i = 0; i < 5; i++) {
+        await tester.pump(frame);
+      }
+      final blurs = [cover.blur];
+      expect(blurs.first, inExclusiveRange(0, GlassCover.sigma));
+      await opened;
+
+      final again = cover.over(
+        () => nav.currentState!.push<void>(glassRoute(const Text('снова'))),
+      );
+      await tester.pump();
+      for (var i = 0; i < 25; i++) {
+        blurs.add(cover.blur);
+        await tester.pump(frame);
+      }
+      // Нарастает с того же места, не круче обычного открытия (≈2 точки
+      // за кадр); со сменой кривой по направлению прыгнуло бы на ~10.
+      for (var i = 1; i < blurs.length; i++) {
+        expect((blurs[i] - blurs[i - 1]).abs(), lessThan(3));
+        expect(blurs[i], greaterThanOrEqualTo(blurs[i - 1] - 1e-9));
+      }
+      await tester.pumpAndSettle();
+      expect(cover.blur, GlassCover.sigma);
+
+      nav.currentState!.pop();
+      await tester.pumpAndSettle();
+      await again;
+      expect(cover.blur, 0);
     });
   });
 
