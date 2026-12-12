@@ -2,6 +2,7 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/widgets.dart';
 
+import 'glass_panel.dart' show kGlassInCurve, kGlassOutCurve;
 import 'platform_view_blur.dart';
 
 /// Главный экран под профилем размыт целиком (заказчик 06.12, тест U-17:
@@ -15,7 +16,8 @@ import 'platform_view_blur.dart';
 /// просвечивал за строками «Знак зодиака», «Рост», «Вес». Поэтому главный
 /// экран размывает себя сам ([GlassCoverBlur]), а холсты Rive — браузер
 /// ([PlatformViewBlur]). Размытие нарастает и спадает вместе с въездом и
-/// уходом экрана (340 / 240 мс, как у [glassRoute]).
+/// уходом экрана (340 / 240 мс и те же кривые, что у [glassRoute]: при
+/// уходе — [kGlassOutCurve], без скачка в конце, тест 06.12, U-64).
 class GlassCover {
   /// [capture] — найти холсты на странице; подменяется в проверках.
   GlassCover({
@@ -27,6 +29,13 @@ class GlassCover {
          duration: const Duration(milliseconds: 340),
          reverseDuration: const Duration(milliseconds: 240),
        ) {
+    // Кривая заводится сразу: она помнит, что идёт уход, даже если экран
+    // открыли снова, не дождавшись конца, — размытие не прыгает (U-64).
+    _curve = CurvedAnimation(
+      parent: _anim,
+      curve: kGlassInCurve,
+      reverseCurve: kGlassOutCurve,
+    );
     _anim
       ..addListener(_tick)
       ..addStatusListener(_status);
@@ -36,6 +45,7 @@ class GlassCover {
   static const double sigma = 16;
 
   final AnimationController _anim;
+  late final CurvedAnimation _curve;
   final PlatformViewBlur Function() _capture;
   int _depth = 0;
   PlatformViewBlur? _views;
@@ -45,7 +55,7 @@ class GlassCover {
   Animation<double> get animation => _anim;
 
   /// Размытие сейчас, в логических точках.
-  double get blur => sigma * Curves.easeOutCubic.transform(_anim.value);
+  double get blur => sigma * _curve.value;
 
   /// Открыть экран поверх главного: пока он (и всё, что открыто из него)
   /// на экране, главный размыт.
@@ -77,6 +87,7 @@ class GlassCover {
     _disposed = true;
     _views?.clear();
     _views = null;
+    _curve.dispose();
     _anim.dispose();
   }
 }

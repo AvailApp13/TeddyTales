@@ -435,6 +435,18 @@ InputDecoration glassField({String? hint, String? error, String? counter}) =>
 /// 01.12 листы во всю ширину, а содержимое — этой колонкой.
 const double kWideColumn = 640;
 
+/// Въезд экрана на фоне комнаты: быстро, с мягким хвостом.
+const Curve kGlassInCurve = Curves.easeOutCubic;
+
+/// Уход — зеркало въезда во времени: экран и размытие под ним сначала
+/// уходят быстро, а к нулю подходят плавно (тест 06.12, U-64; заказчик
+/// 12.12: «Да, сделать плавно»). С кривой въезда размытие держалось почти
+/// до конца ухода и за последние кадры падало 8 → 6 → 3 → 0 — комната
+/// «щёлкала» в резкость; теперь к последнему кадру оно уже 0,0–0,2.
+/// По этим же кривым — размытие главного экрана
+/// ([GlassCover]), поэтому оно уходит вместе с экраном, кадр в кадр.
+const Curve kGlassOutCurve = FlippedCurve(kGlassInCurve);
+
 /// [solid] — плотный фон вместо размытой комнаты (заказчик 06.12, тест
 /// U-29): «Рост и развитие», «Дневник» и «Настройки» открываются из
 /// профиля, а профиль сам прозрачный — под ними читались его строки
@@ -456,9 +468,12 @@ Route<T> glassRoute<T>(Widget screen, {bool solid = false}) =>
         ),
       ),
       transitionsBuilder: (context, animation, _, child) {
+        // Фон (размытие или плотный) и сам экран — по одной кривой: уходят
+        // вместе (U-64).
         final t = CurvedAnimation(
           parent: animation,
-          curve: Curves.easeOutCubic,
+          curve: kGlassInCurve,
+          reverseCurve: kGlassOutCurve,
         );
         return Stack(
           children: [
