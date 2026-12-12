@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:clock/clock.dart';
@@ -20,6 +21,13 @@ import 'glass_panel.dart' show glassText;
 /// облачко тает, чуть поднимаясь. Новая реплика — при смене контекста:
 /// состояния покоя или инициативы.
 ///
+/// Частота инициативы — по характеру (КП 3.4, 7.4; план 12.12, п. 6):
+/// пока повод не прошёл, мишка зовёт с той же просьбой или предложением
+/// снова раз в [initiativeEvery] (`BearController.initiativeCooldown`:
+/// активный — раз в 3 мин, любознательный и ласковый — в 4, спокойный —
+/// в 8, самостоятельный — в 12, замкнутый — в 20), и не чаще — в том числе
+/// когда снова входите в игровую. Новый повод (другая просьба) — сразу.
+///
 /// Где стоять, решает сцена ([PetSpeechBubble.tailTo] — куда тянется
 /// хвостик, от правого верхнего угла облачка).
 class PetSpeechBubble extends StatefulWidget {
@@ -34,10 +42,15 @@ class PetSpeechBubble extends StatefulWidget {
     this.afterBreak = false,
     this.onTap,
     this.tailTo,
+    this.initiativeEvery,
   });
 
   final BearMood mood;
   final BearInitiative? initiative;
+
+  /// Как часто звать снова с той же инициативой — по характеру (КП 7.4).
+  /// `null` — один раз на повод, без повторов (облачко сцены роста).
+  final Duration? initiativeEvery;
 
   /// Нужда ниже 15 — реплика «Вы про меня забыли?» (`BearLife.forgotten`).
   final bool forgotten;
@@ -74,6 +87,8 @@ class PetSpeechBubble extends StatefulWidget {
   static void resetSession() {
     _PetSpeechBubbleState._greeted = false;
     _PetSpeechBubbleState._saidCue = 0;
+    _PetSpeechBubbleState._lastCall = null;
+    _PetSpeechBubbleState._lastCallAt = null;
   }
 
   @override
@@ -130,6 +145,7 @@ class _PetSpeechBubbleState extends State<PetSpeechBubble>
 
   @override
   void dispose() {
+    _callAgain?.cancel();
     _in.dispose();
     _type.dispose();
     _hold.dispose();
@@ -149,6 +165,34 @@ class _PetSpeechBubbleState extends State<PetSpeechBubble>
   /// настроения её не перебивает.
   bool _sticky = false;
 
+  /// С чем мишка звал последний раз и когда — общее на все облачка: при
+  /// возвращении в игровую та же просьба не звучит раньше срока характера.
+  static BearInitiative? _lastCall;
+  static DateTime? _lastCallAt;
+
+  /// Когда позвать снова с той же инициативой ([PetSpeechBubble.initiativeEvery]).
+  Timer? _callAgain;
+
+  /// Срок, который считается наступившим: таймер может проснуться чуть
+  /// раньше часов.
+  static const Duration _callSlack = Duration(seconds: 1);
+
+  /// Сколько ещё ждать, прежде чем снова позвать с [call]. Новая инициатива —
+  /// сразу.
+  Duration _callWait(BearInitiative call, Duration every) {
+    final at = _lastCallAt;
+    if (_lastCall != call || at == null) return Duration.zero;
+    final left = every - clock.now().difference(at);
+    return left.isNegative ? Duration.zero : left;
+  }
+
+  void _callLater(Duration wait) {
+    _callAgain?.cancel();
+    _callAgain = Timer(wait, () {
+      if (mounted) setState(_refresh);
+    });
+  }
+
   void _refresh() {
     final cue = widget.cue;
     final freshCue =
@@ -160,6 +204,7 @@ class _PetSpeechBubbleState extends State<PetSpeechBubble>
     _sticky = false;
 
     BearPhraseContext next;
+    BearInitiative? calling;
     if (widget.forgotten) {
       next = BearPhraseContext.forgotten;
     } else if (!_greeted) {
@@ -172,15 +217,51 @@ class _PetSpeechBubbleState extends State<PetSpeechBubble>
       _sticky = true;
     } else {
       next = _resolveContext();
+      calling = widget.initiative;
     }
     _greeted = true;
     if (freshCue) _saidCue = cue.serial;
+
+    // Инициатива (просьба или предложение по характеру) — по частоте
+    // характера (КП 7.4): та же — не чаще и не реже раза в срок.
+    final every = widget.initiativeEvery;
+    if (calling != null && every != null) {
+      final showing = _phrase != null && !_out.isCompleted;
+      if (next == _context && showing) {
+        // Уже говорит это — срок считается с этой реплики.
+        if (_lastCall != calling) {
+          _lastCall = calling;
+          _lastCallAt = clock.now();
+        }
+        _callLater(_callWait(calling, every));
+        return;
+      }
+      final wait = _callWait(calling, every);
+      if (wait > _callSlack) {
+        // Недавно звал с тем же — молчит до срока; начатое договаривает.
+        _callLater(wait);
+        return;
+      }
+      _lastCall = calling;
+      _lastCallAt = clock.now();
+      _callLater(every);
+      _say(next);
+      return;
+    }
+    // Звать не с чем — и повторять нечего.
+    _callAgain?.cancel();
+    _callAgain = null;
 
     // То же самое, что уже сказано, — молчим; по событию — повторяем, только
     // если прошлое облачко успело растаять (гладят без остановки).
     if (next == _context && _phrase != null) {
       if (!_sticky || !_out.isCompleted) return;
     }
+    _say(next);
+  }
+
+  /// Новая реплика из [next]: облачко всплывает и печатает её заново.
+  void _say(BearPhraseContext next) {
     _context = next;
     _phrase = BearPhrases.random(next);
     final chars = _phrase!.text(widget.language, girl: widget.girl).length;
