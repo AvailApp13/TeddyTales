@@ -69,7 +69,18 @@ class EyeBlinkGate {
   /// ([muteFor]); [drop] — опускание бусины морганием покоя; [bead] —
   /// прозрачность бусины моргания (датчик `eb_<s>`). Возвращает, гасить ли
   /// моргание в этом кадре (клип `eye_still_<s>` поверх всего).
-  bool step({required bool mute, required double drop, required double bead}) {
+  ///
+  /// [cut] — клип с лицом начался посреди моргания (список по TestFlight
+  /// 12.12, п. 2): моргание гаснет сразу. Клип сплющивает обёртку бусины, и
+  /// черта моргания в ней сплющивалась в ничто — глаз пропадал на 2–3
+  /// кадра, пока не проступала черта клипа.
+  bool step({
+    required bool mute,
+    required double drop,
+    required double bead,
+    bool cut = false,
+  }) {
+    if (cut && drop > blinkAt) _mute = true;
     if (drop <= blinkAt) {
       _phase = _BlinkPhase.none;
       _mute = false;
@@ -107,6 +118,82 @@ class EyeBlinkGate {
 }
 
 enum _BlinkPhase { none, closing, shut, open }
+
+/// Список по TestFlight 12.12, п. 2: «под закрытым глазом — вторая, нижняя
+/// черта… в рандомный момент». Внутри одного клипа черта (черта сна или
+/// дужка) и бусина сменяют друг друга на одной линии (О2). Но приложение
+/// смешивает клип с петлёй линейно — край клипа, ранний выход (Г), «Гладим»
+/// поверх сонной петли: где у клипа глаз закрыт дужкой, а у петли открыт
+/// или закрыт чертой сна, проступали оба вида — бусина приоткрыта, а над
+/// ней или под ней черта, или дужка вместе с чертой сна.
+///
+/// Как один рот по датчикам `mh_*`: в смеси виден один вид глаза. Датчики
+/// `ea_<сторона>` (насколько видна дужка) и `el_<сторона>` (черта сна) —
+/// кости, их y смешивается вместе со всем (сборка `tool/rive/face_v2.py`).
+/// Черта почти непрозрачна ([markOn]) — поверх всего клип «только дужка»
+/// (`eye_arc_<s>`) или «только черта» (`eye_line_<s>`), что заметнее;
+/// иначе — «только бусина» (`eye_bead_<s>`): в смеси она сплющивается и
+/// опускается к линии черты, пока черта набирает силу, — глаз закрывается,
+/// а не бледнеет. Внутри клипа (О2) смена — там, где сплющенная бусина уже
+/// под непрозрачной чертой: на экране та же тёмная черта. Бусина
+/// сплющилась почти в ничто ([flatOn], поза сна, смесь) — черта и бледной
+/// лучше пустого глаза. Гистерезис ([markOff], [flatOff], [kindSwap]) — без
+/// дрожи на пороге.
+enum EyeKind { bead, arc, line }
+
+class EyeMarkGate {
+  /// Черта видна хотя бы так — глаз показывает черту.
+  static const double markOn = 0.9;
+
+  /// Черта бледнее — снова бусина.
+  static const double markOff = 0.8;
+
+  /// Бусина ниже этой доли своей высоты — почти не видна: черта, если она
+  /// есть хоть немного ([faint]).
+  static const double flatOn = 0.05;
+
+  /// Бусина выше этой доли — снова бусина (если черта бледнее [markOff]).
+  /// Ниже нити закрытого глаза (SQ_MIN_H лица v2 — 0,08): сплющенная до
+  /// нити тёмная бусина под гаснущей чертой — это сам закрытый глаз (О2).
+  static const double flatOff = 0.065;
+
+  /// Черта, которая лучше сплющенной в ничто бусины.
+  static const double faint = 0.05;
+
+  /// Дужка и черта сна меняются, когда другая заметнее на столько.
+  static const double kindSwap = 0.1;
+
+  /// Черт нет совсем — выбирать нечего.
+  static const double none = 1e-3;
+
+  EyeKind _kind = EyeKind.bead;
+
+  /// Кадр: [arc], [line] — датчики дужки и черты сна после всех
+  /// смешиваний, [bead] — высота бусины (доля покоя). Какой вид глаза
+  /// оставить; null — черт нет, ничего не класть.
+  EyeKind? step({required double arc, required double line, double bead = 1}) {
+    final mark = math.max(arc, line);
+    if (mark <= none) {
+      _kind = EyeKind.bead;
+      return null;
+    }
+    final was = _kind != EyeKind.bead;
+    final strong = mark >= (was ? markOff : markOn);
+    final flat = bead < (was ? flatOff : flatOn) && mark > faint;
+    if (!strong && !flat) {
+      _kind = EyeKind.bead;
+    } else if (_kind == EyeKind.arc) {
+      if (line > arc + kindSwap) _kind = EyeKind.line;
+    } else if (_kind == EyeKind.line) {
+      if (arc > line + kindSwap) _kind = EyeKind.arc;
+    } else {
+      _kind = arc >= line ? EyeKind.arc : EyeKind.line;
+    }
+    return _kind;
+  }
+
+  void reset() => _kind = EyeKind.bead;
+}
 
 /// Вид глаза для сравнения (Г, листы для Ирины 12.12): датчик закрытости
 /// `es_<s>`, высота и сдвиг вниз обёртки бусины `e_bead_<s>`.

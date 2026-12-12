@@ -719,7 +719,13 @@ TURN = [('nose', 91, 'y', 0.35), ('muzzle', 91, 'y', 0.18), ('fore_c', 91, 'y', 
         ('zyg_l', 91, 'y', -0.15), ('zyg_r', 91, 'y', -0.15), ('jaw', 91, 'y', -0.08),
         ('nose', 90, 'x', 0.3), ('fore_c', 90, 'x', -0.15), ('jaw', 90, 'x', -0.1)]
 EAR_TURN = -0.004   # рад на пиксель сдвига лица вбок: 13 px — ~3° против поворота
-EAR_TWITCH = [('l', 120), ('r', 380), ('l', 560), ('r', 566)]
+# Вздрагивания ушей в покое: (ухо, кадр). Заказчик 12.12 (список по
+# TestFlight, п. 6): «часто он двигает ушами, нужно снизить частоту» — было
+# четыре за 12 с (левое 2,0 и 9,3 с, правое 6,3 и 9,4 с), стало одно за 12 с,
+# уши по очереди: петли покоя `idle_life` и `idle_calm` — 24 с (IDLE_LOOP,
+# `loop_twice`), левое на 2,0 с, правое на 14,0 с.
+IDLE_LOOP = 2 * DUR
+EAR_TWITCH = [('l', 120), ('r', DUR + 120)]
 
 
 def breathing(B, rest, period=PERIOD, amp=1.0):
@@ -734,7 +740,12 @@ def breathing(B, rest, period=PERIOD, amp=1.0):
     def add(bone, key, fn):
         ch[(bone, key)] = [(t, fn(t)) for t in range(0, DUR + 1, 4)]
 
+    def add_ear(bone, key, fn):
+        # уши — на всю петлю IDLE_LOOP: вздрагивания по очереди (EAR_TWITCH)
+        ch[(bone, key)] = [(t, fn(t)) for t in range(0, IDLE_LOOP + 1, 4)]
+
     def look(t):
+        t %= DUR
         return [sum(v[i] * pulse(t, a, b, 40) for a, b, *v in LOOKS) for i in range(3)]
 
     def ear(t, side):
@@ -821,14 +832,14 @@ def breathing(B, rest, period=PERIOD, amp=1.0):
         - 0.025 * math.sin(2 * math.pi * (t - 45) / SWAY) - 0.05 * look(t - 12)[2])
     add('hood_sl', R, lambda t: rest['hood_sl']['rotation'] + 0.0025 * wv(t, 8) - 0.025 * look(t - 8)[2])
     add('hood_sr', R, lambda t: rest['hood_sr']['rotation'] - 0.0025 * wv(t, 8) - 0.025 * look(t - 8)[2])
-    add('ear_l1', R, lambda t: rest['ear_l1']['rotation'] + 0.003 * wv(t, 10) + 0.07 * ear(t, 'l')
-        + EAR_TURN * 13 * look(t)[0])
-    add('ear_l2', R, lambda t: rest['ear_l2']['rotation'] + 0.004 * wv(t, 14) + 0.12 * ear(t - 3, 'l'))
-    add('ear_l1', SX, lambda t: 1 - 0.06 * ear(t, 'l'))
-    add('ear_r1', R, lambda t: rest['ear_r1']['rotation'] - 0.003 * wv(t, 10) - 0.07 * ear(t, 'r')
-        + EAR_TURN * 13 * look(t)[0])
-    add('ear_r2', R, lambda t: rest['ear_r2']['rotation'] - 0.004 * wv(t, 14) - 0.12 * ear(t - 3, 'r'))
-    add('ear_r1', SX, lambda t: 1 - 0.06 * ear(t, 'r'))
+    add_ear('ear_l1', R, lambda t: rest['ear_l1']['rotation'] + 0.003 * wv(t, 10) + 0.07 * ear(t, 'l')
+            + EAR_TURN * 13 * look(t)[0])
+    add_ear('ear_l2', R, lambda t: rest['ear_l2']['rotation'] + 0.004 * wv(t, 14) + 0.12 * ear(t - 3, 'l'))
+    add_ear('ear_l1', SX, lambda t: 1 - 0.06 * ear(t, 'l'))
+    add_ear('ear_r1', R, lambda t: rest['ear_r1']['rotation'] - 0.003 * wv(t, 10) - 0.07 * ear(t, 'r')
+            + EAR_TURN * 13 * look(t)[0])
+    add_ear('ear_r2', R, lambda t: rest['ear_r2']['rotation'] - 0.004 * wv(t, 14) - 0.12 * ear(t - 3, 'r'))
+    add_ear('ear_r1', SX, lambda t: 1 - 0.06 * ear(t, 'r'))
     # руки поднимаются с плечами и висят: звенья лишь чуть догоняют друг
     # друга (было — кисть поворачивалась на 9° за вдох)
     for s, sg in (('l', 1), ('r', -1)):
@@ -1938,12 +1949,18 @@ def _mood_mouth(spec, kind, w, h):
         spec[(f'mouth_{kind}', Emo.X)] = lambda t: top - LIP_Y
 
 
+# Бусина в петле не тоньше нити (как SQ_MIN_H лица v2): «зажмурилась» петли
+# «грязнули» девочки сплющивала бусину до −10 % — глаз на 0,1 с пропадал и
+# переворачивался (список по TestFlight 12.12, п. 2, покадровый прогон)
+MOOD_BEAD_MIN = 0.08
+
+
 def _mood_eyes(spec, low, top):
     """Бусины: low — прищур улыбки, top — верхнее веко вниз. Сдвиг — как
     задуман (top − low), но вверх бусина не уходит: нижнее веко глаз не
-    поднимает (заказчик 10.10: «это ужас»)."""
+    поднимает (заказчик 10.10: «это ужас»). Тоньше MOOD_BEAD_MIN — нет."""
     for side in ('l', 'r'):
-        spec[(f'bead_{side}', Emo.SY)] = lambda t: -(low(t) + top(t))
+        spec[(f'bead_{side}', Emo.SY)] = lambda t: -min(1.0 - MOOD_BEAD_MIN, low(t) + top(t))
         spec[(f'bead_{side}', Emo.Y)] = lambda t: BEAD_H * max(0.0, top(t) - low(t))
 
 
@@ -2967,6 +2984,55 @@ def _eye_ids():
     return out
 
 
+# петли с лицом: ключуют весь набор глаз, как клипы (`own_eyes`)
+EYE_LOOPS = ('mood_', 'idle_trait_')
+
+
+def loop_twice(ab, names=('idle_life', 'idle_calm')):
+    """Петли покоя — на IDLE_LOOP (24 с) вместо DUR (12 с): дорожки длиной в
+    DUR повторяются второй раз, дорожки ушей уже на всю петлю (уши
+    вздрагивают по очереди, EAR_TWITCH; п. 6 списка по TestFlight 12.12).
+    Значения в каждый момент те же, что у петли DUR, кроме ушей: на стыке
+    кругов — как раньше на стыке петли (последний ключ держит значение до
+    первого ключа следующего круга)."""
+    def hold(k):
+        k.set('interpolationType', 'hold')
+        for c in list(k):
+            k.remove(c)
+
+    def shifted(k, df):
+        c = copy.deepcopy(k)
+        for el in c.iter():                 # id в файле должны быть разными
+            el.attrib.pop('id', None)
+        c.set('frame', str(int(c.get('frame', '0')) + df))
+        return c
+
+    for an in ab.iter('LinearAnimation'):
+        if an.get('name') not in names:
+            continue
+        assert int(an.get('duration')) == DUR, f"{an.get('name')}: петля не {DUR} кадров"
+        an.set('duration', str(IDLE_LOOP))
+        for kp in an.iter('KeyedProperty'):
+            keys = sorted(kp.findall('KeyFrameDouble'), key=lambda k: int(k.get('frame', '0')))
+            if len(keys) < 2 or int(keys[-1].get('frame', '0')) > DUR:
+                continue
+            first, last = int(keys[0].get('frame', '0')), int(keys[-1].get('frame', '0'))
+            if first == 0 and last == DUR:
+                v0, v1 = (float(k.get('value', '0')) for k in (keys[0], keys[-1]))
+                assert abs(v0 - v1) < 1e-4, f"{an.get('name')}: дорожка со скачком на стыке петли"
+                kp.remove(keys[-1])                 # на стыке — первый ключ второго круга
+                for k in keys:
+                    kp.append(shifted(k, DUR))
+                continue
+            hold(keys[-1])
+            if first > 0:                           # до первого ключа — его значение
+                lead = shifted(keys[0], DUR - first)
+                hold(lead)
+                kp.append(lead)
+            for k in keys:
+                kp.append(shifted(k, DUR))
+
+
 def own_eyes(ab, built, loops):
     """О1 «Один хозяин глаз» (разбор 11.12). Приложение кладёт петлю
     настроения с силой 1, клип поверх — с силой w, а Rive смешивает только
@@ -2976,13 +3042,26 @@ def own_eyes(ab, built, loops):
     трогает хоть один канал глаз, — весь набор глаз (все каналы глаз, какие
     ключует хоть один клип или петля) значениями покоя там, где у него
     своего нет. Клип без лица («Переступил») глаза не трогает — сонное лицо
-    петли на нём остаётся. Петли и служебные клипы (`loops`) не трогаются."""
+    петли на нём остаётся. Служебные клипы (`loops`, кроме петель) не
+    трогаются.
+
+    Петли настроения и характера (`EYE_LOOPS`) — тоже весь набор (список по
+    TestFlight 12.12, п. 2). Петлю приложение кладёт с силой 1 в каждом
+    кадре, и только она ставит глазам покой: канал, которого не ключует ни
+    петля, ни покой (дужки ◠ `face_arc_*` и их изгиб `arc_*`, тусклая
+    бусина, белок, ободок, лужица, реснички открытого глаза), держал
+    последнее записанное значение. Замер клипов при загрузке кончался
+    первым кадром `pet_out` — дужки оставались на глазах до первой эмоции, и
+    в каждом моргании под чертой была дужка; на краю клипа (сила < 1) дужка
+    «копилась» от кадра к кадру и оставалась поверх открывшейся бусины."""
     eye = _eye_ids()
     full = {(oid, key) for _, ch in built.values() for oid, key in ch if oid in eye}
     els = {e.get('id'): e for e in ab.iter() if e.get('id')}
     n = 0
     for name, (dur, ch) in built.items():
-        if name in loops or not any(oid in eye for oid, _ in ch):
+        if name in loops and not name.startswith(EYE_LOOPS):
+            continue
+        if not any(oid in eye for oid, _ in ch):
             continue
         for oid, key in full - ch.keys():
             if key == Emo.OP:
@@ -2996,7 +3075,9 @@ def own_eyes(ab, built, loops):
 
 def check_eye_family(root, clips):
     """Клип с глазами ключует весь набор глаз (О1) — иначе ошибка сборки.
-    clips — какие клипы проверять (эмоции, реакции, разбивки, «Гладим»)."""
+    clips — какие клипы проверять (эмоции, реакции, разбивки, «Гладим»;
+    с 12.12 — и петли настроения и характера, `EYE_LOOPS`: канал глаз мимо
+    петли держит прежнее значение — дужки после замера, п. 2 списка)."""
     eye = _eye_ids()
     by = {}
     for an in root.iter('LinearAnimation'):
@@ -3347,11 +3428,12 @@ def main(project):
             for fr, val, ease in frames:
                 cubic_key(kp, fr, val, ease)
 
+    loop_twice(ab)
     check_mouths(root)
     check_keys(root)
     check_eyes(root)
     if EYE_FAMILY is not None:
-        check_eye_family(root, set(built) - loops)
+        check_eye_family(root, (set(built) - loops) | {n for n in loops if n.startswith(EYE_LOOPS)})
     for check in CHECKS:
         check(root)
     ET.indent(tree, space='    ')

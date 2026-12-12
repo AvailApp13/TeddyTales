@@ -470,7 +470,7 @@ def breath_hold_hook(ctx):
     rest = {name: dict(b['local']) for name, b in B.items()}
     pose = ET.Element('LinearAnimation', {'duration': '1', 'loopValue': '0', 'name': 'pose_breath_hold'})
     for (bname, key), frames in sorted(rr.breathing(B, rest).items()):
-        vals = [v for f, v in frames if f < rr.DUR]
+        vals = [v for f, v in frames if f < frames[-1][0]]       # весь круг (уши — 24 с)
         mean = sum(vals) / len(vals)
         ko = ET.SubElement(pose, 'KeyedObject', {'objectId': B[bname]['id']})
         kp = ET.SubElement(ko, 'KeyedProperty', {'propertyKey': str(key)})

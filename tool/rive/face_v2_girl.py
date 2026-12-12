@@ -93,6 +93,9 @@ def main():
         build_bear.main(out=GIRL['out'], prepare=prepare)
     finally:
         shutil.rmtree(bg.TILES, ignore_errors=True)
+    # ключи рига для покадрового прогона в тестах (`test/eye_mix_test.dart`)
+    import rig_keys
+    rig_keys.write('girl', riv=GIRL['out'])
 
 
 if __name__ == '__main__':
