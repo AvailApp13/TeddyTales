@@ -29,10 +29,12 @@ import 'package:teddy_tales/theme/app_theme.dart';
 import 'package:teddy_tales/widgets/care_stats_panel.dart';
 import 'package:teddy_tales/widgets/dish_carousel.dart';
 import 'package:teddy_tales/widgets/emotion_test_strip.dart';
+import 'package:teddy_tales/widgets/feed_burst.dart';
 import 'package:teddy_tales/widgets/furnish_bar.dart';
 import 'package:teddy_tales/widgets/paw_menu.dart';
 import 'package:teddy_tales/widgets/paw_zone.dart';
 import 'package:teddy_tales/widgets/room_scene_backdrop.dart';
+import 'package:teddy_tales/widgets/sleeping_elsewhere.dart';
 import 'package:teddy_tales/widgets/tablet_scale.dart';
 
 /// Экраны проверки: три телефона и планшет (только вертикально).
@@ -61,6 +63,7 @@ class Home {
     BearSkin skin = BearSkin.boy,
     BearStage stage = BearStage.growing,
     double food = 60,
+    double hygiene = 100,
   }) async {
     SharedPreferences.setMockInitialValues({});
     tester.view
@@ -72,7 +75,7 @@ class Home {
       initialState: BearState(
         stage: stage,
         skin: skin,
-        stats: BearCareStats(food: food),
+        stats: BearCareStats(food: food, hygiene: hygiene),
       ),
     );
     final game = GameState(
@@ -439,18 +442,36 @@ void main() {
       await home.close();
     });
 
-    testWidgets('сон: пока мишка спит — не листает, ни в спальне, ни в других '
-        'комнатах', (tester) async {
+    testWidgets('сон: засыпание и пробуждение — не листает; сам сон — '
+        'листает, как кольца', (tester) async {
+      // Решение 12.12: кольца во сне ведут по комнатам — значит, и свайп.
       final home = await Home.open(tester);
       await home.ring(BearAction.sleep);
       await home.press('Уложить спать');
+      // идёт отсчёт до сна на одеяле (4 с)
       await home.flick(left: false);
-      expect(home.room, RoomKind.bedroom);
-      await home.ring(BearAction.feed);
-      expect(home.room, RoomKind.kitchen, reason: 'кольца ведут, как раньше');
-      await home.flick(left: true);
+      expect(home.room, RoomKind.bedroom, reason: 'засыпает');
+      await home.wait(const Duration(seconds: 4));
+      expect(home.game.asleep, isTrue);
+      await home.flick(left: false);
+      expect(home.room, RoomKind.bath, reason: 'спит — листает');
+      expect(find.byType(SleepingElsewhere), findsOneWidget);
       await home.flick(left: false);
       expect(home.room, RoomKind.kitchen);
+      await home.ring(BearAction.play);
+      expect(home.room, RoomKind.nursery, reason: 'кольца ведут, как раньше');
+      await home.flick(left: true);
+      expect(home.room, RoomKind.kitchen);
+
+      // разбудили — пробуждение (≈ 8 с): не листает
+      tester.widget<SleepingElsewhere>(find.byType(SleepingElsewhere)).onWake();
+      await home.wait(const Duration(milliseconds: 600));
+      expect(home.game.asleep, isFalse);
+      await home.flick(left: true);
+      expect(home.room, RoomKind.kitchen, reason: 'просыпается');
+      await home.wait(const Duration(seconds: 8));
+      await home.flick(left: true);
+      expect(home.room, RoomKind.bath, reason: 'проснулся — листает');
       await home.close();
     });
 
@@ -692,19 +713,51 @@ void main() {
       await home.close();
     });
 
-    testWidgets('свёрнуты, а мишка поел: пузырю открыли «Еду», потом снова '
-        'свёрнуты', (tester) async {
+    testWidgets('свёрнуты, а мишка поел: ряд не раскрылся, пузырь сытости '
+        'летит в общий круг', (tester) async {
       final home = await Home.open(tester, food: 50);
+      final fx = tester.widget<FeedBurstLayer>(find.byType(FeedBurstLayer)).fx;
+      // открыт — цель пузыря кольцо «Еда»
+      expect(
+        fx.targetBox,
+        same(fx.foodRing.currentContext!.findRenderObject()),
+      );
       await tester.tap(toggle);
       await home.wait(const Duration(seconds: 1));
       await home.ring(BearAction.feed);
       await home.press('Готовые блюда');
       await home.wait(const Duration(seconds: 3));
       home.pick(FoodCatalog.dishes.firstWhere((d) => d.id == home.front));
-      await home.wait(const Duration(milliseconds: 500));
-      expect(home.ringsOpen, isTrue, reason: 'пузырь летит в «Еду»');
+      for (var i = 0; i < 30; i++) {
+        await home.wait(const Duration(milliseconds: 100));
+        expect(home.ringsOpen, isFalse, reason: 'сам не раскрывается');
+        if (fx.busy) {
+          expect(
+            fx.targetBox,
+            same(fx.totalRing.currentContext!.findRenderObject()),
+            reason: 'пузырь — в общий круг',
+          );
+        }
+      }
       await home.wait(const Duration(seconds: 10));
-      expect(home.ringsOpen, isFalse, reason: 'снова как выбрали');
+      expect(home.ringsOpen, isFalse);
+      expect(home.bear.stats.food, greaterThan(50));
+      await home.close();
+    });
+
+    testWidgets('свёрнуты, а мишка искупался: ряд не раскрылся', (
+      tester,
+    ) async {
+      final home = await Home.open(tester, hygiene: 30);
+      await tester.tap(toggle);
+      await home.wait(const Duration(seconds: 1));
+      await home.ring(BearAction.wash);
+      await home.press('Искупаться');
+      for (var i = 0; i < 25; i++) {
+        await home.wait(const Duration(seconds: 1));
+        expect(home.ringsOpen, isFalse);
+      }
+      expect(home.bear.stats.hygiene, greaterThan(30), reason: 'докупался');
       await home.close();
     });
 

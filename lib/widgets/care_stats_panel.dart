@@ -70,12 +70,13 @@ const bool kStageLocksOnStats = false;
 /// экрана, а не у самой панели: в обустройстве панели нет, и после него
 /// она строится заново).
 ///
-/// Свёрнутый человеком ряд раскрывается сам только на время и потом
-/// возвращается к его выбору: пока летит пузырь сытости — ему нужно кольцо
-/// «Еда» (24.09) — и на [revealFor] после купания, подгузника и игры:
-/// видно, как выросла «Гигиена» или «Игра» (01.12, 12.12). На время сцены
-/// роста ряд свёрнут ([collapsed], план 05.12: «кольца сворачиваются»),
-/// после неё — снова как выбрал человек.
+/// Свёрнутый ряд сам не раскрывается никогда (решение 12.12: только
+/// нажатие). Пузырь сытости тогда летит в общий круг ([FeedFx.totalRing]),
+/// круг подпрыгивает, и его процент бежит вверх; открытый ряд — как
+/// раньше: пузырь бьётся в кольцо «Еда» (24.09). Купание, подгузник и игра
+/// свёрнутый ряд тоже не раскрывают; в открытом кольцо плавно встаёт на
+/// новое значение. На время сцены роста ряд свёрнут ([collapsed], план
+/// 05.12: «кольца сворачиваются»), после неё — снова как выбрал человек.
 ///
 /// Если какой-то показатель ниже [lowThreshold], свёрнутый круг раз в
 /// несколько секунд покачивается, а кольцо у него — цвета самого низкого
@@ -90,7 +91,6 @@ class CareStatsPanel extends StatefulWidget {
     this.onAction,
     this.fx,
     this.shown,
-    this.revealKey,
     this.collapsed = false,
     this.edgePadding = 0,
   });
@@ -109,11 +109,6 @@ class CareStatsPanel extends StatefulWidget {
   /// `null` — выбор хранит сама панель.
   final ValueNotifier<bool>? shown;
 
-  /// Засчитан уход, рост которого стоит увидеть (искупали, сменили
-  /// подгузник, поиграли): сменился — свёрнутый ряд раскрывается на
-  /// [revealFor] и снова сворачивается. Открытый ряд от этого не меняется.
-  final Object? revealKey;
-
   /// Пока `true`, ряд свёрнут — идёт анимация роста (ТЗ 5.6, план 05.12:
   /// «кольца сворачиваются»). Стало `false` — ряд снова такой, каким его
   /// выбрал человек. Тап по кругу посреди сцены раскрывает ряд, как всегда.
@@ -124,10 +119,6 @@ class CareStatsPanel extends StatefulWidget {
 
   /// Высота панели: кольцо и подпись под ним.
   static const double height = _ringSize + 4 + 16;
-
-  /// Сколько свёрнутый ряд показан сам после ухода ([revealKey]) и после
-  /// пузыря сытости — потом возвращается к выбору человека.
-  static const Duration revealFor = Duration(seconds: 3);
 
   /// Сколько светится самый низкий показатель после тапа по кругу.
   static const Duration highlightFor = Duration(seconds: 3);
@@ -270,9 +261,8 @@ class _CareStatsPanelState extends State<CareStatsPanel>
   /// кадр нажатия контроллер ещё стоит на нуле, и проверка через него
   /// переключала бы состояние вхолостую.
   ///
-  /// Обычно совпадает с выбором человека ([_wanted]); расходится, пока ряд
-  /// показан на время ([_peek], пузырь сытости) или свёрнут сценой роста
-  /// ([CareStatsPanel.collapsed]).
+  /// Совпадает с выбором человека ([_wanted]), кроме сцены роста
+  /// ([CareStatsPanel.collapsed]) — тогда ряд свёрнут.
   late bool _open;
 
   /// Выбор человека, если главный экран его не хранит
@@ -292,10 +282,6 @@ class _CareStatsPanelState extends State<CareStatsPanel>
     }
   }
 
-  /// Свёрнутый ряд показан на время ([CareStatsPanel.revealKey]): до конца
-  /// таймера.
-  Timer? _peek;
-
   /// Какой показатель подсвечен после тапа по свёрнутому кругу — самый
   /// низкий. `null` — никакой.
   BearAction? _highlight;
@@ -303,13 +289,10 @@ class _CareStatsPanelState extends State<CareStatsPanel>
 
   Timer? _pulseTimer;
 
-  bool get _fxBusy => widget.fx?.busy ?? false;
-
   /// Каким ряду быть сейчас: на время сцены роста — свёрнутым, иначе — по
-  /// выбору человека, а свёрнутому — открытым, пока летит пузырь сытости
-  /// или идёт показ на время.
-  bool get _target =>
-      !widget.collapsed && (_wanted || _fxBusy || _peek != null);
+  /// выбору человека. Сам по себе — ни пузырь сытости, ни уход — он не
+  /// раскрывается.
+  bool get _target => !widget.collapsed && _wanted;
 
   @override
   void initState() {
@@ -319,7 +302,6 @@ class _CareStatsPanelState extends State<CareStatsPanel>
     _open = _target;
     _slide.value = _open ? 1 : 0;
     widget.shown?.addListener(_sync);
-    widget.fx?.addListener(_onFx);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _syncPulse();
     });
@@ -332,21 +314,8 @@ class _CareStatsPanelState extends State<CareStatsPanel>
       oldWidget.shown?.removeListener(_sync);
       widget.shown?.addListener(_sync);
     }
-    if (oldWidget.fx != widget.fx) {
-      oldWidget.fx?.removeListener(_onFx);
-      widget.fx?.addListener(_onFx);
-    }
-    // Засчитан уход — свёрнутый ряд показан на время: видно, как выросло.
-    if (oldWidget.revealKey != widget.revealKey &&
-        !_open &&
-        !widget.collapsed) {
-      _peekFor(CareStatsPanel.revealFor);
-    }
     // Началась сцена роста — ряд сворачивается; кончилась — каким выбрали.
-    if (oldWidget.collapsed != widget.collapsed) {
-      _cancelPeek();
-      _sync();
-    }
+    if (oldWidget.collapsed != widget.collapsed) _sync();
     if (oldWidget.stats != widget.stats) _follow(oldWidget.stats);
     // Показатель мог упасть ниже порога или подняться.
     _syncPulse();
@@ -354,11 +323,9 @@ class _CareStatsPanelState extends State<CareStatsPanel>
 
   @override
   void dispose() {
-    _peek?.cancel();
     _highlightTimer?.cancel();
     _pulseTimer?.cancel();
     widget.shown?.removeListener(_sync);
-    widget.fx?.removeListener(_onFx);
     _slide.dispose();
     _pulse.dispose();
     _blend.dispose();
@@ -371,35 +338,6 @@ class _CareStatsPanelState extends State<CareStatsPanel>
 
   bool get _low =>
       _lowest(_tiles(context.l10n)).value < CareStatsPanel.lowThreshold;
-
-  /// Пока летит пузырь сытости, ряд раскрыт — пузырю нужно кольцо «Еда».
-  /// Долетел и досчитал — свёрнутый человеком ряд ещё [revealFor] показан
-  /// (видно новый процент) и сворачивается обратно.
-  void _onFx() {
-    if (!mounted) return;
-    if (_fxBusy) {
-      _cancelPeek();
-      _sync();
-    } else if (_open && !_wanted && !widget.collapsed && _peek == null) {
-      _peekFor(CareStatsPanel.revealFor);
-    } else {
-      _sync();
-    }
-  }
-
-  void _peekFor(Duration duration) {
-    _peek?.cancel();
-    _peek = Timer(duration, () {
-      _peek = null;
-      _sync();
-    });
-    _sync();
-  }
-
-  void _cancelPeek() {
-    _peek?.cancel();
-    _peek = null;
-  }
 
   /// Привести ряд к тому, каким ему быть ([_target]).
   void _sync() {
@@ -443,7 +381,6 @@ class _CareStatsPanelState extends State<CareStatsPanel>
   /// сворачивается, свёрнутый раскрывается, самый низкий показатель коротко
   /// подсвечен. Выбор держится до перезапуска ([CareStatsPanel.shown]).
   void _toggle() {
-    _cancelPeek();
     if (_open) {
       _collapse();
       _wanted = false;
@@ -557,16 +494,12 @@ class _CareStatsPanelState extends State<CareStatsPanel>
                       child: Transform.scale(
                         scale: pulseScale,
                         child: Center(
-                          child: _TotalButton(
-                            key: const ValueKey('care.toggle'),
-                            value: CareStatsPanel.totalCare(_shown),
-                            open: _open,
+                          child: _total(
                             // Низкий показатель — кольцо его цвета.
                             color: low && !_open
                                 ? lowest.color
                                 : AppColors.sageDark,
                             squash: math.sin(_slide.value * math.pi) * 0.12,
-                            onTap: _toggle,
                           ),
                         ),
                       ),
@@ -626,6 +559,43 @@ class _CareStatsPanelState extends State<CareStatsPanel>
 }
 
 extension on _CareStatsPanelState {
+  /// Общий круг. Пузырь сытости ([CareStatsPanel.fx]): пока он летит — в
+  /// проценте прежняя «Еда», после удара процент бежит вверх. Ряд свёрнут —
+  /// пузырь бьётся в сам круг ([FeedFx.totalRing]): круг подпрыгивает и
+  /// вспыхивает, как кольцо «Еда» в открытом ряду.
+  Widget _total({required Color color, required double squash}) {
+    Widget button({double? bump}) {
+      final fx = widget.fx;
+      final shown = _shown;
+      final food = fx == null ? shown.food : fx.food(shown.food);
+      return _TotalButton(
+        key: const ValueKey('care.toggle'),
+        value: CareStatsPanel.totalCare(
+          BearCareStats(
+            food: food,
+            hygiene: shown.hygiene,
+            sleep: shown.sleep,
+            play: shown.play,
+            love: shown.love,
+          ),
+        ),
+        open: _open,
+        color: color,
+        squash: squash,
+        ringKey: fx?.totalRing,
+        bump: bump,
+        onTap: _toggle,
+      );
+    }
+
+    final fx = widget.fx;
+    if (fx == null) return button();
+    return ListenableBuilder(
+      listenable: fx,
+      builder: (context, _) => button(bump: _open ? null : fx.foodBump),
+    );
+  }
+
   Widget _statRing(CareStat tile, double labelSize) {
     final enabled =
         widget.onAction != null &&
@@ -674,10 +644,19 @@ class _TotalButton extends StatelessWidget {
     required this.color,
     required this.squash,
     required this.onTap,
+    this.ringKey,
+    this.bump,
   });
 
   final double value;
   final bool open;
+
+  /// Ключ самого круга — по нему пузырь сытости находит цель, когда ряд
+  /// свёрнут ([FeedFx.totalRing]).
+  final Key? ringKey;
+
+  /// Удар пузыря в свёрнутый круг: 0…1 от удара до покоя, `null` — покой.
+  final double? bump;
 
   /// Цвет кольца: обычный зелёный или цвет самого низкого показателя.
   final Color color;
@@ -707,26 +686,30 @@ class _TotalButton extends StatelessWidget {
               child: Transform.scale(
                 scaleX: 1 + squash * 0.7,
                 scaleY: 1 - squash * 0.7,
-                child: SizedBox(
-                  width: CareStatsPanel._ringSize,
-                  height: CareStatsPanel._ringSize,
-                  child: CustomPaint(
-                    painter: _RingPainter(
-                      value: value.clamp(0, 100) / 100,
-                      color: color,
-                    ),
-                    child: Center(
-                      child: Container(
-                        width: CareStatsPanel._ringSize - 13,
-                        height: CareStatsPanel._ringSize - 13,
-                        decoration: const BoxDecoration(
-                          color: AppColors.surface,
-                          shape: BoxShape.circle,
-                        ),
-                        // Полоски рисуем сами: у материаловской иконки они
-                        // толще и в кружке выглядят тяжело.
-                        child: CustomPaint(
-                          painter: _BarsPainter(open: open, color: color),
+                child: _bumpedRing(
+                  bump,
+                  SizedBox(
+                    key: ringKey,
+                    width: CareStatsPanel._ringSize,
+                    height: CareStatsPanel._ringSize,
+                    child: CustomPaint(
+                      painter: _RingPainter(
+                        value: value.clamp(0, 100) / 100,
+                        color: color,
+                      ),
+                      child: Center(
+                        child: Container(
+                          width: CareStatsPanel._ringSize - 13,
+                          height: CareStatsPanel._ringSize - 13,
+                          decoration: const BoxDecoration(
+                            color: AppColors.surface,
+                            shape: BoxShape.circle,
+                          ),
+                          // Полоски рисуем сами: у материаловской иконки они
+                          // толще и в кружке выглядят тяжело.
+                          child: CustomPaint(
+                            painter: _BarsPainter(open: open, color: color),
+                          ),
                         ),
                       ),
                     ),
@@ -918,33 +901,37 @@ extension on _StatRing {
     );
   }
 
-  /// Кружок, по которому ударил пузырь: подпрыгнул, чуть раздулся,
-  /// вспыхнул золотым ободком и, покачавшись, сел на место.
-  Widget _bumped(Widget ring) {
-    final t = bump;
-    if (t == null) return ring;
-    final b = FeedFx.bounce(t);
-    final flash = math.pow(1 - t, 2).toDouble();
-    return Transform.translate(
-      offset: Offset(0, -9 * b),
-      child: Transform.scale(
-        scale: 1 + 0.13 * b,
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            boxShadow: [
-              BoxShadow(
-                color: const Color(0xFFFFD58A).withValues(alpha: 0.85 * flash),
-                blurRadius: 16,
-                spreadRadius: 3 * flash,
-              ),
-            ],
-          ),
-          child: ring,
+  /// Кружок, по которому ударил пузырь ([_bumpedRing]).
+  Widget _bumped(Widget ring) => _bumpedRing(bump, ring);
+}
+
+/// Кружок, по которому ударил пузырь сытости: подпрыгнул, чуть раздулся,
+/// вспыхнул золотым ободком и, покачавшись, сел на место. [t] — 0…1 от
+/// удара до покоя, `null` — покой. Кольцо «Еда» в открытом ряду и общий
+/// круг в свёрнутом — одним движением.
+Widget _bumpedRing(double? t, Widget ring) {
+  if (t == null) return ring;
+  final b = FeedFx.bounce(t);
+  final flash = math.pow(1 - t, 2).toDouble();
+  return Transform.translate(
+    offset: Offset(0, -9 * b),
+    child: Transform.scale(
+      scale: 1 + 0.13 * b,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          boxShadow: [
+            BoxShadow(
+              color: const Color(0xFFFFD58A).withValues(alpha: 0.85 * flash),
+              blurRadius: 16,
+              spreadRadius: 3 * flash,
+            ),
+          ],
         ),
+        child: ring,
       ),
-    );
-  }
+    ),
+  );
 }
 
 class _RingPainter extends CustomPainter {

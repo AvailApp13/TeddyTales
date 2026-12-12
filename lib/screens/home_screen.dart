@@ -272,8 +272,10 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
 
   /// Можно ли сейчас листать комнаты свайпом. Нельзя во время сцен — еды
   /// (блюдо, бутылочка, готовка, пузырь сытости), купания и подгузника,
-  /// «Поиграть», сна, анимации роста; в обустройстве; пока поверх комнаты
-  /// окна запуска, урок, магазин или любое другое окно. Там, где палец
+  /// «Поиграть», засыпания и пробуждения ([_sleepScene]), анимации роста; в
+  /// обустройстве; пока поверх комнаты окна запуска, урок, магазин или
+  /// любое другое окно. Сам сон свайп не останавливает — как и кольца,
+  /// которые во сне ведут по комнатам (решение 12.12). Там, где палец
   /// листает своё (лента эмоций, дуга блюд), жест забирают они сами
   /// ([RoomSwipe]).
   bool _roomSwipeReady() =>
@@ -282,7 +284,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
       !_furnishing &&
       !_lessonOpen &&
       _shopCover <= 0 &&
-      !_asleep &&
+      !_sleepScene &&
       !_growth.visible &&
       !_play.busy &&
       !_bath.busy &&
@@ -300,6 +302,23 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
     if (!mounted || !_roomSwipeReady()) return;
     final to = swipeRoom(_roomSwap.target, next: next);
     if (to != null) _showRoom(to);
+  }
+
+  /// Сцена сна: засыпание — отсчёт до сна на одеяле в спальне
+  /// ([BedroomScene.fallAsleep], 4 с) — и пробуждение (≈ 8 с: «Потянулся»
+  /// → «Смех», `BearLife.wakeSequence`). Пока идёт, свайп комнаты ждёт.
+  bool _sleepScene = false;
+  Timer? _sleepSceneTimer;
+  static const Duration _wakeScene = Duration(seconds: 8);
+
+  void _startSleepScene(Duration length) {
+    _sleepSceneTimer?.cancel();
+    _sleepScene = true;
+    _sleepSceneTimer = Timer(length, () {
+      _sleepSceneTimer = null;
+      _sleepScene = false;
+      if (mounted) setState(() {});
+    });
   }
 
   /// Мишка на кухне ест блюдо — от нажатия на тарелку до «доел»
@@ -1038,9 +1057,9 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
   /// Учёт купания: номер для сцены, занята ли кнопка, засчитано ли.
   final BathTicket _bath = BathTicket();
 
-  /// Мишка на коврике отряхнулся — купание кончилось. Свёрнутый ряд колец
-  /// показан 3 с (`revealKey` у `CareStatsPanel`): видно, как
-  /// выросла «Гигиена».
+  /// Мишка на коврике отряхнулся — купание кончилось: «Гигиена» растёт
+  /// (открытый ряд колец плавно встаёт на новое значение, свёрнутый так и
+  /// остаётся свёрнутым — решение 12.12).
   void _bathDone() {
     if (!_bath.busy) return;
     setState(_bath.finish);
@@ -1144,7 +1163,8 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
   /// монеты ухода и задание дня — по серверной механике, в том же
   /// потолке). Уходит на сервер и под проверочной плиткой на аккаунте
   /// другой стадии — как купание «ребёнка» (⚠ ждёт согласования,
-  /// `docs/baby-stage.md`). Свёрнутый ряд колец показан 3 с (`revealKey`).
+  /// `docs/baby-stage.md`). Свёрнутый ряд колец
+  /// сам не раскрывается (решение 12.12).
   void _diaperChanged() {
     if (!_diaper.credit()) return;
     setState(() {});
@@ -1205,7 +1225,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
   /// Игра кончилась (доиграл или сняли): «живой мишка» снова слышен.
   /// Засчитано — `playWithBear` (сервер `record_care('play')`: «Игра» +30,
   /// «Гигиена» −10, монеты +5, задание дня), облачко «Это было весело!» /
-  /// «Ещё разок, ещё!», свёрнутый ряд колец показан 3 с.
+  /// «Ещё разок, ещё!».
   void _playEnded() {
     _life.muted = false;
     if (!mounted) return;
@@ -1503,8 +1523,20 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
   }
 
   void _onGame() {
+    final wasAsleep = _life.asleep;
     _life.asleep = widget.game.asleep;
     if (!mounted) return;
+    // Уложили — в спальне идёт отсчёт до сна; проснулся (разбудили, выспался
+    // сам, разбудила еда) — пробуждение. На время этих сцен свайп ждёт.
+    if (widget.game.asleep != wasAsleep) {
+      if (widget.game.asleep) {
+        if (_room == RoomKind.bedroom) {
+          _startSleepScene(BedroomScene.fallAsleep);
+        }
+      } else {
+        _startSleepScene(_wakeScene);
+      }
+    }
     final refused = widget.game.fullRefused;
     if (refused != null) {
       widget.game.fullRefused = null;
@@ -1851,6 +1883,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
     _careShown.dispose();
     _gapTimer?.cancel();
     _eatingTimer?.cancel();
+    _sleepSceneTimer?.cancel();
     _closeGap.dispose();
     _cover.dispose();
     _hungerTimer?.cancel();
@@ -2399,15 +2432,9 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                               // до перезапуска (заказчик 12.12, п. 9): ни
                               // время, ни вход в комнату его не меняют.
                               shown: _careShown,
-                              // Искупали или сменили подгузник — свёрнутый
-                              // ряд показан на 3 с: видно, как выросла
-                              // «Гигиена» (01.12). Поиграли — то же, видно
-                              // «Игру» (12.12).
-                              revealKey: (
-                                _bath.washes,
-                                _diaper.changes,
-                                _play.credits,
-                              ),
+                              // Свёрнутый ряд сам не раскрывается — ни
+                              // уход, ни пузырь сытости (тот летит в общий
+                              // круг; решение 12.12).
                               // идёт анимация роста — ряд свёрнут
                               collapsed: _growth.busy,
                               edgePadding: AppDimens.pagePadding,

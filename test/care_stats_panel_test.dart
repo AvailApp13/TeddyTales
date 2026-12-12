@@ -34,7 +34,6 @@ void main() {
     required List<BearAction> tapped,
     BearCareStats stats = const BearCareStats(),
     ValueNotifier<bool>? shown,
-    Object? revealKey,
     bool collapsed = false,
     FeedFx? fx,
     bool withPanel = true,
@@ -54,7 +53,6 @@ void main() {
                   stage: BearStage.adult,
                   onAction: tapped.add,
                   shown: shown,
-                  revealKey: revealKey,
                   collapsed: collapsed,
                   fx: fx,
                 )
@@ -233,38 +231,53 @@ void main() {
       expect(food, findsNothing);
     });
 
-    testWidgets('искупали — свёрнутый ряд показан на 3 с: видно «Гигиену»', (
-      tester,
-    ) async {
-      // Главный экран даёт ключом (купания, подгузники, игры) —
-      // `BathTicket.washes` (01.12).
-      await pump(tester, tapped: [], revealKey: 0);
+    testWidgets('искупали, поиграли — свёрнутый ряд сам не раскрывается, '
+        'открытый остаётся открытым', (tester) async {
+      // Решение 12.12: свёрнутые кольца раскрывает только нажатие.
+      const before = BearCareStats(hygiene: 30, play: 40);
+      const after = BearCareStats(hygiene: 70, play: 70);
+      await pump(tester, tapped: [], stats: before);
+      await pump(tester, tapped: [], stats: after);
+      await tester.pumpAndSettle();
+      expect(food, findsOneWidget, reason: 'открытый — открыт');
+
       await tester.tap(button);
       await tester.pumpAndSettle();
-      expect(food, findsNothing);
-
-      // купание ещё идёт — ряд свёрнут
-      await pump(tester, tapped: [], revealKey: 0);
-      await tester.pumpAndSettle();
-      expect(food, findsNothing);
-
-      // докупался
-      await pump(tester, tapped: [], revealKey: 1);
-      await tester.pumpAndSettle();
-      expect(food, findsOneWidget);
-      await tester.pump(CareStatsPanel.revealFor);
-      await tester.pumpAndSettle();
-      expect(food, findsNothing, reason: 'снова как выбрали — свёрнут');
+      await pump(tester, tapped: [], stats: before);
+      await pump(tester, tapped: [], stats: after);
+      for (var i = 0; i < 10; i++) {
+        await tester.pump(const Duration(milliseconds: 300));
+        expect(food, findsNothing, reason: 'свёрнутый — свёрнут');
+      }
     });
 
-    testWidgets('открытый ряд после ухода так и остаётся открытым', (
-      tester,
-    ) async {
-      await pump(tester, tapped: [], revealKey: 0);
-      await pump(tester, tapped: [], revealKey: 1);
-      await tester.pump(const Duration(seconds: 10));
+    testWidgets('пузырь сытости: ряд открыт — летит в кольцо «Еда», свёрнут — '
+        'в общий круг, и ряд не раскрывается', (tester) async {
+      final fx = FeedFx();
+      addTearDown(fx.dispose);
+      await pump(tester, tapped: [], fx: fx);
+      expect(fx.targetBox, isNotNull);
+      expect(
+        fx.targetBox,
+        same(fx.foodRing.currentContext!.findRenderObject()),
+        reason: 'открыт — в «Еду»',
+      );
+
+      await tester.tap(button);
       await tester.pumpAndSettle();
-      expect(food, findsOneWidget);
+      fx
+        ..hold(food: 100, coins: 0)
+        ..launch(FeedLaunch(origin: (_) => Offset.zero, gain: 20, coins: -5));
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(fx.busy, isTrue);
+      expect(food, findsNothing, reason: 'не раскрылся ради пузыря');
+      expect(fx.foodRing.currentContext, isNull);
+      final total = fx.totalRing.currentContext!.findRenderObject()!;
+      expect(fx.targetBox, same(total), reason: 'свёрнут — в общий круг');
+      expect(
+        tester.getCenter(find.byKey(fx.totalRing)).dx,
+        closeTo(tester.getCenter(button).dx, 0.5),
+      );
     });
 
     testWidgets('выбор показателя уводит в комнату, но ряд остаётся', (

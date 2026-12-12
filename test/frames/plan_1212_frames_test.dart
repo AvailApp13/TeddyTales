@@ -291,6 +291,27 @@ void main() {
     await s.close();
   });
 
+  testWidgets('п. 9: пузырь сытости при свёрнутом ряде', skip: skip != null, (
+    tester,
+  ) async {
+    final s = _Shot(tester, 'p9_feed', const Size(390, 844));
+    await s.open(food: 50);
+    await s.ring(BearAction.feed);
+    await s.wait(const Duration(milliseconds: 3500));
+    if (s.ringsOpen) await s.tapToggle();
+    await s.press('Готовые блюда');
+    await s.wait(const Duration(seconds: 3));
+    await s.snap('1', 'Ряд свёрнут, на столе блюда');
+    s.pickFront();
+    await s.wait(const Duration(milliseconds: 1000));
+    await s.snap('2', 'Нажали на блюдо — пузырь сытости летит');
+    await s.wait(const Duration(milliseconds: 800));
+    await s.snap('3', 'Пузырь ударил');
+    await s.wait(const Duration(seconds: 4));
+    await s.snap('4', 'Через 4 с');
+    await s.close();
+  });
+
   testWidgets('п. 9: кольца при запуске на всех экранах', skip: skip != null, (
     tester,
   ) async {
@@ -412,12 +433,15 @@ void main() {
     arrow = await s.flick(left: true);
     await s.snap('7', 'Купание — не листает', arrow: arrow);
     await s.wait(const Duration(seconds: 15));
-    // спальня: сон
+    // спальня: засыпание и сон
     await s.ring(BearAction.sleep);
     await s.press('Уложить спать');
-    await s.wait(const Duration(seconds: 5));
+    await s.wait(const Duration(milliseconds: 600));
     arrow = await s.flick(left: false);
-    await s.snap('8', 'Мишка спит — не листает', arrow: arrow);
+    await s.snap('8', 'Засыпает (отсчёт до сна) — не листает', arrow: arrow);
+    await s.wait(const Duration(seconds: 4));
+    arrow = await s.flick(left: false);
+    await s.snap('9', 'Спит — листает, как кольца (ванная)', arrow: arrow);
     await s.close();
   });
 
