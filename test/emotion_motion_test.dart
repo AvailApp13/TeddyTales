@@ -126,6 +126,38 @@ void main() {
     });
   });
 
+  // Пробуждение (КП 4.3, 12.12): глаза открываются 0,8 с (было 0,3 с —
+  // распахивались разом), первое движение ждёт, пока мишка проснётся.
+  group('пробуждение в кровати', () {
+    test('разбудили — просыпается 0,8 с, эмоция ждёт открытых глаз', () {
+      final probe = bearPainterProbe()..seated = true;
+      addTearDown(probe.dispose);
+      probe.setAsleep(true, instant: true);
+      expect(probe.waking, isFalse);
+      probe.setAsleep(false);
+      expect(probe.waking, isTrue);
+      probe.play(BearFace.bonusStretch);
+      expect(probe.pending, BearFace.bonusStretch);
+      expect(probe.owed, isTrue);
+      probe.advanceSleep(0.5);
+      expect(probe.waking, isTrue);
+      probe.advanceSleep(0.31);
+      expect(probe.waking, isFalse);
+    });
+
+    test('уложили снова, пока просыпался, — ждавшая эмоция снята', () {
+      final probe = bearPainterProbe()..seated = true;
+      addTearDown(probe.dispose);
+      probe
+        ..setAsleep(true, instant: true)
+        ..setAsleep(false)
+        ..play(BearFace.bonusStretch)
+        ..setAsleep(true);
+      expect(probe.pending, isNull);
+      expect(probe.waking, isFalse);
+    });
+  });
+
   group('события петли (О6)', () {
     test('сонная петля: зевок, клевок и медленное моргание — не тихо', () {
       expect(loopQuietAt('mood_sleepy', 8.5), isFalse); // зевок

@@ -39,6 +39,7 @@ void main() {
     int pet = 0,
     math.Random? random,
     VoidCallback? onAte,
+    VoidCallback? onDone,
   }) => MaterialApp(
     home: SizedBox(
       width: 400,
@@ -50,6 +51,7 @@ void main() {
         meal: meal,
         pet: pet,
         onAte: onAte,
+        onDone: onDone,
         // по умолчанию — первый способ: сразу «Жуёт»
         random: random ?? _Ways(const [false]),
       ),
@@ -106,6 +108,32 @@ void main() {
       kitchen(meal: const KitchenMeal(id: 1, mood: KitchenMood.love), pet: 2),
     );
     expect(shown, [BearFace.chew, BearFace.tenderness, BearFace.touch]);
+  });
+
+  // Пробуждение за столом (12.12, «Разбудить и позвать завтракать»):
+  // «доиграл» не еды уходит наружу — по нему `BearLife` ведёт пробуждение;
+  // цепочку еды кухня держит у себя.
+  testWidgets('«доиграл» не еды — наружу, еды — нет', (tester) async {
+    var done = 0;
+    await tester.pumpWidget(kitchen(onDone: () => done++));
+    bearDone(tester);
+    expect(done, 1);
+    await tester.pumpWidget(
+      kitchen(
+        meal: const KitchenMeal(id: 1, mood: KitchenMood.love),
+        onDone: () => done++,
+      ),
+    );
+    expect(cue.face, BearFace.chew);
+    // дожевал — реакция кухни, наружу ничего
+    bearDone(tester);
+    expect(cue.face, BearFace.tenderness);
+    expect(done, 1);
+    // доиграл реакцию — еда кончилась; дальше снова наружу
+    bearDone(tester);
+    expect(done, 1);
+    bearDone(tester);
+    expect(done, 2);
   });
 
   // Тест 06.12, U-55: следующее блюдо въезжает на стол, когда мишка доел, —
