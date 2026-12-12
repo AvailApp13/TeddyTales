@@ -252,4 +252,23 @@ void main() {
       expect(snapshot.nameRejected, isTrue);
     });
   });
+
+  group('«Гостил у бабушки» (отметка сервера welcome_back)', () {
+    test('переживает copyWith — дочитку мест вещей и досчёт кеша', () {
+      final json = _serverJson()..['welcome_back'] = true;
+      final snap = PetSnapshot.fromJson(json);
+      expect(snap.welcomeBack, isTrue);
+      final placed = snap.copyWith(placed: {'rug_a'}, slots: {'rug': 'rug_a'});
+      expect(placed.welcomeBack, isTrue,
+          reason: 'до 12.12 отметка терялась — окно не показывалось никогда');
+      expect(snap.copyWith().welcomeBack, isTrue);
+    });
+
+    test('без отметки — окна нет', () {
+      final snap =
+          PetSnapshot.fromJson(_serverJson()..['welcome_back'] = false);
+      expect(snap.welcomeBack, isFalse);
+      expect(snap.copyWith(placed: {'rug_a'}).welcomeBack, isFalse);
+    });
+  });
 }

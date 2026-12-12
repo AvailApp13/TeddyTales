@@ -227,6 +227,10 @@ class PetSnapshot {
         growth: growth,
         asleep: asleep,
         rates: rates ?? this.rates,
+        // «Гостил у бабушки»: отметка сервера «давно не заходил» должна
+        // пережить дочитку мест вещей и досчёт кеша (до 12.12 терялась,
+        // окно не показывалось никогда).
+        welcomeBack: welcomeBack,
         daily: daily,
       );
 
