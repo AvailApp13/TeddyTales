@@ -9,7 +9,8 @@ import 'package:flutter/scheduler.dart';
 import '../bear/bear_rig_spec.dart';
 import '../bear/rive_bear_trial.dart';
 import '../game/bath_layers.dart';
-import '../game/room_camera.dart' show grownBearScale, kGirlGrownBearScale;
+import '../game/room_camera.dart'
+    show grownBearScale, kFirstStepsGrownBearScale;
 import '../game/rig_clips.dart';
 import 'bath_curtain.dart';
 import 'bath_fx.dart';
@@ -298,7 +299,7 @@ class BathScene extends StatefulWidget {
     this.mood = BearMood.normal,
     this.trait = BearTrait.active,
     this.skin = BearSkin.boy,
-    this.grownScale = kGirlGrownBearScale,
+    this.grownScale = kFirstStepsGrownBearScale,
     this.run = 0,
     this.wall,
     this.floor,
@@ -327,9 +328,9 @@ class BathScene extends StatefulWidget {
   /// подменяет.
   final BearSkin skin;
 
-  /// Рост стоящего «ребёнка», доля общего роста ([grownBearScale]: по герою
-  /// и стадии, у мальчика 0,80 / 0,88 / 0,95 с 08.12). По умолчанию —
-  /// прежние 0,85.
+  /// Рост стоящего «ребёнка», доля общего роста ([grownBearScale]: по
+  /// стадии 0,80 / 0,88 / 0,95 — мальчик с 08.12, девочка с 12.12). По
+  /// умолчанию — как «Первые шаги», 0,80.
   final double grownScale;
 
   /// Счётчик «Искупаться»: вырос — купание. Пока купание идёт, новые
@@ -1598,8 +1599,8 @@ class _BathSceneState extends State<BathScene>
       Rect.fromPoints(_scene(r.topLeft), _scene(r.bottomRight));
 
   /// Коробка стоящего мишка — как в игровой: стоит на линии пола кадра,
-  /// ростом [BathScene.grownScale] от общего (девочка 0,85 — заказчик
-  /// 07.12; мальчик по стадиям 0,80 / 0,88 / 0,95 — заказчик 08.12), стопы
+  /// ростом [BathScene.grownScale] от общего (по стадиям 0,80 / 0,88 /
+  /// 0,95: мальчик — заказчик 08.12, девочка так же — 12.12), стопы
   /// на прежней линии ([RoomFrame.grownBearBox]). Пар садится по ней же. В
   /// ванне ([_tubBox]) — прежний размер: туда он уходит, растаяв в паре.
   Rect get _standBox => widget.frame.grownBearBox(widget.grownScale);

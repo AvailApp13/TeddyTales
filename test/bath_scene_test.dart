@@ -59,7 +59,7 @@ void main() {
     int run = 0,
     BearSkin skin = BearSkin.boy,
     bool still = false,
-    double grownScale = kGirlGrownBearScale,
+    double grownScale = kFirstStepsGrownBearScale,
     bool overKp = false,
   }) {
     final frame = RoomFrame.of(scene, RoomKind.bath);
@@ -633,13 +633,13 @@ void main() {
     expect(ignoring(), isTrue);
   });
 
-  testWidgets('стоящий мишка мельче общего роста по герою и стадии, стопы '
-      'на прежней линии; в ванне — прежнего размера', (tester) async {
-    // Заказчик 07.12: взрослый вид в игровой и стоя в ванной — ×0,85
-    // ([kGirlGrownBearScale], девочка); 08.12 — мальчик по стадиям
-    // ([kBoyGrownBearScale]); мишка в ванне, ванна и шторка — как были.
+  testWidgets('стоящий мишка мельче общего роста по стадии, стопы на '
+      'прежней линии; в ванне — прежнего размера', (tester) async {
+    // Заказчик 07.12: взрослый вид в игровой и стоя в ванной мельче общего
+    // роста; 08.12 — мальчик по стадиям, 12.12 — девочка так же
+    // ([kGrownBearScale]); мишка в ванне, ванна и шторка — как были.
     final frame = RoomFrame.of(scene, RoomKind.bath);
-    for (final k in [kGirlGrownBearScale, ...kBoyGrownBearScale.values]) {
+    for (final k in kGrownBearScale.values) {
       await tester.pumpWidget(bath(grownScale: k));
       final r = tester.getRect(find.byKey(BathScene.bearKey));
       expect(r, frame.grownBearBox(k));
@@ -650,11 +650,11 @@ void main() {
         closeTo(frame.bearTop + grownBearFeet * frame.bearHeight, 0.01),
       );
     }
-    // по умолчанию — прежние 0,85
+    // по умолчанию — как «Первые шаги», 0,80
     await tester.pumpWidget(bath());
     expect(
       tester.getRect(find.byKey(BathScene.bearKey)),
-      frame.grownBearBox(0.85),
+      frame.grownBearBox(0.80),
     );
     // в ванне — коробка ванны, от роста стоящего не зависит
     await tester.pumpWidget(bath(run: 1));

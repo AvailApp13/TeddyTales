@@ -2702,8 +2702,8 @@ class _RoomScene extends StatelessWidget {
         ? growthStage
         : faceCue.stage.value;
     final look = babyLook(hero: hero, server: serverStage, picked: pickedStage);
-    // Рост «ребёнка» в игровой и стоя в ванной — по герою и стадии на
-    // экране (заказчик 08.12: мальчик 0,80 / 0,88 / 0,95, девочка 0,85).
+    // Рост «ребёнка» в игровой и стоя в ванной — по стадии на экране:
+    // 0,80 / 0,88 / 0,95 (мальчик — заказчик 08.12, девочка так же — 12.12).
     final grownK = grownBearScale(
       hero: hero,
       stage: pickedStage ?? serverStage,
@@ -3067,9 +3067,8 @@ class _RoomScene extends StatelessWidget {
                         key: const ValueKey('nursery-child'),
                         children: [
                           // Мельче общего роста, стопы на прежней линии:
-                          // девочка 0,85 (заказчик 07.12), мальчик по
-                          // стадиям 0,80 / 0,88 / 0,95 (заказчик 08.12,
-                          // [grownBearScale]).
+                          // по стадиям 0,80 / 0,88 / 0,95 — мальчик с
+                          // 08.12, девочка так же с 12.12 ([grownBearScale]).
                           Positioned.fromRect(
                             rect: frame.grownBearBox(grownK),
                             // Без приветственной эмоции при входе (заказчик
