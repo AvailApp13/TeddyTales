@@ -76,14 +76,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get bathWashSoon => '宝宝还太小，暂时不洗澡——长大一点就可以啦';
 
   @override
-  String bearRigMissingHint(String path) {
-    return '请将 $path 放入应用';
-  }
-
-  @override
-  String get bearRigMissingTitle => '骨骼动画还没接入';
-
-  @override
   String get birthCueAwakening => '小家伙睁开眼睛，四处张望。';
 
   @override
@@ -488,9 +480,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get homeCareButton => '我们做点什么呢？';
-
-  @override
-  String get homeDevPanelTooltip => '骨骼调试面板';
 
   @override
   String homeScreenNotReady(String name) {

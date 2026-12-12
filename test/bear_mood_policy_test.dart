@@ -145,8 +145,7 @@ void main() {
     });
 
     test('имена входов не переименованы случайно', () {
-      expect(BearRigSpec.stateMachine, 'bear_main');
-      expect(BearRigSpec.artboard, 'bear_main');
+      expect(BearRigSpec.trgEmoHappy, 'trg_emo_happy');
       expect(BearRigSpec.trgEmoSurprise, 'trg_emo_surpr');
       expect(BearRigSpec.isWalking, 'is_walking');
       expect(BearRigSpec.triggers, hasLength(11));

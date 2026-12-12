@@ -202,18 +202,6 @@ abstract class AppLocalizations {
   /// **'Малыша пока не купаем — искупаем, когда подрастёт'**
   String get bathWashSoon;
 
-  /// No description provided for @bearRigMissingHint.
-  ///
-  /// In ru, this message translates to:
-  /// **'Положите {path}'**
-  String bearRigMissingHint(String path);
-
-  /// No description provided for @bearRigMissingTitle.
-  ///
-  /// In ru, this message translates to:
-  /// **'Риг ещё не подключён'**
-  String get bearRigMissingTitle;
-
   /// No description provided for @birthCueAwakening.
   ///
   /// In ru, this message translates to:
@@ -921,12 +909,6 @@ abstract class AppLocalizations {
   /// In ru, this message translates to:
   /// **'Что будем делать?'**
   String get homeCareButton;
-
-  /// No description provided for @homeDevPanelTooltip.
-  ///
-  /// In ru, this message translates to:
-  /// **'Дев-панель рига'**
-  String get homeDevPanelTooltip;
 
   /// No description provided for @homeScreenNotReady.
   ///

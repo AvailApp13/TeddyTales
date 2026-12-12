@@ -7,7 +7,10 @@ import 'bear_state.dart';
 ///
 /// Интерфейс не зависит от Rive: благодаря этому [BearController] тестируется
 /// без нативных библиотек `rive_native`, а смена рантайма не задевает игровую
-/// логику. Единственная боевая реализация — `BearRigBinding`.
+/// логику. Боевая реализация — `BearAccentSink` главного экрана
+/// (`bear_accents.dart`, 12.12): «обрадуйся» и «удивись» — видимому мишке.
+/// До 12.12 была `BearRigBinding` к State Machine старого файла
+/// `bear_main.riv`, которого не было на экране; файл и привязка убраны.
 abstract interface class BearRigSink {
   /// Заливает в риг все Number/Boolean входы контракта: `stage`, `mood`,
   /// `trait`, `skin`, `is_walking`, `outfit_id`, `headwear_id`, `shoes_id`,

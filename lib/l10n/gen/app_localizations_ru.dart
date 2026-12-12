@@ -112,14 +112,6 @@ class AppLocalizationsRu extends AppLocalizations {
       'Малыша пока не купаем — искупаем, когда подрастёт';
 
   @override
-  String bearRigMissingHint(String path) {
-    return 'Положите $path';
-  }
-
-  @override
-  String get bearRigMissingTitle => 'Риг ещё не подключён';
-
-  @override
   String get birthCueAwakening => 'Малыш открывает глаза и осматривается.';
 
   @override
@@ -562,9 +554,6 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get homeCareButton => 'Что будем делать?';
-
-  @override
-  String get homeDevPanelTooltip => 'Дев-панель рига';
 
   @override
   String homeScreenNotReady(String name) {

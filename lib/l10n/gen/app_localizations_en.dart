@@ -107,14 +107,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'No baths for the baby yet — bath time comes when the cub grows up a little';
 
   @override
-  String bearRigMissingHint(String path) {
-    return 'Add $path to the app';
-  }
-
-  @override
-  String get bearRigMissingTitle => 'The rig isn’t hooked up yet';
-
-  @override
   String get birthCueAwakening =>
       'The little one opens their eyes and looks around.';
 
@@ -553,9 +545,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get homeCareButton => 'What shall we do?';
-
-  @override
-  String get homeDevPanelTooltip => 'Rig dev panel';
 
   @override
   String homeScreenNotReady(String name) {
