@@ -672,7 +672,7 @@ def part_child(u, vp, story):
             try:
                 u.set_stage_via_tile('child')
             except ux.UXError:
-                pass   # у девочки малыша нет — она всегда «ребёнок»
+                pass   # плитка уже на «ребёнке» (с 12.12 у девочки — тоже стадии)
             u.sleep(4.5)
             c = u.bear_canvas()
             u.shot(P(vp, '12_child_%s.jpg' % hero), zones=True)

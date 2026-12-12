@@ -295,6 +295,7 @@ void main() {
       int diaper = 0,
       BabyLook look = BabyLook.newborn,
       bool still = false,
+      BearSkin skin = BearSkin.boy,
       Size scene = phone,
     }) {
       final frame = RoomFrame.of(scene, RoomKind.bath);
@@ -306,6 +307,7 @@ void main() {
               Positioned.fill(
                 child: BathBaby(
                   look: look,
+                  skin: skin,
                   frame: frame,
                   cue: cue,
                   mood: BearMood.normal,
@@ -531,6 +533,32 @@ void main() {
       }
     });
 
+    testWidgets('малышка девочки: её голова и тело, та же смена подгузника', (
+      tester,
+    ) async {
+      // заказчик 12.12: «Вариант №1» — места смены общие с мальчиком
+      // (`faceZone`, пар, бёдра): тело девочки в той же рамке
+      await tester.pumpWidget(bath(skin: BearSkin.girl));
+      expect(head(tester).skin, BearSkin.girl);
+      final images = [
+        for (final image in tester.widgetList<Image>(find.byType(Image)))
+          (image.image as AssetImage).assetName,
+      ];
+      expect(
+        images,
+        containsAll([BabyBody.sitGirlAsset, BabyBody.sitGirlShadowAsset]),
+      );
+      await useScreen(tester);
+      await tester.pumpWidget(bath(skin: BearSkin.girl, diaper: 1));
+      expect(steps, [DiaperStep.steamIn]);
+      await wait(tester, 2.6);
+      expect(steps.last, DiaperStep.glad);
+      headDone(tester);
+      await wait(tester, 0.05);
+      expect(changed, 1);
+      expect(done, 1);
+    });
+
     testWidgets('пока меняют, новые нажатия не считаются', (tester) async {
       await useScreen(tester);
       await tester.pumpWidget(bath());
@@ -682,29 +710,37 @@ void main() {
   });
 
   group('Кнопки ванной', () {
-    test('у девочки и у «ребёнка» подгузник не меняют — вид не малыш', () {
-      // девочка: вид всегда «ребёнок», кнопки — по стадии сервера
-      expect(
-        babyLook(
-          hero: BearSkin.girl,
-          server: BearStage.newborn,
-          picked: BearStage.newborn,
-        ),
-        BabyLook.child,
-      );
-      // мальчик без плитки: с 05.12 малыш по стадии сервера включён —
-      // на стадии 1 новорождённый (сидит), «Подгузник» меняют; «ребёнок» —
-      // со стадии 3
-      expect(
-        babyLook(hero: BearSkin.boy, server: BearStage.newborn),
-        BabyLook.newborn,
-      );
-      expect(
-        babyLook(hero: BearSkin.boy, server: BearStage.firstSteps),
-        BabyLook.child,
-      );
-      expect(kDiaperHintToast, contains('Новорождённый'));
-    });
+    test(
+      'у «ребёнка» подгузник не меняют; у девочки — малышка, как у мальчика',
+      () {
+        // девочка: с 12.12 её малышка («Вариант №1») — новорождённая на
+        // стадии 1, «Подгузник» меняют так же
+        expect(
+          babyLook(
+            hero: BearSkin.girl,
+            server: BearStage.newborn,
+            picked: BearStage.newborn,
+          ),
+          BabyLook.newborn,
+        );
+        expect(
+          babyLook(hero: BearSkin.girl, server: BearStage.firstSteps),
+          BabyLook.child,
+        );
+        // мальчик без плитки: с 05.12 малыш по стадии сервера включён —
+        // на стадии 1 новорождённый (сидит), «Подгузник» меняют; «ребёнок» —
+        // со стадии 3
+        expect(
+          babyLook(hero: BearSkin.boy, server: BearStage.newborn),
+          BabyLook.newborn,
+        );
+        expect(
+          babyLook(hero: BearSkin.boy, server: BearStage.firstSteps),
+          BabyLook.child,
+        );
+        expect(kDiaperHintToast, contains('Новорождённый'));
+      },
+    );
 
     test('плитка «Новорождённый» — новорождённый и кнопка «Подгузник»', () {
       expect(

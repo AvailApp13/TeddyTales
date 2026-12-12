@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../bear/bear_rig_spec.dart';
+
 /// Тело малыша под головой Rive-мишка (заказчик 01.12: «бутылка с малышом
 /// тоже нужна… создавать… анимировать»). Приём тот же, что на кухне и во
 /// «Сне» (`docs/rive-bear.md`, «Мишка на кухне», «Сон»): голова — наш риг
@@ -13,6 +15,13 @@ import 'package:flutter/material.dart';
 /// 2 (заказчик 06.12 — мишка не лежит на полу нигде; лежачей позы листа D,
 /// 04, в приложении больше нет).
 ///
+/// Малышка девочки (заказчик 12.12: «Вариант №1») — тот же приём и те же
+/// рамки: голова — риг девочки без тела, тело — вырезка из листа
+/// ElevenLabs (вариант №1, «сидит анфас»; `tool/cut_girl_baby.py`): своя
+/// голова листа убрана, под подбородком — ворот кофточки, цвет меха — под
+/// риг. Ступни — на той же линии, что у мальчика ([sitFeet]): все места
+/// малыша (пар, подгузник, облачко) у обоих общие.
+///
 /// Все меры — в единицах артборда головы (1024 × 1024). Картинки скрипт
 /// кладёт ровно в эти рамки, поэтому числа здесь от замеров рига не
 /// зависят: замеры меняют только сами картинки.
@@ -20,8 +29,23 @@ abstract final class BabyBody {
   static const String _dir = 'assets/rooms/nursery';
   static const String sitAsset = '$_dir/baby_sit.webp';
   static const String sitShadowAsset = '$_dir/baby_sit_shadow.webp';
+  static const String sitGirlAsset = '$_dir/baby_sit_girl.webp';
+  static const String sitGirlShadowAsset = '$_dir/baby_sit_girl_shadow.webp';
 
-  static const List<String> assets = [sitAsset, sitShadowAsset];
+  static const List<String> assets = [
+    sitAsset,
+    sitShadowAsset,
+    sitGirlAsset,
+    sitGirlShadowAsset,
+  ];
+
+  /// Тело сидящего малыша героя [skin].
+  static String sitAssetOf(BearSkin skin) =>
+      skin == BearSkin.girl ? sitGirlAsset : sitAsset;
+
+  /// Тень сидящего малыша героя [skin].
+  static String sitShadowAssetOf(BearSkin skin) =>
+      skin == BearSkin.girl ? sitGirlShadowAsset : sitShadowAsset;
 
   /// Голова малыша — доля головы «ребёнка» в той же комнате (по ТЗ у
   /// малыша голова крупная относительно тела, сам он меньше). Доля одна во

@@ -2,6 +2,9 @@
 @Tags(['rive'])
 library;
 
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -21,6 +24,7 @@ import 'package:teddy_tales/game/pet_profile.dart';
 import 'package:teddy_tales/game/test_stubs.dart';
 import 'package:teddy_tales/l10n/l10n.dart';
 import 'package:teddy_tales/widgets/baby_body.dart';
+import 'package:teddy_tales/widgets/bath_baby.dart';
 import 'package:teddy_tales/widgets/emotion_test_strip.dart';
 import 'package:teddy_tales/widgets/kitchen_baby.dart';
 import 'package:teddy_tales/widgets/kitchen_scene.dart';
@@ -47,37 +51,40 @@ void main() {
       expect(boy(BearStage.adult), BabyLook.child);
     });
 
-    test('девочка на стадиях 1–2 — «ребёнок», и кнопки у неё «ребёнка»', () {
-      // Заказчик 06.12 (U-02): пока у девочки нет своего малыша, на стадиях
-      // 1–2 у неё кнопки «ребёнка» — блюда, готовка, обычное купание, — а
-      // не «Бутылочка» и «Подгузник» с «скоро: ждём анимацию малыша».
-      for (final stage in BearStage.values) {
+    test(
+      'девочка — как мальчик: 1 — новорождённая, 2 — малышка, кнопки малыша',
+      () {
+        // Заказчик 12.12: «Вариант №1» — малышка девочки из листа ElevenLabs,
+        // всё как у мальчика: вид, кнопки (бутылочка, подгузник), купание
+        // малыша стадии 2. До 12.12 у девочки на стадиях 1–2 был «ребёнок» с
+        // кнопками «ребёнка» (06.12, U-02).
+        for (final stage in BearStage.values) {
+          expect(
+            babyLook(hero: BearSkin.girl, server: stage),
+            babyLook(hero: BearSkin.boy, server: stage),
+            reason: '$stage',
+          );
+          expect(buttonStage(hero: BearSkin.girl, server: stage), stage);
+          expect(
+            buttonStage(
+              hero: BearSkin.girl,
+              server: stage,
+              picked: BearStage.newborn,
+            ),
+            BearStage.newborn,
+            reason: '$stage',
+          );
+        }
         expect(
-          babyLook(hero: BearSkin.girl, server: stage),
-          BabyLook.child,
-          reason: '$stage',
+          babyLook(hero: BearSkin.girl, server: BearStage.newborn),
+          BabyLook.newborn,
         );
-        final buttons = buttonStage(hero: BearSkin.girl, server: stage);
-        expect(buttons, isNot(BearStage.newborn), reason: '$stage');
         expect(
-          buttons,
-          stage.riveValue < kGirlButtonStage.riveValue
-              ? kGirlButtonStage
-              : stage,
-          reason: '$stage',
+          babyLook(hero: BearSkin.girl, server: BearStage.crawling),
+          BabyLook.sitting,
         );
-        // плитка «Новорождённый» у девочки ничего не меняет
-        expect(
-          buttonStage(
-            hero: BearSkin.girl,
-            server: stage,
-            picked: BearStage.newborn,
-          ),
-          buttons,
-          reason: '$stage',
-        );
-      }
-    });
+      },
+    );
 
     test('ванная: у новорождённого только «Подгузник», «В туалет» нет', () {
       // Заказчик 06.12: U-48 — «Искупаться» у новорождённого спрятана;
@@ -90,8 +97,8 @@ void main() {
           bathButtons(buttonStage(hero: hero, server: server));
       expect(of(BearSkin.boy, BearStage.newborn), [BathButton.diaper]);
       expect(of(BearSkin.boy, BearStage.crawling), [BathButton.wash]);
-      // девочка на стадии 1 купается «ребёнком» (U-02)
-      expect(of(BearSkin.girl, BearStage.newborn), [BathButton.wash]);
+      // девочка — как мальчик (12.12): у новорождённой «Подгузник»
+      expect(of(BearSkin.girl, BearStage.newborn), [BathButton.diaper]);
       expect(of(BearSkin.girl, BearStage.crawling), [BathButton.wash]);
     });
 
@@ -121,23 +128,25 @@ void main() {
       );
     });
 
-    test('у мальчика бутылочка и подгузник видны только малышу', () {
+    test('бутылочка и подгузник видны только малышу (и у девочки)', () {
       // Подсказки «Бутылочка — у малыша…» / «Подгузник — у малыша…»
       // (`kBottleHintToast`, `kDiaperHintToast`) выходят, когда кнопка
       // новорождённого есть, а на экране не новорождённый. С включённым
       // флагом такого сочетания у мальчика нет — ни по серверу, ни с
       // плиткой: настоящий игрок проверочного текста не увидит.
-      for (final server in BearStage.values) {
-        for (final picked in [null, ...BearStage.values]) {
-          final newborn =
-              buttonStage(hero: BearSkin.boy, server: server, picked: picked) ==
-              BearStage.newborn;
-          if (!newborn) continue;
-          expect(
-            babyLook(hero: BearSkin.boy, server: server, picked: picked),
-            BabyLook.newborn,
-            reason: 'сервер $server, плитка $picked',
-          );
+      for (final hero in BearSkin.values) {
+        for (final server in BearStage.values) {
+          for (final picked in [null, ...BearStage.values]) {
+            final newborn =
+                buttonStage(hero: hero, server: server, picked: picked) ==
+                BearStage.newborn;
+            if (!newborn) continue;
+            expect(
+              babyLook(hero: hero, server: server, picked: picked),
+              BabyLook.newborn,
+              reason: '$hero, сервер $server, плитка $picked',
+            );
+          }
         }
       }
     });
@@ -163,7 +172,7 @@ void main() {
       );
     });
 
-    test('у девочки малыша нет никогда (ждёт её образцов)', () {
+    test('у девочки плитка подменяет стадию так же, как у мальчика', () {
       for (final picked in [null, ...BearStage.values]) {
         for (final byStage in [false, true]) {
           expect(
@@ -173,13 +182,19 @@ void main() {
               picked: picked,
               byStage: byStage,
             ),
-            BabyLook.child,
+            babyLook(
+              hero: BearSkin.boy,
+              server: BearStage.newborn,
+              picked: picked,
+              byStage: byStage,
+            ),
+            reason: 'плитка $picked, флаг $byStage',
           );
         }
       }
     });
 
-    test('кнопки кухни и ванной — по плитке, у девочки — по серверу', () {
+    test('кнопки кухни и ванной — по плитке (и у девочки)', () {
       expect(
         buttonStage(
           hero: BearSkin.boy,
@@ -198,7 +213,7 @@ void main() {
           server: BearStage.growing,
           picked: BearStage.newborn,
         ),
-        BearStage.growing,
+        BearStage.newborn,
       );
     });
 
@@ -222,9 +237,9 @@ void main() {
       expect(boy(BearStage.crawling, BearStage.crawling), WashReply.bath);
       expect(boy(BearStage.growing, BearStage.newborn), WashReply.notYet);
       expect(boy(BearStage.crawling, BearStage.growing), WashReply.bath);
-      // девочка: вид всегда «ребёнок» — купается «ребёнком» и на стадии 1
-      // (заказчик 06.12, U-02)
-      expect(girl(BearStage.newborn), WashReply.bath);
+      // девочка — как мальчик (12.12): новорождённую не купают, малышка
+      // стадии 2 купается своей сценой
+      expect(girl(BearStage.newborn), WashReply.notYet);
       expect(girl(BearStage.crawling), WashReply.bath);
       expect(girl(BearStage.growing), WashReply.bath);
       // флаг выключен — малыш стадии 2 по серверу купается «ребёнком»
@@ -411,20 +426,23 @@ void main() {
       expect(title.right, lessThanOrEqualTo(tile.right - 4));
     });
 
-    testWidgets('у девочки — уведомление сверху, стадия не меняется', (
+    testWidgets('у девочки плитка листает стадии, как у мальчика (12.12)', (
       tester,
     ) async {
       final cue = await pump(tester, skin: BearSkin.girl);
+      // её малышка есть (заказчик 12.12: «Вариант №1») — уведомления
+      // «после её образцов» больше нет, тап меняет стадию
+      expect(find.text('малыш —\nпозже'), findsNothing);
       await tester.tap(find.byKey(const ValueKey('emotion-test-stage')));
-      await tester.pumpAndSettle();
-      expect(cue.stage.value, isNull);
-      // у девочки — прежняя подпись
-      expect(find.text('Ребёнок'), findsOneWidget);
-      expect(find.text('малыш —\nпозже'), findsOneWidget);
-      expect(find.text(kGirlBabyToast), findsOneWidget);
-      final toast = tester.getRect(find.text(kGirlBabyToast));
-      expect(toast.top, lessThan(200));
-      await tester.pump(const Duration(seconds: 3));
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(cue.stage.value, isNotNull);
+      // по кругу до новорождённой — название в женском роде
+      for (var i = 0; i < 5 && cue.stage.value != BearStage.newborn; i++) {
+        await tester.tap(find.byKey(const ValueKey('emotion-test-stage')));
+        await tester.pump(const Duration(milliseconds: 300));
+      }
+      expect(cue.stage.value, BearStage.newborn);
+      expect(find.text('Новорождённая'), findsOneWidget);
       await tester.pumpAndSettle();
     });
   });
@@ -883,7 +901,12 @@ void main() {
   // готового (лист D, 01). Кухня и спальня — как были.
   group('Новорождённый сидит, как малыш', () {
     test('лежачей позы в приложении нет — только сидящий', () {
-      expect(BabyBody.assets, [BabyBody.sitAsset, BabyBody.sitShadowAsset]);
+      expect(BabyBody.assets, [
+        BabyBody.sitAsset,
+        BabyBody.sitShadowAsset,
+        BabyBody.sitGirlAsset,
+        BabyBody.sitGirlShadowAsset,
+      ]);
       expect(BabyBody.assets.any((a) => a.contains('lie')), isFalse);
     });
 
@@ -986,6 +1009,222 @@ void main() {
       await pump(tester, BabyLook.sitting);
       expect(tester.state(find.byType(NurseryBaby)), same(before));
       expect(tester.state(find.byType(RiveBearTrial)), same(rig));
+    });
+  });
+
+  group('Малышка девочки (заказчик 12.12: «Вариант №1»)', () {
+    /// Ширина и высота картинки из заголовка: WebP без потерь (VP8L, как
+    /// пишет `tool/webp_asset.py`), расширенный WebP (VP8X) или PNG (IHDR).
+    (int, int) imageSize(String path) {
+      final b = File(path).readAsBytesSync();
+      String tag(int o) => String.fromCharCodes(b.sublist(o, o + 4));
+      if (tag(0) == 'RIFF' && tag(8) == 'WEBP') {
+        if (tag(12) == 'VP8L') {
+          final bits = b[21] | (b[22] << 8) | (b[23] << 16) | (b[24] << 24);
+          return ((bits & 0x3FFF) + 1, ((bits >> 14) & 0x3FFF) + 1);
+        }
+        if (tag(12) == 'VP8X') {
+          int le24(int o) => b[o] | (b[o + 1] << 8) | (b[o + 2] << 16);
+          return (le24(24) + 1, le24(27) + 1);
+        }
+        fail('$path: WebP ${tag(12)} — размер не прочитан');
+      }
+      int be(int o) =>
+          (b[o] << 24) | (b[o + 1] << 16) | (b[o + 2] << 8) | b[o + 3];
+      return (be(16), be(20));
+    }
+
+    test('свои картинки — в тех же рамках, что у мальчика', () {
+      expect(BabyBody.sitAssetOf(BearSkin.boy), BabyBody.sitAsset);
+      expect(BabyBody.sitAssetOf(BearSkin.girl), BabyBody.sitGirlAsset);
+      expect(
+        BabyBody.sitShadowAssetOf(BearSkin.girl),
+        BabyBody.sitGirlShadowAsset,
+      );
+      expect(KitchenBaby.pawLeftOf(BearSkin.boy), KitchenBaby.pawLeftAsset);
+      expect(
+        KitchenBaby.pawLeftOf(BearSkin.girl),
+        KitchenBaby.pawLeftGirlAsset,
+      );
+      expect(
+        KitchenBaby.pawRightOf(BearSkin.girl),
+        KitchenBaby.pawRightGirlAsset,
+      );
+      expect(
+        KitchenBaby.assets,
+        containsAll([
+          KitchenBaby.pawLeftGirlAsset,
+          KitchenBaby.pawRightGirlAsset,
+        ]),
+      );
+      for (final (boy, girl) in [
+        (BabyBody.sitAsset, BabyBody.sitGirlAsset),
+        (BabyBody.sitShadowAsset, BabyBody.sitGirlShadowAsset),
+        (KitchenBaby.pawLeftAsset, KitchenBaby.pawLeftGirlAsset),
+        (KitchenBaby.pawRightAsset, KitchenBaby.pawRightGirlAsset),
+      ]) {
+        expect(File(girl).existsSync(), isTrue, reason: girl);
+        expect(imageSize(girl), imageSize(boy), reason: girl);
+      }
+    });
+
+    test('голова девочки с бантом — внутри места, куда не летят предметы', () {
+      // Подгузник облетает голову (`BathBaby.faceZone`, общее с мальчиком):
+      // замер рига девочки — бант и ушки по всем 90 кадрам холста.
+      final data =
+          jsonDecode(
+                File(
+                  'assets_src/rive/girl/baby/rig_head_girl.json',
+                ).readAsStringSync(),
+              )
+              as Map<String, dynamic>;
+      final box = (data['union_box'] as List).cast<num>();
+      final head = Rect.fromLTRB(
+        box[0].toDouble(),
+        box[1].toDouble(),
+        box[2].toDouble(),
+        box[3].toDouble(),
+      );
+      final zone = BathBaby.faceZone;
+      expect(zone.contains(head.topLeft), isTrue, reason: '$head в $zone');
+      expect(zone.contains(head.bottomRight - const Offset(1, 1)), isTrue);
+      // глаза рига девочки — там же, где у мальчика (рот, соска, облачко)
+      final eyes = (data['eyes'] as List).cast<List>();
+      expect(eyes[0][0], closeTo(456, 4));
+      expect(eyes[1][0], closeTo(567, 4));
+      expect(eyes[0][1], closeTo(416, 4));
+      // низ головы посередине — над воротом тела (тело выше — под головой)
+      final chin = (data['chin_centre_range'] as List).cast<num>();
+      expect(chin[0], greaterThan(BabyBody.sitBox.top + 80));
+      expect(chin[1], lessThan(BabyBody.sitNeck));
+    });
+
+    Future<void> pumpNursery(WidgetTester tester, BabyLook look) async {
+      final cue = BearFaceCue();
+      addTearDown(cue.dispose);
+      const size = Size(393, 852);
+      tester.view
+        ..physicalSize = size
+        ..devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Stack(
+            children: [
+              Positioned.fill(
+                child: NurseryBaby(
+                  look: look,
+                  skin: BearSkin.girl,
+                  frame: RoomFrame.of(size, RoomKind.nursery),
+                  cue: cue,
+                  mood: BearMood.normal,
+                  trait: BearTrait.active,
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    List<String> images(WidgetTester tester) => [
+      for (final image in tester.widgetList<Image>(find.byType(Image)))
+        (image.image as AssetImage).assetName,
+    ];
+
+    for (final look in const [BabyLook.newborn, BabyLook.sitting]) {
+      testWidgets(
+        '$look: её тело, тень и голова рига девочки на том же месте',
+        (tester) async {
+          await pumpNursery(tester, look);
+          expect(
+            images(tester),
+            unorderedEquals([
+              BabyBody.sitGirlShadowAsset,
+              BabyBody.sitGirlAsset,
+            ]),
+          );
+          final rig = tester.widget<RiveBearTrial>(find.byType(RiveBearTrial));
+          expect(rig.skin, BearSkin.girl);
+          expect(rig.keepSkin, isTrue);
+          expect(rig.headOnly, isTrue);
+          final frame = RoomFrame.of(const Size(393, 852), RoomKind.nursery);
+          expect(
+            tester.getRect(find.byType(RiveBearTrial)).topLeft,
+            NurseryBaby.origin(frame),
+          );
+          expect(
+            rig.mood,
+            look == BabyLook.newborn ? BearMood.sleepy : BearMood.normal,
+          );
+        },
+      );
+    }
+
+    testWidgets('кухня: голова и тело девочки, бутылочку держат её лапки', (
+      tester,
+    ) async {
+      final cue = BearFaceCue();
+      addTearDown(cue.dispose);
+      Widget kitchen(int bottle) => MaterialApp(
+        home: SizedBox(
+          width: 400,
+          height: 711,
+          child: KitchenBaby(
+            cue: cue,
+            mood: BearMood.normal,
+            trait: BearTrait.active,
+            newborn: true,
+            bottle: bottle,
+            skin: BearSkin.girl,
+          ),
+        ),
+      );
+      await tester.pumpWidget(kitchen(0));
+      expect(images(tester), [BabyBody.sitGirlAsset]);
+      expect(
+        tester.widget<RiveBearTrial>(find.byType(RiveBearTrial)).skin,
+        BearSkin.girl,
+      );
+      await tester.pumpWidget(kitchen(1));
+      await tester.pump(const Duration(milliseconds: 600));
+      expect(
+        images(tester),
+        containsAll([
+          KitchenBaby.pawLeftGirlAsset,
+          KitchenBaby.bottleAsset,
+          KitchenBaby.pawRightGirlAsset,
+        ]),
+      );
+      expect(images(tester), isNot(contains(KitchenBaby.pawLeftAsset)));
+      // допить и отпустить — без висящих таймеров
+      await tester.pump(const Duration(seconds: 7));
+      tester.widget<RiveBearTrial>(find.byType(RiveBearTrial)).onDone!();
+      await tester.pump(const Duration(seconds: 9));
+    });
+
+    testWidgets('плитка «Новорождённый» у девочки — её малышка, не мальчик', (
+      tester,
+    ) async {
+      // у девочки и мальчика одна логика вида и кнопок
+      expect(
+        babyLook(
+          hero: BearSkin.girl,
+          server: BearStage.growing,
+          picked: BearStage.newborn,
+        ),
+        BabyLook.newborn,
+      );
+      expect(
+        washReply(hero: BearSkin.girl, server: BearStage.newborn),
+        WashReply.notYet,
+      );
+      expect(
+        bathButtons(
+          buttonStage(hero: BearSkin.girl, server: BearStage.newborn),
+        ),
+        [BathButton.diaper],
+      );
     });
   });
 }

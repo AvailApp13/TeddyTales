@@ -1002,16 +1002,13 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
   /// давала в игровой «Теперь я сытый» у недопившего).
   ///
   /// Кнопка видна только у новорождённого (стадия сервера или плитка), и с
-  /// 05.12 у мальчика это всегда малыш (`kBabyByStage`): подсказка «где
-  /// посмотреть» нужна, только если флаг снова выключат — тогда на экране
-  /// «ребёнок». У девочки малыша нет (⚠ ждёт набора девочки) — у неё и
-  /// кнопки нет: с 06.12 у неё на стадиях 1–2 кнопки «ребёнка» (U-02,
-  /// [buttonStage]); прежнее «скоро: ждём анимацию малыша» игроку больше не
-  /// показывается (U-15).
+  /// 05.12 это всегда малыш (`kBabyByStage`): подсказка «где посмотреть»
+  /// нужна, только если флаг снова выключат — тогда на экране «ребёнок».
+  /// С 12.12 так же и у девочки — её малышка пьёт из той же бутылочки
+  /// своими лапками (заказчик: «Вариант №1»).
   void _bottle() {
     final state = widget.controller.state;
     final hero = _faceCue.heroOr(state.skin);
-    if (hero == BearSkin.girl) return;
     final look = babyLook(
       hero: hero,
       server: state.stage,
@@ -1034,15 +1031,13 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
   /// улыбается ([BathBaby]). Гигиена — когда свежий лёг на место
   /// ([_diaperChanged]).
   ///
-  /// Как у бутылочки: с 05.12 (`kBabyByStage`) у мальчика-новорождённого на
-  /// экране всегда малыш, подсказка «где посмотреть» — только если флаг
-  /// снова выключат. У девочки малыша нет (⚠ ждёт набора девочки) — нет и
-  /// кнопки: у неё купание «ребёнка» (06.12, U-02, U-15).
+  /// Как у бутылочки: с 05.12 (`kBabyByStage`) у новорождённого на экране
+  /// всегда малыш (с 12.12 и у девочки), подсказка «где посмотреть» —
+  /// только если флаг снова выключат.
   void _changeDiaper() {
     if (_asleep || _bath.busy) return;
     final state = widget.controller.state;
     final hero = _faceCue.heroOr(state.skin);
-    if (hero == BearSkin.girl) return;
     final look = babyLook(
       hero: hero,
       server: state.stage,
@@ -2932,6 +2927,8 @@ class _RoomScene extends StatelessWidget {
             child: _cradle
                 // Новорождённый — в колыбели: качается, пока он засыпает.
                 ? CradleScene(
+                    key: ValueKey('cradle-${hero.name}'),
+                    skin: hero,
                     asleep: asleep,
                     cue: faceCue,
                     mood: mood,
@@ -3023,7 +3020,8 @@ class _RoomScene extends StatelessWidget {
               duration: const Duration(milliseconds: 300),
               child: look == BabyLook.newborn
                   ? BathBaby(
-                      key: const ValueKey('bath-baby'),
+                      key: ValueKey('bath-baby-${hero.name}'),
+                      skin: hero,
                       look: look,
                       frame: frame,
                       cue: faceCue,
@@ -3040,7 +3038,9 @@ class _RoomScene extends StatelessWidget {
                       onDone: onBearDone,
                     )
                   : BathScene(
-                      key: ValueKey(look.isBaby ? 'bath-baby-2' : 'bath-child'),
+                      key: ValueKey(
+                        look.isBaby ? 'bath-baby-2-${hero.name}' : 'bath-child',
+                      ),
                       babyLook: look.isBaby ? look : null,
                       tubScale: look.isBaby ? BabyBody.headScale : 1,
                       frame: frame,
@@ -3081,7 +3081,8 @@ class _RoomScene extends StatelessWidget {
                   duration: const Duration(milliseconds: 300),
                   child: look.isBaby || probe.isNotEmpty
                       ? KitchenBaby(
-                          key: const ValueKey('kitchen-baby'),
+                          key: ValueKey('kitchen-baby-${hero.name}'),
+                          skin: hero,
                           cue: faceCue,
                           mood: mood,
                           trait: _kitchenTrait(controller.state.trait),
@@ -3177,7 +3178,8 @@ class _RoomScene extends StatelessWidget {
                   ),
                   child: look.isBaby || probe.isNotEmpty
                       ? NurseryBaby(
-                          key: ValueKey('nursery-baby-$probe'),
+                          key: ValueKey('nursery-baby-${hero.name}-$probe'),
+                          skin: hero,
                           look: look.isBaby ? look : BabyLook.sitting,
                           frame: frame,
                           cue: faceCue,

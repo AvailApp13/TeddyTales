@@ -63,7 +63,13 @@ class KitchenBaby extends StatefulWidget {
     this.onAte,
     this.onDone,
     this.probe = '',
+    this.skin = BearSkin.boy,
   });
+
+  /// Чей малыш (заказчик 12.12: малышка девочки, «Вариант №1»): голова
+  /// рига, тело ([BabyBody.sitAssetOf]) и лапки с бутылочкой
+  /// ([pawLeftOf], [pawRightOf]); бутылочка и все места — общие.
+  final BearSkin skin;
 
   /// Малыш доиграл не еду и не бутылочку ([RiveBearTrial.onDone]) —
   /// пробуждение за столом: по нему `BearLife` ведёт его шаг за шагом
@@ -124,7 +130,27 @@ class KitchenBaby extends StatefulWidget {
   static const String bottleAsset = '$_dir/bottle.webp';
   static const String pawLeftAsset = '$_dir/bottle_paw_l.webp';
   static const String pawRightAsset = '$_dir/bottle_paw_r.webp';
-  static const List<String> assets = [bottleAsset, pawLeftAsset, pawRightAsset];
+
+  /// Лапки малышки девочки — её собственные, из её листа (вариант №1,
+  /// «бутылочка у рта»; `tool/cut_girl_baby.py`), в той же рамке и том же
+  /// наклоне: держат ту же бутылочку.
+  static const String pawLeftGirlAsset = '$_dir/bottle_paw_l_girl.webp';
+  static const String pawRightGirlAsset = '$_dir/bottle_paw_r_girl.webp';
+  static const List<String> assets = [
+    bottleAsset,
+    pawLeftAsset,
+    pawRightAsset,
+    pawLeftGirlAsset,
+    pawRightGirlAsset,
+  ];
+
+  /// Лапка слева (за бутылочкой) героя [skin].
+  static String pawLeftOf(BearSkin skin) =>
+      skin == BearSkin.girl ? pawLeftGirlAsset : pawLeftAsset;
+
+  /// Лапка справа (перед бутылочкой) героя [skin].
+  static String pawRightOf(BearSkin skin) =>
+      skin == BearSkin.girl ? pawRightGirlAsset : pawRightAsset;
 
   static const Rect bottleBox = Rect.fromLTRB(-230, -90, 230, 380);
 
@@ -478,7 +504,10 @@ class _KitchenBabyState extends State<KitchenBaby>
                           builder: (context, b, child) =>
                               BabyBody.sitBody(breath: b, child: child!),
                           child: _tinted(
-                            Image.asset(BabyBody.sitAsset, fit: BoxFit.fill),
+                            Image.asset(
+                              BabyBody.sitAssetOf(widget.skin),
+                              fit: BoxFit.fill,
+                            ),
                             light,
                           ),
                         ),
@@ -510,7 +539,7 @@ class _KitchenBabyState extends State<KitchenBaby>
                       trait: widget.trait,
                       mood: _mood,
                       baby: _baby,
-                      skin: BearSkin.boy,
+                      skin: widget.skin,
                       keepSkin: true,
                       seated: true,
                       headOnly: true,
@@ -695,9 +724,9 @@ class _KitchenBabyState extends State<KitchenBaby>
       ),
     );
     return [
-      layer(KitchenBaby.pawLeftAsset, paw: true),
+      layer(KitchenBaby.pawLeftOf(widget.skin), paw: true),
       layer(KitchenBaby.bottleAsset, paw: false),
-      layer(KitchenBaby.pawRightAsset, paw: true),
+      layer(KitchenBaby.pawRightOf(widget.skin), paw: true),
     ];
   }
 

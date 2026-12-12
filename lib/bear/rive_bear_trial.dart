@@ -609,7 +609,7 @@ class BearFaceCue extends ChangeNotifier {
   /// какую стадию показать вместо настоящей — плитка «Ребёнок →
   /// Новорождённый → Малыш» в проверочной ленте эмоций; null — настоящая
   /// (с 05.12 `kBabyByStage` включён: стадии 1–2 сами показывают малыша,
-  /// у девочки — «ребёнок»). Вид во всех комнатах и
+  /// с 12.12 и у девочки). Вид во всех комнатах и
   /// кнопки кухни и ванной этой стадии; держится до перезапуска, на сервер
   /// не уходит. «Ребёнок» хранится как [BearStage.growing]. Снять вместе с
   /// лентой перед публикацией (`docs/baby-stage.md`).
@@ -686,7 +686,8 @@ class RiveBearTrial extends StatefulWidget {
   /// Нажатие ловится только по фигуре мишка, а не во всём его квадрате
   /// (U-22, заказчик 06.12): рядом стоящая мебель и пустая стена касание
   /// получают сами. Фигура — снимок рига ([childBoyFigure],
-  /// [childGirlFigure]; у головы без тела — [babyHeadFigure]),
+  /// [childGirlFigure]; у головы без тела — [babyHeadFigure] и у девочки
+  /// [babyHeadGirlFigure]),
   /// `tool/bear_figure.py`.
   final bool hitFigureOnly;
 
@@ -1069,7 +1070,7 @@ class _RiveBearTrialState extends State<RiveBearTrial>
     final figure = !widget.hitFigureOnly
         ? null
         : widget.headOnly
-        ? babyHeadFigure
+        ? (_fileSkin == BearSkin.girl ? babyHeadGirlFigure : babyHeadFigure)
         : _fileSkin == BearSkin.girl
         ? childGirlFigure
         : childBoyFigure;
