@@ -30,7 +30,7 @@ const HitMask babyHeadFigure = HitMask(
   '0000000000000000000000000000000000000000000000000000000000000000',
 );
 
-/// Тело сидящего малыша: прямоугольник картинки `baby_sit.png`.
+/// Тело сидящего малыша: прямоугольник картинки `baby_sit.webp`.
 const HitMask babySitFigure = HitMask(
   '000000000000000000000000000000000080200001c0700003fff80007fffc00'
   '0ffffe001fffff003fffff803fffff803fffff803fffffc03fffff803fffff80'

@@ -18,8 +18,8 @@ import 'package:flutter/material.dart';
 /// зависят: замеры меняют только сами картинки.
 abstract final class BabyBody {
   static const String _dir = 'assets/rooms/nursery';
-  static const String sitAsset = '$_dir/baby_sit.png';
-  static const String sitShadowAsset = '$_dir/baby_sit_shadow.png';
+  static const String sitAsset = '$_dir/baby_sit.webp';
+  static const String sitShadowAsset = '$_dir/baby_sit_shadow.webp';
 
   static const List<String> assets = [sitAsset, sitShadowAsset];
 

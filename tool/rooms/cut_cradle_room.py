@@ -12,10 +12,10 @@
   assets/rooms/bedroom_cradle.jpg       комната без колыбели: место за ней
                                         заполнено соседними пикселями — при
                                         качании видна лишь узкая полоса у края
-  assets/rooms/bedroom/cradle.png       колыбель с подушкой, бортиками и
+  assets/rooms/bedroom/cradle.webp      колыбель с подушкой, бортиками и
                                         игрушками (RGBA, масштаб источника) и
                                         тенью головы на подушке
-  assets/rooms/bedroom/cradle_blanket.png  одеяльце с отворотом простынки —
+  assets/rooms/bedroom/cradle_blanket.webp  одеяльце с отворотом простынки —
                                         поверх головы, с горбиком тельца
 Печатает доли кадра для `lib/widgets/cradle_scene.dart`.
 
@@ -26,10 +26,14 @@ import argparse
 import json
 import math
 import pathlib
+import sys
 
 import cv2
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
+import webp_asset  # noqa: E402  (слои приложения — WebP без потерь, 12.12)
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 SRC = ROOT / 'assets_src/rooms/bedroom_cradle'
@@ -697,8 +701,8 @@ def main():
     canopy, room0 = canopy_layer(src, bm, scale, mask)
     cys, cxs = np.nonzero(canopy[..., 3] > 2)
     kx0, ky0, kx1, ky1 = cxs.min(), cys.min(), cxs.max() + 1, cys.max() + 1
-    Image.fromarray(canopy).crop((kx0, ky0, kx1, ky1)).save(
-        ROOT / 'assets/rooms/bedroom/canopy.png', optimize=True)
+    webp_asset.save(Image.fromarray(canopy).crop((kx0, ky0, kx1, ky1)),
+                    ROOT / 'assets/rooms/bedroom/canopy.webp')
     write_follow_dart(follow_weights(mask, scale, (kx0, ky0, kx1, ky1)))
     # Комната без колыбели (видна только узкой полосой у края при качании).
     # Дыра — колыбель и 2 px вокруг: в покое всё вокруг —
@@ -731,12 +735,12 @@ def main():
     shadow.putalpha(Image.fromarray(sa.astype(np.uint8)))
     cradle_img = Image.fromarray(cradle)
     cradle_img = Image.alpha_composite(cradle_img, shadow)
-    cradle_img.crop((bx0, by0, bx1, by1)).save(ROOT / 'assets/rooms/bedroom/cradle.png', optimize=True)
+    webp_asset.save(cradle_img.crop((bx0, by0, bx1, by1)), ROOT / 'assets/rooms/bedroom/cradle.webp')
     blanket = lifted_blanket(csrc, scale, face, hb['face_r'] * scale)
     blanket[..., 3] = (blanket[..., 3].astype(np.float32) * np.clip(alpha * 1.0, 0, 1)).astype(np.uint8)
     blanket[blanket[..., 3] == 0, :3] = 0
-    Image.fromarray(blanket).crop((bx0, by0, bx1, by1)).save(
-        ROOT / 'assets/rooms/bedroom/cradle_blanket.png', optimize=True)
+    webp_asset.save(Image.fromarray(blanket).crop((bx0, by0, bx1, by1)),
+                    ROOT / 'assets/rooms/bedroom/cradle_blanket.webp')
 
     # Мишка на полу — поверх колыбели: полоз при качании уходит за него.
     ta = cv2.GaussianBlur(toy.astype(np.float32), (0, 0), 0.7 * scale)
@@ -744,8 +748,8 @@ def main():
     tx0, ty0, tx1, ty1 = txs.min() - 2, tys.min() - 2, txs.max() + 3, tys.max() + 3
     toy_img = np.dstack([src, (ta * 255).astype(np.uint8)])
     toy_img[ta <= 0.002, :3] = 0
-    Image.fromarray(toy_img).crop((tx0, ty0, tx1, ty1)).save(
-        ROOT / 'assets/rooms/bedroom/cradle_toy.png', optimize=True)
+    webp_asset.save(Image.fromarray(toy_img).crop((tx0, ty0, tx1, ty1)),
+                    ROOT / 'assets/rooms/bedroom/cradle_toy.webp')
 
     box = (bx0 / scale / FW, by0 / scale / FH, (bx1 - bx0) / scale / FW, (by1 - by0) / scale / FH)
     side = hg['side']

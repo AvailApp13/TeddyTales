@@ -121,9 +121,9 @@ class KitchenBaby extends StatefulWidget {
   // `tool/rooms/paint_baby_bottle.py` (02.12) — ⚠ ждёт согласования вида.
 
   static const String _dir = 'assets/rooms/kitchen';
-  static const String bottleAsset = '$_dir/bottle.png';
-  static const String pawLeftAsset = '$_dir/bottle_paw_l.png';
-  static const String pawRightAsset = '$_dir/bottle_paw_r.png';
+  static const String bottleAsset = '$_dir/bottle.webp';
+  static const String pawLeftAsset = '$_dir/bottle_paw_l.webp';
+  static const String pawRightAsset = '$_dir/bottle_paw_r.webp';
   static const List<String> assets = [bottleAsset, pawLeftAsset, pawRightAsset];
 
   static const Rect bottleBox = Rect.fromLTRB(-230, -90, 230, 380);

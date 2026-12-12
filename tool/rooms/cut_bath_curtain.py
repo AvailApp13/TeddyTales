@@ -38,7 +38,8 @@ from PIL import Image, ImageDraw
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 SRC = ROOT / 'assets_src/rooms/bath_v2'
-OUT = ROOT / 'assets/rooms/bath'
+# шторка прежней 2D-ванной — с 03.12 ванная из 3D, слои не в сборке
+OUT = ROOT / 'assets_src/legacy/rooms/bath'
 FW, FH = 941, 1672
 
 # Область шторки в источнике (2720 × 1536): x0, y0, x1, y1.
@@ -244,7 +245,7 @@ def main():
     Image.fromarray(l_img).save(OUT / 'curtain_left.png', optimize=True)
     Image.fromarray(r_img).save(OUT / 'curtain_right.png', optimize=True)
 
-    room = np.asarray(Image.open(ROOT / 'assets/rooms/bath.jpg').convert('RGB')).astype(np.float64) / 255
+    room = np.asarray(Image.open(ROOT / 'assets_src/legacy/rooms/bath.jpg').convert('RGB')).astype(np.float64) / 255
     sink, sink_rect = occluder(room, SINK)
     toilet, toilet_rect = occluder(room, TOILET)
     Image.fromarray(sink).save(OUT / 'front_sink.png', optimize=True)

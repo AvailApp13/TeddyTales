@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
@@ -73,9 +74,11 @@ void main() {
   });
 
   group('лапки не закрыты', () {
-    Future<(ByteData, int, int)> rgba(String asset) async {
-      final data = await rootBundle.load(asset);
-      final codec = await ui.instantiateImageCodec(data.buffer.asUint8List());
+    Future<(ByteData, int, int)> rgba(String asset, {bool file = false}) async {
+      final raw = file
+          ? await File(asset).readAsBytes()
+          : (await rootBundle.load(asset)).buffer.asUint8List();
+      final codec = await ui.instantiateImageCodec(raw);
       final image = (await codec.getNextFrame()).image;
       final bytes = await image.toByteData();
       return (bytes!, image.width, image.height);
@@ -89,11 +92,14 @@ void main() {
 
     test('ни одно блюдо в покое не заходит на лапки', () async {
       const size = Size(941, 1672);
+      // лапы прежнего мишка кухни — те же места, что у лап за столом
+      // (`KitchenBear`); в сборке их нет с 12.12, лежат исходником
+      const legacy = 'assets_src/legacy/rooms/kitchen';
       final paws = [
-        (KitchenScene.pawLeft, await rgba('assets/rooms/kitchen/paw_left.png')),
+        (KitchenScene.pawLeft, await rgba('$legacy/paw_left.png', file: true)),
         (
           KitchenScene.pawRight,
-          await rgba('assets/rooms/kitchen/paw_right.png'),
+          await rgba('$legacy/paw_right.png', file: true),
         ),
       ];
 

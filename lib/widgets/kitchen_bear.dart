@@ -43,7 +43,7 @@ import 'kitchen_scene.dart' show KitchenMeal, KitchenMood, KitchenScene;
 ///   27.09: «включи поглаживание на кухне»).
 ///
 /// Пока жуёт — лапы по очереди похлопывают по столу: приподнимаются в
-/// рукавах, под ними изнанка рукава (`seat_cuffs.png`), не стул.
+/// рукавах, под ними изнанка рукава (`seat_cuffs.webp`), не стул.
 /// За столом мишка сидит: вертикальные подскоки корпуса гасятся
 /// ([RiveBearTrial.seated]). Цвет головы чуть теплее и темнее — под свет
 /// иллюстрации кухни (замер по шерсти и капюшону старого мишки).
@@ -187,14 +187,14 @@ class KitchenBear extends StatefulWidget {
 
   static const String _dir = 'assets/rooms/kitchen';
   static const List<String> assets = [
-    '$_dir/seat_body.png',
-    '$_dir/seat_cuffs.png',
-    '$_dir/seat_paw_left.png',
-    '$_dir/seat_paw_right.png',
-    '$_dir/girl_seat.png',
-    '$_dir/girl_sleeves.png',
-    '$_dir/girl_paw_left.png',
-    '$_dir/girl_paw_right.png',
+    '$_dir/seat_body.webp',
+    '$_dir/seat_cuffs.webp',
+    '$_dir/seat_paw_left.webp',
+    '$_dir/seat_paw_right.webp',
+    '$_dir/girl_seat.webp',
+    '$_dir/girl_sleeves.webp',
+    '$_dir/girl_paw_left.webp',
+    '$_dir/girl_paw_right.webp',
   ];
 
   /// Заранее раскодировать тело — иначе за столом на долю секунды
@@ -215,7 +215,7 @@ class KitchenBear extends StatefulWidget {
   /// (поворот до 14° у середины верха лапы и подъём на 6 px) открывал проём
   /// рукава до 135 px² кадра — сквозь рукав был виден стул, — и край лапы
   /// вылезал за рукав на 620 px². Теперь проём под лапой закрыт изнанкой
-  /// рукава (`seat_cuffs.png`), а лапа только поднимается: просвета нет,
+  /// рукава (`seat_cuffs.webp`), а лапа только поднимается: просвета нет,
   /// нового меха над рукавом — 40–60 px² (верх лапы поднимается вдоль
   /// рукава).
   static const double patLift = 4 / 1672;
@@ -546,7 +546,7 @@ class _KitchenBearState extends State<KitchenBear>
         // опора — кромка стола
         alignment: Alignment(0, (tableTop - box.top) / box.height * 2 - 1),
         child: _tinted(
-          Image.asset('${KitchenBear._dir}/$asset.png', fit: BoxFit.fill),
+          Image.asset('${KitchenBear._dir}/$asset.webp', fit: BoxFit.fill),
           filter,
         ),
       ),
@@ -558,7 +558,7 @@ class _KitchenBearState extends State<KitchenBear>
 
   /// Лапа на кромке стола с мягкой тенью на скатерти; пока жуёт —
   /// приподнимается в рукаве и опускается ([KitchenBear.patLift]).
-  /// [asset] — начало имени картинки (`<asset>_<side>.png`), [shadow] —
+  /// [asset] — начало имени картинки (`<asset>_<side>.webp`), [shadow] —
   /// тень в долях рамки лапы.
   Widget _paw(
     double w,
@@ -608,7 +608,7 @@ class _KitchenBearState extends State<KitchenBear>
               offset: Offset(0, -KitchenBear.patLift * h * bump),
               child: _tinted(
                 Image.asset(
-                  '${KitchenBear._dir}/${asset}_$side.png',
+                  '${KitchenBear._dir}/${asset}_$side.webp',
                   fit: BoxFit.fill,
                 ),
                 filter,

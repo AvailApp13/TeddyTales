@@ -19,13 +19,16 @@
 Папка комнаты (первая партия): room.png, blanket_front.png, lamp_glow.png.
 Без неё комната, одеяло и свет не пересобираются — они уже в ассетах.
 
-На выходе в assets/rooms/bedroom/:
+На выходе в assets/rooms/bedroom/ (WebP без потерь, 12.12):
+    bear_paws.webp   лапы отдельно, поверх головы
+    blanket_front.webp, lamp_glow.webp — одеяло и свет (с папкой комнаты)
+В assets_src/legacy/rooms/bedroom/ — нарисованный мишка, с 10.10 в
+кровати Rive-мишка, с 12.12 вне сборки (мерка для cut_bedroom_collar.py):
     bear_open.png    глаза открыты (основа как есть)
     bear_closed.png  закрыты
     bear_left.png    взгляд влево (для зрителя)
     bear_right.png   взгляд вправо
     bear_down.png    взгляд вниз
-    bear_paws.png    лапы отдельно, поверх головы
     ear_left.png     левое ухо, слой за головой
     ear_right.png    правое ухо
 
@@ -36,14 +39,21 @@
 from __future__ import annotations
 
 import argparse
+import sys
 from pathlib import Path
 
 import numpy as np
 from PIL import Image, ImageChops, ImageDraw, ImageFilter
 from scipy import ndimage
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import webp_asset  # noqa: E402  (слои приложения — WebP без потерь, 12.12)
+
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / 'assets' / 'rooms' / 'bedroom'
+# нарисованный мишка спальни (лица, уши) — с 10.10 в кровати Rive-мишка,
+# с 12.12 эти слои вне сборки, исходником
+LEGACY = ROOT / 'assets_src' / 'legacy' / 'rooms' / 'bedroom'
 
 W, H = 941, 1672
 
@@ -137,8 +147,8 @@ def put_bear(image, box, name):
     содержимому, сели бы не туда, где лежат на голове.
     """
     size = (BEAR[2] * BEAR_SCALE, BEAR[3] * BEAR_SCALE)
-    path = OUT / name
-    image.crop(box).resize(size, Image.LANCZOS).save(path, optimize=True)
+    path = (OUT if name.endswith('.webp') else LEGACY) / name
+    webp_asset.save(image.crop(box).resize(size, Image.LANCZOS), path)
     print(f'{path.name:22} {size[0]} × {size[1]}, {path.stat().st_size / 1024:.0f} КБ')
 
 
@@ -185,7 +195,7 @@ def put_ear(image, figure, name):
     ear, box = cut(image)
     scale = BEAR[2] * BEAR_SCALE / (figure[2] - figure[0])
     size = (round(ear.size[0] * scale), round(ear.size[1] * scale))
-    path = OUT / name
+    path = LEGACY / name
     ear.resize(size, Image.LANCZOS).save(path, optimize=True)
     print(f'{path.name:22} {size[0]} × {size[1]}, {path.stat().st_size / 1024:.0f} КБ')
     x0, y0 = to_room(box[:2], figure)
@@ -200,6 +210,7 @@ def main() -> int:
     args = parser.parse_args()
 
     OUT.mkdir(parents=True, exist_ok=True)
+    LEGACY.mkdir(parents=True, exist_ok=True)
 
     base = Image.open(args.bear / 'base.png').convert('RGBA')
     _, figure = cut(base, floor=64)
@@ -213,7 +224,7 @@ def main() -> int:
     put_bear(base, figure, 'bear_open.png')
     for name, round_no in FACES.items():
         put_bear(face(base, args.bear, round_no), figure, f'bear_{name}.png')
-    put_bear(paws_only(base), figure, 'bear_paws.png')
+    put_bear(paws_only(base), figure, 'bear_paws.webp')
 
     left, top, width, height = BEAR
     print(f'  мишка: {share((left, top, left + width, top + height))}')
@@ -241,8 +252,8 @@ def main() -> int:
 
     # Передний край одеяла — как есть, он ложится ровно на свой кусок фона.
     blanket, box = cut(Image.open(args.room / 'blanket_front.png').convert('RGBA'))
-    path = OUT / 'blanket_front.png'
-    blanket.save(path, optimize=True)
+    path = OUT / 'blanket_front.webp'
+    webp_asset.save(blanket, path)
     print(f'{path.name:22} {blanket.size[0]} × {blanket.size[1]}, '
           f'{path.stat().st_size / 1024:.0f} КБ')
     print(f'  одеяло: {share(box)}')
@@ -252,8 +263,8 @@ def main() -> int:
     # Порог ниже: у свечения край и должен уходить в ничто плавно.
     glow, box = cut(Image.open(args.room / 'lamp_glow.png').convert('RGBA'), floor=3)
     glow = glow.resize((glow.size[0] // 2, glow.size[1] // 2), Image.LANCZOS)
-    path = OUT / 'lamp_glow.png'
-    glow.save(path, optimize=True)
+    path = OUT / 'lamp_glow.webp'
+    webp_asset.save(glow, path)
     print(f'{path.name:22} {glow.size[0]} × {glow.size[1]}, '
           f'{path.stat().st_size / 1024:.0f} КБ')
     print(f'  свет: {share(box)}')

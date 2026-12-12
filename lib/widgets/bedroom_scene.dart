@@ -142,12 +142,12 @@ class BedroomScene extends StatefulWidget {
   /// облако мыслей с буквами z ждут именно этого.
   static const Duration fallAsleep = Duration(milliseconds: 4000);
 
-  static const String _blanketAsset = 'assets/rooms/bedroom/blanket_front.png';
+  static const String _blanketAsset = 'assets/rooms/bedroom/blanket_front.webp';
 
   /// Лапы прежнего мишка — слой той же коробки [bear]: у подбородка, под
   /// краем одеяла. Картинка одна на обе лапы: левая — столбцы до
   /// [pawSplit], правая — после.
-  static const String _pawsAsset = 'assets/rooms/bedroom/bear_paws.png';
+  static const String _pawsAsset = 'assets/rooms/bedroom/bear_paws.webp';
   static const double pawSplit = 0.5;
 
   /// Правая лапа (справа для зрителя) отодвинута от лица — доля ширины
@@ -179,7 +179,7 @@ class BedroomScene extends StatefulWidget {
   /// спрятано ([RiveBearTrial.headOnly]): заказчик 11.10 — «около лапки
   /// появилась часть его кофты», «под подбородком складки ужасно выглядят…
   /// как на кухне, сделай так же и в спальне».
-  static const String _collarAsset = 'assets/rooms/bedroom/bear_collar.png';
+  static const String _collarAsset = 'assets/rooms/bedroom/bear_collar.webp';
 
   /// Середина воротника (доли кадра) — по ней он поднимается с одеялом.
   static const Offset collarAt = Offset(474 / 941, 913 / 1672);
@@ -188,8 +188,8 @@ class BedroomScene extends StatefulWidget {
   /// слоёв, срезом рукава под одеяло) — в той же рамке [bear], на тех же
   /// местах, что у мальчика. Цвет — как у слоёв рига, свет — тот же, что
   /// у её головы.
-  static const String _girlCollarAsset = 'assets/rooms/bedroom/girl_collar.png';
-  static const String _girlPawsAsset = 'assets/rooms/bedroom/girl_paws.png';
+  static const String _girlCollarAsset = 'assets/rooms/bedroom/girl_collar.webp';
+  static const String _girlPawsAsset = 'assets/rooms/bedroom/girl_paws.webp';
 
   static const List<String> assets = [
     _blanketAsset,
@@ -197,7 +197,7 @@ class BedroomScene extends StatefulWidget {
     _collarAsset,
     _girlPawsAsset,
     _girlCollarAsset,
-    'assets/rooms/bedroom/lamp_glow.png',
+    'assets/rooms/bedroom/lamp_glow.webp',
   ];
 
   /// Заранее раскодировать картинки — ещё до того, как открыли «Сон»:
@@ -440,7 +440,7 @@ class _BedroomSceneState extends State<BedroomScene>
         return Opacity(opacity: 0.84 + 0.16 * wave, child: child);
       },
       child: Image.asset(
-        'assets/rooms/bedroom/lamp_glow.png',
+        'assets/rooms/bedroom/lamp_glow.webp',
         fit: BoxFit.fill,
       ),
     );

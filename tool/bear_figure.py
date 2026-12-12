@@ -19,7 +19,7 @@
             «ребёнок» мальчика и девочки (снимки выше), голова малыша
             (`assets_src/rive/boy/baby/rig_union.png` — голова рига по
             165 кадрам, `tool/cut_baby_body.py measure`) и тело малыша —
-            сидит и лежит (прозрачность `assets/rooms/nursery/baby_*.png`)
+            сидит и лежит (прозрачность `assets/rooms/nursery/baby_*.webp`)
             → `lib/game/bear_figure.dart` (файл генерируется, руками не
             править).
 
@@ -48,7 +48,7 @@ FIGURE = {
 }
 BABY_HEAD = os.path.join(ROOT, 'assets_src/rive/boy/baby/rig_union.png')
 BABY_BODY = {
-    'sit': os.path.join(ROOT, 'assets/rooms/nursery/baby_sit.png'),
+    'sit': os.path.join(ROOT, 'assets/rooms/nursery/baby_sit.webp'),
 }
 OUT_DART = os.path.join(ROOT, 'lib/game/bear_figure.dart')
 
@@ -189,7 +189,7 @@ def pack():
         _grid(_alpha(BABY_HEAD))))
     parts.append(_hex_lines(
         'babySitFigure',
-        '/// Тело сидящего малыша: прямоугольник картинки `baby_sit.png`.',
+        '/// Тело сидящего малыша: прямоугольник картинки `baby_sit.webp`.',
         _grid(_alpha(BABY_BODY['sit']))))
     head = (
         '// Файл генерирует `python3 tool/bear_figure.py pack` — руками не править.\n'

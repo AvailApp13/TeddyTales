@@ -109,7 +109,7 @@ class BathTicket {
 
 /// Где щётка на секунде купания ([BathScene.brushAt]): середина щетины в
 /// координатах артборда мишка в ванне (1024 × 1024), наклон (радианы, к
-/// картинке `brush.png`), зеркально ли рисовать картинку, видимость, слой —
+/// картинке `brush.webp`), зеркально ли рисовать картинку, видимость, слой —
 /// за спиной мишка или перед его боком, — и сторона; [stroke] — ход мазка,
 /// −1…1; [out] — насколько щётка вышла из пены (0 — целиком в ней, 1 — на
 /// месте мазков).
@@ -232,7 +232,7 @@ class BathFoamLump {
 ///    поднимаются и расходятся вразнобой, ≈1 раз в секунду, до 6–10 px
 ///    кадра (сеткой, только вверх и наружу: просветов нет), у щётки —
 ///    сильнее; мишка хохочет («Смех»);
-/// 3. [BathStep.scrubBack], [scrubTime]: щётка (`brush.png`) сама трёт
+/// 3. [BathStep.scrubBack], [scrubTime]: щётка (`brush.webp`) сама трёт
 ///    спину — за мишком, видна у плеча: мазки вверх-вниз с дугой, сначала
 ///    у одного плеча, потом у другого; где трёт — взбухает пена и всплывают
 ///    мелкие пузырики;
@@ -410,7 +410,7 @@ class BathScene extends StatefulWidget {
   /// Щётка (`tool/rooms/cut_bath_v2.py`, исходник — ElevenLabs): картинка
   /// и середина щетины и конец ручки в долях картинки
   /// (`assets_src/rooms/bath_v2/brush.json`).
-  static const String brushAsset = 'assets/rooms/bath/brush.png';
+  static const String brushAsset = 'assets/rooms/bath/brush.webp';
   static const Size brushSize = Size(447, 258);
   static const Offset brushHead = Offset(0.792, 0.1798);
   static const Offset brushTail = Offset(0.085, 0.8217);
