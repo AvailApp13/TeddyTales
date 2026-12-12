@@ -8,6 +8,7 @@ import '../audio/sounds.dart';
 import '../bear/bear_rig_spec.dart';
 import '../bear/rive_bear_trial.dart';
 import '../game/room_kind.dart';
+import 'bounded_layout_builder.dart';
 import 'kitchen_scene.dart' show KitchenMeal, KitchenMood, KitchenScene;
 
 /// Мишка на кухне — тот же анимированный Rive-мишка, что в игровой
@@ -390,7 +391,9 @@ class _KitchenBearState extends State<KitchenBear>
 
   @override
   Widget build(BuildContext context) {
-    return LayoutBuilder(
+    // Кофта дышит, лапы хлопают — за своей границей перерисовки: кухня
+    // вокруг не перерисовывается (замер 60 к/с, 12.12).
+    return BoundedLayoutBuilder(
       builder: (context, c) {
         final w = c.maxWidth;
         final h = c.maxHeight;

@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 
 import '../bear/bear_rig_spec.dart';
 import '../bear/rive_bear_trial.dart';
+import 'bounded_layout_builder.dart';
 
 /// Живая спальня: мишка в кровати под одеялом, ночник.
 ///
@@ -280,9 +281,10 @@ class _BedroomSceneState extends State<BedroomScene>
   @override
   Widget build(BuildContext context) {
     // Слой ничего не ловит: погладить мишку ловит слой под всей сценой,
-    // иначе кровать перехватывала бы касания по комнате.
+    // иначе кровать перехватывала бы касания по комнате. Одеяло дышит,
+    // ночник мерцает — за своей границей перерисовки, без комнаты вокруг.
     return IgnorePointer(
-      child: LayoutBuilder(
+      child: BoundedLayoutBuilder(
         builder: (context, constraints) {
           final w = constraints.maxWidth;
           final h = constraints.maxHeight;

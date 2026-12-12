@@ -1,5 +1,7 @@
+import 'dart:math' as math;
 import 'dart:ui' as ui;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
 import 'glass_panel.dart' show kGlassInCurve, kGlassOutCurve;
@@ -18,11 +20,23 @@ import 'platform_view_blur.dart';
 /// ([PlatformViewBlur]). Размытие нарастает и спадает вместе с въездом и
 /// уходом экрана (340 / 240 мс и те же кривые, что у [glassRoute]: при
 /// уходе — [kGlassOutCurve], без скачка в конце, тест 06.12, U-64).
+///
+/// Замер 60 к/с (12.12): под профилем было два размытия на весь экран, и
+/// оба пересчитывались каждый кадр — главный экран под ними продолжал
+/// двигаться. Теперь сам себя главный экран размывает только в браузере
+/// ([selfBlur]); на телефоне мишка — текстура Flutter, и комнату вместе с
+/// ним размывает один фон экрана сверху — с силой обоих прежних слоёв
+/// ([routeSigma]), на вид как было. А пока экран сверху открыт до конца
+/// ([covered]), анимации главного экрана стоят ([GlassCoverBlur]) — под
+/// неподвижным профилем кадры не пересчитываются вовсе.
 class GlassCover {
   /// [capture] — найти холсты на странице; подменяется в проверках.
+  /// [selfBlur] — размывать главный экран им самим (браузер); в проверках
+  /// можно задать любое.
   GlassCover({
     required TickerProvider vsync,
     PlatformViewBlur Function() capture = PlatformViewBlur.capture,
+    this.selfBlur = kIsWeb,
   }) : _capture = capture,
        _anim = AnimationController(
          vsync: vsync,
@@ -43,6 +57,22 @@ class GlassCover {
 
   /// Насколько сильно размывать — как фон [glassRoute].
   static const double sigma = 16;
+
+  /// Главный экран размывает себя сам ([GlassCoverBlur]) — только в
+  /// браузере: там Rive рисует мишка своим холстом поверх страницы, и фон
+  /// экрана сверху его не видит (U-17). На телефоне хватает фона экрана.
+  final bool selfBlur;
+
+  /// Размытие фона экрана сверху ([glassRoute]), когда он открыт до конца.
+  /// Без своего размытия главного экрана — за оба прежних слоя: два
+  /// размытия по 16 точек складываются в одно √(16² + 16²) ≈ 22,6, и
+  /// комната под профилем размыта так же, как раньше.
+  double get routeSigma => selfBlur ? sigma : sigma * math.sqrt2;
+
+  /// Экран сверху открыт до конца и закрывает главный целиком: анимации
+  /// главного экрана стоят ([GlassCoverBlur]). Начал уходить — идут снова.
+  ValueListenable<bool> get covered => _covered;
+  final ValueNotifier<bool> _covered = ValueNotifier(false);
 
   final AnimationController _anim;
   late final CurvedAnimation _curve;
@@ -78,6 +108,7 @@ class GlassCover {
   /// Экран ушёл совсем — размытие холстов снимается и они забываются. Не
   /// по значению 0 в [_tick]: первый шаг въезда тоже приходит с нулём.
   void _status(AnimationStatus status) {
+    _covered.value = status == AnimationStatus.completed;
     if (status != AnimationStatus.dismissed) return;
     _views?.clear();
     _views = null;
@@ -89,10 +120,13 @@ class GlassCover {
     _views = null;
     _curve.dispose();
     _anim.dispose();
+    _covered.dispose();
   }
 }
 
-/// Размывает [child], пока его закрывает экран из [cover].
+/// Размывает [child], пока его закрывает экран из [cover] (в браузере —
+/// [GlassCover.selfBlur]), и останавливает его анимации, пока экран сверху
+/// открыт до конца ([GlassCover.covered]).
 class GlassCoverBlur extends StatelessWidget {
   const GlassCoverBlur({super.key, required this.cover, required this.child});
 
@@ -109,12 +143,21 @@ class GlassCoverBlur extends StatelessWidget {
         // комната пересоздавались бы при каждом открытии профиля.
         return ImageFiltered(
           key: const ValueKey('glass-cover-blur'),
-          enabled: blur > 0,
+          enabled: cover.selfBlur && blur > 0,
           imageFilter: ui.ImageFilter.blur(sigmaX: blur, sigmaY: blur),
           child: child,
         );
       },
-      child: child,
+      // Под открытым экраном главный стоит: мишка, окно, кнопка
+      // «Поделиться» не двигаются, размытие не пересчитывается каждый кадр
+      // (замер 60 к/с, 12.12). Въезд и уход экрана — с живой комнатой, как
+      // прежде.
+      child: ValueListenableBuilder<bool>(
+        valueListenable: cover.covered,
+        builder: (context, covered, child) =>
+            TickerMode(enabled: !covered, child: child!),
+        child: child,
+      ),
     );
   }
 }

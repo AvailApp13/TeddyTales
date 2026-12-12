@@ -12,10 +12,12 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:clock/clock.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:teddy_tales/bear/bear.dart';
 import 'package:teddy_tales/bear/rive_bear_trial.dart';
+import 'package:teddy_tales/game/game_calendar.dart';
 import 'package:teddy_tales/game/game_state.dart';
 import 'package:teddy_tales/game/pet_profile.dart';
 import 'package:teddy_tales/l10n/l10n.dart';
@@ -23,7 +25,11 @@ import 'package:teddy_tales/screens/home_screen.dart';
 import 'package:teddy_tales/screens/profile_screen.dart';
 import 'package:teddy_tales/theme/app_theme.dart';
 import 'package:teddy_tales/widgets/care_stats_panel.dart';
-import 'package:teddy_tales/widgets/feed_burst.dart';
+import 'package:teddy_tales/widgets/day_window.dart';
+import 'package:teddy_tales/widgets/pet_header.dart';
+import 'package:teddy_tales/widgets/pet_speech_bubble.dart';
+import 'package:teddy_tales/widgets/sleep_zzz.dart';
+import 'package:teddy_tales/widgets/sleeping_elsewhere.dart';
 import 'package:teddy_tales/widgets/tablet_scale.dart';
 
 /// Плавность 60 к/с — автотест (`docs/readiness.md`, «К выпуску —
@@ -59,8 +65,9 @@ import 'package:teddy_tales/widgets/tablet_scale.dart';
 /// телефоне. Сами 60 к/с на iPhone 11 и Android 2020 — профилем
 /// (Flutter DevTools, «Performance») на устройстве.
 ///
-/// Что нашёл этот тест (12.12, не исправлено — правки только по команде),
-/// помечено «⚠ найдено» у проверок; сводка — `docs/readiness.md`.
+/// Что нашёл этот тест 12.12 (5 находок, `docs/readiness.md`), исправлено
+/// по команде заказчика 12.12 («Исправить все 5», ветка `ux/perf`); здесь —
+/// строгие проверки каждой: «находка 1» … «находка 5».
 void main() {
   group('Покой — комната стоит, мишка дышит', () {
     testWidgets(
@@ -76,11 +83,10 @@ void main() {
             final f = await _record(tester, 'покой: $room', frames: 180);
             _expectCalm(f);
             // Комната с её картинками — отдельным слоем (затухание смены
-            // комнат); в покое она не перерисовывается, если в ней ничего не
-            // движется. Окно игровой — за своей границей перерисовки.
-            if (room != 'спальня' && room != 'сон') {
-              expect(f.roomRepaintFrames, 0, reason: f.summary);
-            }
+            // комнат); в покое она не перерисовывается. Что движется — за
+            // своими границами перерисовки: окно игровой, окно спальни со
+            // звёздами, кровать с одеялом и ночником, буквы z (находка 4).
+            expect(f.roomRepaintFrames, 0, reason: f.summary);
             expect(
               _tickers(tester),
               everyElement(isIn(tickers)),
@@ -97,11 +103,6 @@ void main() {
           await idle('ванная', _idleTickers['ванная']!);
           home.go(BearAction.sleep);
           await home.settle();
-          // ⚠ найдено: окно спальни (звёзды, `NightWindow`) и свет ночника
-          // идут каждый кадр без своей границы перерисовки — вместе с ними
-          // каждый кадр перерисовывается вся комната (фон, вещи, кровать,
-          // кнопки; ≈ 60 объектов). Мишка в кровати и так дышит каждый кадр,
-          // поэтому это лишняя работа, а не потерянные кадры.
           await idle('спальня', _idleTickers['спальня']!);
           await tester.tap(find.text('Уложить спать'));
           await home.settle(const Duration(seconds: 10));
@@ -120,38 +121,144 @@ void main() {
       },
     );
 
-    testWidgets('показатели убывают раз в секунду — экран перестраивается не '
-        'чаще раза в секунду', (tester) async {
+    testWidgets('показатели убывают раз в секунду — экран не перестраивается, '
+        'кольца следуют за ними сами', (tester) async {
       // Как в приложении (`main.dart`): показатели убывают по таймеру раз в
       // секунду, «Еда» живая.
       final home = await _Home.open(tester, decay: true);
       home.go(BearAction.feed);
       await home.settle();
       final f = await _record(tester, 'кухня, показатели убывают', frames: 300);
-      // ⚠ найдено: каждую секунду, пока показатели выше нижней границы,
-      // `BearController` сообщает о новом состоянии (−0,007 «Еды» и т. п.),
-      // и главный экран перестраивается целиком — комната, шапка, кольца,
-      // лапа, лента (150–400 виджетов, кадр в 10–15 раз дороже обычного в
-      // тестовой среде). На слабом телефоне это может быть пропущенный кадр
-      // раз в секунду. Исправление — в `docs/readiness.md`; после него здесь
-      // ждать 0.
-      expect(
-        f.roomBuilds,
-        lessThanOrEqualTo(f.frames ~/ 60 + 1),
-        reason: f.summary,
-      );
-      expect(f.heavy, lessThanOrEqualTo(f.frames ~/ 60 + 1), reason: f.summary);
+      // Находка 1: `BearController` сообщает о новом состоянии каждую
+      // секунду (−0,007 «Еды» и т. п.), а главный экран перестраивался
+      // целиком — комната, шапка, кольца, лапа, лента (150–400 виджетов).
+      // Теперь экран слушает только то, что показывает целиком
+      // (`_BearScreen`), а числа — кольца сами.
+      expect(f.roomBuilds, 0, reason: f.summary);
+      expect(f.heavy, 0, reason: f.summary);
       expect(
         f.medianBuilds,
         lessThanOrEqualTo(_calmMedianBuilds),
         reason: f.summary,
       );
+      // кольца перестраивались — раз в секунду, вслед за показателями
+      expect(
+        f.builtBy['CareStatsPanel'] ?? 0,
+        greaterThanOrEqualTo(f.frames ~/ 60),
+        reason: f.summary,
+      );
+      expect(
+        f.builtBy.keys,
+        everyElement(
+          isIn(const {'CareStatsPanel', 'HomeScreen', 'ShareButton'}),
+        ),
+        reason: '${f.summary}\nвслед за показателями перестроилось лишнее',
+      );
+      expect(
+        tester.widget<CareStatsPanel>(find.byType(CareStatsPanel)).stats,
+        home.bear.stats,
+        reason: 'кольца показывают не то, что у мишка',
+      );
       home.bear.stopDecay();
+      await home.close();
+    });
+
+    testWidgets('всё, что показывает показатели, следует за ними без '
+        'перестройки экрана: кольца, облачко, «Мишка спит»', (tester) async {
+      final home = await _Home.open(tester);
+      BearCareStats shown() =>
+          tester.widget<CareStatsPanel>(find.byType(CareStatsPanel)).stats;
+
+      // Игровая: сдвиг показателя — кольца и облачко (оно, как раньше
+      // каждую секунду, сверяет настроение и просьбу), но не экран.
+      home.bear.setStats(home.bear.stats.copyWith(food: 55.4));
+      var f = await _record(tester, 'показатель сдвинулся', frames: 2);
+      expect(f.roomBuilds, 0, reason: f.summary);
+      expect(shown(), home.bear.stats);
+      expect(f.builtBy['PetSpeechBubble'] ?? 0, greaterThan(0));
+
+      // Показатель упал ниже порога просьбы (40) — облачко зовёт поесть
+      // (КП 3.4); настроение ещё прежнее (голоден — ниже 30). Просьба
+      // сменилась — это экран перестраивает: она редкая.
+      home.bear.setStats(home.bear.stats.copyWith(food: 35));
+      await tester.pump();
+      expect(shown().food, 35);
+      expect(
+        tester.widget<PetSpeechBubble>(find.byType(PetSpeechBubble)).initiative,
+        const BearInitiative(BearAction.feed, BearInitiativeReason.need),
+      );
+      home.bear.setStats(home.bear.stats.copyWith(food: 55.4));
+
+      // Мишка спит, а мы на кухне — в карточке «Мишка спит» его «Сон».
+      home.go(BearAction.sleep);
+      await home.settle();
+      await tester.tap(find.text('Уложить спать'));
+      await home.settle(const Duration(seconds: 10));
+      home.go(BearAction.feed);
+      await home.settle();
+      home.bear.setStats(home.bear.stats.copyWith(sleep: 41.6));
+      f = await _record(tester, '«Мишка спит», сон сдвинулся', frames: 2);
+      expect(f.roomBuilds, 0, reason: f.summary);
+      expect(
+        tester.widget<SleepingElsewhere>(find.byType(SleepingElsewhere)).sleep,
+        41.6,
+      );
+      expect(shown().sleep, 41.6);
+      await home.close();
+    });
+
+    testWidgets('новый день возраста — шапка показывает его в ту же секунду', (
+      tester,
+    ) async {
+      // Раньше шапку обновляло убывание показателей (оно перестраивало весь
+      // экран каждую секунду); теперь — таймер экрана, раз в секунду.
+      final home = await _Home.open(
+        tester,
+        birthAt: clock.now().subtract(
+          const Duration(days: 1) - const Duration(seconds: 13),
+        ),
+      );
+      GameAge age() => tester.widget<PetHeader>(find.byType(PetHeader)).age;
+      expect(age(), const GameAge(months: 0, days: 0));
+      await home.settle(const Duration(seconds: 5));
+      expect(age(), const GameAge(months: 0, days: 1));
       await home.close();
     });
   });
 
   group('Мишка и облачко не тянут за собой экран', () {
+    testWidgets('кнопка «Поделиться»: 3 с из 5 стоит, двигаясь — '
+        'перерисовывает только значок', (tester) async {
+      final home = await _Home.open(tester);
+      // Ровно один цикл кнопки — 5 с: 3 с стрелка стоит, 2 с подарок.
+      var active = 0;
+      final f = await _record(
+        tester,
+        'кнопка «Поделиться», 5 с',
+        frames: 300,
+        every: (_) {
+          if (_tickers(tester).contains(_shareTicker)) active++;
+        },
+      );
+      // Находка 2: цикл шёл без остановки и без своей границы
+      // перерисовки — каждый кадр перерисовывались шапка, кольца, лапа.
+      expect(active, inInclusiveRange(110, 130), reason: f.summary);
+      expect(
+        f.builtBy['ShareButton'] ?? 0,
+        inInclusiveRange(110, 130),
+        reason: f.summary,
+      );
+      expect(f.paintedBy['ShareButton'] ?? 0, greaterThan(0));
+      for (final around in ['PetHeader', 'CareStatsPanel', 'PawMenu']) {
+        expect(
+          f.paintedBy[around] ?? 0,
+          0,
+          reason: '${f.summary}\nвместе со значком перерисовался $around',
+        );
+      }
+      await home.close();
+    });
+
     testWidgets('облачко печатается по буквам — перестраивается только оно', (
       tester,
     ) async {
@@ -225,6 +332,9 @@ void main() {
           expect(f.roomBuilds, 0, reason: f.summary);
           expect(f.heavy, 0, reason: f.summary);
           expect(f.builtBy[owner] ?? 0, greaterThan(0), reason: f.summary);
+          // Кофта и одеяло дышат за своей границей перерисовки — комната
+          // вокруг не перерисовывается (находка 4).
+          expect(f.roomRepaintFrames, 0, reason: f.summary);
           expect(
             f.builtBy.keys,
             everyElement(isIn({owner, 'ShareButton'})),
@@ -249,20 +359,24 @@ void main() {
   group('Сцены', () {
     testWidgets('«Поиграть»', (tester) async {
       final home = await _Home.open(tester);
-      final before = _tickers(tester);
+      final before = _steadyTickers(tester);
       await tester.tap(find.text('Поиграть'));
       final f = await _record(tester, '«Поиграть»', frames: 1);
       expect(home.holdStill, isTrue, reason: 'игра не началась');
       await _scene(tester, home, '«Поиграть»', into: f);
       _expectScene(f, roomBuilds: 4);
       await home.settle();
-      expect(_tickers(tester), unorderedEquals(before), reason: f.summary);
+      expect(
+        _steadyTickers(tester),
+        unorderedEquals(before),
+        reason: f.summary,
+      );
       await home.close();
     });
 
     testWidgets('рост (сервер вырастил мишка)', (tester) async {
       final home = await _Home.open(tester);
-      final before = _tickers(tester);
+      final before = _steadyTickers(tester);
       // Как `ProgressSync`, когда сервер прислал новую стадию.
       home.bear.growUp();
       home.game.celebrateStage(BearStage.adult, from: BearStage.growing);
@@ -282,7 +396,11 @@ void main() {
       await _scene(tester, home, 'рост', into: f);
       _expectScene(f, roomBuilds: 8);
       await home.settle();
-      expect(_tickers(tester), unorderedEquals(before), reason: f.summary);
+      expect(
+        _steadyTickers(tester),
+        unorderedEquals(before),
+        reason: f.summary,
+      );
       await home.close();
     });
 
@@ -290,7 +408,7 @@ void main() {
       final home = await _Home.open(tester);
       home.go(BearAction.wash);
       await home.settle();
-      final before = _tickers(tester);
+      final before = _steadyTickers(tester);
       await tester.tap(find.text('Искупаться'));
       // Купание идёт ≈ 10 с: пар, ванна, «Смех», «Любовь», «Смех», коврик.
       final f = await _record(
@@ -303,7 +421,11 @@ void main() {
       );
       _expectScene(f, roomBuilds: 4);
       await home.settle();
-      expect(_tickers(tester), unorderedEquals(before), reason: f.summary);
+      expect(
+        _steadyTickers(tester),
+        unorderedEquals(before),
+        reason: f.summary,
+      );
       await home.close();
     });
 
@@ -334,27 +456,55 @@ void main() {
     });
   });
 
+  group('Разборка экрана', () {
+    // Находка 5: тикеры пузыря сытости и букв z создавались впервые при
+    // закрытии — ошибка отладочной сборки обрывала разборку дерева. Пузыря
+    // не было, в спальне не укладывали — экран закрывается без ошибки.
+    testWidgets('закрыть сразу — из игровой, пузыря сытости не было', (
+      tester,
+    ) async {
+      final home = await _Home.open(tester);
+      await home.close();
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('закрыть из спальни, где мишка не укладывали', (tester) async {
+      final home = await _Home.open(tester);
+      home.go(BearAction.sleep);
+      await home.settle();
+      expect(find.byType(SleepZzz), findsOneWidget);
+      await home.close();
+      expect(tester.takeException(), isNull);
+    });
+  });
+
   group('Стекло', () {
     testWidgets('размытие не множится: на главном экране — ни одного слоя, '
-        'под профилем и «Ростом» — не больше двух', (tester) async {
+        'под профилем и «Ростом» — один; под профилем главный экран стоит', (
+      tester,
+    ) async {
       final home = await _Home.open(tester);
       expect(_blurLayers(tester), 0);
+      final idle = _steadyTickers(tester);
 
       await tester.tap(find.byKey(const ValueKey('profile-paw')));
       await home.settle(const Duration(seconds: 2));
       expect(find.byType(ProfileScreen), findsOneWidget);
-      // ⚠ найдено: под профилем два размытия на весь экран — главный экран
-      // размыт сам (`GlassCoverBlur`, нужно вебу: Rive там рисует мимо
-      // Flutter) и ещё раз фоном профиля (`glassRoute`, BackdropFilter). А
-      // под ними главный экран продолжает анимироваться (кнопка
-      // «Поделиться», окно, мишка) — оба размытия пересчитываются каждый
-      // кадр. На телефоне хватило бы одного (тогда здесь будет 1); проверить
-      // на слабом Android.
+      // Находка 3: под профилем было два размытия на весь экран — главный
+      // экран размыт сам (`GlassCoverBlur`, нужно вебу: Rive там рисует
+      // мимо Flutter) и ещё раз фоном профиля (`glassRoute`). На телефоне
+      // теперь одно — фон профиля той же силы, что оба прежних
+      // (`GlassCover.routeSigma`).
       final underProfile = _blurLayers(tester);
-      expect(underProfile, inInclusiveRange(1, 2));
+      expect(underProfile, 1);
+      // И главный экран под ним стоит: кнопка «Поделиться», окно, мишка не
+      // двигаются — размытие не пересчитывается каждый кадр.
+      expect(_tickers(tester), isEmpty, reason: 'под профилем идёт анимация');
       final f = await _record(tester, 'профиль открыт', frames: 120);
       expect(f.roomBuilds, 0, reason: f.summary);
       expect(f.heavy, 0, reason: f.summary);
+      expect(f.maxBuilds, 0, reason: f.summary);
+      expect(f.maxPaints, 0, reason: f.summary);
 
       final growth = find.text('Рост и развитие');
       await tester.scrollUntilVisible(
@@ -380,6 +530,12 @@ void main() {
       navigator.pop();
       await home.settle(const Duration(seconds: 1));
       expect(_blurLayers(tester), 0);
+      // Профиль закрыли — главный экран снова живой: окно игровой идёт.
+      expect(
+        TickerMode.valuesOf(tester.element(find.byType(DayWindow))).enabled,
+        isTrue,
+      );
+      expect(_tickers(tester), hasLength(greaterThanOrEqualTo(idle.length)));
       await home.close();
     });
   });
@@ -415,26 +571,27 @@ const int _maxPaints = 400;
 /// Новая вечная анимация — работа в каждом кадре; добавлять сюда только
 /// осознанно.
 ///
-/// ⚠ найдено: кнопка «Поделиться» (`share_button.dart`) крутит свой цикл
-/// 5 с без остановки, хотя 3 с из 5 стрелка стоит на месте, и без своей
-/// границы перерисовки: каждый кадр перерисовывает всю шапку, кольца, лапу и
-/// подписи (≈ 110 объектов) — во всех комнатах, всегда.
+/// Кнопка «Поделиться» ([_shareTicker]) — не вечная: 2 с из каждых 5
+/// (находка 2, своя проверка), поэтому в покое её может и не быть.
 const Map<String, Set<String>> _idleTickers = {
-  'игровая': {'widgets/day_window.dart', 'widgets/share_button.dart'},
-  'кухня': {'widgets/share_button.dart'},
-  'ванная': {'widgets/share_button.dart'},
+  'игровая': {'widgets/day_window.dart', _shareTicker},
+  'кухня': {_shareTicker},
+  'ванная': {_shareTicker},
   'спальня': {
     'widgets/night_window.dart',
     'widgets/bedroom_scene.dart',
-    'widgets/share_button.dart',
+    _shareTicker,
   },
   'сон': {
     'widgets/night_window.dart',
     'widgets/bedroom_scene.dart',
-    'widgets/share_button.dart',
+    _shareTicker,
     'widgets/sleep_zzz.dart',
   },
 };
+
+/// Анимация кнопки «Поделиться»: идёт 2 с из каждых 5, сама по себе.
+const String _shareTicker = 'widgets/share_button.dart';
 
 void _expectCalm(_Frames f) {
   expect(f.roomBuilds, 0, reason: f.summary);
@@ -487,8 +644,13 @@ class _Home {
 
   /// Главный экран на телефоне 390 × 844 (×3, вырез и полоса «домой»),
   /// мишка — «ребёнок» в игровой; окна запуска закрыты, кольца свернулись.
-  /// [decay] — показатели убывают по таймеру, как в приложении.
-  static Future<_Home> open(WidgetTester tester, {bool decay = false}) async {
+  /// [decay] — показатели убывают по таймеру, как в приложении; [birthAt]
+  /// — когда родился (возраст в шапке).
+  static Future<_Home> open(
+    WidgetTester tester, {
+    bool decay = false,
+    DateTime? birthAt,
+  }) async {
     SharedPreferences.setMockInitialValues({});
     tester.view
       ..physicalSize = const Size(1170, 2532)
@@ -511,7 +673,10 @@ class _Home {
     if (decay) bear.startDecay();
     final game = GameState(
       bear: bear,
-      profile: PetProfile(name: 'Тедди', birthAt: DateTime(2026, 6, 1)),
+      profile: PetProfile(
+        name: 'Тедди',
+        birthAt: birthAt ?? DateTime(2026, 6, 1),
+      ),
     );
     await tester.pumpWidget(
       MaterialApp(
@@ -534,12 +699,6 @@ class _Home {
       ),
     );
     final home = _Home._(tester, bear, game);
-    // ⚠ найдено (см. [close]): тикер пузыря сытости заводится сразу, иначе
-    // экран не закрыть без ошибки — и упавшая проверка тянула бы за собой
-    // соседние (недоразобранное дерево оставляет свои тикеры).
-    tester.widget<FeedBurstLayer>(find.byType(FeedBurstLayer)).fx
-      ..hold(food: bear.stats.food, coins: game.coins)
-      ..settle();
     // Окна запуска ждут сервер не дольше 3 с, кольца сворачиваются через 3 с
     // после них; пузырь досчитал.
     await home.settle(const Duration(seconds: 10));
@@ -583,18 +742,14 @@ class _Home {
     }
   }
 
-  /// Закрыть главный экран.
+  /// Закрыть главный экран — как выход из аккаунта.
   ///
-  /// ⚠ найдено: `FeedBurstLayer` и `SleepZzz` создают тикер лениво
-  /// (`late final _ticker = createTicker(…)`) и, если он ни разу не
-  /// понадобился, впервые — в `dispose`, на уже снятом виджете. В отладочной
-  /// сборке это ошибка «Looking up a deactivated widget's ancestor», и она
-  /// обрывает разборку дерева: у оставшихся виджетов не снимаются таймеры.
-  /// Бывает при выходе из аккаунта (пузыря сытости не было) и при уходе из
-  /// спальни, где мишка не укладывали. В выпуске эта проверка выключена —
-  /// кадры не роняет. Тест будит оба тикера заранее: пузырь — пустым
-  /// «досчитать» (`FeedFx.settle`) сразу после открытия ([open]), буквы z —
-  /// тем, что из спальни уходит только после сна.
+  /// Находка 5: `FeedBurstLayer` и `SleepZzz` создавали тикер лениво и,
+  /// если он ни разу не понадобился (пузыря сытости не было, в спальне не
+  /// укладывали), впервые — в `dispose`, на уже снятом виджете: ошибка
+  /// отладочной сборки обрывала разборку дерева. Теперь тикеры — в
+  /// `initState`, и закрыть экран можно из любого состояния: ошибка здесь
+  /// роняет тест (своя проверка — «закрыть сразу»).
   Future<void> close() async {
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump(const Duration(seconds: 1));
@@ -643,7 +798,9 @@ class _Frames {
   /// Перерисовано объектов за кадр.
   final List<int> paints = [];
 
-  /// Из них — внутри комнаты.
+  /// Из них — общий слой комнаты: фон, вещи, кнопки ([_roomLayerOf]). То,
+  /// что движется за своей границей перерисовки (окна, кровать, кофта,
+  /// буквы z), сюда не входит.
   final List<int> roomPaints = [];
 
   /// Время кадра в тестовой среде, мкс: построение, раскладка, запись
@@ -664,6 +821,9 @@ class _Frames {
 
   /// Кто перестраивался: ближайший ориентир ([_landmarks]) над виджетом.
   final Map<String, int> builtBy = {};
+
+  /// Кто перерисовывался: так же — по ближайшему ориентиру.
+  final Map<String, int> paintedBy = {};
 
   int get frames => builds.length;
   int get heavy => builds.where((n) => n > _heavyFrame).length;
@@ -748,6 +908,27 @@ bool _inRoom(Element e) {
   return inside;
 }
 
+/// Слой, на котором рисуется объект: ближайшая граница перерисовки — он
+/// сам или выше.
+RenderObject? _layerOf(RenderObject object) {
+  RenderObject? o = object;
+  while (o != null && !o.isRepaintBoundary) {
+    o = o.parent;
+  }
+  return o;
+}
+
+/// Общий слой комнаты ([_roomScene]): на нём фон, вещи и кнопки. Комната
+/// не перерисована, если на нём ничего не рисовалось.
+RenderObject? _roomLayerOf(WidgetTester tester) {
+  final room = find.byWidgetPredicate(
+    (w) => w.runtimeType.toString() == _roomScene,
+  );
+  if (room.evaluate().isEmpty) return null;
+  final object = tester.element(room.first).findRenderObject();
+  return object == null ? null : _layerOf(object);
+}
+
 /// [frames] кадров по 16,7 мс. [every] — перед каждым кадром («доиграл»,
 /// вдох), [until] — закончить раньше, [into] — дописать к прежнему замеру.
 Future<_Frames> _record(
@@ -762,6 +943,7 @@ Future<_Frames> _record(
   var builds = 0;
   var paints = 0;
   var roomPaints = 0;
+  RenderObject? roomLayer;
   debugOnRebuildDirtyWidget = (element, _) {
     builds++;
     final owner = _ownerOf(element);
@@ -771,7 +953,14 @@ Future<_Frames> _record(
   debugOnProfilePaint = (object) {
     paints++;
     final creator = object.debugCreator;
-    if (creator is DebugCreator && _inRoom(creator.element)) roomPaints++;
+    if (creator is! DebugCreator) return;
+    final owner = _ownerOf(creator.element);
+    out.paintedBy[owner] = (out.paintedBy[owner] ?? 0) + 1;
+    if (roomLayer != null &&
+        _layerOf(object) == roomLayer &&
+        _inRoom(creator.element)) {
+      roomPaints++;
+    }
   };
   final clock = Stopwatch();
   final cpuFrom = _threadCpu();
@@ -782,6 +971,7 @@ Future<_Frames> _record(
       builds = 0;
       paints = 0;
       roomPaints = 0;
+      if (!(roomLayer?.attached ?? false)) roomLayer = _roomLayerOf(tester);
       clock
         ..reset()
         ..start();
@@ -859,6 +1049,11 @@ List<String> _tickers(WidgetTester tester) {
   }
   return out..sort();
 }
+
+/// Покадровые анимации без кнопки «Поделиться» — она идёт 2 с из 5 сама
+/// по себе ([_shareTicker]) и в сравнениях «до и после» мешала бы.
+List<String> _steadyTickers(WidgetTester tester) =>
+    _tickers(tester).where((t) => t != _shareTicker).toList();
 
 /// Слоёв размытия на экране: стекло (BackdropFilter) и размытый главный
 /// экран под профилем (включённый ImageFiltered).

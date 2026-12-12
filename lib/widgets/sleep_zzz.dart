@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 
 import 'bedroom_scene.dart';
+import 'bounded_layout_builder.dart';
 import 'scene_label.dart';
 
 /// Сонные буквы над кроватью: z, z, z — всплывают и тают.
@@ -56,7 +57,12 @@ class _SleepZzzState extends State<SleepZzz>
   /// Часы полёта: секунды с момента, когда буквы пошли. Не зацикленный
   /// контроллер, а счётчик, чтобы первая буква всплыла от головы, а не все
   /// три возникли разом на середине пути.
-  late final Ticker _ticker = createTicker(_tick);
+  ///
+  /// Создаётся сразу в [initState], не лениво: из спальни, где мишка не
+  /// укладывали, буквы ни разу не шли, и тикер создавался бы впервые в
+  /// [dispose] — на уже снятом элементе (ошибка в отладочной сборке, она
+  /// обрывала разборку дерева; замер 60 к/с, 12.12).
+  late final Ticker _ticker;
   final ValueNotifier<double> _time = ValueNotifier(0);
 
   /// Если разбудили — буквы не обрываются, а тают на месте.
@@ -66,6 +72,7 @@ class _SleepZzzState extends State<SleepZzz>
   @override
   void initState() {
     super.initState();
+    _ticker = createTicker(_tick);
     if (widget.shown) _start();
   }
 
@@ -110,8 +117,9 @@ class _SleepZzzState extends State<SleepZzz>
 
   @override
   Widget build(BuildContext context) {
+    // Буквы летят каждый кадр — за своей границей перерисовки.
     return IgnorePointer(
-      child: LayoutBuilder(
+      child: BoundedLayoutBuilder(
         builder: (context, constraints) {
           final w = constraints.maxWidth;
           final h = constraints.maxHeight;

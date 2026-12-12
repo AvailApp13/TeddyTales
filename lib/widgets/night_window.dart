@@ -124,10 +124,15 @@ class _NightWindowState extends State<NightWindow>
 
   @override
   Widget build(BuildContext context) {
+    // Окно перерисовывается каждый кадр само, за своей границей — без
+    // комнаты вокруг (замер 60 к/с, 12.12: с ним каждый кадр
+    // перерисовывалась вся спальня).
     return IgnorePointer(
-      child: CustomPaint(
-        painter: _NightPainter(time: _time, shots: _shots),
-        child: const SizedBox.expand(),
+      child: RepaintBoundary(
+        child: CustomPaint(
+          painter: _NightPainter(time: _time, shots: _shots),
+          child: const SizedBox.expand(),
+        ),
       ),
     );
   }

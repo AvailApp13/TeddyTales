@@ -489,7 +489,11 @@ const Curve kGlassOutCurve = FlippedCurve(kGlassInCurve);
 /// профиля, а профиль сам прозрачный — под ними читались его строки
 /// («Diary» и «Profile» сливались в «Diaryfile»). Сам профиль остаётся на
 /// комнате (решение 26.09).
-Route<T> glassRoute<T>(Widget screen, {bool solid = false}) =>
+///
+/// [blur] — размытие комнаты под экраном, когда он открыт до конца. Главный
+/// экран на телефоне сам себя не размывает (`GlassCover.routeSigma`, замер
+/// 60 к/с, 12.12) — там фон размывает за двоих.
+Route<T> glassRoute<T>(Widget screen, {bool solid = false, double blur = 16}) =>
     PageRouteBuilder<T>(
       opaque: false,
       transitionDuration: const Duration(milliseconds: 340),
@@ -526,8 +530,8 @@ Route<T> glassRoute<T>(Widget screen, {bool solid = false}) =>
                       )
                     : BackdropFilter(
                         filter: ui.ImageFilter.blur(
-                          sigmaX: 16 * t.value,
-                          sigmaY: 16 * t.value,
+                          sigmaX: blur * t.value,
+                          sigmaY: blur * t.value,
                         ),
                         child: ColoredBox(
                           color: const Color(
