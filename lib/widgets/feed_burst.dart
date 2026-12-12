@@ -22,6 +22,22 @@ class FeedFx extends ChangeNotifier {
   /// Кружок «Еда»: куда летит пузырь. Ставится на само кольцо.
   final GlobalKey foodRing = GlobalKey(debugLabel: 'feed-fx-food-ring');
 
+  /// Общий круг колец ухода: куда летит пузырь, когда ряд свёрнут.
+  /// Свёрнутый ряд сам не раскрывается (решение 12.12 по списку TestFlight,
+  /// п. 9: «при нажатии закрывается и при нажатии открывается»), поэтому
+  /// пузырь бьётся в круг, а не раскрывает ряд ради кольца «Еда».
+  final GlobalKey totalRing = GlobalKey(debugLabel: 'feed-fx-total-ring');
+
+  /// Куда летит пузырь: в кружок «Еда», если ряд колец открыт; свёрнут —
+  /// в общий круг; колец на экране нет (обустройство) — `null`.
+  RenderBox? get targetBox {
+    for (final key in [foodRing, totalRing]) {
+      final box = key.currentContext?.findRenderObject();
+      if (box is RenderBox && box.attached && box.hasSize) return box;
+    }
+    return null;
+  }
+
   double? _heldFood;
   int? _heldCoins;
 
@@ -53,9 +69,7 @@ class FeedFx extends ChangeNotifier {
   /// Бегут ли сейчас проценты — подпись «Еда» светится золотым.
   bool get counting => _fromFood != null;
 
-  /// Летит ли пузырь или ещё бегут числа: ряд колец держится раскрытым,
-  /// чтобы пузырю было во что удариться (заказчик 10.10: ряд сам
-  /// сворачивается при бездействии).
+  /// Летит ли пузырь или ещё бегут числа.
   bool get busy =>
       _inFlight > 0 || _queue.isNotEmpty || counting || _foodBump != null;
 
@@ -377,13 +391,14 @@ class _FeedBurstLayerState extends State<FeedBurstLayer>
   }
 
   Offset _target(Size size) {
-    final ring = _fx.foodRing.currentContext?.findRenderObject();
+    // Ряд открыт — в кружок «Еда», свёрнут — в общий круг ([FeedFx.targetBox]).
+    final ring = _fx.targetBox;
     final me = context.findRenderObject();
-    if (ring is RenderBox && me is RenderBox && ring.attached) {
+    if (ring != null && me is RenderBox) {
       final c = ring.localToGlobal(ring.size.center(Offset.zero));
       return me.globalToLocal(c);
     }
-    // Ряд колец спрятан — пузырь уходит к его кнопке справа вверху.
+    // Колец на экране нет — пузырь уходит вверх, к их месту.
     return Offset(size.width * 0.3, 110);
   }
 

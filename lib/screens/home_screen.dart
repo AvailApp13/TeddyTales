@@ -80,6 +80,7 @@ import '../bear/bear_life.dart';
 import '../widgets/room_item_sheet.dart';
 import '../widgets/room_ceiling.dart';
 import '../widgets/room_slot_layer.dart';
+import '../widgets/room_swipe.dart';
 import '../game/room_camera.dart' show grownBearFeet, grownBearScale;
 import '../widgets/room_scene_backdrop.dart';
 import '../widgets/purchase_confirm.dart';
@@ -267,6 +268,86 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
   void _showRoom(RoomKind room) =>
       _roomSwap.go(room, instant: MediaQuery.disableAnimationsOf(context));
 
+  // --- Свайп по комнатам (заказчик 12.12, список по TestFlight, п. 10) ------
+
+  /// Можно ли сейчас листать комнаты свайпом. Нельзя во время сцен — еды
+  /// (блюдо, бутылочка, готовка, пузырь сытости), купания и подгузника,
+  /// «Поиграть», засыпания и пробуждения ([_sleepScene]), анимации роста; в
+  /// обустройстве; пока поверх комнаты окна запуска, урок, магазин или
+  /// любое другое окно. Сам сон свайп не останавливает — как и кольца,
+  /// которые во сне ведут по комнатам (решение 12.12). Там, где палец
+  /// листает своё (лента эмоций, дуга блюд), жест забирают они сами
+  /// ([RoomSwipe]).
+  bool _roomSwipeReady() =>
+      _roomReady &&
+      !_launchHold &&
+      !_furnishing &&
+      !_lessonOpen &&
+      _shopCover <= 0 &&
+      !_sleepScene &&
+      !_growth.visible &&
+      !_play.busy &&
+      !_bath.busy &&
+      !_diaper.busy &&
+      !_bottleBusy &&
+      !_eating &&
+      !_fx.busy &&
+      _cooking == null &&
+      _cookPending == null &&
+      (ModalRoute.of(context)?.isCurrent ?? true);
+
+  /// Свайп засчитан: [next] — влево, следующая комната; иначе — предыдущая.
+  /// На крайней комнате ([kRoomSwipeWraps] выключен) ничего не происходит.
+  void _swipeRoom(bool next) {
+    if (!mounted || !_roomSwipeReady()) return;
+    final to = swipeRoom(_roomSwap.target, next: next);
+    if (to != null) _showRoom(to);
+  }
+
+  /// Сцена сна: засыпание — отсчёт до сна на одеяле в спальне
+  /// ([BedroomScene.fallAsleep], 4 с) — и пробуждение (≈ 8 с: «Потянулся»
+  /// → «Смех», `BearLife.wakeSequence`). Пока идёт, свайп комнаты ждёт.
+  bool _sleepScene = false;
+  Timer? _sleepSceneTimer;
+  static const Duration _wakeScene = Duration(seconds: 8);
+
+  void _startSleepScene(Duration length) {
+    _sleepSceneTimer?.cancel();
+    _sleepScene = true;
+    _sleepSceneTimer = Timer(length, () {
+      _sleepSceneTimer = null;
+      _sleepScene = false;
+      if (mounted) setState(() {});
+    });
+  }
+
+  /// Мишка на кухне ест блюдо — от нажатия на тарелку до «доел»
+  /// ([KitchenBear.onAte]); свайп комнаты ждёт. Не пришло «доел» (ушли с
+  /// кухни, мишка не доиграл) — снимается сам через [_gapHoldMax].
+  bool _eating = false;
+  Timer? _eatingTimer;
+
+  void _startEating() {
+    _eating = true;
+    _eatingTimer?.cancel();
+    _eatingTimer = Timer(_gapHoldMax, _stopEating);
+  }
+
+  void _stopEating() {
+    _eatingTimer?.cancel();
+    _eatingTimer = null;
+    if (!_eating) return;
+    _eating = false;
+    if (mounted) setState(() {});
+  }
+
+  /// Мишка доел: свайп снова листает, на место съеденного блюда въезжает
+  /// следующее (U-55).
+  void _bearAte() {
+    _stopEating();
+    _releaseGap();
+  }
+
   void _swapRoom(RoomKind room) {
     if (room == _room) return;
     // Облачко «Поиграем?» нажали не в игровой — игра начнётся в ней.
@@ -287,9 +368,12 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
       ..present = _bearShownIn(room)
       ..inBed = room == RoomKind.bedroom
       ..inKitchen = room == RoomKind.kitchen;
+    _eatingTimer?.cancel();
     setState(() {
       _room = room;
-      // Ушли с кухни — блюда и готовка со стола убираются.
+      // Ушли с кухни — мишка там больше не ест, блюда и готовка со стола
+      // убираются.
+      _eating = false;
       _dishesShown = false;
       _recipesShown = false;
       _cooking = null;
@@ -400,10 +484,10 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
   /// неготовой комнатой — [_launchHold].
   bool _launching = true;
 
-  /// Пока поверх комнаты окна запуска или комната ещё не готова, кольца не
-  /// сворачиваются (U-12: отсчёт 3 с — когда закрыто последнее окно), а
-  /// мишка молчит (U-07: первая реплика печаталась под окном и таяла
-  /// почти сразу после крестика).
+  /// Пока поверх комнаты окна запуска или комната ещё не готова, мишка
+  /// молчит (U-07: первая реплика печаталась под окном и таяла почти сразу
+  /// после крестика) и комнаты свайпом не листаются. Кольца с 12.12 сами не
+  /// сворачиваются вовсе (п. 9) — ждать окон им больше не нужно (U-12).
   bool get _launchHold =>
       !_roomReady || _launching || widget.game.onboarding.value;
 
@@ -973,9 +1057,9 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
   /// Учёт купания: номер для сцены, занята ли кнопка, засчитано ли.
   final BathTicket _bath = BathTicket();
 
-  /// Мишка на коврике отряхнулся — купание кончилось. Ряд колец
-  /// раскрывается на 3 с (`revealKey` у `CareStatsPanel`): видно, как
-  /// выросла «Гигиена».
+  /// Мишка на коврике отряхнулся — купание кончилось: «Гигиена» растёт
+  /// (открытый ряд колец плавно встаёт на новое значение, свёрнутый так и
+  /// остаётся свёрнутым — решение 12.12).
   void _bathDone() {
     if (!_bath.busy) return;
     setState(_bath.finish);
@@ -1079,7 +1163,8 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
   /// монеты ухода и задание дня — по серверной механике, в том же
   /// потолке). Уходит на сервер и под проверочной плиткой на аккаунте
   /// другой стадии — как купание «ребёнка» (⚠ ждёт согласования,
-  /// `docs/baby-stage.md`). Ряд колец раскрывается на 3 с (`revealKey`).
+  /// `docs/baby-stage.md`). Свёрнутый ряд колец
+  /// сам не раскрывается (решение 12.12).
   void _diaperChanged() {
     if (!_diaper.credit()) return;
     setState(() {});
@@ -1140,7 +1225,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
   /// Игра кончилась (доиграл или сняли): «живой мишка» снова слышен.
   /// Засчитано — `playWithBear` (сервер `record_care('play')`: «Игра» +30,
   /// «Гигиена» −10, монеты +5, задание дня), облачко «Это было весело!» /
-  /// «Ещё разок, ещё!», ряд колец раскрывается на 3 с.
+  /// «Ещё разок, ещё!».
   void _playEnded() {
     _life.muted = false;
     if (!mounted) return;
@@ -1286,9 +1371,11 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
   /// «Пирог · еда +40, −15 монет» внизу экрана.
   final FeedFx _fx = FeedFx();
 
-  /// Касание где угодно на главном экране (заказчик 10.10): кольца
-  /// показателей начинают отсчёт бездействия заново.
-  final _Activity _activity = _Activity();
+  /// Открыт ли ряд колец ухода — выбор человека (заказчик 12.12, список по
+  /// TestFlight, п. 9): при запуске открыт, сворачивает и раскрывает его
+  /// только нажатие на кнопку. Живёт здесь, а не в панели: выбор держится
+  /// при смене комнат и после обустройства (там панели нет) до перезапуска.
+  final ValueNotifier<bool> _careShown = ValueNotifier(true);
 
   /// Готовка засчитана, а пузырь ещё не вылетел: мишка ест.
   Recipe? _cookPending;
@@ -1436,8 +1523,20 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
   }
 
   void _onGame() {
+    final wasAsleep = _life.asleep;
     _life.asleep = widget.game.asleep;
     if (!mounted) return;
+    // Уложили — в спальне идёт отсчёт до сна; проснулся (разбудили, выспался
+    // сам, разбудила еда) — пробуждение. На время этих сцен свайп ждёт.
+    if (widget.game.asleep != wasAsleep) {
+      if (widget.game.asleep) {
+        if (_room == RoomKind.bedroom) {
+          _startSleepScene(BedroomScene.fallAsleep);
+        }
+      } else {
+        _startSleepScene(_wakeScene);
+      }
+    }
     final refused = widget.game.fullRefused;
     if (refused != null) {
       widget.game.fullRefused = null;
@@ -1781,8 +1880,10 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
     _roomReadyFallback?.cancel();
     widget.game.removeListener(_onGame);
     _bearScreen.dispose();
-    _activity.dispose();
+    _careShown.dispose();
     _gapTimer?.cancel();
+    _eatingTimer?.cancel();
+    _sleepSceneTimer?.cancel();
     _closeGap.dispose();
     _cover.dispose();
     _hungerTimer?.cancel();
@@ -2043,8 +2144,16 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
   /// Блюдо перед мишкой: нажали — мишка сразу ест. Окна подтверждения на
   /// кухне нет (заказчик 24.09: «в комнате еда убираем подтверждение —
   /// сразу он кушает»; само нажатие на блюдо и есть выбор). Монеты
-  /// списываются, блюда уходят со стола, мишка ест и показывает эмоцию —
+  /// списываются, съеденное уходит со стола, мишка ест и показывает эмоцию —
   /// любимое блюдо его характера нежит, остальное радует.
+  ///
+  /// Дуга блюд остаётся на столе (заказчик 12.12, список по TestFlight,
+  /// п. 8: «Одно блюдо съел — оно исчезло, и подвинулось следующее сразу»):
+  /// на место съеденного въезжает следующее, когда мишка доел (U-55), и
+  /// можно кормить блюдо за блюдом. До 12.12 стол закрывался, как только
+  /// «Еда» доходила до 100, — и после одного блюда приходилось снова жать
+  /// «Готовые блюда». Убирает дугу только крестик под табло — или пустой
+  /// стол, когда съедено всё (блюда вернутся с голодом).
   ///
   /// Сытый ([GameState.full]) не ест: отказ «Я сыт!» ([_refuseFull]) —
   /// тарелка на месте, монеты не списаны.
@@ -2076,15 +2185,14 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
     // остальные сдвигаются на его место.
     _eaten.eat(dish.id);
     final favourite = isFavouriteDish(widget.controller.state.trait, dish.id);
-    // Стол закрывается, только когда мишка наелся — шкала «Еда» полна; или
-    // когда блюд не осталось. Иначе можно сразу выбрать следующее.
-    final full = widget.controller.stats.food >= 99.5;
+    _startEating();
     setState(() {
       // Съели то, что мишка просил, — просьба над кнопками уходит
       // (заказчик 06.12, U-56: «…хочу большую тарелку пасты!» висела и
       // после пасты). Тает за 260 мс ([_KitchenHint]).
       if (_craving == dish.id) _craving = null;
-      if (full || _table.isEmpty) _dishesShown = false;
+      // Дуга остаётся (п. 8); пустой стол показывать нечем.
+      if (_table.isEmpty) _dishesShown = false;
       _meal = KitchenMeal(
         id: ++_meals,
         mood: favourite ? KitchenMood.love : KitchenMood.happy,
@@ -2112,6 +2220,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
       ),
     );
     if (mood == null || !mounted) return;
+    _startEating();
     setState(() => _meal = KitchenMeal(id: ++_meals, mood: mood));
   }
 
@@ -2146,24 +2255,23 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
           // (решение заказчика 20.09). Шапка и показатели лежат поверх неё
           // отдельными слоями, а не делят с ней высоту колонкой.
           extendBody: true,
-          // Любое касание экрана — «человек здесь»: кольца показателей не
-          // сворачиваются, пока им пользуются (заказчик 10.10). Слушатель
-          // касания не забирает — оно идёт дальше, куда шло.
-          //
           // Комната ещё не готова — главный экран прозрачен и не
           // нажимается; готова — проявляется целиком (U-07).
           body: _RoomReadyGate(
             ready: _roomReady,
-            child: Listener(
-              behavior: HitTestBehavior.translucent,
-              onPointerDown: (_) => _activity.ping(),
-              // StackFit.expand обязателен: слой управления — колонка по высоте
-              // содержимого, и без него стек сжался бы до её высоты, а комната
-              // вместе с ним.
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  Positioned.fill(
+            // StackFit.expand обязателен: слой управления — колонка по высоте
+            // содержимого, и без него стек сжался бы до её высоты, а комната
+            // вместе с ним.
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                Positioned.fill(
+                  // Свайп по комнате — соседняя комната (заказчик 12.12,
+                  // список по TestFlight, п. 10). Шапка, кольца и лапа
+                  // лежат выше и свайпом не листаются.
+                  child: RoomSwipe(
+                    enabled: _roomSwipeReady(),
+                    onSwipe: _swipeRoom,
                     // Смена комнаты — гаснет и проявляется (U-46).
                     child: FadeTransition(
                       opacity: _roomSwap.opacity,
@@ -2249,6 +2357,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                         onGrowTest: _growTest,
                         onBearDone: _bearDone,
                         onServeNext: _releaseGap,
+                        onAte: _bearAte,
                         play: _play,
                         onPlay: _startPlay,
                         onOpenCare: () => _open(
@@ -2265,149 +2374,140 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                       ),
                     ),
                   ),
-                  // Слой управления: шапка и кольца показателей вверху, над
-                  // потолком. Пустота под ними касания не ловит — погладить
-                  // мишку можно прямо через неё.
-                  //
-                  // В режиме обустройства его не видно: комната должна быть
-                  // видна целиком, иначе не разглядеть, что получается.
-                  if (!_furnishing)
-                    SafeArea(
-                      bottom: false,
-                      child: Padding(
-                        padding: const EdgeInsets.only(top: 8),
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: AppDimens.pagePadding,
-                              ),
-                              // На планшете шапка ещё крупнее (заказчик 17.11).
-                              child: TabletBoost(
-                                minWidth: TabletBoost.headerMinWidth,
-                                child: PetHeader(
-                                  profile: profile,
-                                  // герой на экране — с плиткой «Мальчик /
-                                  // Девочка»: у девочки стадия в женском роде
-                                  // (U-14) и тёмная лапка профиля (U-44)
-                                  hero: _faceCue.heroOr(state.skin),
-                                  age: age,
-                                  stage: state.stage,
-                                  fx: _fx,
-                                  onOpenProfile: () =>
-                                      _openGlass(_profileScreen()),
-                                  onShare: () => showShareCard(
-                                    context,
-                                    game: widget.game,
-                                    stage: state.stage,
-                                  ),
-                                ),
-                              ),
+                ),
+                // Слой управления: шапка и кольца показателей вверху, над
+                // потолком. Пустота под ними касания не ловит — погладить
+                // мишку можно прямо через неё.
+                //
+                // В режиме обустройства его не видно: комната должна быть
+                // видна целиком, иначе не разглядеть, что получается.
+                if (!_furnishing)
+                  SafeArea(
+                    bottom: false,
+                    child: Padding(
+                      padding: const EdgeInsets.only(top: 8),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: AppDimens.pagePadding,
                             ),
-                            const SizedBox(height: 14),
-                            // Во всю ширину: свёрнутый круг уезжает к самому краю
-                            // экрана «язычком» и должен нажиматься и там.
-                            // Кольца слушают контроллер сами: показатели
-                            // убывают раз в секунду, и перестраивается только
-                            // ряд колец, не весь экран ([_BearScreen]).
-                            ListenableBuilder(
-                              listenable: widget.controller,
-                              builder: (context, _) => CareStatsPanel(
-                                stats: widget.controller.state.stats,
+                            // На планшете шапка ещё крупнее (заказчик 17.11).
+                            child: TabletBoost(
+                              minWidth: TabletBoost.headerMinWidth,
+                              child: PetHeader(
+                                profile: profile,
+                                // герой на экране — с плиткой «Мальчик /
+                                // Девочка»: у девочки стадия в женском роде
+                                // (U-14) и тёмная лапка профиля (U-44)
+                                hero: _faceCue.heroOr(state.skin),
+                                age: age,
                                 stage: state.stage,
-                                onAction: _runAction,
                                 fx: _fx,
-                                activity: _activity,
-                                // Вошли в комнату — ряд показан, через 3 с
-                                // спрячется (заказчик 10.10). Искупали или
-                                // сменили подгузник — тоже: видно, как выросла
-                                // «Гигиена» (01.12).
-                                // Поиграли — то же, видно, как выросла «Игра»
-                                // (12.12).
-                                revealKey: (
-                                  _room,
-                                  _bath.washes,
-                                  _diaper.changes,
-                                  _play.credits,
+                                onOpenProfile: () =>
+                                    _openGlass(_profileScreen()),
+                                onShare: () => showShareCard(
+                                  context,
+                                  game: widget.game,
+                                  stage: state.stage,
                                 ),
-                                // анимация роста началась — ряд сворачивается
-                                collapseKey: _growth.serial,
-                                edgePadding: AppDimens.pagePadding,
-                                // Окна запуска открыты — ряд ждёт (U-12).
-                                hold: hold,
                               ),
                             ),
-                            const SizedBox(height: 10),
-                            // Реплика идёт следом за кольцами в одной колонке, а
-                            // не висит на своей высоте поверх них. Раньше высота
-                            // была числом (178), а подписи колец занимают разное
-                            // место: на телефоне с высоким вырезом пузырь ложился
-                            // прямо на «Еда» и «Гигиена» — заказчик 20.09: «здесь
-                            // у нас идут наложения, это никак не катит».
-                            //
-                            // Справа оставлено место под кнопку профиля и лапу.
-                            //
-                            // В спальне реплики нет вовсе: заказчик 22.09 — «во
-                            // время сна они не должны присутствовать, убрать с
-                            // комнаты сон». Нужна ли она там потом и в каком
-                            // виде — решение отдельное.
-                            //
-                            // Заказчик 26.09: реплику пока убрать из всех
-                            // комнат — вернём, когда решим, с какой логикой.
-                            // С 27.09 пузырь — над головой мишки, в сцене
-                            // (`_RoomScene`), не здесь.
-                          ],
-                        ),
-                      ),
-                    ),
-                  // Пузырь сытости летит над комнатой и кольцами. Касаний не
-                  // ловит.
-                  Positioned.fill(
-                    child: IgnorePointer(
-                      child: FeedBurstLayer(
-                        fx: _fx,
-                        liveFood: () => widget.controller.stats.food,
-                        liveCoins: () => widget.game.profile.coins,
+                          ),
+                          const SizedBox(height: 14),
+                          // Во всю ширину; общий круг — на месте пятого
+                          // кольца, свёрнутый — там же (заказчик 10.10).
+                          // Кольца слушают контроллер сами: показатели
+                          // убывают раз в секунду, и перестраивается только
+                          // ряд колец, не весь экран ([_BearScreen]).
+                          ListenableBuilder(
+                            listenable: widget.controller,
+                            builder: (context, _) => CareStatsPanel(
+                              stats: widget.controller.state.stats,
+                              stage: state.stage,
+                              onAction: _runAction,
+                              fx: _fx,
+                              // Открыт или свёрнут — как выбрал человек,
+                              // до перезапуска (заказчик 12.12, п. 9): ни
+                              // время, ни вход в комнату его не меняют.
+                              shown: _careShown,
+                              // Свёрнутый ряд сам не раскрывается — ни
+                              // уход, ни пузырь сытости (тот летит в общий
+                              // круг; решение 12.12).
+                              // идёт анимация роста — ряд свёрнут
+                              collapsed: _growth.busy,
+                              edgePadding: AppDimens.pagePadding,
+                            ),
+                          ),
+                          const SizedBox(height: 10),
+                          // Реплика идёт следом за кольцами в одной колонке, а
+                          // не висит на своей высоте поверх них. Раньше высота
+                          // была числом (178), а подписи колец занимают разное
+                          // место: на телефоне с высоким вырезом пузырь ложился
+                          // прямо на «Еда» и «Гигиена» — заказчик 20.09: «здесь
+                          // у нас идут наложения, это никак не катит».
+                          //
+                          // Справа оставлено место под кнопку профиля и лапу.
+                          //
+                          // В спальне реплики нет вовсе: заказчик 22.09 — «во
+                          // время сна они не должны присутствовать, убрать с
+                          // комнаты сон». Нужна ли она там потом и в каком
+                          // виде — решение отдельное.
+                          //
+                          // Заказчик 26.09: реплику пока убрать из всех
+                          // комнат — вернём, когда решим, с какой логикой.
+                          // С 27.09 пузырь — над головой мишки, в сцене
+                          // (`_RoomScene`), не здесь.
+                        ],
                       ),
                     ),
                   ),
-                  // Разделы. Лежат выше всего: разлетевшиеся кружки должны
-                  // перекрывать и комнату, и кольца показателей.
-                  // Дуга меню — выше проверочной ленты эмоций (тест 06.12,
-                  // U-13): лента ниже кружков во всех комнатах, чтобы кружки
-                  // стояли на одном месте. Ленту уберут перед выпуском — тогда
-                  // и [PawMenu.clearance] убрать.
-                  if (!_furnishing)
-                    PawMenu(
-                      stage: state.stage,
-                      onSelected: _openSection,
-                      clearance: _RoomScene.stripTopOf(context),
-                      girl: _faceCue.heroOr(state.skin) == BearSkin.girl,
+                // Пузырь сытости летит над комнатой и кольцами. Касаний не
+                // ловит.
+                Positioned.fill(
+                  child: IgnorePointer(
+                    child: FeedBurstLayer(
+                      fx: _fx,
+                      liveFood: () => widget.controller.stats.food,
+                      liveCoins: () => widget.game.profile.coins,
                     ),
-                  if (_furnishing)
-                    Align(
-                      alignment: Alignment.bottomCenter,
-                      child: _HeightReport(
-                        onHeight: (h) {
-                          if ((h - _furnishBarHeight).abs() < 0.5) return;
-                          setState(() => _furnishBarHeight = h);
-                        },
-                        child: FurnishBar(
-                          game: widget.game,
-                          room: _room,
-                          picked: _picked,
-                          onPick: (item) => setState(() => _picked = item),
-                          onSurface: _pickSurface,
-                          onSurfaceTab: (on) =>
-                              setState(() => _surfaceTab = on),
-                          onShop: _shopFromFurnish,
-                          onDone: _stopFurnishing,
-                        ),
+                  ),
+                ),
+                // Разделы. Лежат выше всего: разлетевшиеся кружки должны
+                // перекрывать и комнату, и кольца показателей.
+                // Дуга меню — выше проверочной ленты эмоций (тест 06.12,
+                // U-13): лента ниже кружков во всех комнатах, чтобы кружки
+                // стояли на одном месте. Ленту уберут перед выпуском — тогда
+                // и [PawMenu.clearance] убрать.
+                if (!_furnishing)
+                  PawMenu(
+                    stage: state.stage,
+                    onSelected: _openSection,
+                    clearance: _RoomScene.stripTopOf(context),
+                    girl: _faceCue.heroOr(state.skin) == BearSkin.girl,
+                  ),
+                if (_furnishing)
+                  Align(
+                    alignment: Alignment.bottomCenter,
+                    child: _HeightReport(
+                      onHeight: (h) {
+                        if ((h - _furnishBarHeight).abs() < 0.5) return;
+                        setState(() => _furnishBarHeight = h);
+                      },
+                      child: FurnishBar(
+                        game: widget.game,
+                        room: _room,
+                        picked: _picked,
+                        onPick: (item) => setState(() => _picked = item),
+                        onSurface: _pickSurface,
+                        onSurfaceTab: (on) => setState(() => _surfaceTab = on),
+                        onShop: _shopFromFurnish,
+                        onDone: _stopFurnishing,
                       ),
                     ),
-                ],
-              ),
+                  ),
+              ],
             ),
           ),
         );
@@ -2452,11 +2552,6 @@ class _RenderHeightReport extends RenderProxyBox {
       if (attached) onHeight(height);
     });
   }
-}
-
-/// Касание где угодно на главном экране — сигнал «человек здесь».
-class _Activity extends ChangeNotifier {
-  void ping() => notifyListeners();
 }
 
 /// Мишка — главному экрану: сообщает, только когда меняется то, что экран
@@ -2716,6 +2811,7 @@ class _RoomScene extends StatelessWidget {
     this.onGrowTest,
     this.onBearDone,
     this.onServeNext,
+    this.onAte,
     required this.play,
     required this.onPlay,
   });
@@ -2882,6 +2978,10 @@ class _RoomScene extends StatelessWidget {
   /// ([KitchenBear.onAte]) или стола коснулись, пока место пустует
   /// (тест 06.12, U-55).
   final VoidCallback? onServeNext;
+
+  /// Мишка на кухне доел блюдо ([KitchenBear.onAte]): подать следующее и
+  /// снова листать комнаты свайпом.
+  final VoidCallback? onAte;
 
   /// «Поиграть» (заказчик 12.12): сцена ([PlayDirector]) и кнопка в
   /// игровой слева внизу, как «Искупаться» в ванной.
@@ -3305,7 +3405,7 @@ class _RoomScene extends StatelessWidget {
                           refuse: refusals,
                           bottle: bottles,
                           onTap: controller.petBear,
-                          onAte: onServeNext,
+                          onAte: onAte,
                           onBottleAway: onBottleAway,
                           onBottleDone: onBottleDone,
                           onDone: onBearDone,
@@ -3321,7 +3421,7 @@ class _RoomScene extends StatelessWidget {
                           pet: pets,
                           refuse: refusals,
                           onTap: controller.petBear,
-                          onAte: onServeNext,
+                          onAte: onAte,
                           onDone: onBearDone,
                         ),
                 ),
