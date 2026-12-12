@@ -167,6 +167,10 @@ EYE_FAMILY = None
 # Проверки после записи сцены: функции папки проекта → None, падают сами
 # (`face_v2` — подбородок под ртом, `chin.check`).
 POST = []
+# Проверки сцены рядом с `check_mouths`: функции корня XML → None, падают
+# сами (`face_v2` — черта сна и дужка не вместе, датчики ртов и их картинки,
+# листы для Ирины 12.12).
+CHECKS = []
 # Поднятые лапки (`docs/paws/plan.md`, Р0): всё новое для лапок — оси
 # плеча, веса, швы `SEAMS`, слои, клипы — только при PAWS. Включает
 # `face_v2.install` (мимика v2: `bear_boy_v3.riv`, `bear_girl_v2.riv`);
@@ -3348,6 +3352,8 @@ def main(project):
     check_eyes(root)
     if EYE_FAMILY is not None:
         check_eye_family(root, set(built) - loops)
+    for check in CHECKS:
+        check(root)
     ET.indent(tree, space='    ')
     tree.write(path, encoding='unicode')
     for post in POST:
