@@ -1516,7 +1516,7 @@ final class _TrialPainter extends BasicArtboardPainter {
   // ни клип, ни «Гладим», ни выражение, толчок ушам — [_earKickIdle] от
   // полного; эмоции, касания и реакции раскачивают уши как раньше. Меняется
   // сила толчка, а не положение кончика, — переход без скачка.
-  static const double _earKickIdle = 0.35;
+  static const double _earKickIdle = 0.2;
   double _earKick = 1;
 
   // Чувствительность: на сколько толкает пружину перемена скорости головы

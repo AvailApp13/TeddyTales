@@ -35,10 +35,13 @@ void main() {
     group(hero == 'boy' ? 'мальчик' : 'девочка', () {
       // ключи грузятся в первом тесте группы, не при объявлении
       RigKeys? loaded;
-      RigKeys keys() => loaded ??= RigKeys.load('test/fixtures/rig_keys_$hero.json');
+      RigKeys keys() =>
+          loaded ??= RigKeys.load('test/fixtures/rig_keys_$hero.json');
 
       test('выгрузка ключей — от этого рига', () {
-        final riv = io.File('assets/rive/${keys().raw['riv']}').readAsBytesSync();
+        final riv = io.File(
+          'assets/rive/${keys().raw['riv']}',
+        ).readAsBytesSync();
         expect(
           (riv.length, fnv1a(riv)),
           (keys().raw['riv_size'], keys().raw['riv_fnv']),
@@ -50,7 +53,11 @@ void main() {
       test('проверка видит две черты (дужка на глазах, снимок заказчика)', () {
         // до правки дужки ◠ оставались на глазах после замера клипов: в
         // каждом кадре — как тогда, поверх всего, что поставил художник
-        final s = _Scene(keys(), baby: BabyIdle.newbornRoom, mood: 'mood_happy');
+        final s = _Scene(
+          keys(),
+          baby: BabyIdle.newbornRoom,
+          mood: 'mood_happy',
+        );
         s.after = () {
           for (final side in const ['l', 'r']) {
             s.b.setValue('face_arc_$side', 'op', 1);
@@ -63,7 +70,10 @@ void main() {
         };
         s.run(12);
         // медленное моргание сонной петли — черта сна над дужкой
-        expect(s.hits.where((h) => h.contains('shut') && h.contains('arc')), isNotEmpty);
+        expect(
+          s.hits.where((h) => h.contains('shut') && h.contains('arc')),
+          isNotEmpty,
+        );
         s.done();
       });
 
@@ -97,7 +107,11 @@ void main() {
             if (f.clip != null) f,
         ];
         for (final baby in const [null, BabyIdle.newbornRoom]) {
-          for (final mood in const ['mood_normal', 'mood_happy', 'mood_sleepy']) {
+          for (final mood in const [
+            'mood_normal',
+            'mood_happy',
+            'mood_sleepy',
+          ]) {
             for (final face in faces) {
               final s = _Scene(keys(), baby: baby, mood: mood);
               for (var k = 0; k < 2; k++) {
@@ -166,8 +180,12 @@ void main() {
         for (var i = 0; i < 48 * 60; i++) {
           s.p.advance(1 / 60);
           // вздрагивание — звенья 1 и 2 в петле покоя (кости b_ear_*)
-          l.add(s.b.valueOf('b_ear_l1', 'rot') + s.b.valueOf('b_ear_l2', 'rot'));
-          r.add(s.b.valueOf('b_ear_r1', 'rot') + s.b.valueOf('b_ear_r2', 'rot'));
+          l.add(
+            s.b.valueOf('b_ear_l1', 'rot') + s.b.valueOf('b_ear_l2', 'rot'),
+          );
+          r.add(
+            s.b.valueOf('b_ear_r1', 'rot') + s.b.valueOf('b_ear_r2', 'rot'),
+          );
         }
         // скорость покоя (характер «Спокойный», ×0,85) — 48 с ≈ 40,8 с петли
         expect(earMoves(l), inInclusiveRange(1, 2), reason: 'левое за 48 с');
@@ -180,19 +198,26 @@ void main() {
         // «Активный»: голову качает подскок петли характера
         final s = _Scene(keys(), trait: BearTrait.active);
         s.run(2);
-        var peak = 0.0;
-        double? pl, pr;
+        // С 13.12 петля «Активного» новая (п. 3 списка): раз за 12 с прыжок —
+        // кончик уха отвечает на него одним движением. Пружинка тела (раз в
+        // 0,75 с) своих движений ушей давать не должна: за 24 с — не больше
+        // двух движений кончика (по одному на прыжок), было 12–24.
+        final tipL = <double>[], tipR = <double>[];
         for (var i = 0; i < 24 * 60; i++) {
           s.p.advance(1 / 60);
-          final l = s.b.valueOf('e_ear_l3', 'rot');
-          final r = s.b.valueOf('e_ear_r3', 'rot');
-          if (pl != null && pr != null) {
-            peak = math.max(peak, math.max((l - pl).abs(), (r - pr).abs()) * 60);
-          }
-          pl = l;
-          pr = r;
+          tipL.add(s.b.valueOf('e_ear_l3', 'rot'));
+          tipR.add(s.b.valueOf('e_ear_r3', 'rot'));
         }
-        expect(peak, lessThan(0.3), reason: 'рад/с, кончик уха');
+        expect(
+          earMoves(tipL),
+          lessThanOrEqualTo(2),
+          reason: 'движений кончика левого уха за 24 с',
+        );
+        expect(
+          earMoves(tipR),
+          lessThanOrEqualTo(2),
+          reason: 'движений кончика правого уха за 24 с',
+        );
         s.done();
       });
     });
@@ -275,7 +300,8 @@ class _Scene {
     expect(
       hits,
       isEmpty,
-      reason: '$what: две черты, пустой глаз или бледная метка — ${hits.take(3)}',
+      reason:
+          '$what: две черты, пустой глаз или бледная метка — ${hits.take(3)}',
     );
   }
 
