@@ -201,22 +201,24 @@ void main() {
       );
     });
 
-    test('«Искупаться»: проверочный текст — только под плиткой', () {
+    test('«Искупаться»: малыш стадии 2 купается, новорождённый — нет', () {
       WashReply boy(BearStage server, [BearStage? picked]) =>
           washReply(hero: BearSkin.boy, server: server, picked: picked);
       WashReply girl(BearStage server) =>
           washReply(hero: BearSkin.girl, server: server);
-      // настоящий аккаунт мальчика: новорождённого и малыша стадии 2 пока
-      // не купают — «искупаем, когда подрастёт» на его языке
+      // настоящий аккаунт мальчика: новорождённого не купают — «искупаем,
+      // когда подрастёт» на его языке; малыш стадии 2 купается своей сценой
+      // (заказчик 12.12: «Да, делай купание малыша»)
       expect(boy(BearStage.newborn), WashReply.notYet);
-      expect(boy(BearStage.crawling), WashReply.notYet);
+      expect(boy(BearStage.crawling), WashReply.bath);
       expect(boy(BearStage.firstSteps), WashReply.bath);
       expect(boy(BearStage.growing), WashReply.bath);
       expect(boy(BearStage.adult), WashReply.bath);
-      // плитка «Малыш» — подсказка ленты; «Новорождённый» — как у
-      // новорождённого; «Ребёнок» — купается и на стадии 2
-      expect(boy(BearStage.growing, BearStage.crawling), WashReply.tileHint);
-      expect(boy(BearStage.crawling, BearStage.crawling), WashReply.tileHint);
+      // плитка «Малыш» — купается малышом (до 12.12 — проверочное «скоро»);
+      // «Новорождённый» — как у новорождённого; «Ребёнок» — купается и на
+      // стадии 2
+      expect(boy(BearStage.growing, BearStage.crawling), WashReply.bath);
+      expect(boy(BearStage.crawling, BearStage.crawling), WashReply.bath);
       expect(boy(BearStage.growing, BearStage.newborn), WashReply.notYet);
       expect(boy(BearStage.crawling, BearStage.growing), WashReply.bath);
       // девочка: вид всегда «ребёнок» — купается «ребёнком» и на стадии 1

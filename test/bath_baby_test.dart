@@ -704,7 +704,6 @@ void main() {
         BabyLook.child,
       );
       expect(kDiaperHintToast, contains('Новорождённый'));
-      expect(kBabyWashSoonToast, contains('Ребёнок'));
     });
 
     test('плитка «Новорождённый» — новорождённый и кнопка «Подгузник»', () {
