@@ -1432,6 +1432,19 @@ def parts(ctx):
         ab.insert(0, ET.Element('RootBone', {'x': '0', 'y': '0', 'length': '0', 'name': f'es_{s}', 'id': eid}))
         rr.E_IDS[f'es_{s}'] = eid
         rr.E_REST[f'es_{s}'] = dict(x=0.0, y=0.0)
+    # датчики черт (список по TestFlight 12.12, п. 2): невидимые кости, их
+    # y — насколько видна дужка (`ea_<сторона>`) и черта сна (`el_<сторона>`).
+    # В смеси (край клипа, петля под клипом) приложение по ним оставляет
+    # один вид глаза — бусину, дужку или черту (`EyeMarkGate`, клипы
+    # `eye_bead_<s>` / `eye_arc_<s>` / `eye_line_<s>`), как один рот по
+    # датчикам `mh_*`.
+    for s in 'lr':
+        for kind in ('ea', 'el'):
+            eid = nid()
+            ab.insert(0, ET.Element('RootBone', {'x': '0', 'y': '0', 'length': '0', 'name': f'{kind}_{s}',
+                                                 'id': eid}))
+            rr.E_IDS[f'{kind}_{s}'] = eid
+            rr.E_REST[f'{kind}_{s}'] = dict(x=0.0, y=0.0)
     # датчики моргания покоя `eb_<сторона>` (листы для Ирины 12.12, А1):
     # невидимые кости, их y — прозрачность бусины в `idle_life` (1 — видна,
     # 0 — погасла под чертой моргания). Ключует только покой (`_idle_own`).
@@ -1546,10 +1559,15 @@ def install(geom):
             ko = ET.SubElement(pose, 'KeyedObject', {'objectId': rr.E_IDS[f'face_lash_{s}']})
             kp = ET.SubElement(ko, 'KeyedProperty', {'propertyKey': '18'})
             ET.SubElement(kp, 'KeyFrameDouble', {'value': '1', 'frame': '0', 'interpolationType': 'hold'})
+            # глаза закрыты чертой — датчик черты сна (п. 2 списка 12.12)
+            ko = ET.SubElement(pose, 'KeyedObject', {'objectId': rr.E_IDS[f'el_{s}']})
+            kp = ET.SubElement(ko, 'KeyedProperty', {'propertyKey': str(Y)})
+            ET.SubElement(kp, 'KeyFrameDouble', {'value': '1', 'frame': '0', 'interpolationType': 'hold'})
         _eye_still(ab, idle)
+        _eye_choice(ab, idle)
     rr.sleep_clips = sleep_clips
     rr.EYE_FAMILY = lambda name: family(name) == 'eyes'
-    rr.CHECKS.extend([check_shut_arc, check_mouth_sensors])
+    rr.CHECKS.extend([check_shut_arc, check_arc_flat, check_mark_sensors, check_mouth_sensors])
     import chin
     rr.POST.append(chin.check)
     rr.saccades = saccades
@@ -1654,6 +1672,43 @@ def _eye_still(ab, idle):
             kp = ET.SubElement(ko, 'KeyedProperty', {'propertyKey': str(key)})
             ET.SubElement(kp, 'KeyFrameDouble', {'value': rr.fmt(v), 'frame': '0', 'interpolationType': 'hold'})
         ab.insert(at, an)
+
+
+def _eye_choice(ab, idle):
+    """Список по TestFlight 12.12, п. 2: однокадровые клипы выбора вида
+    глаза — `eye_bead_<s>` (видна только бусина: дужка, черта сна и её
+    реснички погашены; приложение кладёт его и когда черт нет совсем —
+    бусина видна), `eye_arc_<s>` (только дужка: бусина со всеми
+    накладками, светлое тяжёлое веко, черта сна и реснички погашены),
+    `eye_line_<s>` (только черта сна: бусина, веко и дужка погашены).
+    Приложение (`EyeMarkGate`) кладёт один из них поверх всего, когда в
+    смеси (край клипа, ранний выход, петля под клипом) видно больше одного
+    вида — по датчикам `ea_<s>` и `el_<s>`. Внутри одного клипа черта и
+    бусина и так стоят на одной линии (О2) — выбор там вида не меняет.
+
+    Выбранная дужка или черта — во всю силу: бусина под ней спрятана, и
+    полупрозрачная метка (дужка гаснет на выходе клипа, черта сна
+    проявляется в петле) читалась бледным призраком закрытого глаза —
+    0,3 с у девочки в «Смехе» поверх сонной петли. Черта сна видна через
+    общий узел `fx_eyes_closed`, его тоже в 1: у другого глаза черту гасит
+    его собственный выбор (приложение кладёт выбор каждому глазу)."""
+    at = list(ab).index(idle) + 1
+    names = {e.get('name'): e.get('id') for e in ab.iter() if e.get('name')}
+    fx = rr.E_IDS['face_shut']
+    for s in 'lr':
+        bead, lid = rr.E_IDS[f'face_beadfade_{s}'], rr.E_IDS[f'face_lidcap_{s}']
+        arc, line, lash = rr.E_IDS[f'face_arc_{s}'], names[f'shut_line_{s}'], rr.E_IDS[f'face_lash_{s}']
+        # бусину гасит только выбор (её прозрачность никто больше не ключует),
+        # поэтому «только бусина» её и возвращает
+        for name, chans in ((f'eye_bead_{s}', ((bead, 1.0), (arc, 0.0), (line, 0.0), (lash, 0.0))),
+                            (f'eye_arc_{s}', ((bead, 0.0), (lid, 0.0), (line, 0.0), (lash, 0.0), (arc, 1.0))),
+                            (f'eye_line_{s}', ((bead, 0.0), (lid, 0.0), (arc, 0.0), (line, 1.0), (fx, 1.0)))):
+            an = ET.Element('LinearAnimation', {'duration': '1', 'loopValue': '0', 'name': name})
+            for oid, v in chans:
+                ko = ET.SubElement(an, 'KeyedObject', {'objectId': oid})
+                kp = ET.SubElement(ko, 'KeyedProperty', {'propertyKey': '18'})
+                ET.SubElement(kp, 'KeyFrameDouble', {'value': rr.fmt(v), 'frame': '0', 'interpolationType': 'hold'})
+            ab.insert(at, an)
 
 
 def _idle_own(idle):
@@ -1866,6 +1921,14 @@ SQ_MIN_H = 0.08             # 2,7 px мира: черта 2,6, дужка 3,2 (�
 SQ_END = 0.0                # под непрозрачной чертой — до нуля, без прозрачности
 BEAD_FADE = False           # гасить бусину прозрачностью (О2) — нет: серела в смешиваниях
 SHUT_WIDE = 2 * 20.0 / (2 * BEAD_R_PX * 0.63) - 1.0   # бусина 33,4 → черта 40 (SHUT_HALF)
+# Список по TestFlight 12.12, п. 2: дужка смеха и «Гладим» поднята изгибом
+# (`arch`, до 9,5 px), а бусина проявляется и гаснет на прямой линии дужки
+# (ARC_DY) — изгиб шёл вместе с закрытием, и в конце «Смеха» (≈ 0,25 с) под
+# поднятой дужкой была видна тонкая сплющенная бусина: «вторая черта под
+# закрытым глазом». Теперь дужка изгибается только когда бусина под ней уже
+# погасла (закрытость ≥ EYE_OFF[1]) и выпрямляется раньше, чем бусина
+# появится: изгиб растёт с закрытостью от ARCH_ON[0] до ARCH_ON[1].
+ARCH_ON = (EYE_OFF[1], 0.75)
 # слои с прозрачностью 1 в покое: их канал в выражении — сдвиг от 1
 REST_OP = {'face_beadfade_l': 1.0, 'face_beadfade_r': 1.0}
 
@@ -1905,6 +1968,8 @@ def channels(ex):
         out[(f'bead_{s}', SY)] = -flat * (1 + wide) + wide
         out[(f'face_beadfade_{s}', OP)] = (bead - 1.0) if BEAD_FADE else 0.0
         out[(f'es_{s}', Y)] = closed
+        out[(f'ea_{s}', Y)] = arc_op
+        out[(f'el_{s}', Y)] = shut_op
         # закрываясь чертой сна, бусина вытягивается до её ширины (листы 11.12)
         sx = wide + _side(ex, 'bsx', s) + SHUT_WIDE * min(1.0, shut / EYE_SWAP[0])
         if sx:                                    # bsx — шире / уже только по горизонтали
@@ -1922,7 +1987,8 @@ def channels(ex):
             out[(f'bead_{s}', Y)] = (out.get((f'bead_{s}', Y), 0.0)
                                      + max(0.0, line - rr.BEAD_H * top) * min(1.0, shut / EYE_SWAP[0]))
         out[(f'face_arc_{s}', OP)] = arc_op
-        out[(f'arc_{s}', X)] = _side(ex, 'arch', s)
+        # изгиб дужки ◠ — только над погасшей бусиной (`ARCH_ON`)
+        out[(f'arc_{s}', X)] = _side(ex, 'arch', s) * smoothstep(*ARCH_ON, _side(ex, 'arc', s))
         out[(f'face_brow_{s}', OP)] = min(1.0, _side(ex, 'brow', s))
         out[(f'brow_{s}', X)] = _side(ex, 'bup', s)
         lift = _side(ex, 'blift', s)               # подъём штриха без меха
@@ -2010,7 +2076,7 @@ def family(name):
     if name in ('bead_l', 'bead_r', 'sock_l', 'sock_r', 'eye_l', 'eye_r', 'lid_l', 'lid_r', 'ulid_l', 'ulid_r',
                 'face_shut', 'face_blink', 'face_happy', 'face_surprised') or name.startswith(
                     ('arc_', 'face_arc_', 'face_wet_', 'face_rim_', 'face_lash_', 'shut_', 'lc_', 'face_pool_',
-                     'face_white_', 'face_dull_', 'face_olash_', 'face_lidcap_', 'face_beadfade_', 'es_')):
+                     'face_white_', 'face_dull_', 'face_olash_', 'face_lidcap_', 'face_beadfade_', 'es_', 'ea_', 'el_')):
         # face_happy, face_surprised — глаза прежнего лица девочки и
         # удивления (картинки поверх глаз): в наборе глаз клипа (О1)
         return 'eyes'
@@ -2065,7 +2131,7 @@ SENSOR_TOL = 0.001
 
 def is_sensor(name):
     """Невидимый датчик: по нему решает приложение (рты, моргание)."""
-    return name.startswith(('mh_', 'es_'))
+    return name.startswith(('mh_', 'es_', 'ea_', 'el_'))
 
 
 # «надулся» (`puff`, «Обида», заказчик 11.12): щёки шире на 12 %, мордочка на 5 %
@@ -2145,6 +2211,17 @@ def _line_first(curves, params, samples, frames):
                 ops[fr] = 0.0
 
 
+def _sync_marks(samples):
+    """Датчики черт `ea_<s>` / `el_<s>` — ровно прозрачности дужки и черты
+    сна после `_line_first` (п. 2 списка 12.12): тот гасит черту в кадрах,
+    где бусина ещё не на её линии, — датчик говорил бы «дужка видна», а
+    приложение гасило бы бусину под невидимой дужкой (пустой глаз)."""
+    for s in SIDES:
+        for sensor, layer in (((f'ea_{s}', Y), (f'face_arc_{s}', OP)), ((f'el_{s}', Y), ('face_shut', OP))):
+            if layer in samples:
+                samples[sensor] = dict(samples[layer])
+
+
 def _lin_at(pts, fr):
     """Значение ломаной [(кадр, значение)] в кадре fr."""
     if fr <= pts[0][0]:
@@ -2215,7 +2292,7 @@ def _anim_tracks(an, wanted):
     return out
 
 
-CHECK_SKIP = ('mop_', 'eye_still_', 'pose_', 'aop_', 'face_demo')
+CHECK_SKIP = ('mop_', 'eye_still_', 'eye_bead_', 'eye_arc_', 'eye_line_', 'pose_', 'aop_', 'face_demo')
 
 
 def check_shut_arc(root):
@@ -2241,6 +2318,75 @@ def check_shut_arc(root):
     if bad:
         raise SystemExit('черта сна и дужка видны обе (клип, кадр): ' + ', '.join(map(str, bad)))
     print('check_shut_arc: ok')
+
+
+ARCH_TOL = 0.5      # px: изгиб дужки над видимой бусиной
+
+
+def check_mark_sensors(root, tol=0.02):
+    """П. 2 списка 12.12: датчики черт `ea_<s>` / `el_<s>` в каждом кадре и
+    полукадре клипа или петли — прозрачность своей черты (дужки
+    `face_arc_<s>`, черты сна `face_shut`). По ним приложение выбирает вид
+    глаза: датчик без черты — пустой глаз, черта без датчика — две черты.
+    Ошибка сборки."""
+    bad = []
+    for s in SIDES:
+        for sensor, layer in (((rr.E_IDS[f'ea_{s}'], Y), (rr.E_IDS[f'face_arc_{s}'], OP)),
+                              ((rr.E_IDS[f'el_{s}'], Y), (rr.E_IDS['face_shut'], OP))):
+            for an in root.iter('LinearAnimation'):
+                name = an.get('name', '')
+                if name.startswith(CHECK_SKIP):
+                    continue
+                tr = _anim_tracks(an, {sensor, layer})
+                if sensor not in tr and layer not in tr:
+                    continue
+                dur = int(an.get('duration', '0'))
+                for i in range(2 * dur + 1):
+                    fr = i / 2
+                    a = rr.track_at(tr[sensor], fr) if sensor in tr else 0.0
+                    b = rr.track_at(tr[layer], fr) if layer in tr else 0.0
+                    if abs(a - b) > tol:
+                        bad.append((name, s, 'дужка' if layer[0] != rr.E_IDS['face_shut'] else 'черта', fr,
+                                    round(a, 3), round(b, 3)))
+                        break
+    if bad:
+        raise SystemExit('датчик черты не равен её прозрачности (клип, глаз, черта, кадр, датчик, черта): '
+                         + ', '.join(map(str, bad[:10])) + f' — всего {len(bad)}')
+    print('check_mark_sensors: ok')
+
+
+def check_arc_flat(root):
+    """П. 2 списка 12.12: ни в одном кадре и полукадре клипа или петли
+    дужка не видна (≥ 0,1) изогнутой (больше ARCH_TOL px) над видимой
+    бусиной (высота обёртки > 1 %) — иначе под дужкой тонкая черта бусины.
+    Ошибка сборки."""
+    bad = []
+    for s in SIDES:
+        op_k = (rr.E_IDS[f'face_arc_{s}'], OP)
+        arch_k = (rr.E_IDS[f'arc_{s}'], X)
+        sy_k = (rr.WRAP_IDS[f'bead_{s}'], SY)
+        rest = rr.E_REST[f'arc_{s}'].get('x', 0.0)
+        for an in root.iter('LinearAnimation'):
+            name = an.get('name', '')
+            if name.startswith(CHECK_SKIP):
+                continue
+            tr = _anim_tracks(an, {op_k, arch_k, sy_k})
+            if op_k not in tr or arch_k not in tr:
+                continue
+            dur = int(an.get('duration', '0'))
+            for i in range(2 * dur + 1):
+                fr = i / 2
+                if rr.track_at(tr[op_k], fr) < 0.1:
+                    continue
+                sy = rr.track_at(tr[sy_k], fr) if sy_k in tr else 1.0
+                arch = abs(rr.track_at(tr[arch_k], fr) - rest)
+                if sy > 0.01 and arch > ARCH_TOL:
+                    bad.append((name, s, fr, round(arch, 2), round(sy, 3)))
+                    break
+    if bad:
+        raise SystemExit('дужка изогнута над видимой бусиной (клип, глаз, кадр, изгиб px, высота бусины): '
+                         + ', '.join(map(str, bad[:12])) + f' — всего {len(bad)}')
+    print('check_arc_flat: ok')
 
 
 def check_mouth_sensors(root, swap=rr.MOUTH_SWAP, off=0.02):
@@ -2320,6 +2466,7 @@ def face(e, keys, step=2, mouth=True, hold_end=False):
         for c, v in channels(ex).items():
             samples.setdefault(c, {})[fr] = v
     _line_first(curves, params, samples, frames)
+    _sync_marks(samples)
     zero = lambda c: (0.0, 0.0) if c[0] == '_mouth' else 0.0
     poses = False
     for c in sorted(samples, key=str):
@@ -2456,9 +2603,15 @@ def main():
         sys.path.insert(0, os.path.join(ROOT, 'tool', 'paws'))
         import paws_rig
         paws_rig.install()
-        paws_rig.build(lambda out: build_bear.main(out=out, prepare=prepare))
-        return
-    build_bear.main(out=G['out'], prepare=prepare)
+        out = paws_rig.build(lambda out: build_bear.main(out=out, prepare=prepare))
+        if os.path.abspath(out) != os.path.abspath(G['out']):
+            print('ключи рига для тестов: после копирования рига в assets — python3 tool/rive/rig_keys.py boy')
+            return
+    else:
+        build_bear.main(out=G['out'], prepare=prepare)
+    # ключи рига для покадрового прогона в тестах (`test/eye_mix_test.dart`)
+    import rig_keys
+    rig_keys.write('boy', riv=G['out'])
 
 
 if __name__ == '__main__':

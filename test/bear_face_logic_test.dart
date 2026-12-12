@@ -59,6 +59,24 @@ void main() {
       expect(early.last, isFalse);
     });
 
+    test('клип с лицом посреди моргания — моргание гаснет сразу (п. 2 '
+        'списка 12.12)', () {
+      // клип сплющивает обёртку, черта моргания в ней сплющилась бы в
+      // ничто — глаз пропадал на 2–3 кадра
+      final gate = EyeBlinkGate();
+      final out = [
+        for (var i = 0; i < single.length; i++)
+          gate.step(
+            mute: i >= 3,
+            drop: single[i].$1,
+            bead: single[i].$2,
+            cut: i >= 3,
+          ),
+      ];
+      expect(out.sublist(0, 3), everyElement(isFalse));
+      expect(out.sublist(3, 8), everyElement(isTrue));
+    });
+
     test('двойное моргание решается дважды', () {
       // клип начался между морганиями: первое доигрывает, второе гаснет
       final out = run(EyeBlinkGate(), twice, (i) => i >= 6);
@@ -93,6 +111,56 @@ void main() {
       // обёртка бусины сплющена прищуром — черта моргания стала бы волоском
       expect(mute(height: 0.2), isTrue);
       expect(mute(height: 0.8), isFalse);
+    });
+  });
+
+  group('EyeMarkGate (список по TestFlight 12.12, п. 2)', () {
+    test('черт нет — ничего не класть', () {
+      final gate = EyeMarkGate();
+      expect(gate.step(arc: 0, line: 0), isNull);
+      expect(gate.step(arc: 0.0005, line: 0), isNull);
+    });
+
+    test('в смеси — один вид глаза: бледная черта — бусина, почти непрозрачная '
+        '— черта', () {
+      final gate = EyeMarkGate();
+      expect(gate.step(arc: 0.5, line: 0), EyeKind.bead);
+      expect(gate.step(arc: 0.89, line: 0), EyeKind.bead);
+      expect(gate.step(arc: 0.9, line: 0), EyeKind.arc);
+      expect(gate.step(arc: 1, line: 0), EyeKind.arc);
+      final sleepy = EyeMarkGate();
+      expect(sleepy.step(arc: 0, line: 0.95), EyeKind.line);
+    });
+
+    test('дужка и черта сна вместе — та, что заметнее', () {
+      final gate = EyeMarkGate();
+      expect(gate.step(arc: 0.95, line: 0.3), EyeKind.arc);
+      // черта сна догоняет — дужка держится, пока та не заметнее на 0,1
+      expect(gate.step(arc: 0.85, line: 0.9), EyeKind.arc);
+      expect(gate.step(arc: 0.8, line: 0.95), EyeKind.line);
+      expect(gate.step(arc: 0.95, line: 0.9), EyeKind.line);
+    });
+
+    test('бусина сплющилась почти в ничто — черта, даже бледная', () {
+      final gate = EyeMarkGate();
+      expect(gate.step(arc: 0, line: 0.3, bead: 0.5), EyeKind.bead);
+      expect(gate.step(arc: 0, line: 0.3, bead: 0.03), EyeKind.line);
+      // держится, пока бусина не подрастёт до нити закрытого глаза
+      expect(gate.step(arc: 0, line: 0.3, bead: 0.06), EyeKind.line);
+      expect(gate.step(arc: 0, line: 0.3, bead: 0.08), EyeKind.bead);
+      // совсем бледная черта над нитью — всё ещё бусина
+      final faint = EyeMarkGate();
+      expect(faint.step(arc: 0.03, line: 0, bead: 0.01), EyeKind.bead);
+    });
+
+    test('у порога не дрожит (гистерезис)', () {
+      final gate = EyeMarkGate();
+      expect(gate.step(arc: 0.92, line: 0), EyeKind.arc);
+      expect(gate.step(arc: 0.85, line: 0), EyeKind.arc, reason: 'ещё заметна');
+      expect(gate.step(arc: 0.7, line: 0), EyeKind.bead);
+      expect(gate.step(arc: 0.85, line: 0), EyeKind.bead);
+      expect(gate.step(arc: 0, line: 0), isNull);
+      expect(gate.step(arc: 0.85, line: 0), EyeKind.bead);
     });
   });
 

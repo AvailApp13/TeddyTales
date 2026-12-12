@@ -1435,6 +1435,17 @@ final class _TrialPainter extends BasicArtboardPainter {
   /// Сколько прибавлено к щекам в прошлом кадре — снимается до клипов.
   double _cheekOn = 0;
 
+  // Уши в покое (список по TestFlight 12.12, п. 6, заказчик: «часто он
+  // двигает ушами, нужно снизить частоту»). В покое голову качает петля
+  // характера (у «Активного» — подскок), и пружины кончиков ушей отвечали
+  // на каждый: за 24 с — 12–13 отдельных движений кончика быстрее
+  // 0,3 рад/с (покадровый прогон, `test/eye_mix_test.dart`). Пока не играет
+  // ни клип, ни «Гладим», ни выражение, толчок ушам — [_earKickIdle] от
+  // полного; эмоции, касания и реакции раскачивают уши как раньше. Меняется
+  // сила толчка, а не положение кончика, — переход без скачка.
+  static const double _earKickIdle = 0.35;
+  double _earKick = 1;
+
   // Чувствительность: на сколько толкает пружину перемена скорости головы
   // (px/с — вбок и вверх-вниз, рад/с — поворот).
   static const double _earSide = 0.088;
@@ -1507,8 +1518,11 @@ final class _TrialPainter extends BasicArtboardPainter {
     _headVx = vx;
     _headVy = vy;
     _headVa = va;
-    _earL.kick(-_earSide * dvx + _earUp * dvy - _earTurn * dva);
-    _earR.kick(-_earSide * dvx - _earUp * dvy - _earTurn * dva);
+    final idle = _clip == null && !_petting && !_outOn && _face == null;
+    _earKick +=
+        ((idle ? _earKickIdle : 1.0) - _earKick) * math.min(1.0, dt / 0.3);
+    _earL.kick(_earKick * (-_earSide * dvx + _earUp * dvy - _earTurn * dva));
+    _earR.kick(_earKick * (-_earSide * dvx - _earUp * dvy - _earTurn * dva));
     _hoodTip.kick(-_hoodSide * dvx - _hoodTurn * dva);
     _cheeks.kick(_cheekUp * dvy);
     // кончик отстаёт против разгона; поворот кости на +угол уводит его
@@ -2314,6 +2328,9 @@ final class _TrialPainter extends BasicArtboardPainter {
   void _loadEyes(Artboard artboard) {
     for (final eye in _eyes) {
       eye.still.dispose();
+      for (final a in eye.only.values) {
+        a.dispose();
+      }
     }
     _eyes.clear();
     for (final side in const ['l', 'r']) {
@@ -2324,15 +2341,35 @@ final class _TrialPainter extends BasicArtboardPainter {
         still?.dispose();
         continue;
       }
-      _eyes.add(
-        _Eye(
-          sensor: sensor,
-          drop: drop,
-          blink: artboard.component('eb_$side'),
-          wrap: artboard.component('e_bead_$side'),
-          still: still,
-        ),
+      final eye = _Eye(
+        sensor: sensor,
+        drop: drop,
+        blink: artboard.component('eb_$side'),
+        wrap: artboard.component('e_bead_$side'),
+        still: still,
       );
+      final arc = artboard.component('ea_$side');
+      final line = artboard.component('el_$side');
+      final only = {
+        for (final kind in EyeKind.values)
+          kind: artboard.animationNamed('eye_${kind.name}_$side'),
+      };
+      if (arc != null && line != null && !only.values.contains(null)) {
+        final image = artboard.component('gaze_bead_${side}_img');
+        eye
+          ..arcSensor = arc
+          ..lineSensor = line
+          ..image = image
+          ..imageRest = image?.scaleY ?? 1
+          ..only.addAll({
+            for (final e in only.entries) e.key: e.value!,
+          });
+      } else {
+        for (final a in only.values) {
+          a?.dispose();
+        }
+      }
+      _eyes.add(eye);
     }
     final normal = _moods['mood_normal'];
     if (normal != null && _eyes.isNotEmpty) {
@@ -2366,11 +2403,40 @@ final class _TrialPainter extends BasicArtboardPainter {
       // датчика моргания нет (прежний файл) — бусина погасла, когда
       // опустилась почти до черты
       final bead = eye.blink?.y ?? (drop >= 4 ? 0.0 : 1.0);
-      if (eye.gate.step(mute: mute, drop: drop, bead: bead)) {
+      if (eye.gate.step(mute: mute, drop: drop, bead: bead, cut: faceClip)) {
         eye.still
           ..time = 0
           ..apply(mix: 1);
       }
+    }
+  }
+
+  /// Один вид глаза в смеси — бусина, дужка или черта сна ([EyeMarkGate],
+  /// список по TestFlight 12.12, п. 2). Последним из глаз: после поз сна.
+  /// Клип выбора гасит остальные виды, а выбранную дужку или черту ставит во
+  /// всю силу — бледного призрака закрытого глаза нет.
+  void _resolveMarks() {
+    for (final eye in _eyes) {
+      final arc = eye.arcSensor;
+      final line = eye.lineSensor;
+      if (arc == null || line == null) continue;
+      // сколько бусины видно: сплющивание выражения (обёртка) и поз сна
+      // (картинка); моргание покоя сплющивает картинку само и рисует свою
+      // черту в обёртке — его не считаем
+      final image = eye.image;
+      final blinking = eye.drop.y > EyeBlinkGate.blinkAt;
+      final bead =
+          (eye.wrap?.scaleY ?? 1).abs() *
+          (image == null || eye.imageRest == 0 || blinking
+              ? 1.0
+              : (image.scaleY / eye.imageRest).abs());
+      // черт нет — тоже «только бусина»: бусину гасит только выбор
+      final kind =
+          eye.markGate.step(arc: arc.y, line: line.y, bead: bead) ??
+          EyeKind.bead;
+      eye.only[kind]
+        ?..time = 0
+        ..apply(mix: 1);
     }
   }
 
@@ -2444,8 +2510,15 @@ final class _TrialPainter extends BasicArtboardPainter {
         final back = eyesReturn(dev, clip.duration, step);
         if (back != null) _eyesBack[clip] = back.$1;
       }
+      // После замера — покой клипа: у эмоций это первый кадр, а `pet_out`
+      // начинается с лица «Гладим» и покой у него — последний кадр
+      // ([_finishOut]). Список по TestFlight 12.12, п. 2: замер кончался
+      // первым кадром `pet_out`, и его дужки ◠ оставались на глазах — покой
+      // и петли настроения дужки не ключуют, — пока не сыграет эмоция с
+      // лицом. Закрылся глаз (моргание, сонная петля) — над дужкой черта:
+      // «две черты в случайный момент».
       clip
-        ..time = 0
+        ..time = identical(clip, _petOut) ? clip.duration : 0
         ..apply(mix: 1);
     }
     probe.y = 0;
@@ -3154,6 +3227,7 @@ final class _TrialPainter extends BasicArtboardPainter {
     _armsApply(elapsedSeconds);
     _resolveArms();
     _applySleepEyes();
+    _resolveMarks();
     final hips = _eHips;
     if (seated && hips != null) hips.y = _hipsRestY;
     _seatApply();
@@ -3197,6 +3271,9 @@ final class _TrialPainter extends BasicArtboardPainter {
     _armAnim?.dispose();
     for (final eye in _eyes) {
       eye.still.dispose();
+      for (final a in eye.only.values) {
+        a.dispose();
+      }
     }
     for (final clip in [
       ..._moods.values,
@@ -3237,6 +3314,18 @@ class _Eye {
 
   final Animation still;
   final EyeBlinkGate gate = EyeBlinkGate();
+
+  /// Датчики дужки `ea_<s>` и черты сна `el_<s>`, клипы «только бусина /
+  /// дужка / черта» (п. 2 списка 12.12); пусто — прежний файл.
+  Component? arcSensor;
+  Component? lineSensor;
+
+  /// Картинка бусины `gaze_bead_<s>_img` и её высота в покое — сколько
+  /// бусины видно (моргание и позы сна сплющивают картинку).
+  Component? image;
+  double imageRest = 1;
+  final Map<EyeKind, Animation> only = {};
+  final EyeMarkGate markGate = EyeMarkGate();
 
   /// Датчик закрытости по петле настроения — до клипа, в этом кадре.
   double closedLoop = 0;
@@ -3402,6 +3491,47 @@ final class BearPainterProbe {
 
   /// Сон снят, а мишка ещё просыпается: эмоции ждут открытых глаз.
   bool get waking => _painter._waking;
+
+  // --- Покадровый прогон рига (список по TestFlight 12.12, п. 2) -----------
+  // Тот же художник, что на экране, на настоящем артборде: кадр за кадром,
+  // со всеми смесями приложения (покой, петли, клип, «Гладим», сон, малыш,
+  // гашение моргания) — `test/eye_mix_test.dart`.
+
+  /// Артборд загружен (как `RiveFileWidget` при загрузке файла).
+  void attach(Artboard artboard) => _painter.artboardChanged(artboard);
+
+  /// Кадр мишка: [seconds] с прошло с прошлого.
+  void advance(double seconds) => _painter.advance(seconds);
+
+  /// Настроение (`mood_*`) — как кнопка проверки.
+  void setMood(String name) => _painter.setMood(name);
+
+  /// Характер — как кнопка проверки.
+  void setTrait(BearTrait trait) => _painter.setTrait(trait);
+
+  /// Малыш стадий 1–2 ([RiveBearTrial.baby]).
+  set baby(BabyIdle? value) => _painter.baby = value;
+
+  /// Только голова ([RiveBearTrial.headOnly]).
+  set headOnly(bool value) => _painter.headOnly = value;
+
+  /// Своих движений не начинать ([RiveBearTrial.holdStill]).
+  set holdStill(bool value) => _painter.holdStill = value;
+
+  /// Реакция характера на касание или угощение.
+  void playReaction({required bool treat}) =>
+      _painter.playReaction(treat: treat);
+
+  /// «Гладим»: палец коснулся, повёл ([x] −1…1, [distance] px), отпустил.
+  void petStart() => _painter.petStart();
+  void petMove(double x, double distance) => _painter.petMove(x, distance);
+  void petEnd() => _painter.petEnd();
+
+  /// Кнопка «Гладим»: «рука» ходит по голове 3 с.
+  void scriptedPet() => _painter.scriptedPet();
+
+  /// Играет ли сейчас клип (эмоция, разбивка, реакция).
+  bool get clipOn => _painter._clip != null;
 
   void dispose() => _painter.dispose();
 }

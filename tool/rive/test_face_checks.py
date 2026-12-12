@@ -49,7 +49,10 @@ def test_own_eyes_fills_the_whole_eye_set():
     assert laugh[('b2', E.X)] == [(0, 0.0, None)]
     assert ('b1', E.SY) in laugh
     assert set(built['emo_step'][1]) == {('h1', E.Y)}
-    assert len(built['mood_sleepy'][1]) == 3
+    # петля настроения — тоже весь набор (п. 2 списка 12.12): чего у неё нет —
+    # покой, иначе канал держал бы значение, оставленное клипом
+    assert len(built['mood_sleepy'][1]) == 4
+    assert built['mood_sleepy'][1][('b1', E.SY)] == [(0, 1.0, None)]
 
 
 def test_check_eye_family_catches_a_partial_clip():
@@ -221,6 +224,104 @@ def test_check_shut_arc_catches_two_lines():
     _anim(ab, 'idle_bonus_1', 180, {('sh', 18): [(0, 0), (140, 1), (142, 1), (145, 0)],
                                     ('al', 18): [(0, 0), (149, 0), (151, 1)], ('ar', 18): [(0, 0)]})
     fv.check_shut_arc(root)
+
+
+def test_arch_only_over_a_hidden_bead():
+    # п. 2 списка 12.12: дужка поднята изгибом только над погасшей бусиной
+    rr.BEAD_H = 17
+    for i in range(101):
+        arc = i / 100
+        ch = fv.channels({'arc': arc, 'arch': 9.0})
+        bead_h = 1 + ch[('bead_l', fv.SY)]               # высота обёртки, доля покоя
+        arch = ch[('arc_l', fv.X)]
+        if bead_h > 0.01:
+            assert arch <= fv.ARCH_TOL, (arc, bead_h, arch)
+    assert fv.channels({'arc': 1.0, 'arch': 9.0})[('arc_l', fv.X)] == 9.0
+
+
+def test_mark_sensors_follow_the_line_and_the_arc():
+    # п. 2 списка 12.12: датчики `ea_<s>` (дужка) и `el_<s>` (черта сна) —
+    # сколько видна каждая; по ним приложение оставляет в смеси один вид глаза
+    rr.BEAD_H = 17
+    ch = fv.channels({})
+    assert ch[('ea_l', fv.Y)] == 0.0 and ch[('el_l', fv.Y)] == 0.0
+    assert fv.channels({'shut': 1.0})[('el_l', fv.Y)] == 1.0
+    assert fv.channels({'arc': 1.0})[('ea_r', fv.Y)] == 1.0
+    assert fv.channels({'arc_l': 1.0})[('ea_r', fv.Y)] == 0.0
+    ch = fv.channels({'shut': 0.3})
+    assert abs(ch[('el_l', fv.Y)] - ch[('face_shut', fv.OP)]) < 1e-9
+    assert fv.family('ea_l') == 'eyes' and fv.is_sensor('el_r')
+
+
+def test_check_arc_flat_catches_a_raised_arc_over_the_bead():
+    wraps = dict(rr.WRAP_IDS)
+    rr.E_IDS.clear()
+    rr.E_REST.clear()
+    rr.WRAP_IDS.clear()
+    rr.E_IDS.update({'face_arc_l': 'al', 'face_arc_r': 'ar', 'arc_l': 'bl', 'arc_r': 'br'})
+    rr.WRAP_IDS.update({'bead_l': 'wl', 'bead_r': 'wr'})
+    rr.E_REST.update({'arc_l': dict(x=0.7), 'arc_r': dict(x=1.1)})
+    root = ET.Element('File')
+    ab = ET.SubElement(root, 'Artboard')
+    # конец «Смеха» до правки: дужка видна и поднята на 9 px, бусина уже растёт
+    _anim(ab, 'emo_laugh', 60, {('al', 18): [(0, 1), (60, 1)], ('bl', 90): [(0, 9.7), (60, 9.7)],
+                                ('wl', 17): [(0, 0), (60, 0.2)]})
+    try:
+        fv.check_arc_flat(root)
+    except SystemExit as e:
+        assert 'emo_laugh' in str(e)
+    else:
+        raise AssertionError('поднятая дужка над бусиной не поймана')
+    # дужка выпрямилась раньше, чем бусина проявилась
+    root = ET.Element('File')
+    ab = ET.SubElement(root, 'Artboard')
+    _anim(ab, 'emo_laugh', 60, {('al', 18): [(0, 1), (60, 1)], ('bl', 90): [(0, 9.7), (20, 0.7), (60, 0.7)],
+                                ('wl', 17): [(0, 0), (30, 0), (60, 0.2)]})
+    try:
+        fv.check_arc_flat(root)
+    finally:
+        rr.WRAP_IDS.clear()
+        rr.WRAP_IDS.update(wraps)
+
+
+def test_check_mark_sensors_catches_a_sensor_without_its_line():
+    rr.E_IDS.clear()
+    rr.E_IDS.update({'face_shut': 'sh', 'face_arc_l': 'al', 'face_arc_r': 'ar', 'ea_l': 'xl', 'ea_r': 'xr',
+                     'el_l': 'yl', 'el_r': 'yr'})
+    root = ET.Element('File')
+    ab = ET.SubElement(root, 'Artboard')
+    # «Гладим» до правки: Б2 погасила дужку в кадре 3, а датчик остался
+    _anim(ab, 'pet_out', 10, {('al', 18): [(0, 1), (3, 0), (4, 0)], ('xl', 91): [(0, 1), (3, 0.16), (4, 0)]})
+    try:
+        fv.check_mark_sensors(root)
+    except SystemExit as e:
+        assert 'pet_out' in str(e)
+    else:
+        raise AssertionError('датчик без черты не пойман')
+    root = ET.Element('File')
+    ab = ET.SubElement(root, 'Artboard')
+    _anim(ab, 'pet_out', 10, {('al', 18): [(0, 1), (3, 0)], ('xl', 91): [(0, 1), (3, 0)],
+                              ('sh', 18): [(0, 0), (5, 1)], ('yl', 91): [(0, 0), (5, 1)], ('yr', 91): [(0, 0), (5, 1)]})
+    fv.check_mark_sensors(root)
+
+
+def test_idle_loops_twice_with_alternating_ear_twitch():
+    # п. 6 списка 12.12: одно вздрагивание уха за 12 с, уши по очереди
+    assert rr.IDLE_LOOP == 2 * rr.DUR
+    sides = [s for s, _ in rr.EAR_TWITCH]
+    assert sides == ['l', 'r']
+    frames = sorted(f for _, f in rr.EAR_TWITCH)
+    assert frames[1] - frames[0] == rr.DUR
+    ab = ET.Element('Artboard')
+    an = _anim(ab, 'idle_life', rr.DUR, {('b', 15): [(0, 0.0), (360, 1.0), (rr.DUR, 0.0)],
+                                         ('e', 15): [(0, 0.0), (rr.DUR + 120, 0.5), (rr.IDLE_LOOP, 0.0)]})
+    rr.loop_twice(ab)
+    assert an.get('duration') == str(rr.IDLE_LOOP)
+    kps = {ko.get('objectId'): ko.find('KeyedProperty') for ko in an.findall('KeyedObject')}
+    b = [(int(k.get('frame')), float(k.get('value'))) for k in kps['b']]
+    assert b == [(0, 0.0), (360, 1.0), (rr.DUR, 0.0), (rr.DUR + 360, 1.0), (rr.IDLE_LOOP, 0.0)]
+    e = [(int(k.get('frame')), float(k.get('value'))) for k in kps['e']]
+    assert e == [(0, 0.0), (rr.DUR + 120, 0.5), (rr.IDLE_LOOP, 0.0)]          # уши — уже на всю петлю
 
 
 def _hump_loop(tol):
