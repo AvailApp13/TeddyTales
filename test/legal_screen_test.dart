@@ -69,6 +69,73 @@ void main() {
       }
     });
 
+    // План показа 12.12, п. 8 (КП 14.2): полные тексты вместо заглушек
+    // «текст готовится», реквизиты — подстановками, одинаковыми в шести
+    // файлах (меняются поиском).
+    test('полные тексты: без заглушки, с подстановками реквизитов', () async {
+      TestWidgetsFlutterBinding.ensureInitialized();
+      const fields = [
+        '[Название компании]',
+        '[Адрес]',
+        '[Почта поддержки]',
+        '[Дата вступления в силу]',
+      ];
+      for (final doc in LegalDoc.values) {
+        for (final lang in ['ru', 'en', 'zh']) {
+          final name = '${doc.file}_$lang';
+          final text = await loadLegalText(doc, lang);
+          expect(text, isNot(contains('готовится')), reason: name);
+          expect(text.length, greaterThan(1500), reason: name);
+          for (final field in fields) {
+            expect(text, contains(field), reason: '$name: $field');
+          }
+          // Другие скобки — только эти четыре: всё остальное решено.
+          final other = RegExp(r'\[[^\]]+\]')
+              .allMatches(text)
+              .map((m) => m.group(0))
+              .where((f) => !fields.contains(f));
+          expect(other, isEmpty, reason: name);
+        }
+      }
+    });
+
+    test('разметка — только та, что понимает экран', () async {
+      TestWidgetsFlutterBinding.ensureInitialized();
+      for (final doc in LegalDoc.values) {
+        for (final lang in ['ru', 'en', 'zh']) {
+          final name = '${doc.file}_$lang';
+          final text = await loadLegalText(doc, lang);
+          for (final mark in ['**', '###', '<!--', '\n>', '⚠']) {
+            expect(text, isNot(contains(mark)), reason: '$name: $mark');
+          }
+          // Пункт списка — одной строкой: строка-продолжение превратила бы
+          // весь список в абзац. Абзац — тоже одной строкой: в китайском
+          // перенос строки стал бы пробелом между иероглифами.
+          for (final block in text.trim().split(RegExp(r'\n\s*\n'))) {
+            final lines = block.trim().split('\n');
+            if (lines.length == 1) continue;
+            expect(
+              lines.every((l) => l.startsWith('- ')),
+              isTrue,
+              reason: '$name: «${lines.first}»',
+            );
+          }
+        }
+      }
+    });
+
+    // Ошибка прежней заглушки: «дата рождения… для знака зодиака». Дату
+    // рождения и возраст человека приложение не спрашивает и не хранит;
+    // знак — у мишки, от дня регистрации (миграция 0011).
+    test('политика не обещает хранить дату рождения человека', () async {
+      TestWidgetsFlutterBinding.ensureInitialized();
+      final ru = await loadLegalText(LegalDoc.privacy, 'ru');
+      expect(ru, isNot(contains('Дату рождения, которую вы указали')));
+      expect(ru, contains('день рождения мишки'));
+      expect(ru, contains('Сингапур'));
+      expect(ru, contains('нет сторонней аналитики'));
+    });
+
     test('нет языка — английский', () async {
       TestWidgetsFlutterBinding.ensureInitialized();
       final text = await loadLegalText(LegalDoc.terms, 'fr');
