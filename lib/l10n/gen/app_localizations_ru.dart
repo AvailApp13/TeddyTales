@@ -85,6 +85,9 @@ class AppLocalizationsRu extends AppLocalizations {
   String get bathActionWash => 'Искупаться';
 
   @override
+  String get nurseryActionPlay => 'Поиграть';
+
+  @override
   String get bedroomActionSleep => 'Уложить спать';
 
   @override

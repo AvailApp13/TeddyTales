@@ -67,6 +67,10 @@
   "ageYears": "{count, plural, one{{count} год} few{{count} года} other{{count} лет}}",
   "appTitle": "TeddyTales",
   "bathActionWash": "Искупаться",
+  "@nurseryActionPlay": {
+    "description": "Кнопка в игровой слева внизу: мишка играет с игрушкой у ковра (КП 4.3, 6.4; заказчик 12.12)"
+  },
+  "nurseryActionPlay": "Поиграть",
   "bedroomActionSleep": "Уложить спать",
   "bedroomWakeTogether": "Давайте проснёмся вместе",
   "bedroomAlarmQuestion": "В какое время поставить будильник?",

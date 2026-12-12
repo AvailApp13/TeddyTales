@@ -80,6 +80,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get bathActionWash => 'Take a bath';
 
   @override
+  String get nurseryActionPlay => 'Play';
+
+  @override
   String get bedroomActionSleep => 'Put to bed';
 
   @override

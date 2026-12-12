@@ -80,6 +80,9 @@ flutter:
     # Вещи игровой, посчитанные в 3D на своих местах: слой вещи с тенью
     # (tool/nursery3d/items.py, заказчик 09.10).
     - assets/rooms/nursery/items/
+    # «Поиграть» (12.12): игрушки у ковра — сама игрушка и тень отдельно
+    # (tool/nursery3d/split_toys.py)
+    - assets/rooms/nursery/items/play/
     - assets/ui/
     # Картинки товаров магазина: заказчик прислал их 20.09, инструмент
     # tool/pack_shop.py обрезает поля и ужимает в WebP по 512 точек.
