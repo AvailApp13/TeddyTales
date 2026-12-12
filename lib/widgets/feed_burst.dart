@@ -284,7 +284,11 @@ class _Pop {
 
 class _FeedBurstLayerState extends State<FeedBurstLayer>
     with SingleTickerProviderStateMixin {
-  late final Ticker _ticker = createTicker(_tick);
+  /// Создаётся сразу в [initState], не лениво: слой, которому пузырь ни
+  /// разу не понадобился, иначе создавал бы тикер впервые в [dispose] — на
+  /// уже снятом элементе (ошибка в отладочной сборке, она обрывала разборку
+  /// дерева; замер 60 к/с, 12.12).
+  late final Ticker _ticker;
 
   /// Время слоя, секунды. Идёт только пока тикер работает; каждый новый
   /// запуск тикера продолжает с того же места.
@@ -305,6 +309,7 @@ class _FeedBurstLayerState extends State<FeedBurstLayer>
   @override
   void initState() {
     super.initState();
+    _ticker = createTicker(_tick);
     _fx.addListener(_onFx);
   }
 

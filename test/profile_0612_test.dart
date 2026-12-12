@@ -1,4 +1,8 @@
+import 'dart:typed_data';
+import 'dart:ui' as ui;
+
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:teddy_tales/backend/email_auth.dart' show SignUpOutcome;
@@ -266,6 +270,8 @@ void main() {
   });
 
   group('U-17: главный экран под профилем размыт', () {
+    // Браузер: Rive рисует мимо Flutter — главный экран размывает себя сам
+    // (`GlassCover.selfBlur`; тесты идут не в браузере — задаём явно).
     testWidgets('размытие нарастает при открытии и снимается после', (
       tester,
     ) async {
@@ -275,7 +281,11 @@ void main() {
       await tester.pumpWidget(
         MaterialApp(
           navigatorKey: nav,
-          home: _CoverHost(onCover: (c) => cover = c, views: views),
+          home: _CoverHost(
+            onCover: (c) => cover = c,
+            views: views,
+            selfBlur: true,
+          ),
         ),
       );
       ImageFiltered filter() =>
@@ -315,6 +325,147 @@ void main() {
       expect(cover.blur, 0);
       expect(filter().enabled, isFalse);
       expect(views.sigmas.last, 0, reason: 'размытие с холстов снято');
+    });
+
+    // Телефон (замер 60 к/с, 12.12): мишка — текстура Flutter, его и всю
+    // комнату размывает один фон профиля — с силой обоих прежних слоёв;
+    // пока профиль открыт до конца, анимации главного экрана стоят.
+    testWidgets('на телефоне — одно размытие той же силы, главный экран '
+        'стоит, пока профиль открыт', (tester) async {
+      late GlassCover cover;
+      final nav = GlobalKey<NavigatorState>();
+      await tester.pumpWidget(
+        MaterialApp(
+          navigatorKey: nav,
+          home: _CoverHost(onCover: (c) => cover = c, views: _FakeViews()),
+        ),
+      );
+      ImageFiltered filter() =>
+          tester.widget(find.byKey(const ValueKey('glass-cover-blur')));
+      bool homeTicks() =>
+          TickerMode.valuesOf(tester.element(find.text('комната'))).enabled;
+      ui.ImageFilter? routeFilter() =>
+          tester.widget<BackdropFilter>(find.byType(BackdropFilter)).filter;
+
+      expect(cover.selfBlur, isFalse);
+      // два слоя по 16 — одно размытие √(16² + 16²)
+      expect(cover.routeSigma, closeTo(22.627, 0.001));
+      expect(homeTicks(), isTrue);
+
+      final opened = cover.over(
+        () => nav.currentState!.push<void>(
+          glassRoute(const Text('профиль'), blur: cover.routeSigma),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 170));
+      // въезжает — главный экран живой, размыт только фоном профиля
+      expect(filter().enabled, isFalse);
+      expect(homeTicks(), isTrue);
+      expect(find.byType(BackdropFilter), findsOneWidget);
+      await tester.pumpAndSettle();
+      expect(cover.covered.value, isTrue);
+      expect(homeTicks(), isFalse, reason: 'под профилем главный экран стоит');
+      expect(filter().enabled, isFalse);
+      expect(
+        routeFilter(),
+        ui.ImageFilter.blur(sigmaX: cover.routeSigma, sigmaY: cover.routeSigma),
+      );
+
+      // Начал уходить — главный экран сразу живой, размытие гаснет с ним.
+      nav.currentState!.pop();
+      await tester.pump();
+      expect(cover.covered.value, isFalse);
+      await tester.pump(const Duration(milliseconds: 16));
+      expect(homeTicks(), isTrue);
+      await tester.pumpAndSettle();
+      await opened;
+      expect(cover.blur, 0);
+      expect(find.byType(BackdropFilter), findsNothing);
+    });
+
+    // Замер кадров «до / после»: прежние два размытия по 16 (главный экран
+    // сам + фон профиля) и одно размытие телефона √2 × 16 — одна и та же
+    // картинка. Разница — только у самой кромки экрана (≈ 1 размытие): там
+    // прежнее размытие главного экрана уходило в прозрачность.
+    testWidgets('одно размытие телефона на вид — как два прежних', (
+      tester,
+    ) async {
+      final frame = GlobalKey();
+      Future<Uint8List> shot({required bool selfBlur, double? blur}) async {
+        late GlassCover cover;
+        final nav = GlobalKey<NavigatorState>();
+        await tester.pumpWidget(
+          RepaintBoundary(
+            key: frame,
+            child: MaterialApp(
+              navigatorKey: nav,
+              home: _CoverHost(
+                onCover: (c) => cover = c,
+                views: _FakeViews(),
+                selfBlur: selfBlur,
+                room: const _Patches(),
+              ),
+            ),
+          ),
+        );
+        final opened = cover.over(
+          () => nav.currentState!.push<void>(
+            glassRoute(const SizedBox.shrink(), blur: blur ?? cover.routeSigma),
+          ),
+        );
+        await tester.pumpAndSettle();
+        final boundary =
+            frame.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+        final bytes = await tester.runAsync(() async {
+          final image = await boundary.toImage();
+          final data = await image.toByteData();
+          image.dispose();
+          return data!.buffer.asUint8List();
+        });
+        nav.currentState!.pop();
+        await tester.pumpAndSettle();
+        await opened;
+        return bytes!;
+      }
+
+      // как было на телефоне: главный экран размыт сам и фоном профиля
+      final before = await shot(selfBlur: true);
+      final after = await shot(selfBlur: false);
+      // одно размытие прежней силы 16 — комната заметно резче
+      final weak = await shot(selfBlur: false, blur: GlassCover.sigma);
+      final size = tester.view.physicalSize / tester.view.devicePixelRatio;
+      final w = size.width.round();
+      final h = size.height.round();
+      expect(before.length, w * h * 4);
+
+      /// Разница в середине экрана (три сигмы от края): худшая и средняя,
+      /// из 255.
+      (int, double) diff(Uint8List a, Uint8List b) {
+        const edge = 48;
+        var worst = 0;
+        var sum = 0;
+        var n = 0;
+        for (var y = edge; y < h - edge; y++) {
+          for (var x = edge; x < w - edge; x++) {
+            for (var c = 0; c < 4; c++) {
+              final i = (y * w + x) * 4 + c;
+              final d = (a[i] - b[i]).abs();
+              if (d > worst) worst = d;
+              sum += d;
+              n++;
+            }
+          }
+        }
+        return (worst, sum / n);
+      }
+
+      final (worst, mean) = diff(before, after);
+      // на глаз неотличимо
+      expect(worst, lessThanOrEqualTo(8));
+      expect(mean, lessThan(1));
+      // а без поправки силы было бы видно — замер это различает
+      expect(diff(before, weak).$1, greaterThan(16));
     });
   });
 
@@ -551,10 +702,21 @@ void main() {
 
 /// Главный экран в миниатюре: размытие под стеклянными экранами.
 class _CoverHost extends StatefulWidget {
-  const _CoverHost({required this.onCover, required this.views});
+  const _CoverHost({
+    required this.onCover,
+    required this.views,
+    this.selfBlur = false,
+    this.room = const Scaffold(body: Text('комната')),
+  });
 
   final ValueChanged<GlassCover> onCover;
   final _FakeViews views;
+
+  /// Что на главном экране.
+  final Widget room;
+
+  /// Браузер: главный экран размывает себя сам (`GlassCover.selfBlur`).
+  final bool selfBlur;
 
   @override
   State<_CoverHost> createState() => _CoverHostState();
@@ -576,6 +738,7 @@ class _CoverHostState extends State<_CoverHost> with TickerProviderStateMixin {
       widget.views.captured++;
       return widget.views;
     },
+    selfBlur: widget.selfBlur,
   );
 
   @override
@@ -591,8 +754,35 @@ class _CoverHostState extends State<_CoverHost> with TickerProviderStateMixin {
   }
 
   @override
-  Widget build(BuildContext context) => GlassCoverBlur(
-    cover: _cover,
-    child: const Scaffold(body: Text('комната')),
+  Widget build(BuildContext context) =>
+      GlassCoverBlur(cover: _cover, child: widget.room);
+}
+
+/// Комната для замера размытия: пёстрые пятна на светлом фоне.
+class _Patches extends StatelessWidget {
+  const _Patches();
+
+  @override
+  Widget build(BuildContext context) => ColoredBox(
+    color: const Color(0xFFF4EAD8),
+    child: Stack(
+      children: [
+        for (var i = 0; i < 16; i++)
+          Positioned(
+            left: (i * 97) % 700 + 20.0,
+            top: (i * 61) % 500 + 20.0,
+            width: 40 + (i % 4) * 30.0,
+            height: 30 + (i % 3) * 40.0,
+            child: ColoredBox(
+              color: Color.fromARGB(
+                255,
+                (i * 70) % 256,
+                (i * 130) % 256,
+                (i * 200) % 256,
+              ),
+            ),
+          ),
+      ],
+    ),
   );
 }

@@ -240,6 +240,14 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
   );
   Timer? _lifeTimer;
 
+  /// Мишка для экрана: сообщает о том, что экрану нужно целиком (стадия,
+  /// герой, характер, повод для реплики, просьба), но не о каждом шаге
+  /// показателей ([_BearScreen]). Создаётся сразу в initState.
+  late final _BearScreen _bearScreen;
+
+  /// Возраст в шапке — какой показан ([_checkAge]).
+  GameAge? _shownAge;
+
   /// Картинки спальни раскодированы заранее — один раз на экран.
   bool _bedroomWarm = false;
 
@@ -512,7 +520,9 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
   Future<void> _openGlass(Widget screen, {bool solid = false}) {
     final navigator = Navigator.of(context);
     return _cover.over(
-      () => navigator.push<void>(glassRoute(screen, solid: solid)),
+      () => navigator.push<void>(
+        glassRoute(screen, solid: solid, blur: _cover.routeSigma),
+      ),
     );
   }
 
@@ -1330,6 +1340,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
       (_) => _refreshEaten(),
     );
     widget.game.addListener(_onGame);
+    _bearScreen = _BearScreen(widget.controller);
     _life
       ..addListener(_onLife)
       ..asleep = widget.game.asleep
@@ -1340,6 +1351,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
       _life.tick();
       // кончилась сцена, закрылось окно — ждущий сигнал не пропустит минуту
       _accents.poke();
+      _checkAge();
     });
     // «Обрадуйся» и «удивись» — видимому мишке (КП 4.8, заказчик 12.12).
     widget.controller.attachRig(_accentSink);
@@ -1398,6 +1410,16 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
   /// праздник одной строкой (КП 5.6).
   void _onLife() {
     if (mounted) setState(() {});
+  }
+
+  /// Наступил новый день возраста — шапка показывает его в ту же секунду.
+  /// Раньше её обновляло убывание показателей: оно перестраивало весь экран
+  /// каждую секунду ([_BearScreen]).
+  void _checkAge() {
+    final shown = _shownAge;
+    if (!mounted || shown == null) return;
+    final age = widget.calendar.ageAt(widget.game.profile.birthAt);
+    if (age != shown) setState(() {});
   }
 
   void _onGame() {
@@ -1736,6 +1758,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
   void dispose() {
     _roomReadyFallback?.cancel();
     widget.game.removeListener(_onGame);
+    _bearScreen.dispose();
     _activity.dispose();
     _gapTimer?.cancel();
     _closeGap.dispose();
@@ -2028,7 +2051,8 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
   Widget _buildHome(BuildContext context) {
     return AnimatedBuilder(
       animation: Listenable.merge([
-        widget.controller,
+        // не сам контроллер: он сообщает о показателях раз в секунду
+        _bearScreen,
         widget.game,
         widget.game.onboarding,
         _faceCue.hero,
@@ -2039,7 +2063,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
       builder: (context, _) {
         final state = widget.controller.state;
         final profile = widget.game.profile;
-        final age = widget.calendar.ageAt(profile.birthAt);
+        final age = _shownAge = widget.calendar.ageAt(profile.birthAt);
         final hold = _launchHold;
 
         return Scaffold(
@@ -2207,29 +2231,35 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                             const SizedBox(height: 14),
                             // Во всю ширину: свёрнутый круг уезжает к самому краю
                             // экрана «язычком» и должен нажиматься и там.
-                            CareStatsPanel(
-                              stats: state.stats,
-                              stage: state.stage,
-                              onAction: _runAction,
-                              fx: _fx,
-                              activity: _activity,
-                              // Вошли в комнату — ряд показан, через 3 с
-                              // спрячется (заказчик 10.10). Искупали или
-                              // сменили подгузник — тоже: видно, как выросла
-                              // «Гигиена» (01.12).
-                              // Поиграли — то же, видно, как выросла «Игра»
-                              // (12.12).
-                              revealKey: (
-                                _room,
-                                _bath.washes,
-                                _diaper.changes,
-                                _play.credits,
+                            // Кольца слушают контроллер сами: показатели
+                            // убывают раз в секунду, и перестраивается только
+                            // ряд колец, не весь экран ([_BearScreen]).
+                            ListenableBuilder(
+                              listenable: widget.controller,
+                              builder: (context, _) => CareStatsPanel(
+                                stats: widget.controller.state.stats,
+                                stage: state.stage,
+                                onAction: _runAction,
+                                fx: _fx,
+                                activity: _activity,
+                                // Вошли в комнату — ряд показан, через 3 с
+                                // спрячется (заказчик 10.10). Искупали или
+                                // сменили подгузник — тоже: видно, как выросла
+                                // «Гигиена» (01.12).
+                                // Поиграли — то же, видно, как выросла «Игра»
+                                // (12.12).
+                                revealKey: (
+                                  _room,
+                                  _bath.washes,
+                                  _diaper.changes,
+                                  _play.credits,
+                                ),
+                                // анимация роста началась — ряд сворачивается
+                                collapseKey: _growth.serial,
+                                edgePadding: AppDimens.pagePadding,
+                                // Окна запуска открыты — ряд ждёт (U-12).
+                                hold: hold,
                               ),
-                              // анимация роста началась — ряд сворачивается
-                              collapseKey: _growth.serial,
-                              edgePadding: AppDimens.pagePadding,
-                              // Окна запуска открыты — ряд ждёт (U-12).
-                              hold: hold,
                             ),
                             const SizedBox(height: 10),
                             // Реплика идёт следом за кольцами в одной колонке, а
@@ -2350,6 +2380,48 @@ class _RenderHeightReport extends RenderProxyBox {
 /// Касание где угодно на главном экране — сигнал «человек здесь».
 class _Activity extends ChangeNotifier {
   void ping() => notifyListeners();
+}
+
+/// Мишка — главному экрану: сообщает, только когда меняется то, что экран
+/// показывает целиком, — стадия, герой, характер, образ, повод для реплики,
+/// просьба мишка (КП 3.4).
+///
+/// Замер 60 к/с (12.12): показатели убывают раз в секунду, контроллер
+/// каждый раз сообщает о новом состоянии — и главный экран перестраивался
+/// целиком (комната, шапка, кольца, лапа, лента: 150–400 виджетов). Числа
+/// показателей теперь слушают сами те, кто их показывает: кольца, облачко
+/// (оно проверяет настроение и просьбу каждую секунду, как раньше) и
+/// «Мишка спит» — каждый своим `ListenableBuilder` на контроллере.
+/// Возраст в шапке — по таймеру экрана (`_checkAge`).
+class _BearScreen extends ChangeNotifier {
+  _BearScreen(this.controller) : _shown = _keyOf(controller) {
+    controller.addListener(_check);
+  }
+
+  final BearController controller;
+  Object _shown;
+
+  /// Всё, что экран берёт у мишка, кроме чисел показателей: просьба
+  /// ([BearController.initiative]) из них считается, но меняется редко —
+  /// когда показатель пересёк порог.
+  static Object _keyOf(BearController c) => (
+    c.state.copyWith(stats: const BearCareStats()),
+    c.phraseCue,
+    c.initiative,
+  );
+
+  void _check() {
+    final key = _keyOf(controller);
+    if (key == _shown) return;
+    _shown = key;
+    notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    controller.removeListener(_check);
+    super.dispose();
+  }
 }
 
 /// Главный экран проявляется, когда комната готова (тест 06.12, U-07): до
@@ -3505,12 +3577,17 @@ class _RoomScene extends StatelessWidget {
           Positioned.fill(
             child: Align(
               alignment: const Alignment(0, 0.15),
-              child: SleepingElsewhere(
-                room: room,
-                sleep: controller.stats.sleep,
-                girl: faceCue.heroOr(controller.state.skin) == BearSkin.girl,
-                onWake: onWake,
-                onLetSleep: () => onRoomChanged(RoomKind.bedroom),
+              // «Сон» в карточке следует за показателем сам, без
+              // перестройки всего экрана ([_BearScreen]).
+              child: ListenableBuilder(
+                listenable: controller,
+                builder: (context, _) => SleepingElsewhere(
+                  room: room,
+                  sleep: controller.stats.sleep,
+                  girl: faceCue.heroOr(controller.state.skin) == BearSkin.girl,
+                  onWake: onWake,
+                  onLetSleep: () => onRoomChanged(RoomKind.bedroom),
+                ),
               ),
             ),
           ),
@@ -3548,27 +3625,33 @@ class _RoomScene extends StatelessWidget {
     final tail = Offset(to.dx - (left + width), to.dy - top);
     final bubble = Align(
       alignment: Alignment.topRight,
-      child: PetSpeechBubble(
-        key: scene ? ValueKey('growth-bubble-${growth.serial}') : null,
-        mood: mood,
-        forgotten: !scene && forgotten,
-        cue: hidden ? null : controller.phraseCue,
-        initiative: scene ? null : controller.initiative,
-        // зовёт снова по характеру: активный — раз в 3 мин, замкнутый — в 20
-        // (КП 7.4, `BearInitiativePolicy.cooldownFor`)
-        initiativeEvery: scene ? null : controller.initiativeCooldown,
-        language: language,
-        // облачко сцены — от лица героя на экране (плитка «Мальчик /
-        // Девочка» учитывается, как в карточке)
-        girl:
-            (scene
-                ? faceCue.heroOr(controller.state.skin)
-                : controller.state.skin) ==
-            BearSkin.girl,
-        // «Я скучал» — только после долгого перерыва (U-42)
-        afterBreak: game.longBreak,
-        onTap: scene ? null : onAcceptInitiative,
-        tailTo: tail,
+      // Облачко слушает контроллер само: повод, просьба и настроение
+      // проверяются каждую секунду, как раньше, но без перестройки всего
+      // экрана ([_BearScreen]).
+      child: ListenableBuilder(
+        listenable: controller,
+        builder: (context, _) => PetSpeechBubble(
+          key: scene ? ValueKey('growth-bubble-${growth.serial}') : null,
+          mood: mood,
+          forgotten: !scene && forgotten,
+          cue: hidden ? null : controller.phraseCue,
+          initiative: scene ? null : controller.initiative,
+          // зовёт снова по характеру: активный — раз в 3 мин, замкнутый — в 20
+          // (КП 7.4, `BearInitiativePolicy.cooldownFor`)
+          initiativeEvery: scene ? null : controller.initiativeCooldown,
+          language: language,
+          // облачко сцены — от лица героя на экране (плитка «Мальчик /
+          // Девочка» учитывается, как в карточке)
+          girl:
+              (scene
+                  ? faceCue.heroOr(controller.state.skin)
+                  : controller.state.skin) ==
+              BearSkin.girl,
+          // «Я скучал» — только после долгого перерыва (U-42)
+          afterBreak: game.longBreak,
+          onTap: scene ? null : onAcceptInitiative,
+          tailTo: tail,
+        ),
       ),
     );
     return Positioned(
