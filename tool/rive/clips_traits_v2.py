@@ -118,8 +118,11 @@ def trait_active(girl):
         sp[('face', X)] = lambda t: 3.0 + 4.0 * hop(t)
         sp[('head', R)] = lambda t: 0.06 * look(t - 4)
         sp[('hood2', R)] = lambda t: -0.04 * look(t - 10) + 0.02 * bob(t - 6) + 0.06 * MB(t, 630, 14)
-        _ears(sp, girl, l1=lambda t: -0.14 + 0.05 * bob(t - 5) - 0.12 * MB(t, 626, 12) + 0.1 * MB(t, 650, 10),
-              l2=lambda t: -0.05 + 0.04 * bob(t - 8) + 0.08 * MB(t, 654, 12))
+        # уши за пружинкой — едва заметно (заказчик 12.12: «часто двигает
+        # ушами, нужно снизить частоту», п. 6): заметное движение ушей — только
+        # на прыжке, раз за петлю
+        _ears(sp, girl, l1=lambda t: -0.14 + 0.012 * bob(t - 5) - 0.12 * MB(t, 626, 12) + 0.1 * MB(t, 650, 10),
+              l2=lambda t: -0.05 + 0.01 * bob(t - 8) + 0.08 * MB(t, 654, 12))
         if girl:
             sp[('skirt_l', R)] = lambda t: 0.03 * bob(t - 6) + 0.09 * MB(t, 632, 14) - 0.04 * MB(t, 652, 10)
             sp[('skirt_r', R)] = lambda t: -0.03 * bob(t - 6) - 0.09 * MB(t, 632, 14) + 0.04 * MB(t, 652, 10)
