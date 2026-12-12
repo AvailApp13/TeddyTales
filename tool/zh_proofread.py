@@ -21,6 +21,12 @@
 набор, игрок видит живые тексты. Запуск из корня репозитория:
 
     python3 tool/zh_proofread.py docs/release/zh-proofread.csv
+
+Вверху файла, сразу под заголовком, — блок «важно для носителя»
+(заказчик 12.12): кальки и смысловые места, которые мы сами не правим
+(NATIVE_NOTES), и строки, где правка стиля задела формулировку
+(STYLE_CHECK). Правила стиля — docs/zh-text-rules.md. Ключи ARB, которых
+нет в коде приложения, помечены «не показывается — можно не вычитывать».
 """
 
 from __future__ import annotations
@@ -137,6 +143,54 @@ TRAITS = {
     'independent': 'самостоятельный',
     'reserved': 'замкнутый',
 }
+
+# Важно для носителя (заказчик 12.12): кальки и смысловые места. Мы их не
+# правим — решает носитель. Номер К… — как в макете стиля 12.12.
+NATIVE_NOTES = [
+    ('К1', ['zodiacInfluenceAquarius'],
+     'ВЫСОКИЙ ПРИОРИТЕТ. «小自由派» — «маленький либерал»: у 自由派 политический '
+     'оттенок. Нужна замена со смыслом «выдумщик, вольная душа»'),
+    ('К2', ['nameDialogNote', 'nameErrorCharacters'],
+     'ВЫСОКИЙ ПРИОРИТЕТ. «字母» для китайца — латинские буквы, а имя иероглифами '
+     'разрешено (泰迪): игрок решит, что китайское имя нельзя. Подсказка: «汉字、字母…»'),
+    ('К3', ['signInLegalPrefix'],
+     'В китайских приложениях обычно «同意», а не «接受» (строка: …《使用条款》和《隐私政策》)'),
+    ('К4', ['zodiacInfluenceGemini'], '«两只爪子一起扑上去» — калька «обеими лапами»'),
+    ('К5', ['cravingAffectionateCookie', 'cravingCuriousOmelette'],
+     '«拿» — калька «возьмём» (взять в руки); про еду естественнее «吃»'),
+    ('К6', ['traitAffectionate', 'traitAffectionateGirl'],
+     '«亲昵» как черта характера звучит непривычно; обычно 黏人 / 爱撒娇 / 温柔'),
+    ('К7', ['birthIntroTrait'],
+     '«第一个性格» — калька «первая черта»; варианты: 第一个性格特点 (как в описании '
+     'для магазина), 初始性格'),
+    ('К8', ['emailLeadLink', 'emailLeadLinkTablet'],
+     '«小熊不会改变» — калька «останется тем же»; ближе «还是原来那只小熊»'),
+    ('К9', ['growthUnlockRoom'], '«与房间互动» — канцелярит («взаимодействие с комнатой»)'),
+    ('К10', ['learnAdultLogicSubtitle'], '«品牌配色的2048» — «в фирменных цветах» звучит как реклама'),
+    ('К11', ['notify.miss.1.body'], '«哪怕一分钟» — калька «хоть на минутку»'),
+    ('К12', ['profileStubBadge'],
+     '«占位» — слово разработчика («заглушка»); видно в профиле, пока рост и вес не '
+     'пришли с сервера'),
+    ('К13', ['nameDialogHint'], '«宠物名字» — «питомец», а везде мишка — 宝宝; вариант «宝宝的名字»'),
+    ('К14', ['stageNewborn', 'stageCrawling', 'stageFirstSteps', 'stageGrowing', 'stageAdult'],
+     'Названия стадий разного вида (прилагательное, существительное, идиома, «период»); '
+     'в строке «到“爬行宝宝”阶段解锁». Нужен ли один вид?'),
+    ('К15', ['profileBirthFur'],
+     'Цвет меха латиницей: «毛色 Milk Tea» / «毛色 White» — название с сайта или перевести '
+     '(奶茶色 / 白色)?'),
+    ('К16', ['itemArmchairBean'], '«豆袋椅» — в Китае чаще «懒人沙发»'),
+    ('К17', ['statsHide', 'statsShow'],
+     '«收起照顾 / 显示照顾» — калька «свернуть уход»; слышно только с экранным диктором'),
+]
+
+# Правка стиля 12.12 задела формулировку — посмотреть, естественно ли.
+STYLE_CHECK = [
+    ('notifyAskLead', '«安静时段不打扰» → «免打扰时段内不提醒» (тихие часы — 免打扰时段, как в настройках)'),
+    ('zodiacInfluenceSagittarius', '«…是他的最爱» → «最爱…»: «他» видела и девочка'),
+    ('careFootnote', '«轻点它» → «点击»: без местоимения, нажать — 点击'),
+    ('nameFirstLead', '«给它» → «给宝宝», «在个人资料里» → «在“我的”里» (вкладка профиля)'),
+    ('sleepAwayLetSleep', '«它» → «小熊» и в кнопках «叫醒小熊…» (sleepAwayWake*)'),
+]
 
 STR = r"""'(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*\""""
 
@@ -318,15 +372,58 @@ def misc_rows() -> list[list[str]]:
     ]
 
 
+def unused_arb_keys() -> set[str]:
+    """Ключи ARB, которых нет в коде приложения: игрок их не видит."""
+    zh = json.loads((ROOT / 'lib/l10n/app_zh.arb').read_text(encoding='utf-8'))
+    code = '\n'.join(
+        p.read_text(encoding='utf-8')
+        for p in (ROOT / 'lib').rglob('*.dart')
+        if 'l10n/gen' not in p.as_posix()
+    )
+    return {k for k in zh if not k.startswith('@') and not re.search(rf'\b{k}\b', code)}
+
+
+def native_block(by_key: dict[str, list[str]]) -> list[list[str]]:
+    """Блок «важно для носителя» — над всеми строками."""
+    block = [[
+        '⚠ ВАЖНО ДЛЯ НОСИТЕЛЯ',
+        f'Кальки и смысловые места ({len(NATIVE_NOTES)}): мы их не правили — решает носитель',
+        '',
+        'Правила стиля (你, кавычки “”, числа вплотную, 小熊 без местоимения…) — '
+        'docs/zh-text-rules.md. Все строки — ниже, после строки «ВСЕ СТРОКИ»',
+    ]]
+    for code, keys, note in NATIVE_NOTES:
+        for key in keys:
+            key_, ru, zh, _ = by_key[key]
+            block.append([key_, ru, zh, f'⚠ {code}. {note}'])
+    block.append(['⚠ ПРОВЕРИТЬ ФОРМУЛИРОВКУ', 'Правка стиля 12.12 задела слова — естественно ли звучит', '', ''])
+    for key, note in STYLE_CHECK:
+        key_, ru, zh, _ = by_key[key]
+        block.append([key_, ru, zh, f'Стиль 12.12: {note}'])
+    block.append(['— ВСЕ СТРОКИ —', '', '', ''])
+    return block
+
+
 def main() -> int:
     out = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / 'docs/release/zh-proofread.csv'
     rows = arb_rows() + phrase_rows() + notify_rows() + edu_rows() + misc_rows()
+    by_key = {r[0]: r for r in rows}
+    flagged = {key for _, keys, _ in NATIVE_NOTES for key in keys}
+    unused = unused_arb_keys()
+    for r in rows:
+        if r[0] in flagged:
+            r[3] += ' · ⚠ см. блок «важно для носителя» вверху'
+        if r[0] in unused:
+            r[3] += ' · в приложении сейчас не показывается — можно не вычитывать'
+    block = native_block(by_key)
     with out.open('w', encoding='utf-8-sig', newline='') as f:
         writer = csv.writer(f, delimiter=';', quoting=csv.QUOTE_ALL)
         writer.writerow(['ключ', 'русский', 'китайский', 'где на экране'])
+        writer.writerows(block)
         writer.writerows(rows)
     counts = collections.Counter(r[0].split('.')[0] if '.' in r[0] else 'arb' for r in rows)
-    print(f'{out}: {len(rows)} строк', dict(counts))
+    print(f'{out}: {len(rows)} строк', dict(counts),
+          f'· блок для носителя: {len(block) - 3} строк · не показываются: {len(unused)}')
     return 0
 
 

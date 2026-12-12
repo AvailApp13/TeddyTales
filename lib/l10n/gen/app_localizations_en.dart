@@ -114,10 +114,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'The little one opens their eyes and looks around.';
 
   @override
-  String get birthCueCradle =>
-      'A warm little bed. Someone is breathing softly under the blanket…';
-
-  @override
   String get birthCueFinale => 'Calm at last. Hello, little one.';
 
   @override
@@ -133,7 +129,22 @@ class AppLocalizationsEn extends AppLocalizations {
   String get birthCueFinaleGirl => 'Calm at last. Hello, little one.';
 
   @override
-  String get birthCueStars => 'Little stars drift in the soft light.';
+  String get birthCueMoon => 'Night. The moon rocks gently, like a cradle…';
+
+  @override
+  String get birthCueStarFall =>
+      'Little stars gather round — and one falls right into the moon!';
+
+  @override
+  String get birthCueHome =>
+      'The moon carries the little one home, to a cosy cradle…';
+
+  @override
+  String get birthCueHomeGirl =>
+      'The moon carries the little one home, to a cosy cradle…';
+
+  @override
+  String get birthCueWelcome => 'Welcome home!';
 
   @override
   String get birthSceneNotReady => 'The birth scene isn\'t assembled yet';

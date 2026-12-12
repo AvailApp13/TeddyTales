@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../bear/baby_idle.dart';
 import '../bear/bear_rig_spec.dart';
 import '../bear/rive_bear_trial.dart';
 import '../game/baby_look.dart';
@@ -15,9 +16,14 @@ import 'room_scene_backdrop.dart';
 /// Оба сидят на полу анфас (лист D, 01) на одном месте: мишка не лежит на
 /// полу нигде (заказчик 06.12, окончательно — лежачей позы больше нет).
 ///
-/// - Новорождённый ([BabyLook.newborn]): глаза чаще прикрыты — в обычном
-///   и радостном настроении покой сонный (опускается только верхнее веко).
-/// - Малыш ([BabyLook.sitting]) — настроение как у «ребёнка».
+/// Покой — свой по возрасту ([BabyIdle], КП 4.2, заказчик 12.12):
+/// - новорождённый ([BabyLook.newborn]) дремлет: глаза чаще прикрыты — в
+///   обычном и радостном настроении сонная петля (опускается только верхнее
+///   веко), клевок раз в 24 с, зевок раз в 36 с, дышит 6 с и на 40 % тише,
+///   радость — «дремотная улыбка»; своих разбивок нет;
+/// - малыш ([BabyLook.sitting]) бодрствует: дышит 4,5 с, петли настроения
+///   «ребёнка», в обычном — чистый покой без характера; разбивки —
+///   «Прислушался» и «Встряхнулся» раз в 20–40 с.
 ///
 /// Новорождённый и малыш — один и тот же экземпляр (у главного экрана —
 /// один ключ): при смене стадии меняется только настроение головы, без
@@ -132,19 +138,17 @@ class _NurseryBabyState extends State<NurseryBaby> {
     super.dispose();
   }
 
-  /// Новорождённый «глаза чаще закрыты» (ТЗ): в обычном и радостном
-  /// настроении — сонный покой (тяжёлые верхние веки, медленное моргание);
-  /// грусть, голод, сон — свои.
-  BearMood get _mood =>
-      widget.look == BabyLook.newborn &&
-          (widget.mood == BearMood.normal || widget.mood == BearMood.happy)
-      ? BearMood.sleepy
-      : widget.mood;
+  /// Свой покой по возрасту: что показать при настоящем настроении, решает
+  /// [BabyIdle] (новорождённый в обычном и радостном — дремлет).
+  BabyIdle get _baby => widget.look == BabyLook.newborn
+      ? BabyIdle.newbornRoom
+      : BabyIdle.sittingRoom;
 
   Widget _head() => RiveBearTrial(
     cue: widget.cue,
     trait: widget.trait,
-    mood: _mood,
+    mood: widget.mood,
+    baby: _baby,
     skin: BearSkin.boy,
     keepSkin: true,
     seated: true,

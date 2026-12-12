@@ -7,6 +7,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:teddy_tales/backend/memory_store.dart';
 import 'package:teddy_tales/backend/progress_sync.dart';
+import 'package:teddy_tales/bear/baby_idle.dart';
 import 'package:teddy_tales/bear/bear_action.dart';
 import 'package:teddy_tales/bear/bear_controller.dart';
 import 'package:teddy_tales/bear/bear_life.dart';
@@ -517,6 +518,9 @@ void main() {
     BearMood headMood(WidgetTester tester) =>
         tester.widget<RiveBearTrial>(find.byType(RiveBearTrial)).mood;
 
+    BabyIdle? headBaby(WidgetTester tester) =>
+        tester.widget<RiveBearTrial>(find.byType(RiveBearTrial)).baby;
+
     /// Голова не начинает своих движений и не ловит касаний — бутылочка в
     /// лапках.
     bool headHeld(WidgetTester tester) {
@@ -538,8 +542,11 @@ void main() {
         find.image(const AssetImage(KitchenBaby.bottleAsset)),
         findsNothing,
       );
-      // новорождённый: глаза чаще прикрыты
-      expect(headMood(tester), BearMood.sleepy);
+      // новорождённый: свой покой — дремлет (глаза чаще прикрыты) при
+      // настоящем настроении, за столом дышит 6 с
+      expect(headMood(tester), BearMood.normal);
+      expect(headBaby(tester), BabyIdle.newbornTable);
+      expect(headBaby(tester)!.loopFor('mood_normal'), 'mood_sleepy');
       expect(headHeld(tester), isFalse);
 
       await tester.pumpWidget(kitchen(bottle: 1));
@@ -948,21 +955,27 @@ void main() {
       });
     }
 
-    testWidgets('у новорождённого глаза чаще прикрыты — покой сонный', (
-      tester,
-    ) async {
-      BearMood headMood() =>
-          tester.widget<RiveBearTrial>(find.byType(RiveBearTrial)).mood;
+    testWidgets('свой покой по возрасту: новорождённый дремлет, малыш '
+        'бодрствует (КП 4.2, заказчик 12.12)', (tester) async {
+      RiveBearTrial head() =>
+          tester.widget<RiveBearTrial>(find.byType(RiveBearTrial));
+      // голова получает настоящее настроение, а что показать — решает
+      // BabyIdle: новорождённый в обычном и радостном — сонная петля
       await pump(tester, BabyLook.newborn);
-      expect(headMood(), BearMood.sleepy);
+      expect(head().mood, BearMood.normal);
+      expect(head().baby, BabyIdle.newbornRoom);
+      expect(head().baby!.loopFor('mood_normal'), 'mood_sleepy');
       await pump(tester, BabyLook.newborn, mood: BearMood.happy);
-      expect(headMood(), BearMood.sleepy);
-      // грусть и голод — свои
+      expect(head().mood, BearMood.happy);
+      expect(head().baby!.smile('mood_happy'), 0.5);
+      // грусть и голод — свои петли
       await pump(tester, BabyLook.newborn, mood: BearMood.sad);
-      expect(headMood(), BearMood.sad);
-      // малыш стадии 2 — как «ребёнок»
+      expect(head().mood, BearMood.sad);
+      // малыш стадии 2 — бодрый, дышит 4,5 с
       await pump(tester, BabyLook.sitting);
-      expect(headMood(), BearMood.normal);
+      expect(head().mood, BearMood.normal);
+      expect(head().baby, BabyIdle.sittingRoom);
+      expect(6 / head().baby!.idleSpeed('mood_normal'), closeTo(4.5, 1e-9));
     });
 
     testWidgets('новорождённый → малыш: тот же экземпляр, меняется только '

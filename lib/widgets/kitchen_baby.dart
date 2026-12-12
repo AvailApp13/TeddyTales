@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../bear/baby_idle.dart';
 import '../bear/bear_rig_spec.dart';
 import '../bear/rive_bear_trial.dart';
 import 'baby_body.dart';
@@ -437,16 +438,14 @@ class _KitchenBabyState extends State<KitchenBaby>
     super.dispose();
   }
 
-  /// Новорождённый: глаза чаще прикрыты; пока пьёт — довольно прикрыты
-  /// (сонный покой: опускается только верхнее веко).
-  BearMood get _mood {
-    if (_content) return BearMood.sleepy;
-    if (widget.newborn &&
-        (widget.mood == BearMood.normal || widget.mood == BearMood.happy)) {
-      return BearMood.sleepy;
-    }
-    return widget.mood;
-  }
+  /// Пока пьёт — глаза довольно прикрыты (сонный покой: опускается только
+  /// верхнее веко). Иначе — настоящее настроение: новорождённый в обычном
+  /// и радостном дремлет сам ([BabyIdle], КП 4.2, заказчик 12.12).
+  BearMood get _mood => _content ? BearMood.sleepy : widget.mood;
+
+  /// Свой покой по возрасту; за столом дыхание у всех 6 с (заказчик 11.10).
+  BabyIdle get _baby =>
+      widget.newborn ? BabyIdle.newbornTable : BabyIdle.sittingTable;
 
   @override
   Widget build(BuildContext context) {
@@ -510,6 +509,7 @@ class _KitchenBabyState extends State<KitchenBaby>
                       cue: widget.cue,
                       trait: widget.trait,
                       mood: _mood,
+                      baby: _baby,
                       skin: BearSkin.boy,
                       keepSkin: true,
                       seated: true,

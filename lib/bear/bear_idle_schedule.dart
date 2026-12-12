@@ -52,6 +52,9 @@ class BearIdleSchedule {
   /// Прошло [dt] секунд. [busy] — мишка сейчас что-то показывает или его
   /// трогают; [own] — это его же разбивка или эмоция «сам по себе», начатая
   /// отсюда; [settling] — петля настроения ещё перетекает в новую.
+  /// [babyRange] — малыш стадии 2 (`BabyIdle`): пауза разбивок своя, не по
+  /// характеру, и эмоции «сам по себе» у спокойного не реже (характер в
+  /// покое на стадиях 1–2 не виден).
   /// Возвращает, что пора начать, или null.
   BearIdlePick? step(
     double dt, {
@@ -59,12 +62,13 @@ class BearIdleSchedule {
     required bool busy,
     bool own = false,
     bool settling = false,
+    (double, double)? babyRange,
   }) {
     BearIdlePick? pick;
     if (busy) {
       _bonusWait = null;
     } else {
-      final (lo, hi) = bonusRange[trait] ?? (15.0, 30.0);
+      final (lo, hi) = babyRange ?? bonusRange[trait] ?? (15.0, 30.0);
       final wait = (_bonusWait ??= lo + _random.nextDouble() * (hi - lo)) - dt;
       _bonusWait = wait;
       if (wait <= 0) {
@@ -80,7 +84,7 @@ class BearIdleSchedule {
     // своя разбивка играет или только что началась — отсчёт стоит
     if (busy || pick != null) return pick;
     final (lo, hi) = spontRange;
-    final slow = trait == BearTrait.calm ? calmSlow : 1.0;
+    final slow = babyRange == null && trait == BearTrait.calm ? calmSlow : 1.0;
     final wait =
         (_spontWait ??= (lo + _random.nextDouble() * (hi - lo)) * slow) - dt;
     _spontWait = wait;

@@ -13,7 +13,8 @@ import 'backend/bootstrap.dart';
 import 'backend/store_purchases.dart';
 import 'backend/supabase_store.dart';
 import 'backend/email_auth.dart' show SignUpOutcome;
-import 'backend/pet_snapshot.dart' show AccountInfo, DailyInfo, GrowthOutlook;
+import 'backend/pet_snapshot.dart'
+    show AccountInfo, DailyInfo, GrowthOutlook, PetSnapshot;
 import 'backend/memory_store.dart';
 import 'backend/progress_store.dart';
 import 'backend/progress_sync.dart';
@@ -62,9 +63,11 @@ Future<void> main() async {
     ]);
   }
 
-  // Экран загрузки — первым кадром (КП 1.1): дальше движок мишки и сервер,
-  // при плохой сети это до ~25 с, и всё это время человек видит сцену с
-  // мишками и «Загружаем мишку…», а не пустой экран.
+  // Экран загрузки — первым кадром (КП 1.1): дальше движок мишки и сервер.
+  // При плохой сети это до ~3 с, если свой мишка есть в кеше (дальше
+  // сервер догоняет в фоне, план 12.12), и до ~9 с без кеша, и всё это
+  // время человек видит сцену с мишками и «Загружаем мишку…», а не пустой
+  // экран.
   runApp(const LoadingApp());
 
   // Обязательно для rive >= 0.14: инициализация нативного рантайма до
@@ -106,10 +109,19 @@ Future<void> main() async {
 /// покупки. Проще и надёжнее, чем подменять каждое поле, — собрать игру
 /// заново от нового снимка: ключ меняется, и всё состояние создаётся с нуля.
 class AppRoot extends StatefulWidget {
-  const AppRoot({super.key, required this.boot, this.notifications});
+  const AppRoot({
+    super.key,
+    required this.boot,
+    this.notifications,
+    this.start = Bootstrap.start,
+  });
 
   final BootResult boot;
   final NotificationService? notifications;
+
+  /// Запуск заново (вход, «Пропустить», выход). В тестах — подмена с
+  /// задержкой вместо настоящего сервера.
+  final Future<BootResult> Function({bool guest}) start;
 
   @override
   State<AppRoot> createState() => _AppRootState();
@@ -122,14 +134,39 @@ class _AppRootState extends State<AppRoot> {
   /// Пустить сразу, минуя стартовую страницу: гость без сети.
   bool _enter = false;
 
-  Future<void> _restart({bool guest = false}) async {
-    final boot = await Bootstrap.start(guest: guest);
-    if (!mounted) return;
+  /// Перезапуск, который идёт сейчас. Пока он идёт — «Загружаем мишку…», а
+  /// второе нажатие получает тот же итог (план 12.12): при медленной сети
+  /// стартовая страница стояла без колеса 6–14 с, человек нажимал
+  /// «Пропустить» ещё раз, и на сервере появлялся второй гость со своим
+  /// мишкой.
+  Future<void>? _restarting;
+
+  Future<void> _restart({bool guest = false}) {
+    final running = _restarting;
+    if (running != null) return running;
+    final next = _run(guest);
     setState(() {
-      _boot = boot;
-      _enter = guest;
-      _generation++;
+      _restarting = next;
     });
+    return next;
+  }
+
+  Future<void> _run(bool guest) async {
+    try {
+      final boot = await widget.start(guest: guest);
+      if (!mounted) return;
+      setState(() {
+        _boot = boot;
+        _enter = guest;
+        _generation++;
+      });
+    } finally {
+      if (mounted) {
+        setState(() {
+          _restarting = null;
+        });
+      }
+    }
   }
 
   Future<void> _signOut() async {
@@ -156,6 +193,7 @@ class _AppRootState extends State<AppRoot> {
       boot: _boot,
       notifications: widget.notifications,
       enter: _enter,
+      loading: _restarting != null,
       onSignedIn: () => _restart(),
       onGuest: () => _restart(guest: true),
       onSignedOut: _signOut,
@@ -169,6 +207,7 @@ class TeddyTalesApp extends StatefulWidget {
     required this.boot,
     this.notifications,
     this.enter = false,
+    this.loading = false,
     this.onSignedIn,
     this.onGuest,
     this.onSignedOut,
@@ -179,6 +218,10 @@ class TeddyTalesApp extends StatefulWidget {
 
   /// Пустить внутрь, даже если сессии нет (гость без сети).
   final bool enter;
+
+  /// Идёт перезапуск (вход, «Пропустить», «Повторить», выход): на экране
+  /// «Загружаем мишку…» с колесом, кнопок нет (план 12.12).
+  final bool loading;
 
   /// Вошли по почте: перезапустить от нового кабинета.
   final Future<void> Function()? onSignedIn;
@@ -318,12 +361,23 @@ class _TeddyTalesAppState extends State<TeddyTalesApp> {
   /// живом приложении заказчика (артефакт, где запросы к серверу закрыты
   /// всегда — `isArtifactPreview`) и в демо-съёмках (`kDemoDay`,
   /// `kDemoBirth`).
+  ///
+  /// И когда вход гостем прошёл, а мишка не загрузился (план 12.12: при
+  /// медленной сети так выходило примерно в 3 случаях из 4) — раньше тут
+  /// открывался тот самый показной мишка с 1250 монетами.
   bool get _needsInternet => needsInternetForBirth(
     hasRealSnapshot: widget.boot.hasRealSnapshot,
-    hasSession: widget.boot.hasSession,
     artifact: isArtifactPreview,
     demo: kDemoDay || kDemoBirth,
   );
+
+  /// Работаем ли с сервером. При запуске — как решил `Bootstrap`; запуск
+  /// был из кеша или без сети — становится `true`, когда сервер догнал
+  /// ([_goOnline]).
+  late bool _online = widget.boot.isOnline;
+
+  /// Снимок, с которым игра вышла на связь (при запуске или позже).
+  PetSnapshot? _serverSnapshot;
 
   /// Карточка питомца. С сервера, если он ответил; иначе — прежние
   /// демонстрационные значения из макета, чтобы офлайн не выглядел пустым
@@ -354,7 +408,7 @@ class _TeddyTalesAppState extends State<TeddyTalesApp> {
       unawaited(_reconnect());
       // Выбор языка, который сервер не принял (запрос не прошёл), — ещё
       // раз (U-01). Нечего отправлять — запроса нет.
-      if (widget.boot.isOnline) {
+      if (_online) {
         unawaited(
           _languageChoice.syncWith(
             _game.account ?? widget.boot.snapshot.account,
@@ -376,7 +430,7 @@ class _TeddyTalesAppState extends State<TeddyTalesApp> {
   void _planReminders() {
     // Типы уведомлений могли переключить в настройках — сервер должен
     // знать, кому слать «Событие» и «Новинки магазина» (КП 13.2).
-    if (widget.boot.isOnline) unawaited(_registerPush());
+    if (_online) unawaited(_registerPush());
     final service = widget.notifications;
     if (service == null) return;
 
@@ -405,27 +459,104 @@ class _TeddyTalesAppState extends State<TeddyTalesApp> {
 
   Timer? _reconnectTimer;
 
-  /// Можно ли подключиться позже: запустились без сети, но человек уже
-  /// входил (есть кабинет на сервере). Гость без входа и без сети играет в
-  /// памяти до перезапуска — сверять его покупки не с кем.
+  /// Можно ли подключиться позже: запустились без сети или из кеша, но
+  /// человек уже входил (есть кабинет на сервере). Гость без входа и без
+  /// сети играет в памяти до перезапуска — сверять его покупки не с кем.
+  /// Экран «нужен интернет» подключается сам — кнопкой «Повторить».
   bool get _canReconnect =>
       !widget.boot.isOnline &&
       widget.boot.hasSession &&
-      widget.boot.auth is ProgressStore;
+      widget.boot.auth is ProgressStore &&
+      !_needsInternet;
 
-  Future<void> _reconnect() async {
+  /// Подключиться к серверу. [loading] — запрос, начатый ещё при запуске
+  /// (`BootResult.pendingLoad`): игра открылась из кеша, не дождавшись его.
+  Future<void> _reconnect({Future<PetSnapshot>? loading}) async {
     if (!_canReconnect || _sync.store is! MemoryStore) return;
     final online = widget.boot.auth! as ProgressStore;
-    // Снимок сервера мост применяет сам и отдаёт в кеш (onSnapshot).
-    if (await _sync.reconnect(online)) {
+    // Снимок сервера мост применяет сам и отдаёт в кеш (onSnapshot). Пока
+    // идёт одно подключение, второе (таймер, возвращение в приложение)
+    // получает его итог, а не шлёт свой запрос.
+    if (await _sync.reconnect(online, loading: loading)) {
       _reconnectTimer?.cancel();
       _reconnectTimer = null;
-      // Язык, выбранный без связи (сервер его не принял), — в кабинет
-      // (U-01).
-      unawaited(
-        _languageChoice.syncWith(_game.account ?? widget.boot.snapshot.account),
-      );
+      final snapshot = _sync.connectedWith;
+      if (mounted && snapshot != null) _goOnline(snapshot, late: true);
     }
+  }
+
+  /// Сервер на связи: включается всё, что без него не работает. При запуске
+  /// с сервером — сразу; запуск был из кеша или без сети — когда сервер
+  /// догнал ([late]; план 12.12). Раньше после позднего подключения цены,
+  /// покупки App Store, push, удаление аккаунта и привязка почты так и
+  /// оставались выключенными до перезапуска.
+  void _goOnline(PetSnapshot snapshot, {required bool late}) {
+    // Одно подключение могли дождаться двое (таймер и возвращение в
+    // приложение) — включаем один раз.
+    if (late && _online) return;
+    _online = true;
+    _serverSnapshot = snapshot;
+    if (late) {
+      // Рост, сон, подарок дня и задания уже применил мост (`_apply`).
+      // «Гостил у бабушки» приходит только с этим ответом — показать его.
+      if (snapshot.welcomeBack) _game.greetAfterBreak();
+    } else {
+      _game
+        ..setGrowth(snapshot.growth)
+        ..setAsleep(snapshot.asleep)
+        ..setDaily(snapshot.daily)
+        ..welcomeBack = snapshot.welcomeBack;
+    }
+    // Выбор этой учётки на этом телефоне, который сервер ещё не принял
+    // (не было связи, запрос не прошёл), и выбор без учётки (гостем без
+    // связи, прежней сборкой), если в кабинете своего нет, — в кабинет
+    // (U-01). Выбор другой учётки не уходит.
+    unawaited(_languageChoice.syncWith(_game.account ?? snapshot.account));
+    _game.onDeleteAccount = _deleteAccount;
+    _offerLinks(snapshot.account);
+    _startStore();
+    unawaited(_loadFoodPrices());
+    unawaited(_registerPush());
+    // Имя ещё не дано или модератор его отклонил — спросить, как при
+    // запуске с сервером (`_askNameOnFirstRun` зовётся при перестройке).
+    if (late && mounted) setState(() {});
+  }
+
+  /// Гость привязывает Apple или почту к своему же кабинету (КП 1.3).
+  void _offerLinks(AccountInfo account) {
+    final auth = widget.boot.auth;
+    if (auth == null || !account.isAnonymous) return;
+    // Гость привязывает Apple, чтобы не потерять мишку (КП 1.3). Пока
+    // Apple не настроена (`kAppleSignIn`), пункта нет.
+    if (appleSignInReady && !auth.hasApple) {
+      _game.onLinkApple = auth.signInWithApple;
+    }
+    // Гость привязывает почту к своему же кабинету (КП 1.3): тот же id —
+    // тот же мишка, монеты и вещи. После привязки пункты исчезают, а
+    // кабинет больше не гостевой — окно выхода не пугает потерей мишки.
+    _game.onLinkEmail = (email, password) async {
+      final outcome = await auth.linkEmail(email, password);
+      if (outcome == SignUpOutcome.signedIn) {
+        final was = _game.account ?? account;
+        _game
+          ..onLinkEmail = null
+          // Apple для не-гостя — уже отдельный вход, а не привязка.
+          ..onLinkApple = null
+          ..setAccount(
+            AccountInfo(
+              isAnonymous: false,
+              email: email.trim(),
+              providers: {...was.providers, 'email'},
+              playerAge: was.playerAge,
+              locale: was.locale,
+              localeChosen: was.localeChosen,
+              registeredAt: was.registeredAt,
+              emailConfirmed: true,
+            ),
+          );
+      }
+      return outcome;
+    };
   }
 
   @override
@@ -464,15 +595,7 @@ class _TeddyTalesAppState extends State<TeddyTalesApp> {
         (_) => unawaited(_reconnect()),
       );
     }
-    if (widget.boot.isOnline) {
-      _game
-        ..setGrowth(widget.boot.snapshot.growth)
-        ..setAsleep(widget.boot.snapshot.asleep)
-        ..setDaily(widget.boot.snapshot.daily)
-        ..welcomeBack = widget.boot.snapshot.welcomeBack;
-    } else if (kDemoDay) {
-      _demoDay();
-    }
+    if (!widget.boot.isOnline && kDemoDay) _demoDay();
     // Разрешение на уведомления спрашивает телефон (КП 13.1). Нет
     // сервиса или это веб — нет и вопроса «Напоминать о малыше?».
     final notifications = widget.notifications;
@@ -482,13 +605,6 @@ class _TeddyTalesAppState extends State<TeddyTalesApp> {
     // «Пропустить» и регистрация по почте заводят аккаунт с языком, на
     // котором человек видит стартовую страницу (U-01).
     SupabaseStore.signUpLocale = _language.name;
-    // Выбор этой учётки на этом телефоне, который сервер ещё не принял
-    // (не было связи, запрос не прошёл), и выбор без учётки (гостем без
-    // связи, прежней сборкой), если в кабинете своего нет, — в кабинет
-    // (U-01). Выбор другой учётки не уходит.
-    if (widget.boot.isOnline) {
-      unawaited(_languageChoice.syncWith(widget.boot.snapshot.account));
-    }
     if (notifications != null && !kIsWeb) {
       _game.onAskNotifications = () async {
         final granted = await notifications.requestPermission();
@@ -496,50 +612,13 @@ class _TeddyTalesAppState extends State<TeddyTalesApp> {
         return granted;
       };
     }
-    if (widget.boot.isOnline) _game.onDeleteAccount = _deleteAccount;
-    // Гость привязывает Apple, чтобы не потерять мишку (КП 1.3). Пока
-    // Apple не настроена (`kAppleSignIn`), пункта нет.
-    final auth = widget.boot.auth;
-    if (appleSignInReady &&
-        auth != null &&
-        widget.boot.isOnline &&
-        widget.boot.snapshot.account.isAnonymous &&
-        !auth.hasApple) {
-      _game.onLinkApple = auth.signInWithApple;
+    if (widget.boot.isOnline) {
+      _goOnline(widget.boot.snapshot, late: false);
+    } else if (widget.boot.pendingLoad case final loading?) {
+      // Открылись из кеша, не дождавшись сервера (план 12.12): тот же
+      // запрос догоняет в фоне, ответ встаёт без перезапуска.
+      unawaited(_reconnect(loading: loading));
     }
-    // Гость привязывает почту к своему же кабинету (КП 1.3): тот же id —
-    // тот же мишка, монеты и вещи. После привязки пункты исчезают, а
-    // кабинет больше не гостевой — окно выхода не пугает потерей мишки.
-    if (auth != null &&
-        widget.boot.isOnline &&
-        widget.boot.snapshot.account.isAnonymous) {
-      _game.onLinkEmail = (email, password) async {
-        final outcome = await auth.linkEmail(email, password);
-        if (outcome == SignUpOutcome.signedIn) {
-          final was = _game.account ?? widget.boot.snapshot.account;
-          _game
-            ..onLinkEmail = null
-            // Apple для не-гостя — уже отдельный вход, а не привязка.
-            ..onLinkApple = null
-            ..setAccount(
-              AccountInfo(
-                isAnonymous: false,
-                email: email.trim(),
-                providers: {...was.providers, 'email'},
-                playerAge: was.playerAge,
-                locale: was.locale,
-                localeChosen: was.localeChosen,
-                registeredAt: was.registeredAt,
-                emailConfirmed: true,
-              ),
-            );
-        }
-        return outcome;
-      };
-    }
-    _startStore();
-    if (widget.boot.isOnline) unawaited(_loadFoodPrices());
-    if (widget.boot.isOnline) unawaited(_registerPush());
     WidgetsBinding.instance.addObserver(_lifecycle);
   }
 
@@ -563,7 +642,8 @@ class _TeddyTalesAppState extends State<TeddyTalesApp> {
     final key = '$token|$locale|${kinds.join(',')}|$offset|$quiet';
     if (key == _pushSent) return;
     try {
-      await widget.boot.store.registerPushToken(
+      // Хранилище — у моста: после позднего подключения это уже сервер.
+      await _sync.store.registerPushToken(
         token: token,
         platform: 'ios',
         locale: locale,
@@ -582,7 +662,7 @@ class _TeddyTalesAppState extends State<TeddyTalesApp> {
   /// равно сервер.
   Future<void> _loadFoodPrices() async {
     try {
-      final config = await widget.boot.store.config();
+      final config = await _sync.store.config();
       FoodPrices.apply(config);
       // Порог сытости «Я сыт!» (`food_rules.refuse_at`; 0 — отказа нет).
       FoodRules.apply(config);
@@ -604,8 +684,10 @@ class _TeddyTalesAppState extends State<TeddyTalesApp> {
   StorePurchases? _purchases;
 
   void _startStore() {
-    final store = widget.boot.store;
-    if (kIsWeb || !widget.boot.isOnline || store is! SupabaseStore) return;
+    final store = _sync.store;
+    if (kIsWeb || !_online || store is! SupabaseStore || _purchases != null) {
+      return;
+    }
     final purchases = StorePurchases(
       verify: store.verifyStorePurchase,
       catalog: store.storeProducts,
@@ -729,7 +811,22 @@ class _TeddyTalesAppState extends State<TeddyTalesApp> {
       ],
       supportedLocales: AppLocalizations.supportedLocales,
       // На планшете всё крупнее (заказчик 17.11) — см. TabletScale.
-      builder: (context, child) => TabletScale(child: child!),
+      //
+      // Перезапуск (план 12.12): «Загружаем мишку…» — поверх навигатора,
+      // а не вместо `home`: уже открытая страница от смены `home` не
+      // перестраивается. Касания до кнопок под ним не доходят.
+      builder: (context, child) => TabletScale(
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            child!,
+            if (widget.loading)
+              const Positioned.fill(
+                child: AbsorbPointer(child: LoadingScreen()),
+              ),
+          ],
+        ),
+      ),
       home: !_signedIn
           ? _start()
           : _needsInternet
@@ -789,7 +886,7 @@ class _TeddyTalesAppState extends State<TeddyTalesApp> {
   /// всем прогрессом, дальше — как выход, на стартовую страницу.
   Future<bool> _deleteAccount() async {
     try {
-      await widget.boot.store.deleteAccount();
+      await _sync.store.deleteAccount();
     } on Object catch (error) {
       debugPrint('[TeddyTales] аккаунт не удалён: $error');
       return false;
@@ -833,8 +930,7 @@ class _TeddyTalesAppState extends State<TeddyTalesApp> {
   ///
   /// Только при связи: имя проверяет сервер по списку модератора, без него
   /// принять имя нельзя, а спрашивать и отказывать — хуже, чем подождать.
-  /// Сцена рождения (КП 2.1, 2.2) встанет перед этим окном, когда придёт
-  /// её анимация.
+  /// Перед ним — ролик и карточка рождения (КП 2.1, 2.2).
   void _askNameOnFirstRun() {
     if (_askedName || !_signedIn) return;
     // Веб-песочница без сервера (живое приложение в панели заказчика): после
@@ -855,9 +951,10 @@ class _TeddyTalesAppState extends State<TeddyTalesApp> {
       });
       return;
     }
-    if (widget.boot.isOnline &&
-        widget.boot.snapshot.named &&
-        widget.boot.snapshot.nameRejected) {
+    // Запуск был из кеша, а сервер догнал позже (план 12.12), — решает его
+    // ответ: имя дано или нет, отклонил ли его модератор.
+    final snapshot = _serverSnapshot ?? widget.boot.snapshot;
+    if (_online && snapshot.named && snapshot.nameRejected) {
       _askNewName();
       return;
     }
@@ -865,13 +962,16 @@ class _TeddyTalesAppState extends State<TeddyTalesApp> {
     // имени малыш «рождался» при каждом запуске. Дальше — только окно
     // имени, пока имя не дано.
     final pet = _petKey;
+    final cache = widget.boot.cache;
     final steps = firstRunSteps(
-      online: widget.boot.isOnline,
-      named: widget.boot.snapshot.named,
-      birthSeen: widget.boot.cache?.birthSeen(pet) ?? false,
+      online: _online,
+      named: snapshot.named,
+      birthSeen: cache?.birthSeen(pet) ?? false,
+      movieSeen: cache?.birthMovieSeen(pet) ?? false,
     );
     if (steps.isEmpty) return;
     final birth = steps.contains(FirstRunStep.birth);
+    final movie = steps.contains(FirstRunStep.movie);
     _askedName = true;
     // Остальные окна ждут конца первого запуска (см. GameState.onboarding).
     _game.onboarding.value = true;
@@ -884,10 +984,18 @@ class _TeddyTalesAppState extends State<TeddyTalesApp> {
         final context = _navigator.currentContext;
         if (context == null) return;
         if (birth) {
-          // «Родился малыш!» — видео рождения и карточка (КП 2.1, 2.2),
-          // потом имя. Видео ждёт согласования с Ириной — пока заглушка.
-          await showBirthIntro(context, game: _game, trait: _bear.state.trait);
-          unawaited(widget.boot.cache?.markBirthSeen(pet));
+          // Ролик рождения на весь экран, «Родился малыш!» на его золоте
+          // (КП 2.1, 2.2; раскадровка 12.12), потом имя. Ролик — один раз:
+          // отмечается, как только кончился. Готовых файлов пока нет —
+          // заглушка с субтитрами (docs/birth-scene.md).
+          await showBirthIntro(
+            context,
+            game: _game,
+            trait: _bear.state.trait,
+            movie: movie,
+            onMovieEnded: () => unawaited(cache?.markBirthMovieSeen(pet)),
+          );
+          unawaited(cache?.markBirthSeen(pet));
           if (!context.mounted) return;
         }
         await showRenamePetDialog(
@@ -908,10 +1016,11 @@ class _TeddyTalesAppState extends State<TeddyTalesApp> {
   /// Чей мишка: по нему телефон помнит, что карточку рождения уже
   /// показывал (U-08).
   String get _petKey {
-    final id = widget.boot.snapshot.petId;
+    final snapshot = _serverSnapshot ?? widget.boot.snapshot;
+    final id = snapshot.petId;
     return id.isNotEmpty
         ? id
-        : widget.boot.snapshot.profile.birthAt.toUtc().toIso8601String();
+        : snapshot.profile.birthAt.toUtc().toIso8601String();
   }
 
   /// Модератор отклонил имя в панели (КП 15.6): сервер вернул «Мой
