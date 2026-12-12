@@ -1,4 +1,5 @@
-"""Проверки правок лица по разбору 11.12 (О1, О2, О4).
+"""Проверки правок лица по разбору 11.12 (О1, О2, О4) и по листам для
+Ирины 12.12 (А1, Б1, Б2, В).
 
     python3 tool/rive/test_face_checks.py
 """
@@ -10,7 +11,9 @@ import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import chin  # noqa: E402
+import clips_bonus_v2 as cb  # noqa: E402
 import face_v2 as fv  # noqa: E402
+import mouth  # noqa: E402
 import rebuild_rig as rr  # noqa: E402
 
 
@@ -127,6 +130,147 @@ def test_chin_locate_barycentric():
     t, lam = chin._locate(P, tri, np.array([8.0, 9.0]))
     assert t == 1 and np.allclose((lam[:, None] * P[tri[t]]).sum(0), [8.0, 9.0])
     assert chin._locate(P, tri, np.array([20.0, 3.0])) is None
+
+
+# --- Листы для Ирины 12.12 ---------------------------------------------------
+def _sample(keys, end, swap):
+    """Каналы глаз по ключам выражений, как `face_v2.face`: через кадр (и
+    каждый кадр в окне смены, если swap) → прореженные дорожки."""
+    rr.BEAD_H = 17
+    ks = [(k[0], dict(k[1]), k[2] if len(k) > 2 else rr.EI) for k in keys]
+    params = sorted({p for _, ex, _ in ks for p in ex})
+    curves = {p: [(f, ex.get(p, 0.0), ez) for f, ex, ez in ks] for p in params}
+    frames = sorted(set(range(0, end + 1, 2)) | {f for f, _, _ in ks}
+                    | (fv._swap_frames(curves, end) if swap else set()))
+    samples = {}
+    for fr in frames:
+        ex = {p: rr.track_at(curves[p], fr) for p in params}
+        for c, v in fv.channels(ex).items():
+            samples.setdefault(c, {})[fr] = v
+    if swap:
+        fv._line_first(curves, params, samples, frames)
+    final = {}
+    for c in [(f'bead_{s}', fv.Y) for s in fv.SIDES] + [(f'face_arc_{s}', fv.OP) for s in fv.SIDES] + [
+            ('face_shut', fv.OP)]:
+        if c in samples:
+            pts = [(fr, samples[c].get(fr, 0.0)) for fr in frames]
+            final[c] = rr._simplify(pts, fv.TOL_OP if c[0].startswith('face_') else rr._TOL.get(c[1], 0.001))
+    return curves, params, final
+
+
+# «Гладим» закрывает глаз в дужку за 6 кадров с плавным началом (`pet_face_keys`)
+PET_KEYS = [(0, {}), (6, {'arc': 0.6, 'arch': 4.5}, rr.EO), (18, {'arc': 1.0, 'arch': 4.5}, rr.EO), (38, {'arc': 1.0})]
+
+
+def test_pet_face_bead_on_the_arc_line():
+    # Б2: через кадр на кадре 3 дужка видна наполовину, бусина на 3 px выше
+    curves, params, final = _sample(PET_KEYS, 38, swap=False)
+    try:
+        fv._check_line(curves, params, final, 38, 'старое')
+    except SystemExit as e:
+        assert '(3' in str(e), str(e)
+    else:
+        raise AssertionError('две черты «Гладим» не пойманы')
+    # каждый кадр в окне смены + дужка только над бусиной на линии — и в
+    # полукадрах (120 Гц) бусина на линии
+    curves, params, final = _sample(PET_KEYS, 38, swap=True)
+    fv._check_line(curves, params, final, 38, 'новое')
+    arc = final[('face_arc_l', fv.OP)]
+    bead = final[('bead_l', fv.Y)]
+    for i in range(0, 2 * 12):
+        fr = i / 2
+        if fv._lin_at(arc, fr) > 0.05:
+            assert abs(fv._lin_at(bead, fr) - fv.ARC_DY) < 0.5, (fr, fv._lin_at(bead, fr))
+
+
+def test_swap_frames_only_where_the_eye_changes():
+    curves = {'arc': [(0, 0.0, rr.EI), (6, 0.6, rr.EO), (18, 1.0, rr.EO), (38, 1.0, None)]}
+    fr = fv._swap_frames(curves, 38)
+    assert {1, 2, 3, 4, 5} <= fr
+    assert not fr & set(range(12, 39))           # глаз закрыт — через кадр, как было
+    assert fv._swap_frames({'sq': [(0, 0.0, rr.EI), (10, 1.0, None)]}, 10) == set()
+
+
+def _anim(ab, name, dur, tracks):
+    an = ET.SubElement(ab, 'LinearAnimation', {'name': name, 'duration': str(dur)})
+    for (oid, key), keys in tracks.items():
+        ko = ET.SubElement(an, 'KeyedObject', {'objectId': oid})
+        kp = ET.SubElement(ko, 'KeyedProperty', {'propertyKey': str(key)})
+        for f, v in keys:
+            ET.SubElement(kp, 'KeyFrameDouble', {'frame': str(f), 'value': str(v), 'interpolationType': 'linear'})
+    return an
+
+
+def test_check_shut_arc_catches_two_lines():
+    rr.E_IDS.clear()
+    rr.E_IDS.update({'face_shut': 'sh', 'face_arc_l': 'al', 'face_arc_r': 'ar'})
+    root = ET.Element('File')
+    ab = ET.SubElement(root, 'Artboard')
+    # «Потянулась» до правки: черта сна гаснет, дужки проявляются встречно
+    _anim(ab, 'idle_bonus_1', 180, {('sh', 18): [(0, 0), (140, 1), (146, 1), (148, 0)],
+                                    ('al', 18): [(0, 0), (144, 0), (146, 1)], ('ar', 18): [(0, 0)]})
+    try:
+        fv.check_shut_arc(root)
+    except SystemExit as e:
+        assert 'idle_bonus_1' in str(e)
+    else:
+        raise AssertionError('черта и дужка вместе не пойманы')
+    # через щёлочку: черта погасла раньше, чем проявились дужки
+    root = ET.Element('File')
+    ab = ET.SubElement(root, 'Artboard')
+    _anim(ab, 'idle_bonus_1', 180, {('sh', 18): [(0, 0), (140, 1), (142, 1), (145, 0)],
+                                    ('al', 18): [(0, 0), (149, 0), (151, 1)], ('ar', 18): [(0, 0)]})
+    fv.check_shut_arc(root)
+
+
+def _hump_loop(tol):
+    """Датчик зевка «Любознательной»: горб 0,4 на 6,4 с, отсчёты через 6
+    кадров, прорежен с допуском tol; картинка — по точному горбу."""
+    frames = list(range(0, 721, 6))
+    h = [(f, 0.4 * rr.mbump(f % 720, 385, 45)) for f in frames]
+    return rr._simplify(h, tol), [(f, min(1.0, v / rr.MOUTH_SWAP)) for f, v in h]
+
+
+def test_sensors_keep_their_shape():
+    # В: с допуском костей (0,05) спад горба стирался — датчик тянулся к
+    # нулю до конца петли (рот «включён» ещё 5 с); датчик — с SENSOR_TOL
+    for tol, ok in ((rr._TOL[rr._Y], False), (fv.SENSOR_TOL, True)):
+        sens, _ = _hump_loop(tol)
+        assert (fv._lin_at(sens, 450) < 0.02) is ok, (tol, fv._lin_at(sens, 450))
+    assert fv.is_sensor('mh_yawn') and fv.is_sensor('es_l') and not fv.is_sensor('face_shut')
+
+
+def test_check_mouth_sensors_catches_a_mouth_without_picture():
+    rr.E_IDS.clear()
+    rr.E_IDS.update({'mouth_rest_img': 'rest', 'mh_yawn': 'hy', 'mouth_yawn_img': 'iy'})
+    kinds = list(mouth.KINDS)
+    mouth.KINDS[:] = ['yawn']
+    try:
+        for tol, ok in ((rr._TOL[rr._Y], False), (fv.SENSOR_TOL, True)):
+            sens, img = _hump_loop(tol)
+            root = ET.Element('File')
+            ab = ET.SubElement(root, 'Artboard')
+            _anim(ab, 'idle_trait_curious', 720, {('hy', 91): sens, ('iy', 18): rr._simplify(img, fv.TOL_OP)})
+            try:
+                fv.check_mouth_sensors(root)
+            except SystemExit as e:
+                assert not ok and 'idle_trait_curious' in str(e), str(e)
+            else:
+                assert ok, 'датчик без картинки не пойман'
+    finally:
+        mouth.KINDS[:] = kinds
+
+
+def test_bonus_clips_do_not_key_the_idle_blink():
+    # А1: клип с лицом ключует набор лица петель, но не узлы моргания покоя
+    cb._FACE_SET.clear()
+    cb._FACE_SET.update({('b1', rr.Emo.Y): 20.0})
+    try:
+        dur, ch = cb.own_face(100, {})
+        assert set(ch) == {('b1', rr.Emo.Y)}
+        assert not hasattr(cb, '_blink_rest')
+    finally:
+        cb._FACE_SET.clear()
 
 
 if __name__ == '__main__':

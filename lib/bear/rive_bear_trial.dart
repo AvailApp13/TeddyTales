@@ -1685,9 +1685,24 @@ final class _TrialPainter extends BasicArtboardPainter {
       if (out == null || _outT >= out.duration) {
         _finishOut();
       } else {
-        out
-          ..time = _outT
-          ..apply(mix: 1);
+        // Г: в настроении с непокойными глазами — гаснет вокруг места, где
+        // глаза открываются, а не держится с силой 1 до конца
+        var mix = 1.0;
+        final early = _early(_outExit, out, _outT, 0);
+        if (early != null) {
+          final (from, to) = early;
+          mix = Curves.easeInOut.transform(
+            (to <= from ? 0.0 : (to - _outT) / (to - from)).clamp(0.0, 1.0),
+          );
+        }
+        if (early != null && _outT >= early.$2) {
+          // погас: кости `pet_out` уже в покое (`_earlyBase`), глаза — петли
+          _outOn = false;
+        } else {
+          out
+            ..time = _outT
+            ..apply(mix: mix);
+        }
       }
     }
     // наклон к пальцу: цель — усреднённое положение пальца (0,35 с),
@@ -2094,13 +2109,17 @@ final class _TrialPainter extends BasicArtboardPainter {
   // закрытым (дужки, черта сна, щёлочка тяжёлого века — датчик
   // `es_<сторона>`), черта моргания мигала поверх «волоском» и «царапиной».
   // Тогда поверх всего — клип `eye_still_<сторона>`: глаз без моргания.
-  // Решение — в начале моргания, до его конца ([EyeBlinkGate]). Нет
-  // датчиков (прежние файлы) — ничего не делает.
-  final List<(Component, Component, Animation, EyeBlinkGate)> _eyes = [];
+  // Решение — в начале моргания, до его конца ([EyeBlinkGate]). Листы для
+  // Ирины 12.12 (А1, А2): под клипом с лицом моргание покоя гаснет целиком
+  // (клип моргает сам), решение — по петле до клипа и по итогу смеси, и
+  // по высоте обёртки бусины; второе моргание двойного решается заново
+  // (датчик моргания `eb_<сторона>`). Нет датчиков (прежние файлы) —
+  // ничего не делает.
+  final List<_Eye> _eyes = [];
 
   void _loadEyes(Artboard artboard) {
-    for (final (_, _, still, _) in _eyes) {
-      still.dispose();
+    for (final eye in _eyes) {
+      eye.still.dispose();
     }
     _eyes.clear();
     for (final side in const ['l', 'r']) {
@@ -2111,18 +2130,164 @@ final class _TrialPainter extends BasicArtboardPainter {
         still?.dispose();
         continue;
       }
-      _eyes.add((sensor, drop, still, EyeBlinkGate()));
+      _eyes.add(
+        _Eye(
+          sensor: sensor,
+          drop: drop,
+          blink: artboard.component('eb_$side'),
+          wrap: artboard.component('e_bead_$side'),
+          still: still,
+        ),
+      );
+    }
+    final normal = _moods['mood_normal'];
+    if (normal != null && _eyes.isNotEmpty) {
+      normal
+        ..time = 0
+        ..apply(mix: 1);
+      for (final eye in _eyes) {
+        eye.heightRest = eye.wrap?.scaleY ?? 1;
+      }
     }
   }
 
+  /// Какой клип играет с лицом (для гашения моргания) — нашлось при
+  /// загрузке ([_measureEyes]).
+  bool get _faceOn =>
+      (_clip != null && _faceClips.contains(_clip)) ||
+      _petting ||
+      _outOn ||
+      _face != null;
+
   void _resolveEyes() {
-    for (final (sensor, drop, still, gate) in _eyes) {
-      if (gate.step(closed: sensor.y, drop: drop.y)) {
-        still
+    final faceClip = _faceOn;
+    for (final eye in _eyes) {
+      final mute = EyeBlinkGate.muteFor(
+        faceClip: faceClip,
+        closedLoop: eye.closedLoop,
+        closedNow: eye.sensor.y,
+        height: (eye.wrap?.scaleY ?? eye.heightRest) / eye.heightRest,
+      );
+      final drop = eye.drop.y;
+      // датчика моргания нет (прежний файл) — бусина погасла, когда
+      // опустилась почти до черты
+      final bead = eye.blink?.y ?? (drop >= 4 ? 0.0 : 1.0);
+      if (eye.gate.step(mute: mute, drop: drop, bead: bead)) {
+        eye.still
           ..time = 0
           ..apply(mix: 1);
       }
     }
+  }
+
+  // --- Г «проснулся на миг» (листы для Ирины 12.12) ------------------------
+  // Клип с лицом возвращает глаза в покой обычного настроения (круглая
+  // бусина) раньше своего конца, а выходит из смеси только в самом конце:
+  // в сонном (грустном, голодном…) настроении глаза на 0,3–0,4 с
+  // распахивались круглыми и снова сужались. Теперь при загрузке у каждого
+  // клипа с лицом меряется, когда его глаза начинают возвращаться к покою
+  // ([eyesReturn]); если в этот момент глаза петли не как в покое, клип
+  // гаснет вокруг этого места ([earlyExitWindow]) — глаза идут из
+  // выражения клипа прямо в глаза петли. Хвост движения тела в таких
+  // настроениях гаснет вместе с ним. «Гладим» (`pet_out`) — так же.
+
+  /// Клипы с лицом: ключуют датчик глаза.
+  final Set<Animation> _faceClips = {};
+
+  /// Когда глаза клипа начинают возвращаться к покою, с.
+  final Map<Animation, double> _eyesBack = {};
+
+  /// Глаза клипа в его последнем кадре (покой обычного настроения).
+  final Map<Animation, List<EyeLook>> _eyesRestOf = {};
+
+  /// Глаза петли в этом кадре — до клипа ([advance]).
+  List<EyeLook> _loopLook = const [];
+
+  /// Глаза петли отличаются от покоя больше этого — ранний выход.
+  static const double _eyesDifferAt = 0.1;
+
+  final _EarlyExit _clipExit = _EarlyExit();
+  final _EarlyExit _outExit = _EarlyExit();
+
+  void _measureEyes() {
+    _faceClips.clear();
+    _eyesBack.clear();
+    _eyesRestOf.clear();
+    if (_eyes.isEmpty) return;
+    final probe = _eyes.first.sensor;
+    const step = 1 / 30;
+    for (final clip in [..._clips.values, ?_petOut]) {
+      probe.y = -7;
+      clip
+        ..time = 0
+        ..apply(mix: 1);
+      final keyed = (probe.y + 7).abs() > 1e-6;
+      if (keyed) {
+        _faceClips.add(clip);
+        clip
+          ..time = clip.duration
+          ..apply(mix: 1);
+        final rest = [for (final eye in _eyes) eye.look()];
+        _eyesRestOf[clip] = rest;
+        final dev = <double>[];
+        var found = false;
+        var top = 0.0;
+        for (var t = clip.duration; t >= 0; t -= step) {
+          clip
+            ..time = t
+            ..apply(mix: 1);
+          final d = eyesDifference([for (final eye in _eyes) eye.look()], rest);
+          dev.add(d);
+          if (!found) {
+            found = d >= 0.02;
+            top = d;
+          } else if (d > top + 1e-3) {
+            top = d;
+          } else {
+            break;
+          }
+        }
+        final back = eyesReturn(dev, clip.duration, step);
+        if (back != null) _eyesBack[clip] = back.$1;
+      }
+      clip
+        ..time = 0
+        ..apply(mix: 1);
+    }
+    probe.y = 0;
+  }
+
+  /// Ранний выход идёт — кости клипа в покой до петель (последний кадр
+  /// клипа с силой 1), время клипа не трогается. [time] — время клипа,
+  /// если оно хранится не в нём самом (`pet_out`); null у `pet_out` —
+  /// выход не идёт.
+  void _earlyBase(Animation? clip, _EarlyExit exit, double? time) {
+    if (clip == null || exit.activeFor(clip) == null) return;
+    if (identical(clip, _petOut) && time == null) return;
+    final t = clip.time;
+    clip
+      ..time = clip.duration
+      ..apply(mix: 1)
+      ..time = t;
+  }
+
+  /// Окно раннего выхода клипа в момент [t] — если оно действует (Г).
+  (double, double)? _early(
+    _EarlyExit exit,
+    Animation clip,
+    double t,
+    double normalOut,
+  ) {
+    final back = _eyesBack[clip];
+    final rest = _eyesRestOf[clip];
+    if (back == null || rest == null) return null;
+    return exit.window(
+      clip,
+      t,
+      eyesBack: back,
+      normalOut: normalOut,
+      loopDiffers: () => eyesDifference(_loopLook, rest) > _eyesDifferAt,
+    );
   }
 
   // --- Поднятые лапки (`docs/paws/plan.md`, п. 2.4, Р6; этап А2) ------------
@@ -2638,6 +2803,9 @@ final class _TrialPainter extends BasicArtboardPainter {
     final armClip = _armPose?.clip;
     _armAnim = armClip == null ? null : artboard.animationNamed(armClip);
     _measureMouths();
+    _measureEyes();
+    _clipExit.clear();
+    _outExit.clear();
     // эмоция пришла, пока файл грузился, — играет сейчас
     final pending = _pending;
     _pending = null;
@@ -2663,6 +2831,12 @@ final class _TrialPainter extends BasicArtboardPainter {
     // Разбивку покоя запускаем до петли: сброс в покой при запуске
     // (`play` → `petCancel`) петля в этом же кадре перекроет.
     _advanceQuiet(elapsedSeconds);
+    // Г: клип и «Гладим» гаснут раньше обычного — их кости, которых не
+    // ключуют покой и петли, сначала ставятся в покой (последний кадр
+    // клипа), а клип ложится поверх с силой: иначе при малой силе значения
+    // копились бы от кадра к кадру и тело застывало в позе клипа
+    _earlyBase(_clip, _clipExit, null);
+    _earlyBase(_petOut, _outExit, _outOn ? _outT : null);
     final idle = seated ? (_calm ?? _idle) : _idle;
     idle?.advanceAndApply(elapsedSeconds * _idleSpeed());
     // О6: под «Вздохнул», «Потянулся», «Прислушался» дыхание покоя — 20 %
@@ -2679,12 +2853,20 @@ final class _TrialPainter extends BasicArtboardPainter {
     final clip = _clip;
     if (clip != null) {
       clip.advance(elapsedSeconds);
-      if (clip.duration - clip.time <= 0) {
+      final early = _clipExit.activeFor(clip);
+      if (clip.duration - clip.time <= 0 ||
+          (early != null && clip.time >= early.$2)) {
         _rest(clip);
         _clip = null;
       }
     }
     _advanceMood(elapsedSeconds);
+    // глаза петли — до клипа: по ним решаются моргание (А2) и ранний
+    // выход клипа (Г)
+    _loopLook = [for (final eye in _eyes) eye.look()];
+    for (final eye in _eyes) {
+      eye.closedLoop = eye.sensor.y;
+    }
     final live = _clip;
     _quietBreathW = 0;
     if (live != null) {
@@ -2700,12 +2882,18 @@ final class _TrialPainter extends BasicArtboardPainter {
           (closeAt == null
               ? 0.35
               : math.min(0.9, live.duration - closeAt + 0.25));
-      final w = clipEdgeWeight(
-        live.time,
-        live.duration,
-        face?.blendIn ?? 0.35,
-        outLen,
-      );
+      final blendIn = face?.blendIn ?? 0.35;
+      var w = clipEdgeWeight(live.time, live.duration, blendIn, outLen);
+      final early = _early(_clipExit, live, live.time, outLen);
+      if (early != null) {
+        final (from, to) = early;
+        final rise = blendIn <= 0 ? 1.0 : live.time / blendIn;
+        final fall = to <= from ? 0.0 : (to - live.time) / (to - from);
+        w = math.min(
+          w,
+          Curves.easeInOut.transform(math.min(rise, fall).clamp(0.0, 1.0)),
+        );
+      }
       live.apply(mix: w);
       if (face != null && face.quietBreath) _quietBreathW = w;
     }
@@ -2773,8 +2961,8 @@ final class _TrialPainter extends BasicArtboardPainter {
     _eyesShut?.dispose();
     _mouthZero?.dispose();
     _armAnim?.dispose();
-    for (final (_, _, still, _) in _eyes) {
-      still.dispose();
+    for (final eye in _eyes) {
+      eye.still.dispose();
     }
     for (final clip in [
       ..._moods.values,
@@ -2786,6 +2974,91 @@ final class _TrialPainter extends BasicArtboardPainter {
       clip.dispose();
     }
     super.dispose();
+  }
+}
+
+/// Глаз для [_TrialPainter._resolveEyes]: датчики, обёртка бусины, клип
+/// «глаз без моргания» и решение о моргании.
+class _Eye {
+  _Eye({
+    required this.sensor,
+    required this.drop,
+    required this.blink,
+    required this.wrap,
+    required this.still,
+  });
+
+  /// Датчик закрытости `es_<s>` (y: 0 — открыт, 1 — закрыт).
+  final Component sensor;
+
+  /// Узел опускания бусины морганием покоя `e_bead_<s>_idle` (y, px).
+  final Component drop;
+
+  /// Датчик моргания `eb_<s>` (y — прозрачность бусины моргания); null —
+  /// прежний файл.
+  final Component? blink;
+
+  /// Обёртка бусины `e_bead_<s>` (высота — scaleY, сдвиг вниз — y).
+  final Component? wrap;
+
+  final Animation still;
+  final EyeBlinkGate gate = EyeBlinkGate();
+
+  /// Датчик закрытости по петле настроения — до клипа, в этом кадре.
+  double closedLoop = 0;
+
+  /// Высота обёртки в покое (`mood_normal`).
+  double heightRest = 1;
+
+  EyeLook look() => EyeLook(
+    closed: sensor.y,
+    height: wrap?.scaleY ?? 1,
+    drop: wrap?.y ?? 0,
+  );
+}
+
+/// Ранний выход одного клипа (Г, листы для Ирины 12.12): окно считается,
+/// когда клип начался, решение «раньше или как обычно» — в начале окна, по
+/// глазам петли в этот момент, и держится до конца клипа (сила клипа без
+/// скачков).
+class _EarlyExit {
+  Animation? _clip;
+  double _t = 0;
+  (double, double)? _window;
+  bool? _early;
+
+  /// Окно, если ранний выход действует для [clip] в момент [t].
+  (double, double)? window(
+    Animation clip,
+    double t, {
+    required double eyesBack,
+    required double normalOut,
+    required bool Function() loopDiffers,
+  }) {
+    if (!identical(_clip, clip) || t + 1e-9 < _t) {
+      _clip = clip;
+      _early = null;
+      _window = earlyExitWindow(
+        eyesBack: eyesBack,
+        duration: clip.duration,
+        normalOut: normalOut,
+      );
+    }
+    _t = t;
+    final win = _window;
+    if (win == null) return null;
+    if (_early == null && t >= win.$1) _early = loopDiffers();
+    return _early == true ? win : null;
+  }
+
+  /// Решено ли гасить [clip] раньше (без пересчёта).
+  (double, double)? activeFor(Animation? clip) =>
+      clip != null && identical(_clip, clip) && _early == true ? _window : null;
+
+  void clear() {
+    _clip = null;
+    _early = null;
+    _window = null;
   }
 }
 

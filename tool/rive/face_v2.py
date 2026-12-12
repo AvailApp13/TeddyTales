@@ -1432,6 +1432,15 @@ def parts(ctx):
         ab.insert(0, ET.Element('RootBone', {'x': '0', 'y': '0', 'length': '0', 'name': f'es_{s}', 'id': eid}))
         rr.E_IDS[f'es_{s}'] = eid
         rr.E_REST[f'es_{s}'] = dict(x=0.0, y=0.0)
+    # датчики моргания покоя `eb_<сторона>` (листы для Ирины 12.12, А1):
+    # невидимые кости, их y — прозрачность бусины в `idle_life` (1 — видна,
+    # 0 — погасла под чертой моргания). Ключует только покой (`_idle_own`).
+    # По ним приложение видит конец каждого моргания — и второе моргание
+    # двойного решает заново (`EyeBlinkGate`); у `Component` прозрачности нет.
+    for s in 'lr':
+        eid = nid()
+        ab.insert(0, ET.Element('RootBone', {'x': '0', 'y': '1', 'length': '0', 'name': f'eb_{s}', 'id': eid}))
+        IDLE_OWN[f'eb_{s}'] = eid
 
 
 def prune(img):
@@ -1540,6 +1549,7 @@ def install(geom):
         _eye_still(ab, idle)
     rr.sleep_clips = sleep_clips
     rr.EYE_FAMILY = lambda name: family(name) == 'eyes'
+    rr.CHECKS.extend([check_shut_arc, check_mouth_sensors])
     import chin
     rr.POST.append(chin.check)
     rr.saccades = saccades
@@ -1676,6 +1686,13 @@ def _idle_own(idle):
         for k in kp:
             ET.SubElement(nkp, 'KeyFrameDouble', {'value': rr.fmt(1 - float(k.get('value', '0'))),
                                                   'frame': k.get('frame', '0'), 'interpolationType': 'linear'})
+        # датчик моргания: та же прозрачность бусины (y кости — ключ 91)
+        if f'eb_{s}' in IDLE_OWN:
+            eko = ET.SubElement(idle, 'KeyedObject', {'objectId': IDLE_OWN[f'eb_{s}']})
+            ekp = ET.SubElement(eko, 'KeyedProperty', {'propertyKey': '91'})
+            for k in kp:
+                ET.SubElement(ekp, 'KeyFrameDouble', {'value': k.get('value', '0'), 'frame': k.get('frame', '0'),
+                                                      'interpolationType': 'linear'})
 
 
 # --- Клипы: рты-линии → позы шва ---------------------------------------------
@@ -1732,12 +1749,15 @@ def _patch_emo():
 
     def build_moods():
         """Петли — с прореженными дорожками (точка, которую соседи дают с
-        погрешностью меньше `_TOL`, не нужна; концы петли на месте)."""
+        погрешностью меньше `_TOL`, не нужна; концы петли на месте).
+        Датчики `mh_*`, `es_*` — с допуском SENSOR_TOL (В, листы 12.12)."""
         out = build_moods0()
+        sensors = {i for n, i in rr.E_IDS.items() if is_sensor(n)}
         for name, (dur, ch) in out.items():
             for k, frames in ch.items():
                 if len(frames) > 2:
-                    tol = TOL_OP if k[1] == OP else rr._TOL.get(k[1], 0.001)
+                    tol = (SENSOR_TOL if k[0] in sensors else TOL_OP if k[1] == OP
+                           else rr._TOL.get(k[1], 0.001))
                     pts = rr._simplify([(f, v) for f, v, _ in frames], tol)
                     ch[k] = [(f, v, rr.LIN) for f, v in pts]
         return out
@@ -2033,8 +2053,241 @@ def fade(e, name, pts, rest=0.0):
 
 
 TOL_OP = 0.01
+# Датчики (`mh_<вид>` — насколько раскрыт рот, `es_<сторона>` — насколько
+# закрыт глаз) прореживаются почти без погрешности (листы для Ирины 12.12,
+# В): с допуском костей (`rr._TOL`, 0,05 — «пикселя») жадное прореживание
+# «ползло» по невидимому датчику 0…0,4 и стирало спад горба — у
+# «Любознательной» датчик зевка держался выше порога ещё 5 с после того, как
+# рот закрылся, и приложение все 5 с показывало его закрытую картинку вместо
+# ротика ∧. Приложение решает по датчикам, поэтому они — точно как рот и глаз.
+SENSOR_TOL = 0.001
+
+
+def is_sensor(name):
+    """Невидимый датчик: по нему решает приложение (рты, моргание)."""
+    return name.startswith(('mh_', 'es_'))
+
+
 # «надулся» (`puff`, «Обида», заказчик 11.12): щёки шире на 12 %, мордочка на 5 %
 PUFF_CHEEK, PUFF_MUZZLE = 0.12, 0.05
+
+# Б2 (листы для Ирины 12.12, «Гладим» 0,05 с): выражение считалось через
+# кадр, а ключи между отсчётами — линейные. «Гладим» закрывает глаз в
+# дужку за 4 кадра: на кадре 3 дужка уже видна наполовину, а сплющенная
+# бусина ещё на 3 px выше её линии — две черты на один кадр. Там, где глаз
+# проходит окно смены «бусина ↔ черта сна или дужка» (закрытость больше 0 и
+# меньше SWAP_FINE), каналы считаются каждый кадр; после прореживания
+# лишних ключей не остаётся. Сборка проверяет (`_check_line`): пока черта
+# или дужка видна частично, бусина на её линии.
+SWAP_FINE = 0.55
+LINE_TOL = 0.5                  # px: бусина на линии черты / дужки — в кадре
+# между кадрами (полукадр, 120 Гц): допуск шире — быстрое моргание клипа
+# (черта сна за 1–2 кадра, «Испуг», «Огорчение», «Растерянность») проходит
+# окно смены между двумя кадрами, и бусина там ≈ 1 px выше черты той же
+# толщины — читается одной чертой; три пикселя «Гладим» (Б2) — ловятся
+LINE_TOL_HALF = 1.5
+
+
+def _closure(curves, fr, s):
+    """Закрытость глаза s в кадре fr: черта сна или дужка (что больше)."""
+    v = lambda p: rr.track_at(curves[p], fr) if p in curves else 0.0
+    return max(v('shut'), v('arc') + v(f'arc_{s}'))
+
+
+def _swap_frames(curves, end):
+    """Кадры, где глаз в окне смены (и соседние): там каналы — каждый кадр."""
+    if not any(p in curves for p in ('shut', 'arc', 'arc_l', 'arc_r')):
+        return set()
+    out, prev = set(), None
+    for fr in range(end + 1):
+        now = tuple(_closure(curves, fr, s) for s in SIDES)
+        zone = tuple(0 if c <= 1e-4 else (1 if c < SWAP_FINE else 2) for c in now)
+        if 1 in zone or (prev is not None and zone != prev):
+            out.update(f for f in (fr - 1, fr, fr + 1) if 0 <= f <= end)
+        prev = zone
+    return out
+
+
+def _line_y(curves, params, fr, s, op_name):
+    """Где бусина глаза s стоит под чертой сна (`face_shut`) или дужкой
+    (`face_arc_<s>`) в кадре fr: сдвиг y выражения с закрытостью не меньше
+    EYE_SWAP[0]."""
+    on = {p: rr.track_at(curves[p], fr) for p in params}
+    if op_name == 'face_shut':
+        on['shut'] = max(on.get('shut', 0.0), EYE_SWAP[0])
+    else:
+        on[f'arc_{s}'] = on.get(f'arc_{s}', 0.0) + max(0.0, EYE_SWAP[0] - _side(on, 'arc', s))
+    return channels(on).get((f'bead_{s}', Y), 0.0)
+
+
+def _line_first(curves, params, samples, frames):
+    """Б2: черта сна и дужка проявляются (и гаснут) только между кадрами, в
+    которых бусина уже стоит на их линии. Иначе между отсчётами (120 Гц на
+    iPhone — полукадры) дужка видна, а бусина ещё выше линии — две черты.
+    Где бусина ещё не дошла, прозрачность черты / дужки в этом кадре — 0:
+    на месте глаза плоская тёмная бусина на линии (не тоньше SQ_MIN_H —
+    пустого кадра нет). Если бусина там уже тоньше (закрытость ≥ EYE_OFF[0]),
+    прозрачность не трогаем — иначе кадр пустой."""
+    order = sorted(frames)
+    for op_name, sides in [('face_shut', SIDES)] + [(f'face_arc_{s}', (s,)) for s in SIDES]:
+        ops = samples.get((op_name, OP))
+        if not ops:
+            continue
+        for i, fr in enumerate(order):
+            if ops.get(fr, 0.0) <= 0.0:
+                continue
+            if any(_closure(curves, fr, s) >= EYE_OFF[0] for s in sides):
+                continue
+            near = [order[j] for j in (i - 1, i, i + 1) if 0 <= j < len(order)]
+            off_line = any(abs(samples.get((f'bead_{s}', Y), {}).get(f, 0.0) - _line_y(curves, params, f, s, op_name))
+                           > 0.05 for s in sides for f in near)
+            if off_line:
+                ops[fr] = 0.0
+
+
+def _lin_at(pts, fr):
+    """Значение ломаной [(кадр, значение)] в кадре fr."""
+    if fr <= pts[0][0]:
+        return pts[0][1]
+    for (f0, v0), (f1, v1) in zip(pts, pts[1:]):
+        if f0 <= fr <= f1:
+            return v0 + (v1 - v0) * (fr - f0) / max(1e-9, f1 - f0)
+    return pts[-1][1]
+
+
+def _check_line(curves, params, final, end, where):
+    """Б2: в каждом кадре и полукадре, где черта сна или дужка видна
+    частично (0,1…0,9), бусина (её сдвиг y в ключах) стоит на линии этой
+    черты или дужки (`_line_y`) с точностью LINE_TOL (в полукадре —
+    LINE_TOL_HALF). Иначе — ошибка сборки."""
+    bad = []
+    for i in range(2 * end + 1):
+        fr = i / 2
+        for s in SIDES:
+            bead = final.get((f'bead_{s}', Y))
+            if bead is None:
+                continue
+            for op_name in ('face_shut', f'face_arc_{s}'):
+                ops = final.get((op_name, OP))
+                op = _lin_at(ops, fr) if ops else 0.0
+                if not 0.1 < op < 0.9:
+                    continue
+                if i % 2:
+                    # глаз проскочил окно смены целиком между двумя кадрами
+                    # (моргание за 2 кадра в рывке «Вздрогнул»): ключи только
+                    # в целых кадрах, ровнее не сделать — читается морганием
+                    c0, c1 = (_closure(curves, f, s) for f in (i // 2, i // 2 + 1))
+                    if min(c0, c1) < EYE_SWAP[0] and max(c0, c1) >= EYE_OFF[0]:
+                        continue
+                want = _line_y(curves, params, fr, s, op_name)
+                got = _lin_at(bead, fr)
+                if abs(got - want) > (LINE_TOL if i % 2 == 0 else LINE_TOL_HALF):
+                    bad.append((fr, s, op_name, round(got, 2), round(want, 2), round(op, 2)))
+    if bad:
+        raise SystemExit(f'{where}: бусина не на линии черты / дужки (кадр, глаз, слой, y, линия, видна): '
+                         + ', '.join(map(str, bad[:8])) + f' — всего {len(bad)}')
+
+
+def _xml_track(kp):
+    """Ключи свойства из сцены → [(кадр, значение, кривая)] как у `rr.track_at`."""
+    out = []
+    for k in kp.findall('KeyFrameDouble'):
+        it = k.get('interpolationType', 'linear')
+        if it == 'hold':
+            ease = None
+        elif it == 'cubic':
+            c = k.find('CubicEaseInterpolator')
+            ease = ' '.join(c.get(a, '0') for a in ('x1', 'y1', 'x2', 'y2')) if c is not None else rr.LIN
+        else:
+            ease = rr.LIN
+        out.append((int(k.get('frame', '0')), float(k.get('value', '0')), ease))
+    return sorted(out, key=lambda t: t[0])
+
+
+def _anim_tracks(an, wanted):
+    """{(id, ключ): ключи} нужных свойств анимации."""
+    out = {}
+    for ko in an.findall('KeyedObject'):
+        for kp in ko.findall('KeyedProperty'):
+            key = (ko.get('objectId'), int(kp.get('propertyKey')))
+            if key in wanted:
+                out[key] = _xml_track(kp)
+    return out
+
+
+CHECK_SKIP = ('mop_', 'eye_still_', 'pose_', 'aop_', 'face_demo')
+
+
+def check_shut_arc(root):
+    """Б1 (листы для Ирины 12.12, «Потянулась» 2,45 с): ни в одном кадре
+    (и полукадре) клипа или петли черта сна и дужка не видны обе больше
+    0,1 — иначе на глазу две черты. Ошибка сборки."""
+    shut = (rr.E_IDS['face_shut'], OP)
+    arcs = [(rr.E_IDS[f'face_arc_{s}'], OP) for s in SIDES]
+    bad = []
+    for an in root.iter('LinearAnimation'):
+        if an.get('name', '').startswith(CHECK_SKIP):
+            continue
+        tr = _anim_tracks(an, {shut, *arcs})
+        if shut not in tr or not any(a in tr for a in arcs):
+            continue
+        dur = int(an.get('duration', '0'))
+        for i in range(2 * dur + 1):
+            fr = i / 2
+            a = max(rr.track_at(tr[k], fr) for k in arcs if k in tr)
+            if min(rr.track_at(tr[shut], fr), a) > 0.1:
+                bad.append((an.get('name'), fr))
+                break
+    if bad:
+        raise SystemExit('черта сна и дужка видны обе (клип, кадр): ' + ', '.join(map(str, bad)))
+    print('check_shut_arc: ok')
+
+
+def check_mouth_sensors(root, swap=rr.MOUTH_SWAP, off=0.02):
+    """В (листы для Ирины 12.12, «Любознательная»): где датчик рта по
+    правилу приложения (`_resolveMouths`: включается от `swap`, выключается
+    до `off`, один рот — самый раскрытый) включил рот и сам он не меньше
+    `swap`, своя картинка этого рта в клипе или петле видна не меньше 0,1.
+    Иначе приложение показывает закрытую картинку вместо ротика покоя (у
+    «Любознательной» — 5 с). В хвосте гистерезиса (датчик между `off` и
+    `swap`) рот — тонкая щёлочка, картинка полостей прежних клипов там
+    гаснет чуть раньше датчика (своя кривая прозрачности) — так задумано
+    (27.09). Рты-линии (шов) — сам ротик покоя, их не проверяем. Петли —
+    два круга (рот на стыке)."""
+    rest = rr.E_IDS['mouth_rest_img']
+    kinds = [k for k in mouth.KINDS if f'mh_{k}' in rr.E_IDS and f'mouth_{k}_img' in rr.E_IDS
+             and rr.E_IDS[f'mouth_{k}_img'] != rest]
+    sig = {k: (rr.E_IDS[f'mh_{k}'], 91) for k in kinds}
+    img = {k: (rr.E_IDS[f'mouth_{k}_img'], OP) for k in kinds}
+    bad = []
+    for an in root.iter('LinearAnimation'):
+        name = an.get('name', '')
+        if name.startswith(CHECK_SKIP) or name in ('idle_life', 'idle_calm'):
+            continue
+        tr = _anim_tracks(an, set(sig.values()) | set(img.values()))
+        live = [k for k in kinds if sig[k] in tr]
+        if not live:
+            continue
+        dur = int(an.get('duration', '0'))
+        loop = name.startswith(('mood_', 'idle_trait_'))
+        on = None
+        for i in range((2 if loop else 1) * dur + 1):
+            fr = i % dur if loop and dur else i
+            h = {k: max(0.0, rr.track_at(tr[sig[k]], fr)) for k in live}
+            best = max(live, key=lambda k: h[k])
+            if h[best] >= swap:
+                on = best
+            elif on is not None and h[on] <= off:
+                on = None
+            if on is not None and h[on] >= swap and (not loop or i >= dur):
+                op = rr.track_at(tr[img[on]], fr) if img[on] in tr else 0.0
+                if op < 0.1:
+                    bad.append((name, fr, on, round(h[on], 3), round(op, 3)))
+                    break
+    if bad:
+        raise SystemExit('датчик рта включает рот, а картинки нет (клип, кадр, рот, датчик, картинка): '
+                         + ', '.join(map(str, bad)))
+    print('check_mouth_sensors: ok')
 
 
 def face(e, keys, step=2, mouth=True, hold_end=False):
@@ -2058,12 +2311,15 @@ def face(e, keys, step=2, mouth=True, hold_end=False):
         ks.append((end, dict(ks[-1][1]) if hold_end else {}, None))
     params = sorted({p for _, ex, _ in ks for p in ex})
     curves = {p: [(f, ex.get(p, 0.0), ez) for f, ex, ez in ks] for p in params}
-    frames = sorted(set(range(0, end + 1, step)) | {f for f, _, _ in ks})
+    # в окне смены вида глаза — каждый кадр (Б2, `_swap_frames`)
+    frames = sorted(set(range(0, end + 1, step)) | {f for f, _, _ in ks} | _swap_frames(curves, end))
     samples = {}
+    final = {}                          # каналы глаз после прореживания — для `_check_line`
     for fr in frames:
         ex = {p: rr.track_at(curves[p], fr) for p in params}
         for c, v in channels(ex).items():
             samples.setdefault(c, {})[fr] = v
+    _line_first(curves, params, samples, frames)
     zero = lambda c: (0.0, 0.0) if c[0] == '_mouth' else 0.0
     poses = False
     for c in sorted(samples, key=str):
@@ -2087,13 +2343,18 @@ def face(e, keys, step=2, mouth=True, hold_end=False):
         if all(abs(v) < 1e-6 for _, v in pts):
             continue
         name, key = c
-        pts = rr._simplify(pts, TOL_OP if name.startswith('face_') else rr._TOL.get(key, 0.001))
+        tol = TOL_OP if name.startswith('face_') else SENSOR_TOL if is_sensor(name) else rr._TOL.get(key, 0.001)
+        pts = rr._simplify(pts, tol)
+        if c in ((f'bead_{s}', Y) for s in SIDES) or c == ('face_shut', OP) or c in (
+                (f'face_arc_{s}', OP) for s in SIDES):
+            final[c] = pts
         vals = [(f, v, rr.LIN) for f, v in pts if 0 < f < end]
         if name.startswith('face_'):
             r0 = REST_OP.get(name, 0.0)
             fade(e, name, [(f, r0 + v, z) for f, v, z in vals], rest=r0)
         else:
             e.track(name, key, vals)
+    _check_line(curves, params, final, end, f'клип {e.dur} кадров, ключи {[k[0] for k in ks][:6]}…')
     if mouth:
         if not poses:                      # шов клипа — в покое, а не позой петли
             e.__dict__.setdefault('_seam', []).append(('rest', [(end // 2, 0.0, rr.LIN)]))

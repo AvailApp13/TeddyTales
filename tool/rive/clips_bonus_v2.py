@@ -46,7 +46,6 @@ v2 (`face_v2.face`, как `clips_v2`), тело — свои дорожки п�
     PYTHONHASHSEED=0 python3 tool/rive/face_v2.py        # мальчик
     PYTHONHASHSEED=0 python3 tool/rive/face_v2_girl.py   # девочка
 """
-import sys
 import xml.etree.ElementTree as ET
 
 import face_v2 as fv
@@ -153,47 +152,20 @@ def _face_set():
     return _FACE_SET
 
 
-def _idle_nodes():
-    """Узлы моргания покоя (`face_v2.parts`, `IDLE_OWN`). Сборка мальчика
-    запускает face_v2.py как `__main__` — словарь заполняет он, а не модуль
-    `face_v2`, который импортируют clips_v2 и этот модуль; у девочки —
-    модуль `face_v2`."""
-    for m in (sys.modules.get('__main__'), fv):
-        own = getattr(m, 'IDLE_OWN', None)
-        if own:
-            return own
-    raise KeyError('IDLE_OWN пуст: хук face_v2.parts ещё не прошёл')
-
-
-def _blink_rest():
-    """Моргание покоя (`idle_life`: сама бусина, накладки моргания, черта
-    моргания, опускание бусины к черте — `face_v2._blink_drop`, `_idle_own`)
-    — значения открытого глаза."""
-    idle_own = _idle_nodes()
-    out = {}
-    for s, img in (('l', rr.BEAD_L), ('r', rr.BEAD_R)):
-        out[(img, SY)] = rr.BEAD_REST[img]
-        out[(img, rr.Emo.OP)] = 1.0
-        for part in ('top', 'bot'):
-            i = rr.E_IDS[f'bead_blink_{part}_{s}']
-            out[(i, SY)] = 1.0
-            out[(i, rr.Emo.OP)] = 1.0
-        out[(idle_own[f'line_{s}'], rr.Emo.OP)] = 0.0
-        out[(idle_own[f'bead_{s}'], NODE_Y)] = 0.0
-    return out
-
-
-NODE_Y = 14                      # сдвиг Node по y (узел покоя бусины — не кость)
-
-
 def own_face(dur, ch):
     """Клип с лицом — хозяин всего лица: каналы петель, которых клип не
     ключует, — покоем на всю длину. Иначе черта сна, светлое веко и бровки
     петли оставались поверх лица клипа (в сонном настроении — «распахнул и
-    слепил глаза»). И моргание покоя под клипом стоит: клип моргает сам
-    (замер «Прислушался», рывок «Вздрогнул», дужки, зевок) — иначе черта
-    моргания вставала поверх распахнутых или закрытых глаз клипа."""
-    for k, base in {**_face_set(), **_blink_rest()}.items():
+    слепил глаза»).
+
+    Узлы моргания покоя (бусина, накладки и черта моргания, опускание к
+    черте — `face_v2._blink_drop`, `_idle_own`) клип НЕ ключует (листы для
+    Ирины 12.12, А1): приложение кладёт клип поверх `idle_life` с силой
+    края, Rive смешивал прозрачности линейно, и моргание покоя на краях
+    клипа читалось серой полупрозрачной бусиной. Под клипом с лицом
+    моргание покоя гасит приложение — целиком, в начале моргания
+    (`EyeBlinkGate`, `lib/bear/bear_face_logic.dart`): клип моргает сам."""
+    for k, base in _face_set().items():
         if k not in ch:
             ch[k] = [(0, base, EI), (dur - 2, base, None)]
     return dur, ch
@@ -269,8 +241,13 @@ def stretch_keys(girl):
         # потянулся — доволен: тяжёлые веки, лёгкая улыбка
         return keys + [(154, {'top': 0.32, 'p_smile': 0.5, 'cheek': 1.0}, EO),
                        (170, {'top': 0.3, 'p_smile': 0.5, 'cheek': 1.0})]
-    # потянулась — глазки-дужки, улыбка, румянец
-    return keys + [(150, {'arc': 1.0, 'arch': 4.0, 'p_smile': 0.7, 'cheek': 2.0, 'blush': 0.3}, EO),
+    # потянулась — глазки-дужки, улыбка, румянец. Из черты сна в дужки —
+    # через щёлочку (листы для Ирины 12.12, Б1): прямо из черты (shut 1) в
+    # дужки (arc 1) за 8 кадров в середине перехода были видны обе — две
+    # черты на каждом глазу (2,42–2,45 с); сборка проверяет
+    # (`face_v2.check_shut_arc`)
+    return keys + [(146, {'sq': 0.85, 'top': 0.3, 'p_smile': 0.3, 'cheek': 0.8, 'blush': 0.12}, EI),
+                   (154, {'arc': 1.0, 'arch': 4.0, 'p_smile': 0.7, 'cheek': 2.0, 'blush': 0.3}, EO),
                    (164, {'arc': 1.0, 'arch': 4.0, 'p_smile': 0.7, 'cheek': 2.0, 'blush': 0.3}),
                    (174, {'top': 0.3, 'blush': 0.15}, EO)]
 
