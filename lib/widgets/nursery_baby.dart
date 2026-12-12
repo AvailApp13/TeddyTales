@@ -29,6 +29,10 @@ import 'room_scene_backdrop.dart';
 /// один ключ): при смене стадии меняется только настроение головы, без
 /// затухания двух одинаковых фигур друг в друге.
 ///
+/// Малышка девочки (заказчик 12.12: «Вариант №1») — тот же виджет с
+/// [skin] девочки: её голова рига, её тело ([BabyBody.sitAssetOf]), её
+/// фигура для касаний; место, рост и свой покой ([BabyIdle]) те же.
+///
 /// Слои: тень на полу → тело (вырезка, дышит от вдоха самого рига,
 /// [RiveBearTrial.breath]) → голова Rive-мишка без тела. Касания ловит
 /// голова (тап — реакция, ласка, щекотка — как у «ребёнка») и тело —
@@ -46,9 +50,15 @@ class NurseryBaby extends StatefulWidget {
     this.onDone,
     this.holdStill = false,
     this.probe = '',
+    this.skin = BearSkin.boy,
   });
 
   final BabyLook look;
+
+  /// Чей малыш: голова рига, тело и фигура для касаний. Смена героя
+  /// плиткой — новый экземпляр (ключ на главном экране с героем): своя
+  /// голова держится до конца затухания ([RiveBearTrial.keepSkin]).
+  final BearSkin skin;
   final RoomFrame frame;
   final BearFaceCue cue;
   final BearMood mood;
@@ -149,7 +159,7 @@ class _NurseryBabyState extends State<NurseryBaby> {
     trait: widget.trait,
     mood: widget.mood,
     baby: _baby,
-    skin: BearSkin.boy,
+    skin: widget.skin,
     keepSkin: true,
     seated: true,
     headOnly: true,
@@ -189,14 +199,19 @@ class _NurseryBabyState extends State<NurseryBaby> {
               rect: rect,
               child: IgnorePointer(
                 child: _withHead(
-                  Image.asset(BabyBody.sitShadowAsset, fit: BoxFit.fill),
+                  Image.asset(
+                    BabyBody.sitShadowAssetOf(widget.skin),
+                    fit: BoxFit.fill,
+                  ),
                 ),
               ),
             ),
             Positioned.fromRect(
               rect: rect,
               child: FigureHit.mask(
-                mask: babySitFigure,
+                mask: widget.skin == BearSkin.girl
+                    ? babySitGirlFigure
+                    : babySitFigure,
                 child: GestureDetector(
                   behavior: HitTestBehavior.opaque,
                   onTap: _touchBody,
@@ -205,7 +220,10 @@ class _NurseryBabyState extends State<NurseryBaby> {
                       valueListenable: _breath,
                       builder: (context, b, child) =>
                           BabyBody.sitBody(breath: b, child: child!),
-                      child: Image.asset(BabyBody.sitAsset, fit: BoxFit.fill),
+                      child: Image.asset(
+                        BabyBody.sitAssetOf(widget.skin),
+                        fit: BoxFit.fill,
+                      ),
                     ),
                   ),
                 ),

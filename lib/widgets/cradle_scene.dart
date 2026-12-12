@@ -47,7 +47,13 @@ class CradleScene extends StatefulWidget {
     this.mood = BearMood.normal,
     this.trait = BearTrait.active,
     this.onDone,
+    this.skin = BearSkin.boy,
   });
+
+  /// Чей малыш в колыбели (заказчик 12.12: малышка девочки, «Вариант №1»):
+  /// голова рига героя. Колыбель, одеяльце и балдахин — общие, голубые
+  /// (заказчик 12.12: «колыбель — голубая, как сейчас»).
+  final BearSkin skin;
 
   /// Уложили спать: колыбель качается, малыш засыпает.
   final bool asleep;
@@ -373,7 +379,7 @@ class _CradleSceneState extends State<CradleScene>
                       cue: widget.cue,
                       trait: widget.trait,
                       mood: _mood,
-                      skin: BearSkin.boy,
+                      skin: widget.skin,
                       keepSkin: true,
                       seated: true,
                       headOnly: true,

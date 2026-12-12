@@ -458,96 +458,100 @@ void main() {
     expect(washed, 1);
   });
 
-  testWidgets('малыш стадии 2 (12.12): на коврике малыш, в ванне риг ×0,8 '
-      'вокруг подбородка без лапок; те же шаги и мимика, гигиена один раз', (
-    tester,
-  ) async {
-    final frame = RoomFrame.of(scene, RoomKind.bath);
-    final f = frame.rect;
-    final side = BathScene.tubSide * f.width;
-    final full = Rect.fromLTWH(
-      f.left + BathScene.tubLeft * f.width,
-      f.top + BathScene.tubTop * f.height,
-      side,
-      side,
-    );
-    Offset chin(Rect r) => r.topLeft + BathScene.tubChin * (r.width / 1024);
-    Finder tubRig() => find.descendant(
-      of: find.byKey(BathScene.bearKey),
-      matching: find.byType(RiveBearTrial),
-    );
-    double rugOpacity() => tester
-        .widget<Opacity>(
-          find
-              .ancestor(
-                of: find.byType(NurseryBaby),
-                matching: find.byType(Opacity),
-              )
-              .first,
-        )
-        .opacity;
+  // девочка — так же (заказчик 12.12: «Вариант №1», малышка девочки):
+  // её риг в ванне и её малышка на коврике
+  for (final skin in BearSkin.values) {
+    testWidgets('малыш стадии 2 (12.12): на коврике малыш, в ванне риг ×0,8 '
+        'вокруг подбородка без лапок; те же шаги и мимика, гигиена один раз '
+        '— ${skin.name}', (tester) async {
+      final frame = RoomFrame.of(scene, RoomKind.bath);
+      final f = frame.rect;
+      final side = BathScene.tubSide * f.width;
+      final full = Rect.fromLTWH(
+        f.left + BathScene.tubLeft * f.width,
+        f.top + BathScene.tubTop * f.height,
+        side,
+        side,
+      );
+      Offset chin(Rect r) => r.topLeft + BathScene.tubChin * (r.width / 1024);
+      Finder tubRig() => find.descendant(
+        of: find.byKey(BathScene.bearKey),
+        matching: find.byType(RiveBearTrial),
+      );
+      double rugOpacity() => tester
+          .widget<Opacity>(
+            find
+                .ancestor(
+                  of: find.byType(NurseryBaby),
+                  matching: find.byType(Opacity),
+                )
+                .first,
+          )
+          .opacity;
 
-    await tester.pumpWidget(bath(baby: BabyLook.sitting));
-    // до купания — только малыш на коврике, рига в ванне нет
-    expect(find.byType(NurseryBaby), findsOneWidget);
-    expect(find.byKey(BathScene.bearKey), findsNothing);
-    expect(rugOpacity(), 1);
+      await tester.pumpWidget(bath(baby: BabyLook.sitting, skin: skin));
+      // до купания — только малыш на коврике, рига в ванне нет
+      expect(find.byType(NurseryBaby), findsOneWidget);
+      expect(find.byKey(BathScene.bearKey), findsNothing);
+      expect(rugOpacity(), 1);
 
-    await tester.pumpWidget(bath(baby: BabyLook.sitting, run: 1));
-    // риг в ванне ставится этой же сборкой, смех — после неё, в конце
-    // кадра (его слышат оба: малыш на коврике и риг в ванне)
-    expect(tubRig(), findsOneWidget);
-    expect(shown, [BearFace.laugh]);
-    final rig = tester.widget<RiveBearTrial>(tubRig());
-    expect(rig.skin, BearSkin.boy);
-    expect(rig.keepSkin, isTrue);
-    expect(rig.seated, isTrue);
-    expect(rig.arms, isNull);
-    // ×0,8 вокруг подбородка: подбородок на прежней линии пены
-    final tub = tester.getRect(find.byKey(BathScene.bearKey));
-    expect(tub.width, closeTo(side * BabyBody.headScale, 0.01));
-    expect(chin(tub).dx, closeTo(chin(full).dx, 0.01));
-    expect(chin(tub).dy, closeTo(chin(full).dy, 0.01));
+      await tester.pumpWidget(bath(baby: BabyLook.sitting, skin: skin, run: 1));
+      // риг в ванне ставится этой же сборкой, смех — после неё, в конце
+      // кадра (его слышат оба: малыш на коврике и риг в ванне)
+      expect(tubRig(), findsOneWidget);
+      expect(shown, [BearFace.laugh]);
+      final rig = tester.widget<RiveBearTrial>(tubRig());
+      expect(rig.skin, skin);
+      expect(tester.widget<NurseryBaby>(find.byType(NurseryBaby)).skin, skin);
+      expect(rig.keepSkin, isTrue);
+      expect(rig.seated, isTrue);
+      expect(rig.arms, isNull);
+      // ×0,8 вокруг подбородка: подбородок на прежней линии пены
+      final tub = tester.getRect(find.byKey(BathScene.bearKey));
+      expect(tub.width, closeTo(side * BabyBody.headScale, 0.01));
+      expect(chin(tub).dx, closeTo(chin(full).dx, 0.01));
+      expect(chin(tub).dy, closeTo(chin(full).dy, 0.01));
 
-    var inTubRugHidden = true;
-    var seenTub = false;
-    for (var i = 0; i < 60 * 20 && steps.last != BathStep.stand; i++) {
-      await tester.pump(const Duration(microseconds: 16667));
-      final s = steps.last;
-      if (s == BathStep.scrubBack || s == BathStep.cheer) {
-        seenTub = true;
-        // в ванне малыша на коврике не видно, лапок у рига в ванне нет
-        if (rugOpacity() != 0) inTubRugHidden = false;
-        expect(tester.widget<RiveBearTrial>(tubRig()).arms, isNull);
+      var inTubRugHidden = true;
+      var seenTub = false;
+      for (var i = 0; i < 60 * 20 && steps.last != BathStep.stand; i++) {
+        await tester.pump(const Duration(microseconds: 16667));
+        final s = steps.last;
+        if (s == BathStep.scrubBack || s == BathStep.cheer) {
+          seenTub = true;
+          // в ванне малыша на коврике не видно, лапок у рига в ванне нет
+          if (rugOpacity() != 0) inTubRugHidden = false;
+          expect(tester.widget<RiveBearTrial>(tubRig()).arms, isNull);
+        }
       }
-    }
-    expect(seenTub, isTrue);
-    expect(inTubRugHidden, isTrue);
-    expect(steps, [
-      BathStep.vanish,
-      BathStep.open,
-      BathStep.scrubBack,
-      BathStep.cheer,
-      BathStep.shake,
-      BathStep.close,
-      BathStep.rugIn,
-      BathStep.rugShake,
-      BathStep.stand,
-    ]);
-    // по КП: «Смех», «Любовь», «Смех»; на коврике «Встряхнулся» сидя
-    expect(shown, [
-      BearFace.laugh,
-      BearFace.tenderness,
-      BathScene.kpFinalFace,
-      BearFace.bonusShake,
-    ]);
-    expect(soaked, 1);
-    expect(washed, 1);
-    // купание кончилось — снова только малыш на коврике
-    await tester.pump();
-    expect(find.byKey(BathScene.bearKey), findsNothing);
-    expect(rugOpacity(), 1);
-  });
+      expect(seenTub, isTrue);
+      expect(inTubRugHidden, isTrue);
+      expect(steps, [
+        BathStep.vanish,
+        BathStep.open,
+        BathStep.scrubBack,
+        BathStep.cheer,
+        BathStep.shake,
+        BathStep.close,
+        BathStep.rugIn,
+        BathStep.rugShake,
+        BathStep.stand,
+      ]);
+      // по КП: «Смех», «Любовь», «Смех»; на коврике «Встряхнулся» сидя
+      expect(shown, [
+        BearFace.laugh,
+        BearFace.tenderness,
+        BathScene.kpFinalFace,
+        BearFace.bonusShake,
+      ]);
+      expect(soaked, 1);
+      expect(washed, 1);
+      // купание кончилось — снова только малыш на коврике
+      await tester.pump();
+      expect(find.byKey(BathScene.bearKey), findsNothing);
+      expect(rugOpacity(), 1);
+    });
+  }
 
   testWidgets('со сверх КП: девочка — «Смех», «Восторг», «Радость»', (
     tester,

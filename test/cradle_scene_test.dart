@@ -3,6 +3,8 @@ import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:flutter/widgets.dart';
+import 'package:teddy_tales/bear/bear_rig_spec.dart';
+import 'package:teddy_tales/bear/rive_bear_trial.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:teddy_tales/widgets/cradle_canopy_follow.dart';
 import 'package:teddy_tales/widgets/cradle_scene.dart';
@@ -117,6 +119,36 @@ void main() {
         .transform;
     expect(rest.entry(1, 0), closeTo(0, 1e-12));
   });
+
+  // Малышка девочки в той же колыбели (заказчик 12.12: «Вариант №1»;
+  // «колыбель — голубая, как сейчас»): голова рига — девочки, держится до
+  // конца затухания (ключ на главном экране — с героем).
+  for (final skin in BearSkin.values) {
+    testWidgets('в колыбели голова рига героя: $skin', (tester) async {
+      final cue = BearFaceCue();
+      addTearDown(cue.dispose);
+      Widget scene({bool asleep = false}) => MediaQuery(
+        data: const MediaQueryData(size: Size(400, 711)),
+        child: Directionality(
+          textDirection: TextDirection.ltr,
+          child: SizedBox(
+            width: 400,
+            height: 711,
+            child: CradleScene(cue: cue, skin: skin, asleep: asleep),
+          ),
+        ),
+      );
+      await tester.pumpWidget(scene());
+      // уложили — колыбель качается (тикер сцены заведён: без него сцена
+      // при снятии заводит его в dispose — так было и до малышки девочки)
+      await tester.pumpWidget(scene(asleep: true));
+      await tester.pump(const Duration(milliseconds: 100));
+      final rig = tester.widget<RiveBearTrial>(find.byType(RiveBearTrial));
+      expect(rig.skin, skin);
+      expect(rig.keepSkin, isTrue);
+      expect(rig.headOnly, isTrue);
+    });
+  }
 
   // Левое полотнище висит перед стойкой изголовья: у колыбели ткань идёт
   // вместе с ней, у короны — своим колыханием (заказчик 02.12: полотнище

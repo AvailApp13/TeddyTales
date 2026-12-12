@@ -1640,6 +1640,11 @@ class _BathSceneState extends State<BathScene>
   /// 0,95: мальчик — заказчик 08.12, девочка так же — 12.12), стопы
   /// на прежней линии ([RoomFrame.grownBearBox]). Пар садится по ней же. В
   /// ванне ([_tubBox]) — прежний размер: туда он уходит, растаяв в паре.
+  /// Чей малыш стадии 2 (заказчик 12.12: малышка девочки купается так же):
+  /// герой на экране. Смена героя плиткой — новая сцена (ключ на главном
+  /// экране с героем), поэтому берётся при каждой сборке.
+  BearSkin get _babySkin => widget.cue.heroOr(widget.skin);
+
   Rect get _standBox => widget.babyLook != null
       ? _babyBox
       : widget.frame.grownBearBox(widget.grownScale);
@@ -1739,7 +1744,7 @@ class _BathSceneState extends State<BathScene>
                   cue: widget.cue,
                   trait: widget.trait,
                   mood: BearMood.happy,
-                  skin: BearSkin.boy,
+                  skin: _babySkin,
                   keepSkin: true,
                   seated: true,
                   tuckArms: false,
@@ -1762,6 +1767,7 @@ class _BathSceneState extends State<BathScene>
                     Opacity(opacity: _inTub ? 0 : o, child: child),
                 child: NurseryBaby(
                   look: baby,
+                  skin: _babySkin,
                   frame: widget.frame,
                   cue: widget.cue,
                   mood: _busy ? BearMood.happy : widget.mood,

@@ -248,7 +248,7 @@ void main() {
   });
 
   group('Кто играет и с какой игрушкой', () {
-    test('новорождённому игры нет; малыш стадии 2; девочка — «ребёнок»', () {
+    test('новорождённому игры нет; малыш стадии 2; девочка — так же', () {
       expect(playLookOf(hero: BearSkin.boy, server: BearStage.newborn), isNull);
       expect(
         playLookOf(hero: BearSkin.boy, server: BearStage.crawling),
@@ -261,8 +261,13 @@ void main() {
       ]) {
         expect(playLookOf(hero: BearSkin.boy, server: stage), PlayLook.child);
       }
+      // девочка — как мальчик (12.12: её малышка, «Вариант №1»)
       for (final stage in BearStage.values) {
-        expect(playLookOf(hero: BearSkin.girl, server: stage), PlayLook.child);
+        expect(
+          playLookOf(hero: BearSkin.girl, server: stage),
+          playLookOf(hero: BearSkin.boy, server: stage),
+          reason: '$stage',
+        );
       }
       // проверочная плитка стадии подменяет стадию сервера
       expect(

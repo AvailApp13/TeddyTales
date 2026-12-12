@@ -260,7 +260,14 @@ class BathBaby extends StatefulWidget {
     this.onDiaperAbort,
     this.onDone,
     this.onStep,
+    this.skin = BearSkin.boy,
   }) : assert(look != BabyLook.child);
+
+  /// Чей малыш (заказчик 12.12: малышка девочки, «Вариант №1»). Места
+  /// смены — общие: голова девочки с бантом и ушками тоже внутри
+  /// [faceZone] (бант — до x 761, верх ушек — y 162 артборда; замер рига
+  /// девочки, `assets_src/rive/girl/baby/rig_head_girl.json`).
+  final BearSkin skin;
 
   /// Новорождённый или малыш стадии 2 (оба сидят; подгузник меняют только
   /// новорождённому).
@@ -680,6 +687,7 @@ class BathBabyState extends State<BathBaby>
               trait: widget.trait,
               holdStill: _busy,
               onDone: _bearDone,
+              skin: widget.skin,
             ),
           ),
         ),
