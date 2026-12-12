@@ -227,7 +227,18 @@ class _CradleSceneState extends State<CradleScene>
 
   /// Секунды качания с «Уложить спать»; пока не качают — `null`.
   final ValueNotifier<double?> _rockTime = ValueNotifier(null);
-  late final Ticker _ticker = createTicker(_tick);
+
+  /// Создаётся сразу в [initState], а не лениво: колыбель, которую ни разу
+  /// не качали (зашли в спальню и ушли свайпом или кольцом), иначе
+  /// создавала бы тикер впервые в `dispose` — на уже снятом виджете
+  /// (ошибка отладочной сборки, как «находка 5» `frame_rate_test.dart`).
+  late final Ticker _ticker;
+
+  @override
+  void initState() {
+    super.initState();
+    _ticker = createTicker(_tick);
+  }
 
   /// Разбудили посреди качания: качание тает за [_wakeFade] секунд с этого
   /// места — без скачка фазы.

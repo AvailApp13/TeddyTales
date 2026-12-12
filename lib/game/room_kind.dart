@@ -34,6 +34,38 @@ RoomKind? roomForAction(BearAction action) => switch (action) {
   BearAction.decorate => null,
 };
 
+/// Порядок комнат для свайпа (заказчик 12.12, список по TestFlight, п. 10:
+/// «если скролить по экрану влево-вправо, то комнаты меняются»): как кольца
+/// ухода слева направо — «Игра», «Еда», «Гигиена», «Сон» (порядок колец —
+/// решение заказчика 21.09).
+const List<RoomKind> kRoomSwipeOrder = [
+  RoomKind.nursery,
+  RoomKind.kitchen,
+  RoomKind.bath,
+  RoomKind.bedroom,
+];
+
+/// Свайп по кругу (со спальни снова в игровую) или с остановкой на крайних
+/// комнатах. Заказчик 12.12 (вопрос В7): **с остановкой** — с игровой
+/// вправо и со спальни влево свайп ничего не делает.
+const bool kRoomSwipeWraps = false;
+
+/// Куда ведёт свайп из комнаты [from]: [next] — свайп влево (палец идёт
+/// справа налево), следующая комната; иначе — свайп вправо, предыдущая.
+/// `null` — дальше комнат нет (край без [wraps]).
+RoomKind? swipeRoom(
+  RoomKind from, {
+  required bool next,
+  bool wraps = kRoomSwipeWraps,
+}) {
+  final at = kRoomSwipeOrder.indexOf(from);
+  if (at < 0) return null;
+  final to = at + (next ? 1 : -1);
+  if (to >= 0 && to < kRoomSwipeOrder.length) return kRoomSwipeOrder[to];
+  if (!wraps) return null;
+  return kRoomSwipeOrder[to % kRoomSwipeOrder.length];
+}
+
 /// Игровая из 3D (заказчик 09.10, `docs/room-structure-plan.md`): комната
 /// построена в Blender по меркам прежней картинки и собрана слоями — стена,
 /// пол, отделка (потолок, карниз, плинтусы, окно), тюль. Потолок, плинтусы,

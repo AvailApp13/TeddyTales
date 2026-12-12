@@ -274,9 +274,7 @@ void main() {
         .text
         .toPlainText();
 
-    testWidgets('первая строка — имя, вторая — стадия и день', (
-      tester,
-    ) async {
+    testWidgets('первая строка — имя, вторая — стадия и день', (tester) async {
       await header(
         tester,
         name: 'Мой малыш',
@@ -314,40 +312,36 @@ void main() {
     });
   });
 
-  group('Кольца ухода ждут окна запуска (U-12)', () {
+  group('Кольца ухода при запуске (U-12)', () {
+    // U-12 (06.12): новичок попадал в комнату, где ряд уже свернулся под
+    // окнами запуска. С 12.12 (список по TestFlight, п. 9) ряд сам не
+    // сворачивается вовсе — ни под окнами, ни после них; прятать его может
+    // только сам человек нажатием на кнопку.
     final food = find.byIcon(Icons.restaurant);
 
-    Future<void> panel(WidgetTester tester, {required bool hold}) =>
-        tester.pumpWidget(
-          app(
-            Scaffold(
-              body: CareStatsPanel(
-                stats: const BearCareStats(),
-                stage: BearStage.adult,
-                hold: hold,
-              ),
-            ),
-          ),
-        );
+    Future<void> panel(WidgetTester tester) => tester.pumpWidget(
+      app(
+        const Scaffold(
+          body: CareStatsPanel(stats: BearCareStats(), stage: BearStage.adult),
+        ),
+      ),
+    );
 
-    testWidgets('пока окна открыты — ряд не сворачивается', (tester) async {
-      await panel(tester, hold: true);
+    testWidgets('пока окна открыты и после них — ряд открыт', (tester) async {
+      await panel(tester);
+      // окна запуска (рождение, имя, «Сегодня») — сколько угодно
       await tester.pump(const Duration(seconds: 10));
       await tester.pumpAndSettle();
       expect(food, findsOneWidget);
-
-      // Закрыли последнее окно — 3 с с этой минуты.
-      await panel(tester, hold: false);
-      await tester.pump(const Duration(milliseconds: 2800));
-      expect(food, findsOneWidget);
-      await tester.pump(const Duration(milliseconds: 400));
+      // закрыли последнее окно — ряд по-прежнему открыт
+      await tester.pump(const Duration(seconds: 4));
       await tester.pumpAndSettle();
-      expect(food, findsNothing);
+      expect(food, findsOneWidget);
     });
 
-    testWidgets('без окон — как раньше, через 3 с', (tester) async {
-      await panel(tester, hold: false);
-      await tester.pump(CareStatsPanel.collapseAfter);
+    testWidgets('свернуть — только кнопкой', (tester) async {
+      await panel(tester);
+      await tester.tap(find.byKey(const ValueKey('care.toggle')));
       await tester.pumpAndSettle();
       expect(food, findsNothing);
     });
@@ -379,7 +373,10 @@ void main() {
       final note = tester.widget<Text>(find.byKey(const ValueKey('name-note')));
       final color = note.style!.color!;
       // Цвет основного текста, а не светло-серый второстепенный.
-      expect(color.toARGB32() & 0xFFFFFF, AppColors.textPrimary.toARGB32() & 0xFFFFFF);
+      expect(
+        color.toARGB32() & 0xFFFFFF,
+        AppColors.textPrimary.toARGB32() & 0xFFFFFF,
+      );
       expect(color.a, greaterThanOrEqualTo(0.8));
       final field = tester.widget<TextField>(find.byType(TextField));
       expect(field.decoration!.counterStyle!.color, color);
