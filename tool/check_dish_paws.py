@@ -64,8 +64,10 @@ def place(path, rect):
     return m
 
 
-PAWS = place(KITCHEN / 'paw_left.png', PAW_LEFT) | \
-    place(KITCHEN / 'paw_right.png', PAW_RIGHT)
+# лапы прежнего мишка — с 12.12 вне сборки, исходником
+LEGACY = ROOT / 'assets_src/legacy/rooms/kitchen'
+PAWS = place(LEGACY / 'paw_left.png', PAW_LEFT) | \
+    place(LEGACY / 'paw_right.png', PAW_RIGHT)
 
 
 def geometry(s, fit):

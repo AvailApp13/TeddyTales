@@ -216,6 +216,10 @@ class KitchenScene extends StatefulWidget {
   /// Ножки под столом качаются от колена под кромкой стола.
   static const double footSwing = 0.16;
 
+  /// ⚠ С 12.12 картинок прежнего мишка в сборке нет (вес приложения,
+  /// `docs/readiness.md`): виджет не ставится на экран с 27.09 — на кухне
+  /// `KitchenBear` и `KitchenBaby`, от этого класса берутся только числа
+  /// мест. Картинки — исходником в `assets_src/legacy/rooms/kitchen/`.
   static const String _dir = 'assets/rooms/kitchen';
 
   /// Все картинки сцены.

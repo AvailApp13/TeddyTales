@@ -62,6 +62,9 @@ import numpy as np
 from PIL import Image
 from scipy import ndimage
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import webp_asset  # noqa: E402  (слои приложения — WebP без потерь, 12.12)
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 REFS = os.path.join(ROOT, 'assets_src/rive/boy/refs')
 SRC = os.path.join(ROOT, 'assets_src/rive/boy/baby')
@@ -133,7 +136,7 @@ def load_rgba(path):
 
 def save_rgba(arr, path):
     os.makedirs(os.path.dirname(path), exist_ok=True)
-    Image.fromarray(np.clip(arr, 0, 255).astype(np.uint8), 'RGBA').save(path, optimize=True)
+    webp_asset.save(Image.fromarray(np.clip(arr, 0, 255).astype(np.uint8), 'RGBA'), path)
 
 
 def interp(points, xs):
@@ -534,9 +537,9 @@ def body(rig_data, always, real):
     s_size = (int((box[2] - box[0]) * UP), int((box[3] - box[1]) * UP))
     a_to_s = compose(canvas_matrix(box), compose(rot, cv2.invertAffineTransform(a_canvas)))
     out = warp(out_a, a_to_s, s_size)
-    save_rgba(out, os.path.join(NURSERY, f'baby_{kind}.png'))
+    save_rgba(out, os.path.join(NURSERY, f'baby_{kind}.webp'))
     sh = warp(shadow, compose(canvas_matrix(box), to_s), s_size)
-    save_rgba(sh, os.path.join(NURSERY, f'baby_{kind}_shadow.png'))
+    save_rgba(sh, os.path.join(NURSERY, f'baby_{kind}_shadow.webp'))
 
     # числа для Dart: пол, края, шея
     ys_, xs_ = np.nonzero(out[..., 3] > 128)
@@ -622,7 +625,7 @@ def bottle(rig_data):
     save_rgba(warp(bottle_rgba, to_c, size), plain)
     sys.path.insert(0, os.path.join(ROOT, 'tool', 'rooms'))
     import paint_baby_bottle
-    paint_baby_bottle.main(plain, os.path.join(KITCHEN, 'bottle.png'))
+    paint_baby_bottle.main(plain, os.path.join(KITCHEN, 'bottle.webp'))
 
     # лапки: многоугольник без бутылочки; рукава вниз — продолжением
     fab_gain = np.array(rig_data['fabric'])
@@ -662,7 +665,7 @@ def bottle(rig_data):
             furc = np.median(layer[..., :3][paw & (classes(layer[..., :3])[2] > 0.9)], axis=0)
             layer[..., :3] = np.where(behind[..., None], furc + grain((H, W), 5)[..., None], layer[..., :3])
             layer[..., 3] = np.where(behind, 255, layer[..., 3])
-        save_rgba(warp(layer, to_c, size), os.path.join(KITCHEN, f'bottle_paw_{side}.png'))
+        save_rgba(warp(layer, to_c, size), os.path.join(KITCHEN, f'bottle_paw_{side}.webp'))
 
     length = float((t1 - t0 - 6) * scale)
     middle = (to_a[:, :2] @ mid + to_a[:, 2]) - n_a

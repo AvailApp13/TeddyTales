@@ -320,8 +320,8 @@ class BathBaby extends StatefulWidget {
   static const double oldWidth = 184;
 
   /// Картинки предметов (`tool/rooms/draw_diaper.py`).
-  static const String freshAsset = 'assets/rooms/bath/diaper_fresh.png';
-  static const String oldAsset = 'assets/rooms/bath/diaper_old.png';
+  static const String freshAsset = 'assets/rooms/bath/diaper_fresh.webp';
+  static const String oldAsset = 'assets/rooms/bath/diaper_old.webp';
   static const Size itemSize = Size(286, 238);
 
   /// Откуда появляется свежий: под правым краем нижней полки с

@@ -1,6 +1,6 @@
 """Тело девочки за кухонным столом — кофточка, рукава и лапы на столе.
 
-    python3 tool/rive/girl_kitchen.py      # → assets/rooms/kitchen/girl_*.png
+    python3 tool/rive/girl_kitchen.py      # → assets/rooms/kitchen/girl_*.webp
 
 У мальчика за столом риг показывает только голову (`pose_body_off`), а
 кофта и лапы на столе — от прежнего нарисованного мишка
@@ -16,10 +16,10 @@
 целиком на скатерти.
 
 Картинки (рисуются снизу вверх: кофточка → лапы → рукава):
-- `girl_seat.png` — кофточка до кромки стола;
-- `girl_paw_left.png`, `girl_paw_right.png` — рука с лапой; часть руки под
+- `girl_seat.webp` — кофточка до кромки стола;
+- `girl_paw_left.webp`, `girl_paw_right.webp` — рука с лапой; часть руки под
   рукавом срезана, как рукав;
-- `girl_sleeves.png` — рукава.
+- `girl_sleeves.webp` — рукава.
 
 Кофточка и рукава — одна рамка (`KitchenBear.girlBody`), лапы — свои;
 рамки и тень лап — в долях кадра кухни 941 × 1672, печатаются для
@@ -37,6 +37,8 @@ from PIL import Image
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from girl_layers import bleed  # noqa: E402
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+import webp_asset  # noqa: E402  (слои приложения — WebP без потерь)
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 LAYERS = os.path.join(ROOT, 'assets_src/rive/girl/layers')
@@ -131,18 +133,18 @@ def main():
     # общая рамка кофточки и рукавов — по ширине содержимого
     cols = np.nonzero((shirt[y0:y1, :, 3] > 1).any(0) | (sleeves[y0:y1, :, 3] > 1).any(0))[0]
     x0, x1 = int(cols.min()) - 2, int(cols.max()) + 3
-    Image.fromarray(to_rgba(shirt[y0:y1, x0:x1]), 'RGBA').save(
-        os.path.join(OUT, 'girl_seat.png'), optimize=True)
-    Image.fromarray(to_rgba(sleeves[y0:y1, x0:x1]), 'RGBA').save(
-        os.path.join(OUT, 'girl_sleeves.png'), optimize=True)
+    webp_asset.save(Image.fromarray(to_rgba(shirt[y0:y1, x0:x1]), 'RGBA'),
+                    os.path.join(OUT, 'girl_seat.webp'))
+    webp_asset.save(Image.fromarray(to_rgba(sleeves[y0:y1, x0:x1]), 'RGBA'),
+                    os.path.join(OUT, 'girl_sleeves.webp'))
     print('girlBody = Rect.fromLTWH(%.6f, %.6f, %.6f, %.6f)' % frac(x0, y0, x1, y1))
 
     for side, pm in paws.items():
         a = pm[..., 3]
         ys, xs = np.nonzero(a > 1)
         bx0, by0, bx1, by1 = xs.min() - 2, ys.min() - 2, xs.max() + 3, ys.max() + 3
-        Image.fromarray(to_rgba(pm[by0:by1, bx0:bx1]), 'RGBA').save(
-            os.path.join(OUT, f'girl_paw_{side}.png'), optimize=True)
+        webp_asset.save(Image.fromarray(to_rgba(pm[by0:by1, bx0:bx1]), 'RGBA'),
+                        os.path.join(OUT, f'girl_paw_{side}.webp'))
         # тень — под той частью лапы, что лежит на скатерти
         on = a > 128
         on[:int(np.ceil(TABLE))] = False

@@ -27,8 +27,9 @@ from PIL import Image, ImageFilter
 from scipy import ndimage
 
 ROOT = Path(__file__).resolve().parent.parent
-K = ROOT / 'assets/rooms/kitchen'
-B = ROOT / 'assets/rooms/bedroom'
+# прежний нарисованный мишка кухни и спальни — с 12.12 вне сборки
+K = ROOT / 'assets_src/legacy/rooms/kitchen'
+B = ROOT / 'assets_src/legacy/rooms/bedroom'
 PREVIEW = Path('/tmp/claude-0/-home-user-TeddyTales/80e45046-6c08-58de-a596-b9d2149c09f8/scratchpad/kitchenshot/sprites_fix.png')
 
 

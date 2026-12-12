@@ -47,7 +47,10 @@ enum RoomKind {
   ),
   bedroom('assets/rooms/bedroom.jpg'),
   kitchen('assets/rooms/kitchen.jpg'),
-  bath('assets/rooms/bath.jpg');
+  // ванная из 3D (03.12): фон — вся комната слоями `bath_layers.dart`
+  // ([bathBase]); прежняя 2D-картинка `bath.jpg` убрана из сборки 12.12 —
+  // лежит меркой для скриптов в `assets_src/legacy/rooms/`
+  bath('assets/rooms/bath3d/base.webp');
 
   const RoomKind(this.asset);
 

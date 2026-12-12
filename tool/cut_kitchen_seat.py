@@ -8,13 +8,13 @@
 тело позой `pose_body_off`), а кофта, рукава и лапы — части прежнего
 нарисованного мишка (`cut_kitchen_parts.py`) ровно на их прежних местах.
 
-- Кофта и рукава — одна картинка `seat_body.png`: рукава, поверх них
+- Кофта и рукава — одна картинка `seat_body.webp`: рукава, поверх них
   туловище, как стояли у прежнего. Бежевый овал наверху туловища (место
   прежней шеи) закрашен тканью кофты: его прячет капюшон, но при вдохе и
   кивке край капюшона ходит.
-- Лапы — отдельно (`seat_paw_*.png`): лежат под рукавами и похлопывают
+- Лапы — отдельно (`seat_paw_*.webp`): лежат под рукавами и похлопывают
   по столу, пока мишка жуёт.
-- Изнанка рукавов (`seat_cuffs.png`, та же рамка, что у кофты) — под
+- Изнанка рукавов (`seat_cuffs.webp`, та же рамка, что у кофты) — под
   лапами (заказчик 11.10: «когда лапками двигает — проблески, как будто
   рукава обрезаны»). Проём рукава (выпуклая оболочка рукава без самой
   ткани и туловища) прозрачен, в покое его закрывает лапа; приподнялась —
@@ -29,14 +29,21 @@
 прямоугольники в долях кадра для `KitchenBear`.
 """
 import os
+import sys
 
 import numpy as np
 from PIL import Image, ImageDraw
 from scipy import ndimage
 from scipy.spatial import ConvexHull
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import webp_asset  # noqa: E402  (слои приложения — WebP без потерь, 12.12)
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DIR = os.path.join(ROOT, 'assets/rooms/kitchen')
+# части прежнего мишка кухни (рукава, туловище, лапы) — с 12.12 вне
+# сборки, исходником
+LEGACY = os.path.join(ROOT, 'assets_src/legacy/rooms/kitchen')
 W, H = 941, 1672
 UP = 2
 
@@ -71,7 +78,7 @@ def recolor(rgba):
 def paste(canvas, origin, name):
     """Часть на своё место в холсте с началом origin (px кадра)."""
     x0, y0, x1, y1 = box(name)
-    im = Image.open(os.path.join(DIR, f'{name}.png')).convert('RGBA')
+    im = Image.open(os.path.join(LEGACY, f'{name}.png')).convert('RGBA')
     size = (round((x1 - x0) * UP), round((y1 - y0) * UP))
     canvas.alpha_composite(im.resize(size, Image.LANCZOS),
                            (round((x0 - origin[0]) * UP), round((y0 - origin[1]) * UP)))
@@ -125,8 +132,8 @@ def cuffs(size, origin, body):
         out[..., :3] += shade * tone * a[..., None]
         out[..., 3] = np.maximum(out[..., 3], a)
     rgba = np.dstack([out[..., :3] / np.maximum(out[..., 3:], 1e-6), out[..., 3] * 255])
-    Image.fromarray(rgba.clip(0, 255).astype(np.uint8), 'RGBA').save(
-        os.path.join(DIR, 'seat_cuffs.png'), optimize=True)
+    webp_asset.save(Image.fromarray(rgba.clip(0, 255).astype(np.uint8), 'RGBA'),
+                    os.path.join(DIR, 'seat_cuffs.webp'))
     print('cuffs — та же рамка, что body; тень ткани', shade.round(1))
 
 
@@ -147,18 +154,18 @@ def main():
         else:
             paste(canvas, (x0, y0), name)
     body = recolor(np.asarray(canvas).astype(np.float64))
-    Image.fromarray(body.clip(0, 255).astype(np.uint8), 'RGBA').save(
-        os.path.join(DIR, 'seat_body.png'), optimize=True)
+    webp_asset.save(Image.fromarray(body.clip(0, 255).astype(np.uint8), 'RGBA'),
+                    os.path.join(DIR, 'seat_body.webp'))
     print(f'body  Rect.fromLTWH({x0 / W:.6f}, {y0 / H:.6f}, {(x1 - x0) / W:.6f}, {(y1 - y0) / H:.6f})')
     cuffs(canvas.size, (x0, y0), body)
     for side in ('left', 'right'):
         name = f'paw_{side}'
         px0, py0, px1, py1 = box(name)
-        im = Image.open(os.path.join(DIR, f'{name}.png')).convert('RGBA')
+        im = Image.open(os.path.join(LEGACY, f'{name}.png')).convert('RGBA')
         im = im.resize((round((px1 - px0) * UP), round((py1 - py0) * UP)), Image.LANCZOS)
         paw = recolor(np.asarray(im).astype(np.float64))
-        Image.fromarray(paw.clip(0, 255).astype(np.uint8), 'RGBA').save(
-            os.path.join(DIR, f'seat_paw_{side}.png'), optimize=True)
+        webp_asset.save(Image.fromarray(paw.clip(0, 255).astype(np.uint8), 'RGBA'),
+                        os.path.join(DIR, f'seat_paw_{side}.webp'))
         print(f'{name:9s} Rect.fromLTWH({px0 / W:.6f}, {py0 / H:.6f}, {(px1 - px0) / W:.6f}, {(py1 - py0) / H:.6f})')
 
 

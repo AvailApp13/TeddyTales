@@ -18,6 +18,9 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 from scipy import ndimage as ndi
 
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+import webp_asset  # noqa: E402  (слои приложения — WebP без потерь, 12.12)
+
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 PROBE = len(sys.argv) > 1
 OUT = sys.argv[1] if PROBE else os.path.join(ROOT, 'assets', 'rooms', 'bath')
@@ -88,7 +91,7 @@ def save(arr, name, halo):
     glow.putalpha(al)
     big.alpha_composite(glow)
     big.alpha_composite(im, (PAD, PAD))
-    big.save(os.path.join(OUT, name), optimize=True)
+    webp_asset.save(big, os.path.join(OUT, name))
     return big
 
 
@@ -196,10 +199,10 @@ def old():
     img = over(img, np.ones((h, w, 3)) * np.array([214, 233, 250]) / 255, st * 0.8 * tmk)
     return img
 
-f = save(fresh(), 'diaper_fresh.png', 0.4)
-o = save(old(), 'diaper_old.png', 0.3)
-print('diaper_fresh.png', f.size, os.path.getsize(os.path.join(OUT, 'diaper_fresh.png')))
-print('diaper_old.png', o.size, os.path.getsize(os.path.join(OUT, 'diaper_old.png')))
+f = save(fresh(), 'diaper_fresh.webp', 0.4)
+o = save(old(), 'diaper_old.webp', 0.3)
+print('diaper_fresh.webp', f.size, os.path.getsize(os.path.join(OUT, 'diaper_fresh.webp')))
+print('diaper_old.webp', o.size, os.path.getsize(os.path.join(OUT, 'diaper_old.webp')))
 
 if PROBE:
     # лист-контроль: оба предмета на цветах ванной (коврик, плитка пола, стена,

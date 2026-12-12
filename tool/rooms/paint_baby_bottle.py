@@ -6,7 +6,7 @@
 - крышка — мягкое жёлтое кольцо (тон шортиков), светотень заглушки сохранена;
 - корпус — молочно-белый, сверху чуть прозрачнее («молока меньше»).
 
-    python3 -I tool/rooms/paint_baby_bottle.py            # правит assets/rooms/kitchen/bottle.png
+    python3 -I tool/rooms/paint_baby_bottle.py            # правит assets/rooms/kitchen/bottle.webp
     python3 -I tool/rooms/paint_baby_bottle.py SRC OUT    # из исходной заглушки в файл
 
 Исходная заглушка (после tool/cut_baby_body.py) хранится рядом:
@@ -21,10 +21,13 @@ import sys
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+import webp_asset  # noqa: E402  (слои приложения — WebP без потерь, 12.12)
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 SRC = os.path.join(ROOT, 'assets_src/rive/boy/baby/bottle_plain.png')
-OUT = os.path.join(ROOT, 'assets/rooms/kitchen/bottle.png')
+OUT = os.path.join(ROOT, 'assets/rooms/kitchen/bottle.webp')
 
 TILT = math.radians(22)          # наклон оси от вертикали, соска вверху справа (как KitchenBaby.sheetTilt)
 NIPPLE = 33                      # насколько соска выступает за крышку, px картинки
@@ -106,7 +109,7 @@ def main(src, out):
     nip = Image.fromarray(np.clip(na, 0, 255).astype(np.uint8), 'RGBA')
 
     outim = Image.alpha_composite(nip, bottle)       # соска — за крышкой
-    outim.save(out)
+    webp_asset.save(outim, out)
     tip = (cx + u[0] * (t_top + NIPPLE), cy + u[1] * (t_top + NIPPLE))
     cap = (cx + u[0] * t_top, cy + u[1] * t_top)
     print('крышка (%.0f, %.0f) → кончик соски (%.0f, %.0f); записано %s' % (cap + tip + (out,)))

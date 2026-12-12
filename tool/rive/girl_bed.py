@@ -1,6 +1,6 @@
 """Девочка в кровати — ворот кофточки под подбородком и лапы у края одеяла.
 
-    python3 tool/rive/girl_bed.py      # → assets/rooms/bedroom/girl_*.png
+    python3 tool/rive/girl_bed.py      # → assets/rooms/bedroom/girl_*.webp
 
 Заказчик 14.10: «делай лапки девочки… у одеяла». Как у мальчика
 (`tool/cut_bedroom_collar.py`, «Сон» 11.10): тело рига в кровати
@@ -36,6 +36,8 @@ from scipy import ndimage
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from girl_layers import bleed  # noqa: E402
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+import webp_asset  # noqa: E402  (слои приложения — WebP без потерь)
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 LAYERS = os.path.join(ROOT, 'assets_src/rive/girl/layers')
@@ -155,11 +157,11 @@ def to_rgba(pm):
 
 
 def main():
-    size = Image.open(os.path.join(DIR, 'bear_paws.png')).size
-    Image.fromarray(bleed(to_rgba(collar(size))), 'RGBA').save(os.path.join(DIR, 'girl_collar.png'), optimize=True)
+    size = Image.open(os.path.join(DIR, 'bear_paws.webp')).size
+    webp_asset.save(Image.fromarray(bleed(to_rgba(collar(size))), 'RGBA'), os.path.join(DIR, 'girl_collar.webp'))
     paws = paw('left', size) + paw('right', size)
-    Image.fromarray(bleed(to_rgba(paws)), 'RGBA').save(os.path.join(DIR, 'girl_paws.png'), optimize=True)
-    print('→ girl_collar.png, girl_paws.png', size)
+    webp_asset.save(Image.fromarray(bleed(to_rgba(paws)), 'RGBA'), os.path.join(DIR, 'girl_paws.webp'))
+    print('→ girl_collar.webp, girl_paws.webp', size)
 
 
 if __name__ == '__main__':

@@ -20,17 +20,23 @@
   101 / 125 / 169 против нашей кофты под `BedroomScene.night`
   134 / 169 / 190); множитель по каналам к нашей ткани в тени подбородка.
 
-Пишет `assets/rooms/bedroom/bear_collar.png` — того же размера, что
+Пишет `assets/rooms/bedroom/bear_collar.webp` — того же размера, что
 `bear_open.png`, кладётся в ту же рамку.
 """
 import os
+import sys
 
 import numpy as np
 from PIL import Image
 from scipy import ndimage
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import webp_asset  # noqa: E402  (слои приложения — WebP без потерь, 12.12)
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DIR = os.path.join(ROOT, 'assets/rooms/bedroom')
+# прежний нарисованный мишка спальни — с 12.12 вне сборки, исходником
+LEGACY = os.path.join(ROOT, 'assets_src/legacy/rooms/bedroom')
 W, H = 941, 1672
 # рамка BedroomScene.bear в кадре
 BX, BY = 0.381509 * W, 0.412679 * H
@@ -40,7 +46,7 @@ UP = 2  # картинка вдвое крупнее кадра
 # высокий за вдох): x → y. Замер 11.10 по кадрам рига.
 HOOD = [(390, 885), (407, 886), (424, 896), (440, 901), (457, 904), (474, 905),
         (490, 904), (507, 903), (523, 899), (540, 890), (557, 889)]
-# Край одеяла (верх непрозрачного `blanket_front.png`), кадр: x → y.
+# Край одеяла (верх непрозрачного `blanket_front.webp`), кадр: x → y.
 BLANKET = [(360, 915), (400, 927), (440, 917), (474, 913), (510, 911), (550, 931), (590, 924)]
 LEFT, RIGHT = 402, 552      # между лапами (под ними края полосы)
 ABOVE = 10                  # запас над низом капюшона, px кадра
@@ -54,7 +60,7 @@ def line(points, xs):
 
 
 def main():
-    old = np.asarray(Image.open(os.path.join(DIR, 'bear_open.png')).convert('RGBA')).astype(np.float64)
+    old = np.asarray(Image.open(os.path.join(LEGACY, 'bear_open.png')).convert('RGBA')).astype(np.float64)
     h, w = old.shape[:2]
     rgb, a = old[..., :3], old[..., 3] / 255
     r, b = rgb[..., 0], rgb[..., 2]
@@ -83,8 +89,8 @@ def main():
     # мягкие края зоны: сверху и с боков — под капюшоном и лапами
     soft = ndimage.gaussian_filter(zone.astype(np.float64), 1.5)
     out = np.dstack([np.clip(out_rgb, 0, 255), soft * 255])
-    Image.fromarray(out.astype(np.uint8), 'RGBA').save(os.path.join(DIR, 'bear_collar.png'), optimize=True)
-    print('bear_collar.png', (w, h), 'ткани', int(cloth.sum()), 'зона', int(zone.sum()))
+    webp_asset.save(Image.fromarray(out.astype(np.uint8), 'RGBA'), os.path.join(DIR, 'bear_collar.webp'))
+    print('bear_collar.webp', (w, h), 'ткани', int(cloth.sum()), 'зона', int(zone.sum()))
 
 
 if __name__ == '__main__':

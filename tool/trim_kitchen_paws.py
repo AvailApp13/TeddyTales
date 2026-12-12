@@ -17,7 +17,7 @@ import numpy as np
 from PIL import Image, ImageFilter
 
 ROOT = Path(__file__).resolve().parent.parent
-DIR = ROOT / 'assets/rooms/kitchen'
+DIR = ROOT / 'assets_src/legacy/rooms/kitchen'  # лапы прежнего мишка, с 12.12 вне сборки
 PREVIEW = Path('/tmp/claude-0/-home-user-TeddyTales/80e45046-6c08-58de-a596-b9d2149c09f8/scratchpad/kitchenshot/paws_trim.png')
 
 

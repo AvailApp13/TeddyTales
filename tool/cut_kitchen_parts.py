@@ -9,7 +9,7 @@ import numpy as np
 from PIL import Image
 
 SRC = sys.argv[1]
-OUT = 'assets/rooms/kitchen'
+OUT = 'assets_src/legacy/rooms/kitchen'  # прежний мишка кухни, с 12.12 вне сборки
 W, H = 864, 1536  # холст GPT; сцена в долях кадра, поэтому масштаб не важен
 
 PARTS = {

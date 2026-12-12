@@ -37,8 +37,9 @@ from scipy import ndimage
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 SRC_DIR = os.path.join(ROOT, 'assets_src/rooms/bath_v2')
 SRC = os.path.join(SRC_DIR, 'bath_v2_source.png')
-FRAME = os.path.join(ROOT, 'assets/rooms/bath.jpg')
-FRONT = os.path.join(ROOT, 'assets/rooms/bath/tub_front.png')
+# прежняя 2D-ванная — с 12.12 вне сборки (ванная из 3D, `tool/bath3d/`)
+FRAME = os.path.join(ROOT, 'assets_src/legacy/rooms/bath.jpg')
+FRONT = os.path.join(ROOT, 'assets_src/legacy/rooms/bath/tub_front.png')
 
 W, H = 941, 1672
 CROP_TOP = 14          # потолка срезается сверху, px кадра

@@ -70,7 +70,7 @@ void main() {
         (w) =>
             w is Image &&
             w.image is AssetImage &&
-            (w.image as AssetImage).assetName.endsWith('seat_paw_$side.png'),
+            (w.image as AssetImage).assetName.endsWith('seat_paw_$side.webp'),
       );
       final move = tester.widget<Transform>(
         find.ancestor(of: paw, matching: find.byType(Transform)).first,

@@ -61,10 +61,10 @@ class CradleScene extends StatefulWidget {
 
   /// Комната без колыбели — фон кадра.
   static const String backdrop = 'assets/rooms/bedroom_cradle.jpg';
-  static const String _cradleAsset = 'assets/rooms/bedroom/cradle.png';
-  static const String _blanketAsset = 'assets/rooms/bedroom/cradle_blanket.png';
-  static const String _canopyAsset = 'assets/rooms/bedroom/canopy.png';
-  static const String _toyAsset = 'assets/rooms/bedroom/cradle_toy.png';
+  static const String _cradleAsset = 'assets/rooms/bedroom/cradle.webp';
+  static const String _blanketAsset = 'assets/rooms/bedroom/cradle_blanket.webp';
+  static const String _canopyAsset = 'assets/rooms/bedroom/canopy.webp';
+  static const String _toyAsset = 'assets/rooms/bedroom/cradle_toy.webp';
 
   static const List<String> assets = [
     backdrop,

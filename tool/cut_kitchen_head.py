@@ -18,7 +18,7 @@ from PIL import Image, ImageFilter
 ROOT = Path(__file__).resolve().parent.parent
 WHOLE = ROOT / 'tool/kitchen_gpt_originals/bear_whole_941.png'
 GPT_HEAD = ROOT / 'tool/kitchen_gpt_originals/head.png'
-OUT = ROOT / 'assets/rooms/kitchen/head.png'
+OUT = ROOT / 'assets_src/legacy/rooms/kitchen/head.png'  # с 12.12 вне сборки
 
 # Рамки в долях кадра 941 × 1672 — те же, что в kitchen_scene.dart.
 HEAD = (0.357639, 0.382161, 0.275463, 0.185547)
