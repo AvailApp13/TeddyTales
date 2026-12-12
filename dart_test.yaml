@@ -1,0 +1,7 @@
+# Метки тестов. «rive» — тесты, которые грузят настоящий риг мишки через
+# rive_native. На Mac-машине Codemagic движок Rive без графики роняет весь
+# процесс тестов (Assertion failed: factory, file.cpp:206), поэтому сборки
+# Codemagic запускают `flutter test --exclude-tags rive`, а эти тесты идут
+# здесь, на Linux, перед каждой отправкой (05.12).
+tags:
+  rive:
