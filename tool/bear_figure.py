@@ -18,8 +18,10 @@
             в ней больше 8 % тела (край фигуры и так чуть шире её);
             «ребёнок» мальчика и девочки (снимки выше), голова малыша
             (`assets_src/rive/boy/baby/rig_union.png` — голова рига по
-            165 кадрам, `tool/cut_baby_body.py measure`) и тело малыша —
-            сидит и лежит (прозрачность `assets/rooms/nursery/baby_*.webp`)
+            165 кадрам, `tool/cut_baby_body.py measure`; у девочки —
+            `assets_src/rive/girl/baby/rig_union_girl.png`, 90 кадров
+            холста Rive, `tool/cut_girl_baby.py`) и тело малыша — сидит
+            (прозрачность `assets/rooms/nursery/baby_sit*.webp`)
             → `lib/game/bear_figure.dart` (файл генерируется, руками не
             править).
 
@@ -47,8 +49,10 @@ FIGURE = {
     'girl': os.path.join(ROOT, 'assets_src/rive/girl/figure_child.png'),
 }
 BABY_HEAD = os.path.join(ROOT, 'assets_src/rive/boy/baby/rig_union.png')
+BABY_HEAD_GIRL = os.path.join(ROOT, 'assets_src/rive/girl/baby/rig_union_girl.png')
 BABY_BODY = {
     'sit': os.path.join(ROOT, 'assets/rooms/nursery/baby_sit.webp'),
+    'sit_girl': os.path.join(ROOT, 'assets/rooms/nursery/baby_sit_girl.webp'),
 }
 OUT_DART = os.path.join(ROOT, 'lib/game/bear_figure.dart')
 
@@ -191,6 +195,15 @@ def pack():
         'babySitFigure',
         '/// Тело сидящего малыша: прямоугольник картинки `baby_sit.webp`.',
         _grid(_alpha(BABY_BODY['sit']))))
+    parts.append(_hex_lines(
+        'babyHeadGirlFigure',
+        '/// Голова малышки девочки (риг без тела): артборд головы 1024 × 1024\n'
+        '/// (`assets_src/rive/girl/baby/rig_union_girl.png`, `tool/cut_girl_baby.py`).',
+        _grid(_alpha(BABY_HEAD_GIRL))))
+    parts.append(_hex_lines(
+        'babySitGirlFigure',
+        '/// Тело сидящей малышки девочки: прямоугольник картинки `baby_sit_girl.webp`.',
+        _grid(_alpha(BABY_BODY['sit_girl']))))
     head = (
         '// Файл генерирует `python3 tool/bear_figure.py pack` — руками не править.\n'
         '//\n'

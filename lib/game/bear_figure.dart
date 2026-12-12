@@ -37,3 +37,20 @@ const HitMask babySitFigure = HitMask(
   '3fffff8007fffc0007fffe000ffffe000fffff000fffff000fffff000ffffe00'
   '0ffffe0007f1fe0007f1fc0003c0fc0000000000000000000000000000000000',
 );
+
+/// Голова малышки девочки (риг без тела): артборд головы 1024 × 1024
+/// (`assets_src/rive/girl/baby/rig_union_girl.png`, `tool/cut_girl_baby.py`).
+const HitMask babyHeadGirlFigure = HitMask(
+  '00000000000000000000000000000000000000000003f000001ffc00007ffe00'
+  '00ffff0000ffff0000ffff00007fff00007fff00007ffc00003ffc00003ffc00'
+  '001ff8000001c000000000000000000000000000000000000000000000000000'
+  '0000000000000000000000000000000000000000000000000000000000000000',
+);
+
+/// Тело сидящей малышки девочки: прямоугольник картинки `baby_sit_girl.webp`.
+const HitMask babySitGirlFigure = HitMask(
+  '0000000000000000000000000000000001c0600003fff00007fff8000ffffc00'
+  '1ffffe003fffff003fffff003fffff803fffff807fffff807fffff803fffff80'
+  '3fffff801fffff001fffff803fffffc03fffffc03fffffc07fffffc01fffff80'
+  '0ffffe000ffffc000ff1fc0007e0fc0000000000000000000000000000000000',
+);
