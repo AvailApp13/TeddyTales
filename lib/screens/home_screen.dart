@@ -3409,6 +3409,9 @@ class _RoomScene extends StatelessWidget {
         forgotten: !scene && forgotten,
         cue: hidden ? null : controller.phraseCue,
         initiative: scene ? null : controller.initiative,
+        // зовёт снова по характеру: активный — раз в 3 мин, замкнутый — в 20
+        // (КП 7.4, `BearInitiativePolicy.cooldownFor`)
+        initiativeEvery: scene ? null : controller.initiativeCooldown,
         language: language,
         // облачко сцены — от лица героя на экране (плитка «Мальчик /
         // Девочка» учитывается, как в карточке)
