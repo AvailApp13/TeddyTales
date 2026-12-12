@@ -11,10 +11,10 @@ import 'package:teddy_tales/widgets/nursery_baby.dart';
 import 'package:teddy_tales/widgets/room_scene_backdrop.dart';
 
 /// Взрослый мишка («ребёнок») мельче общего роста только в игровой и стоя
-/// в ванной: девочка — ×0,85 на всех стадиях (заказчик 07.12, макет
-/// «−15 %»), мальчик — по стадиям ×0,80 / 0,88 / 0,95 (заказчик 08.12,
-/// макет «Б»). Кухня, спальня и малыш стадий 1–2 — прежнего размера. Стопы
-/// — на прежней линии пола. Сцена роста меняет рост плавно.
+/// в ванной: по стадиям ×0,80 / 0,88 / 0,95 — мальчик с 08.12 (макет «Б»),
+/// девочка так же с 12.12 (до того ×0,85 на всех стадиях, макет «−15 %»
+/// 07.12). Кухня, спальня и малыш стадий 1–2 — прежнего размера. Стопы — на
+/// прежней линии пола. Сцена роста меняет рост плавно.
 ///
 /// Без рига: только геометрия. Место мишка в ванной на настоящей сцене —
 /// `bath_scene_test.dart`.
@@ -30,10 +30,10 @@ void main() {
 
   double feetOf(RoomFrame f) => f.bearTop + grownBearFeet * f.bearHeight;
 
-  test('таблица: мальчик 0,80 / 0,88 / 0,95, девочка 0,85; стопы — 978 из '
-      '1024 артборда', () {
-    expect(kGirlGrownBearScale, 0.85);
-    expect(kBoyGrownBearScale, {
+  test('таблица: 0,80 / 0,88 / 0,95 у обоих героев; стопы — 978 из 1024 '
+      'артборда', () {
+    expect(kFirstStepsGrownBearScale, 0.80);
+    expect(kGrownBearScale, {
       BearStage.firstSteps: 0.80,
       BearStage.growing: 0.88,
       BearStage.adult: 0.95,
@@ -43,19 +43,16 @@ void main() {
     expect(bearScreenHeight, 0.50);
   });
 
-  test('доля по герою и стадии: мальчик растёт, девочка — 0,85 везде', () {
-    for (final s in BearStage.values) {
-      expect(grownBearScale(hero: BearSkin.girl, stage: s), 0.85);
-    }
-    expect(
-      grownBearScale(hero: BearSkin.boy, stage: BearStage.firstSteps),
-      0.8,
-    );
-    expect(grownBearScale(hero: BearSkin.boy, stage: BearStage.growing), 0.88);
-    expect(grownBearScale(hero: BearSkin.boy, stage: BearStage.adult), 0.95);
-    // «ребёнок» стадий 1–2 (малыш по стадии выключен) — как «Первые шаги»
-    for (final s in [BearStage.newborn, BearStage.crawling]) {
-      expect(grownBearScale(hero: BearSkin.boy, stage: s), 0.8);
+  test('доля по стадии: мальчик и девочка растут одинаково (12.12)', () {
+    for (final hero in BearSkin.values) {
+      expect(grownBearScale(hero: hero, stage: BearStage.firstSteps), 0.8);
+      expect(grownBearScale(hero: hero, stage: BearStage.growing), 0.88);
+      expect(grownBearScale(hero: hero, stage: BearStage.adult), 0.95);
+      // «ребёнок» стадий 1–2 (девочка, пока нет её малыша; мальчик — без
+      // малыша по стадии) — как «Первые шаги»
+      for (final s in [BearStage.newborn, BearStage.crawling]) {
+        expect(grownBearScale(hero: hero, stage: s), 0.8);
+      }
     }
   });
 
@@ -82,7 +79,7 @@ void main() {
             closeTo((1 - k) * grownBearFeet * f.bearHeight, 1e-9),
           );
         }
-        // мальчик выше от стадии к стадии
+        // мишка выше от стадии к стадии
         expect(f.grownBearBox(0.88).top, lessThan(f.grownBearBox(0.80).top));
         expect(f.grownBearBox(0.95).top, lessThan(f.grownBearBox(0.88).top));
       });
@@ -199,8 +196,14 @@ void main() {
           },
         );
 
-    for (final (skip, from, to) in [(2, 0.80, 0.88), (3, 0.88, 0.95)]) {
-      testWidgets('мальчик ${skip + 1} → ${skip + 2}: '
+    // мальчик (08.12) и девочка (12.12) — одинаково
+    for (final (hero, skip, from, to) in [
+      for (final h in BearSkin.values) ...[
+        (h, 2, 0.80, 0.88),
+        (h, 3, 0.88, 0.95),
+      ],
+    ]) {
+      testWidgets('${hero.name} ${skip + 1} → ${skip + 2}: '
           '×$from → ×$to без скачка', (tester) async {
         const size = Size(430, 932);
         await tester.binding.setSurfaceSize(size);
@@ -208,8 +211,8 @@ void main() {
         final f = RoomFrame.of(size, RoomKind.nursery);
         final d = GrowthDirector(vsync: tester);
         addTearDown(d.dispose);
-        // мальчик-«ребёнок» радуется «Ура» лапками, без подскоков (как
-        // `_growthHops` в игровой)
+        // без подскоков: здесь — рост вокруг стоп (у мальчика их и нет,
+        // `_growthHops` в игровой; девочка с подскоками — проверка ниже)
         d.hops = (_) => false;
         // плитка «Подрос» по кругу: 1→2, 2→3, 3→4, 4→5
         for (var i = 0; i < skip; i++) {
@@ -220,7 +223,7 @@ void main() {
         await tester.pumpWidget(
           Directionality(
             textDirection: TextDirection.ltr,
-            child: scene(d, f, BearSkin.boy),
+            child: scene(d, f, hero),
           ),
         );
         final feet = feetOf(f);
@@ -281,7 +284,9 @@ void main() {
       d.abort();
     });
 
-    testWidgets('девочка 3 → 4: рост не меняется (0,85)', (tester) async {
+    testWidgets('девочка 3 → 4 с подскоками: после сцены — ×0,88', (
+      tester,
+    ) async {
       const size = Size(430, 932);
       await tester.binding.setSurfaceSize(size);
       addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -299,13 +304,21 @@ void main() {
           child: scene(d, f, BearSkin.girl),
         ),
       );
-      // после «пружинки» (2,6 с) — тот же рост (подскоки девочки — к 2,9 с
-      // уже кончились)
+      // после «пружинки» (2,6 с) и подскоков (к 2,9 с уже кончились) — рост
+      // «Подрастающей»
       for (var i = 0; i < 60 * 2.95; i++) {
         await tester.pump(const Duration(microseconds: 16667));
       }
       final r = tester.getRect(find.byKey(const ValueKey('bear')));
-      expect(r.height, closeTo(f.bearHeight * 0.85, 0.5));
+      expect(r.height, closeTo(f.bearHeight * 0.88, 0.5));
+      // стопы — на прежней линии, когда подскоки улеглись совсем (на 2,95 с
+      // остаётся ≈1,5 px последнего приземления)
+      for (var i = 0; i < 60 * 0.6; i++) {
+        await tester.pump(const Duration(microseconds: 16667));
+      }
+      final s = tester.getRect(find.byKey(const ValueKey('bear')));
+      expect(s.height, closeTo(f.bearHeight * 0.88, 0.5));
+      expect(s.top + grownBearFeet * s.height, closeTo(feetOf(f), 0.5));
       d.abort();
     });
 

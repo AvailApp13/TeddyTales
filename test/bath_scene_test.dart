@@ -10,13 +10,16 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:teddy_tales/bear/bear_rig_spec.dart';
 import 'package:teddy_tales/bear/rive_bear_trial.dart';
+import 'package:teddy_tales/game/baby_look.dart';
 import 'package:teddy_tales/game/bath_layers.dart';
 import 'package:teddy_tales/game/rig_clips.dart';
 import 'package:teddy_tales/game/room_camera.dart';
 import 'package:teddy_tales/game/room_kind.dart';
+import 'package:teddy_tales/widgets/baby_body.dart';
 import 'package:teddy_tales/widgets/bath_curtain.dart';
 import 'package:teddy_tales/widgets/bath_fx.dart';
 import 'package:teddy_tales/widgets/bath_scene.dart';
+import 'package:teddy_tales/widgets/nursery_baby.dart';
 import 'package:teddy_tales/widgets/room_scene_backdrop.dart';
 
 /// Купание в ванной (заказчик 01.12–03.12): коврик → пар → ванна за
@@ -59,8 +62,9 @@ void main() {
     int run = 0,
     BearSkin skin = BearSkin.boy,
     bool still = false,
-    double grownScale = kGirlGrownBearScale,
+    double grownScale = kFirstStepsGrownBearScale,
     bool overKp = false,
+    BabyLook? baby,
   }) {
     final frame = RoomFrame.of(scene, RoomKind.bath);
     return MaterialApp(
@@ -78,6 +82,8 @@ void main() {
                   grownScale: grownScale,
                   run: run,
                   overKpShown: overKp,
+                  babyLook: baby,
+                  tubScale: baby != null ? BabyBody.headScale : 1,
                   onSoaked: () => soaked++,
                   onWashed: () => washed++,
                   onAbort: () => aborted++,
@@ -452,6 +458,97 @@ void main() {
     expect(washed, 1);
   });
 
+  testWidgets('малыш стадии 2 (12.12): на коврике малыш, в ванне риг ×0,8 '
+      'вокруг подбородка без лапок; те же шаги и мимика, гигиена один раз', (
+    tester,
+  ) async {
+    final frame = RoomFrame.of(scene, RoomKind.bath);
+    final f = frame.rect;
+    final side = BathScene.tubSide * f.width;
+    final full = Rect.fromLTWH(
+      f.left + BathScene.tubLeft * f.width,
+      f.top + BathScene.tubTop * f.height,
+      side,
+      side,
+    );
+    Offset chin(Rect r) => r.topLeft + BathScene.tubChin * (r.width / 1024);
+    Finder tubRig() => find.descendant(
+      of: find.byKey(BathScene.bearKey),
+      matching: find.byType(RiveBearTrial),
+    );
+    double rugOpacity() => tester
+        .widget<Opacity>(
+          find
+              .ancestor(
+                of: find.byType(NurseryBaby),
+                matching: find.byType(Opacity),
+              )
+              .first,
+        )
+        .opacity;
+
+    await tester.pumpWidget(bath(baby: BabyLook.sitting));
+    // до купания — только малыш на коврике, рига в ванне нет
+    expect(find.byType(NurseryBaby), findsOneWidget);
+    expect(find.byKey(BathScene.bearKey), findsNothing);
+    expect(rugOpacity(), 1);
+
+    await tester.pumpWidget(bath(baby: BabyLook.sitting, run: 1));
+    // риг в ванне ставится этой же сборкой, смех — после неё, в конце
+    // кадра (его слышат оба: малыш на коврике и риг в ванне)
+    expect(tubRig(), findsOneWidget);
+    expect(shown, [BearFace.laugh]);
+    final rig = tester.widget<RiveBearTrial>(tubRig());
+    expect(rig.skin, BearSkin.boy);
+    expect(rig.keepSkin, isTrue);
+    expect(rig.seated, isTrue);
+    expect(rig.arms, isNull);
+    // ×0,8 вокруг подбородка: подбородок на прежней линии пены
+    final tub = tester.getRect(find.byKey(BathScene.bearKey));
+    expect(tub.width, closeTo(side * BabyBody.headScale, 0.01));
+    expect(chin(tub).dx, closeTo(chin(full).dx, 0.01));
+    expect(chin(tub).dy, closeTo(chin(full).dy, 0.01));
+
+    var inTubRugHidden = true;
+    var seenTub = false;
+    for (var i = 0; i < 60 * 20 && steps.last != BathStep.stand; i++) {
+      await tester.pump(const Duration(microseconds: 16667));
+      final s = steps.last;
+      if (s == BathStep.scrubBack || s == BathStep.cheer) {
+        seenTub = true;
+        // в ванне малыша на коврике не видно, лапок у рига в ванне нет
+        if (rugOpacity() != 0) inTubRugHidden = false;
+        expect(tester.widget<RiveBearTrial>(tubRig()).arms, isNull);
+      }
+    }
+    expect(seenTub, isTrue);
+    expect(inTubRugHidden, isTrue);
+    expect(steps, [
+      BathStep.vanish,
+      BathStep.open,
+      BathStep.scrubBack,
+      BathStep.cheer,
+      BathStep.shake,
+      BathStep.close,
+      BathStep.rugIn,
+      BathStep.rugShake,
+      BathStep.stand,
+    ]);
+    // по КП: «Смех», «Любовь», «Смех»; на коврике «Встряхнулся» сидя
+    expect(shown, [
+      BearFace.laugh,
+      BearFace.tenderness,
+      BathScene.kpFinalFace,
+      BearFace.bonusShake,
+    ]);
+    expect(soaked, 1);
+    expect(washed, 1);
+    // купание кончилось — снова только малыш на коврике
+    await tester.pump();
+    expect(find.byKey(BathScene.bearKey), findsNothing);
+    expect(rugOpacity(), 1);
+  });
+
   testWidgets('со сверх КП: девочка — «Смех», «Восторг», «Радость»', (
     tester,
   ) async {
@@ -633,13 +730,13 @@ void main() {
     expect(ignoring(), isTrue);
   });
 
-  testWidgets('стоящий мишка мельче общего роста по герою и стадии, стопы '
-      'на прежней линии; в ванне — прежнего размера', (tester) async {
-    // Заказчик 07.12: взрослый вид в игровой и стоя в ванной — ×0,85
-    // ([kGirlGrownBearScale], девочка); 08.12 — мальчик по стадиям
-    // ([kBoyGrownBearScale]); мишка в ванне, ванна и шторка — как были.
+  testWidgets('стоящий мишка мельче общего роста по стадии, стопы на '
+      'прежней линии; в ванне — прежнего размера', (tester) async {
+    // Заказчик 07.12: взрослый вид в игровой и стоя в ванной мельче общего
+    // роста; 08.12 — мальчик по стадиям, 12.12 — девочка так же
+    // ([kGrownBearScale]); мишка в ванне, ванна и шторка — как были.
     final frame = RoomFrame.of(scene, RoomKind.bath);
-    for (final k in [kGirlGrownBearScale, ...kBoyGrownBearScale.values]) {
+    for (final k in kGrownBearScale.values) {
       await tester.pumpWidget(bath(grownScale: k));
       final r = tester.getRect(find.byKey(BathScene.bearKey));
       expect(r, frame.grownBearBox(k));
@@ -650,11 +747,11 @@ void main() {
         closeTo(frame.bearTop + grownBearFeet * frame.bearHeight, 0.01),
       );
     }
-    // по умолчанию — прежние 0,85
+    // по умолчанию — как «Первые шаги», 0,80
     await tester.pumpWidget(bath());
     expect(
       tester.getRect(find.byKey(BathScene.bearKey)),
-      frame.grownBearBox(0.85),
+      frame.grownBearBox(0.80),
     );
     // в ванне — коробка ванны, от роста стоящего не зависит
     await tester.pumpWidget(bath(run: 1));

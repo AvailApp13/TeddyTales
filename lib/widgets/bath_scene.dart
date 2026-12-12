@@ -8,12 +8,15 @@ import 'package:flutter/scheduler.dart';
 
 import '../bear/bear_rig_spec.dart';
 import '../bear/rive_bear_trial.dart';
+import '../game/baby_look.dart';
 import '../game/bath_layers.dart';
-import '../game/room_camera.dart' show grownBearScale, kGirlGrownBearScale;
+import '../game/room_camera.dart'
+    show grownBearScale, kFirstStepsGrownBearScale;
 import '../game/rig_clips.dart';
 import 'bath_curtain.dart';
 import 'bath_fx.dart';
 import 'bath_room.dart';
+import 'nursery_baby.dart';
 import 'room_scene_backdrop.dart';
 
 /// Шаги купания ([BathScene]).
@@ -298,7 +301,7 @@ class BathScene extends StatefulWidget {
     this.mood = BearMood.normal,
     this.trait = BearTrait.active,
     this.skin = BearSkin.boy,
-    this.grownScale = kGirlGrownBearScale,
+    this.grownScale = kFirstStepsGrownBearScale,
     this.run = 0,
     this.wall,
     this.floor,
@@ -309,7 +312,28 @@ class BathScene extends StatefulWidget {
     this.onDone,
     this.onStep,
     this.overKpShown = kOverKpShown,
+    this.babyLook,
+    this.tubScale = 1,
   });
+
+  /// Купание малыша стадии 2 (КП 4.3, 5.2; заказчик 12.12: «Да, делай
+  /// купание малыша» — по раскадровке `docs/baby-stage.md`, «Купание малыша
+  /// стадии 2»): на коврике сидит малыш ([NurseryBaby], как в `BathBaby`),
+  /// в ванне за шторкой — целый риг мальчика ростом [tubScale] от «ребёнка»
+  /// (0,8 — как голова малыша, `BabyBody.headScale`), подбородок на прежней
+  /// линии пены, лапки под пеной (на бортик не ложатся). Шаги, сроки,
+  /// пена, пузыри и мимика по КП — те же, что у «ребёнка»; щётка — того же
+  /// размера, по плечам малыша; на коврике «Встряхнулся» сидя (головой, без
+  /// качания всем телом). Риг в ванне ставится на время купания и слышит
+  /// эмоции вместе с малышом на коврике. Кофту не снимаем (одежда — в
+  /// конце). `null` — купается «ребёнок».
+  final BabyLook? babyLook;
+
+  /// Рост мишка в ванне — доля прежнего, вокруг подбородка ([tubChin]).
+  final double tubScale;
+
+  /// Подбородок мишка в ванне, артборд 1024 — опора [tubScale].
+  static const Offset tubChin = Offset(513, 523);
 
   /// Кадр ванной на сцене — от него все места: коврик, ванна, слои.
   final RoomFrame frame;
@@ -327,9 +351,9 @@ class BathScene extends StatefulWidget {
   /// подменяет.
   final BearSkin skin;
 
-  /// Рост стоящего «ребёнка», доля общего роста ([grownBearScale]: по герою
-  /// и стадии, у мальчика 0,80 / 0,88 / 0,95 с 08.12). По умолчанию —
-  /// прежние 0,85.
+  /// Рост стоящего «ребёнка», доля общего роста ([grownBearScale]: по
+  /// стадии 0,80 / 0,88 / 0,95 — мальчик с 08.12, девочка с 12.12). По
+  /// умолчанию — как «Первые шаги», 0,80.
   final double grownScale;
 
   /// Счётчик «Искупаться»: вырос — купание. Пока купание идёт, новые
@@ -935,7 +959,7 @@ class _BathSceneState extends State<BathScene>
   /// Поднимает ли мишка лапки в шаге [BathStep.cheer]: мальчик, и только
   /// если сверх КП показано ([BathScene.overKpShown]; заказчик 11.12 —
   /// «Ура» и подъём лапок сверх КП). Иначе лапки остаются на бортике.
-  bool get _pawsUp => !_girl && widget.overKpShown;
+  bool get _pawsUp => !_girl && widget.babyLook == null && widget.overKpShown;
 
   /// Мимика купания: со сверх КП или по КП ([BathScene.kpFaces]).
   List<BearFace> get _faceList =>
@@ -1019,7 +1043,17 @@ class _BathSceneState extends State<BathScene>
     // хохочет с самого начала — ещё на коврике, пока тает в паре: первые
     // 0,3 с «Смеха» — мягкий переход от покоя, а когда шторка открывает
     // мордочку, он уже смеётся вовсю
-    _play(_faceList.first);
+    final first = _faceList.first;
+    if (widget.babyLook != null) {
+      // у малыша риг в ванне ставится этой же сборкой ([_busy]) и слушает
+      // эмоции с первого своего кадра: смех — кадром позже, тогда его
+      // услышат оба (малыш на коврике и риг в ванне)
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _step == BathStep.vanish && _face == null) _play(first);
+      });
+    } else {
+      _play(first);
+    }
     if (!_still) _fx.steam(_standBox, source: true);
     if (!_ticker.isActive) {
       _last = Duration.zero;
@@ -1115,7 +1149,7 @@ class _BathSceneState extends State<BathScene>
           setState(() {
             _inTub = true;
             _tubT = 0;
-            _arms = _girl
+            _arms = _girl || widget.babyLook != null
                 ? null
                 : BearArmPose(
                     BathScene.armsClip,
@@ -1310,7 +1344,8 @@ class _BathSceneState extends State<BathScene>
       return;
     }
     final box = _box;
-    final k = math.min(box.width, box.height) / 1024;
+    // щётка — вещь: у малыша ([BathScene.tubScale]) того же размера
+    final k = math.min(box.width, box.height) / 1024 / widget.tubScale;
     final img = BathScene.brushSize;
     final d = Offset(
       (BathScene.brushTail.dx - BathScene.brushHead.dx) * img.width,
@@ -1456,7 +1491,10 @@ class _BathSceneState extends State<BathScene>
         // у бока — пена над ручкой там, где она уходит в пену гребня
         if (pose.front && turn.isOdd) {
           const spot = BathScene.collarSpot;
-          final x = pose.right ? 2 * _tubCentreX - spot.dx : spot.dx;
+          // у малыша щётка у бока ближе к середине — на столько же, на
+          // сколько он сам мельче ([BathScene.tubScale])
+          final sx = _tubCentreX + (spot.dx - _tubCentreX) * widget.tubScale;
+          final x = pose.right ? 2 * _tubCentreX - sx : sx;
           _fx.foamPuff(
             _scene(
               Offset(
@@ -1598,21 +1636,41 @@ class _BathSceneState extends State<BathScene>
       Rect.fromPoints(_scene(r.topLeft), _scene(r.bottomRight));
 
   /// Коробка стоящего мишка — как в игровой: стоит на линии пола кадра,
-  /// ростом [BathScene.grownScale] от общего (девочка 0,85 — заказчик
-  /// 07.12; мальчик по стадиям 0,80 / 0,88 / 0,95 — заказчик 08.12), стопы
+  /// ростом [BathScene.grownScale] от общего (по стадиям 0,80 / 0,88 /
+  /// 0,95: мальчик — заказчик 08.12, девочка так же — 12.12), стопы
   /// на прежней линии ([RoomFrame.grownBearBox]). Пар садится по ней же. В
   /// ванне ([_tubBox]) — прежний размер: туда он уходит, растаяв в паре.
-  Rect get _standBox => widget.frame.grownBearBox(widget.grownScale);
+  Rect get _standBox => widget.babyLook != null
+      ? _babyBox
+      : widget.frame.grownBearBox(widget.grownScale);
 
-  /// Коробка мишка в ванне.
+  /// Макет: коробка сидящего малыша — артборд его головы на сцене (пар
+  /// садится по ней, как у стоящего).
+  Rect get _babyBox {
+    final o = NurseryBaby.origin(widget.frame);
+    final u = NurseryBaby.unit(widget.frame);
+    return Rect.fromLTWH(o.dx, o.dy, 1024 * u, 1024 * u);
+  }
+
+  /// Коробка мишка в ванне; малыш ([BathScene.tubScale]) — мельче вокруг
+  /// подбородка: подбородок на той же линии пены.
   Rect get _tubBox {
     final f = _frameRect;
     final side = BathScene.tubSide * f.width;
-    return Rect.fromLTWH(
+    final full = Rect.fromLTWH(
       f.left + BathScene.tubLeft * f.width,
       f.top + BathScene.tubTop * f.height,
       side,
       side,
+    );
+    final s = widget.tubScale;
+    if (s == 1) return full;
+    final chin = full.topLeft + BathScene.tubChin * (side / 1024);
+    return Rect.fromLTWH(
+      chin.dx - BathScene.tubChin.dx * side * s / 1024,
+      chin.dy - BathScene.tubChin.dy * side * s / 1024,
+      side * s,
+      side * s,
     );
   }
 
@@ -1665,6 +1723,58 @@ class _BathSceneState extends State<BathScene>
         ),
       ),
     );
+    final baby = widget.babyLook;
+    // Малыш: риг в ванне стоит только на время купания (виден только в
+    // ванне), на коврике — сидящий малыш; «доиграл» — только от того, кто
+    // виден.
+    final tubBear = baby == null
+        ? bear
+        : Positioned.fromRect(
+            key: BathScene.bearKey,
+            rect: _tubBox,
+            child: IgnorePointer(
+              child: Opacity(
+                opacity: _inTub ? 1 : 0,
+                child: RiveBearTrial(
+                  cue: widget.cue,
+                  trait: widget.trait,
+                  mood: BearMood.happy,
+                  skin: BearSkin.boy,
+                  keepSkin: true,
+                  seated: true,
+                  tuckArms: false,
+                  onDone: () {
+                    if (_inTub) _bearDone();
+                  },
+                ),
+              ),
+            ),
+          );
+    final rugBear = baby == null
+        ? bear
+        : Positioned.fill(
+            key: const ValueKey('bath-rug-baby'),
+            child: IgnorePointer(
+              ignoring: _busy,
+              child: ValueListenableBuilder<double>(
+                valueListenable: _bearOpacity,
+                builder: (context, o, child) =>
+                    Opacity(opacity: _inTub ? 0 : o, child: child),
+                child: NurseryBaby(
+                  look: baby,
+                  frame: widget.frame,
+                  cue: widget.cue,
+                  mood: _busy ? BearMood.happy : widget.mood,
+                  trait: widget.trait,
+                  holdStill: _busy,
+                  onTap: widget.onTap,
+                  onDone: () {
+                    if (!_inTub) _bearDone();
+                  },
+                ),
+              ),
+            ),
+          );
     final footprint = BathRoom.place(frame, BathRoom.curtainFootprint);
     return Stack(
       clipBehavior: Clip.none,
@@ -1711,7 +1821,7 @@ class _BathSceneState extends State<BathScene>
             child: CustomPaint(painter: _SideFoamPainter(this)),
           ),
         ),
-        if (_inTub) bear,
+        if (baby != null) ...[if (_busy) tubBear] else if (_inTub) bear,
         // щётка у бока и клубы пены — над мишком, под бортом: низ уходит
         // в пену ванны
         Positioned.fill(
@@ -1761,7 +1871,7 @@ class _BathSceneState extends State<BathScene>
         BathRoom.layer(frame, bathFrontToilet, key: BathScene.toiletKey),
         if (bathRug case final rug?)
           BathRoom.layer(frame, rug, key: BathScene.rugKey),
-        if (!_inTub) bear,
+        if (baby != null) rugBear else if (!_inTub) bear,
         Positioned.fill(
           key: BathScene.fxKey,
           child: IgnorePointer(

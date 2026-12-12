@@ -902,8 +902,9 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
   /// смена подгузника ([_changeDiaper]). Девочка на стадиях 1–2 купается
   /// «ребёнком» (U-02). Стадия — та же, что у кнопок
   /// ([buttonStage]): с проверочной плиткой «Новорождённый» не купают и на
-  /// аккаунте другой стадии. Малыша стадии 2 — пока тоже (⚠ ждёт
-  /// согласования, [washReply]).
+  /// аккаунте другой стадии. Малыш стадии 2 купается своей сценой с 12.12
+  /// (заказчик: «Да, делай купание малыша»; `BathScene.babyLook`,
+  /// [washReply]) — тот же учёт [BathTicket] и тот же `washBear`.
   void _wash() {
     if (_bath.busy || _diaper.busy || _asleep) return;
     final state = widget.controller.state;
@@ -914,9 +915,6 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
     )) {
       case WashReply.notYet:
         _soon(context.l10n.bathWashSoon);
-        return;
-      case WashReply.tileHint:
-        _soon(kBabyWashSoonToast);
         return;
       case WashReply.bath:
         break;
@@ -2702,8 +2700,8 @@ class _RoomScene extends StatelessWidget {
         ? growthStage
         : faceCue.stage.value;
     final look = babyLook(hero: hero, server: serverStage, picked: pickedStage);
-    // Рост «ребёнка» в игровой и стоя в ванной — по герою и стадии на
-    // экране (заказчик 08.12: мальчик 0,80 / 0,88 / 0,95, девочка 0,85).
+    // Рост «ребёнка» в игровой и стоя в ванной — по стадии на экране:
+    // 0,80 / 0,88 / 0,95 (мальчик — заказчик 08.12, девочка так же — 12.12).
     final grownK = grownBearScale(
       hero: hero,
       stage: pickedStage ?? serverStage,
@@ -2885,11 +2883,13 @@ class _RoomScene extends StatelessWidget {
         // пар, ванна с пеной, брызги, пузыри, отряхивание ([BathScene]).
         // Тап по самому мишке — только его реакция на касание (риг), без
         // «Любви» и монет (⚠ см. выше).
-        // Малыш стадий 1–2 — [BathBaby]: новорождённый и малыш стадии 2
-        // сидят на коврике (заказчик 06.12: мишка не лежит на полу нигде),
-        // у новорождённого по «Подгузнику» — смена под облачком пара. Оба —
-        // один экземпляр (меняется только настроение головы); «ребёнок» ↔
-        // малыш — затуханием, как в игровой и на кухне.
+        // Новорождённый — [BathBaby]: сидит на коврике (заказчик 06.12: мишка
+        // не лежит на полу нигде), по «Подгузнику» — смена под облачком
+        // пара. Малыш стадии 2 сидит там же, но в [BathScene] (заказчик
+        // 12.12: «Да, делай купание малыша»): по «Искупаться» — его купание,
+        // риг в ванне ×0,8 ([BabyBody.headScale]). Смена вида — затуханием,
+        // как в игровой и на кухне (1 → 2 в ванной — тоже затуханием: это
+        // уже разные сцены).
         //
         // Ванна закрыта шторкой (заказчик 03.12: «ванная сама чем-то
         // перекрыта, чтобы сразу не было видно пены»): слои ванной с
@@ -2905,7 +2905,7 @@ class _RoomScene extends StatelessWidget {
           Positioned.fill(
             child: AnimatedSwitcher(
               duration: const Duration(milliseconds: 300),
-              child: look.isBaby
+              child: look == BabyLook.newborn
                   ? BathBaby(
                       key: const ValueKey('bath-baby'),
                       look: look,
@@ -2924,7 +2924,9 @@ class _RoomScene extends StatelessWidget {
                       onDone: onBearDone,
                     )
                   : BathScene(
-                      key: const ValueKey('bath-child'),
+                      key: ValueKey(look.isBaby ? 'bath-baby-2' : 'bath-child'),
+                      babyLook: look.isBaby ? look : null,
+                      tubScale: look.isBaby ? BabyBody.headScale : 1,
                       frame: frame,
                       cue: faceCue,
                       mood: mood,
@@ -3067,9 +3069,8 @@ class _RoomScene extends StatelessWidget {
                         key: const ValueKey('nursery-child'),
                         children: [
                           // Мельче общего роста, стопы на прежней линии:
-                          // девочка 0,85 (заказчик 07.12), мальчик по
-                          // стадиям 0,80 / 0,88 / 0,95 (заказчик 08.12,
-                          // [grownBearScale]).
+                          // по стадиям 0,80 / 0,88 / 0,95 — мальчик с
+                          // 08.12, девочка так же с 12.12 ([grownBearScale]).
                           Positioned.fromRect(
                             rect: frame.grownBearBox(grownK),
                             // Без приветственной эмоции при входе (заказчик

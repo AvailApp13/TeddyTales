@@ -164,8 +164,8 @@ class RoomFrame {
   double get bearTop => standY - bearHeight;
 
   /// Рост взрослого мишка («ребёнок») в игровой и стоя в ванной:
-  /// [bearHeight] × [scale] — доля по герою и стадии ([grownBearScale]:
-  /// девочка 0,85 с 07.12, мальчик 0,80 / 0,88 / 0,95 по стадиям с 08.12).
+  /// [bearHeight] × [scale] — доля по стадии ([grownBearScale]: 0,80 /
+  /// 0,88 / 0,95 — мальчик с 08.12, девочка с 12.12; до 12.12 девочка 0,85).
   /// Кухня, спальня и малыш берут прежний [bearHeight].
   double grownBearHeight(double scale) => bearHeight * scale;
 
