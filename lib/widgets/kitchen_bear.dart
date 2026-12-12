@@ -153,39 +153,42 @@ class KitchenBear extends StatefulWidget {
   /// Девочка за столом — доли кадра (печатает `tool/rive/girl_kitchen.py`):
   /// кофточка (`girl_seat`) и рукава (`girl_sleeves`) — одна рамка, между
   /// ними лапы. Кофточка срезана по кромке стола, концы рукавов и лапы
-  /// лежат на скатерти.
+  /// лежат на скатерти. Посадка — как у мальчика (список по TestFlight
+  /// 12.12, п. 7): рукава к телу, лапы у кромки стола под грудью, на тех же
+  /// местах и того же размера, что лапы мальчика ([pawLeft], [pawRight]);
+  /// до 12.12 руки были разведены, лапы — у самых краёв.
   static const Rect girlBody = Rect.fromLTWH(
-    0.311902,
+    0.341791,
     0.522428,
-    0.364639,
+    0.305526,
     0.104665,
   );
   static const Rect girlPawLeft = Rect.fromLTWH(
-    0.295298,
-    0.552706,
-    0.124867,
-    0.065416,
+    0.336477,
+    0.563547,
+    0.098300,
+    0.054575,
   );
   static const Rect girlPawRight = Rect.fromLTWH(
-    0.604809,
-    0.577377,
-    0.094979,
-    0.042614,
+    0.549681,
+    0.571023,
+    0.093650,
+    0.047473,
   );
 
   /// Тень лап девочки — под той частью лапы, что лежит на скатерти (рамка
   /// лапы выше: в неё входит рука под рукавом).
   static const Rect girlPawLeftShadow = Rect.fromLTWH(
-    0.1077,
-    0.8716,
-    0.5134,
-    0.1100,
+    0.1724,
+    0.8619,
+    0.4930,
+    0.1483,
   );
   static const Rect girlPawRightShadow = Rect.fromLTWH(
-    0.1404,
-    0.7946,
-    0.7122,
-    0.2057,
+    0.3566,
+    0.8334,
+    0.5067,
+    0.1705,
   );
 
   static const String _dir = 'assets/rooms/kitchen';
@@ -513,6 +516,8 @@ class _KitchenBearState extends State<KitchenBear>
                   skin: widget.skin,
                   seated: true,
                   headOnly: true,
+                  // руки рига не тянут углы капюшона (п. 5 списка 12.12)
+                  armsAtRest: true,
                   breath: _breath,
                   // кромка стола в координатах артборда: ниже — скатерть
                   reachBottom:

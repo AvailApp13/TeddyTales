@@ -687,6 +687,7 @@ class RiveBearTrial extends StatefulWidget {
     this.tuckArms,
     this.asleep = false,
     this.headOnly = false,
+    this.armsAtRest = false,
     this.holdStill = false,
     this.keepSkin = false,
     this.mouthSpot,
@@ -749,6 +750,19 @@ class RiveBearTrial extends StatefulWidget {
   /// мишку, его одежду… наложи»): тело рига гаснет (поза `pose_body_off`),
   /// под голову кладётся кофта с рукавами и лапами прежнего мишка.
   final bool headOnly;
+
+  /// Руки, бока и ключицы рига стоят в покое — за кухонным столом
+  /// (`KitchenBear`, `KitchenBaby`; список по TestFlight 12.12, п. 5). Тело
+  /// рига там спрятано ([headOnly]), под головой — неподвижная кофта, а низ
+  /// капюшона пришит к горловине весами кофты рига, у плеч — и весами рук
+  /// (`hood_neck`, `armness` в `tool/rive/rebuild_rig.py`): невидимые руки
+  /// поднимались в «Потянулся», «Смехе», «Зевке» и укладывались за стол
+  /// (укладка рук сидящего), и углы капюшона рвались шипами и «крыльями»
+  /// поверх прежней кофты. Теперь после всех смешиваний кости рук, боков и
+  /// ключиц возвращаются в позу привязки, укладки нет: капюшон ходит с
+  /// головой и грудью, на плечах лежит ровно. Голова, лицо, уши, дыхание —
+  /// как были.
+  final bool armsAtRest;
 
   /// Своих движений не начинать — ни разбивок покоя, ни эмоций «сам по
   /// себе», ни зевка сонной петли: малыш пьёт из бутылочки (`KitchenBaby`,
@@ -838,6 +852,7 @@ class _RiveBearTrialState extends State<RiveBearTrial>
     ..seated = widget.seated
     ..tuckArms = widget.tuckArms ?? widget.seated
     ..headOnly = widget.headOnly
+    ..armsAtRest = widget.armsAtRest
     ..breath = widget.breath
     ..holdStill = widget.holdStill
     ..baby = widget.baby
@@ -1094,7 +1109,8 @@ class _RiveBearTrialState extends State<RiveBearTrial>
     // прошлые смещения рук снимаются в начале следующего кадра.
     _painter
       ..seated = widget.seated
-      ..tuckArms = widget.tuckArms ?? widget.seated;
+      ..tuckArms = widget.tuckArms ?? widget.seated
+      ..armsAtRest = widget.armsAtRest;
     if (oldWidget.arms != widget.arms) _painter.setArms(widget.arms);
   }
 
@@ -1310,6 +1326,13 @@ final class _TrialPainter extends BasicArtboardPainter {
 
   /// Только голова: тело рига гаснет ([_bodyOff]).
   bool headOnly = false;
+
+  /// Руки, бока и ключицы — в позе привязки ([RiveBearTrial.armsAtRest]).
+  bool armsAtRest = false;
+
+  /// Кости рук, боков и ключиц (обе: `e_*` эмоций и `b_*` покоя) и их поза
+  /// привязки — снята при загрузке артборда ([_armsToRest]).
+  final List<(Component, double, double, double, double, double)> _armRest = [];
 
   /// Своих движений не начинать ([RiveBearTrial.holdStill]): отсчёты
   /// тишины стоят ([_advanceQuiet]); своё движение, которое уже шло, —
@@ -1610,6 +1633,19 @@ final class _TrialPainter extends BasicArtboardPainter {
     }
   }
 
+  /// Руки, бока и ключицы — в позу привязки, поверх всех клипов
+  /// ([armsAtRest]): клипы ставят свои значения заново в каждом кадре.
+  void _armsToRest() {
+    for (final (c, x, y, rotation, scaleX, scaleY) in _armRest) {
+      c
+        ..x = x
+        ..y = y
+        ..rotation = rotation
+        ..scaleX = scaleX
+        ..scaleY = scaleY;
+    }
+  }
+
   void _seatOff() {
     if (!_seatOn) return;
     _seatOn = false;
@@ -1626,7 +1662,7 @@ final class _TrialPainter extends BasicArtboardPainter {
   }
 
   void _seatApply() {
-    if (!seated || !tuckArms || _seatOn) return;
+    if (!seated || !tuckArms || _seatOn || armsAtRest) return;
     _seatOn = true;
     _eArmL1?.rotation -= _seatTurn;
     _eArmR1?.rotation += _seatTurn;
@@ -2978,6 +3014,24 @@ final class _TrialPainter extends BasicArtboardPainter {
     _eHead = artboard.component('e_head');
     _eHips = artboard.component('e_hips');
     _hipsRestY = _eHips?.y ?? 0;
+    _armRest.clear();
+    for (final side in const ['l', 'r']) {
+      for (final bone in [
+        'clav_$side',
+        'arm_${side}1',
+        'arm_${side}2',
+        'arm_${side}3',
+        'hand_$side',
+        'side_$side',
+      ]) {
+        for (final prefix in const ['e_', 'b_']) {
+          final c = artboard.component('$prefix$bone');
+          if (c != null) {
+            _armRest.add((c, c.x, c.y, c.rotation, c.scaleX, c.scaleY));
+          }
+        }
+      }
+    }
     _seatOn = false;
     _eArmL1 = artboard.component('e_arm_l1');
     _eArmR1 = artboard.component('e_arm_r1');
@@ -3158,6 +3212,7 @@ final class _TrialPainter extends BasicArtboardPainter {
     if (seated && hips != null) hips.y = _hipsRestY;
     _seatApply();
     _jiggleApply(elapsedSeconds);
+    if (armsAtRest) _armsToRest();
     // Тело гаснет поверх всего: эмоции ключуют прозрачность расправленной
     // кофты у подмышек, и она проявлялась бы над кофтой прежнего мишка.
     if (headOnly) {
@@ -3244,11 +3299,8 @@ class _Eye {
   /// Высота обёртки в покое (`mood_normal`).
   double heightRest = 1;
 
-  EyeLook look() => EyeLook(
-    closed: sensor.y,
-    height: wrap?.scaleY ?? 1,
-    drop: wrap?.y ?? 0,
-  );
+  EyeLook look() =>
+      EyeLook(closed: sensor.y, height: wrap?.scaleY ?? 1, drop: wrap?.y ?? 0);
 }
 
 /// Ранний выход одного клипа (Г, листы для Ирины 12.12): окно считается,
