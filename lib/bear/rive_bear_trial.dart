@@ -281,11 +281,37 @@ enum BearFace {
     };
   }
 
+  /// Плитки, которых нет у сидящего малыша стадий 1–2 (заказчик 13.12,
+  /// таблица `docs/emotions-by-stage.md`, «Убрать меньше»: «когда в какой-то
+  /// стадии это не работает, значит, надо убрать эту кнопку»): «Покой:
+  /// грязнуля» — неухоженность по ТЗ со стадии 3; «Ушко о плечо» и
+  /// «Переступил» — стоячие движения, сидя играли замену головой; шесть
+  /// характеров — характер проявляется со стадии 3 (ТЗ, разд. 5), у малыша
+  /// покой от плитки не меняется. У мальчика и у девочки одинаково.
+  static const Set<BearFace> notForBaby = {
+    moodDirty,
+    bonusEar,
+    bonusStep,
+    traitActive,
+    traitCurious,
+    traitAffectionate,
+    traitCalm,
+    traitIndependent,
+    traitReserved,
+  };
+
   /// Плитки проверочной ленты по порядку: пока сверх КП скрыто — без
-  /// [overKp]. Номер плитки — по-прежнему `index + 1`.
-  static List<BearFace> stripFaces({bool overKpShown = kOverKpShown}) => [
+  /// [overKp]; на экране малыш стадий 1–2 ([baby]) — ещё и без
+  /// [notForBaby]. Номер плитки ленты — место среди видимых, подряд на
+  /// каждой стадии (заказчик 13.12: «Подряд на каждой стадии»).
+  static List<BearFace> stripFaces({
+    bool overKpShown = kOverKpShown,
+    bool baby = false,
+  }) => [
     for (final face in values)
-      if (overKpShown || !face.isOverKp) face,
+      if ((overKpShown || !face.isOverKp) &&
+          !(baby && notForBaby.contains(face)))
+        face,
   ];
 
   /// Заказчик утвердил — кнопка на проверочной панели больше не нужна

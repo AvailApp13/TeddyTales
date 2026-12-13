@@ -125,8 +125,17 @@ class _EmotionTestStripState extends State<EmotionTestStrip> {
   late List<BearFace> _faces;
   late List<(int, String, Color)> _groups;
 
+  /// На экране малыш стадий 1–2 — у него свой набор плиток
+  /// ([BearFace.notForBaby], заказчик 13.12).
+  bool _baby = false;
+
   void _setFaces() {
-    _faces = BearFace.stripFaces(overKpShown: widget.overKpShown);
+    final shown = tileStage(
+      server: widget.serverStage,
+      picked: widget.cue.stage.value,
+    );
+    _baby = shown == BearStage.newborn || shown == BearStage.crawling;
+    _faces = BearFace.stripFaces(overKpShown: widget.overKpShown, baby: _baby);
     _groups = emotionStripGroups(_faces);
   }
 
@@ -147,7 +156,11 @@ class _EmotionTestStripState extends State<EmotionTestStrip> {
   @override
   void didUpdateWidget(EmotionTestStrip oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.overKpShown != widget.overKpShown) _setFaces();
+    if (oldWidget.overKpShown != widget.overKpShown ||
+        oldWidget.serverStage != widget.serverStage ||
+        oldWidget.cue != widget.cue) {
+      _setFaces();
+    }
     if (oldWidget.cue != widget.cue) {
       oldWidget.cue.removeListener(_changed);
       widget.cue.addListener(_changed);
@@ -172,7 +185,17 @@ class _EmotionTestStripState extends State<EmotionTestStrip> {
     super.dispose();
   }
 
-  void _changed() => setState(() {});
+  /// Сменилась стадия на экране (плитка стадии) — свой набор плиток и
+  /// номера подряд; подпись группы — заново по месту ленты.
+  void _changed() {
+    final baby = _baby;
+    setState(_setFaces);
+    if (baby != _baby && _scroll.hasClients) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _scroll.hasClients) _scrolled();
+      });
+    }
+  }
 
   /// Сколько плиток без номера перед плиткой 1: герой, стадия и — с
   /// макетом роста — «Подрос».
