@@ -2447,6 +2447,11 @@ def main():
     # уши по игрушке, макет v4 (заказчик 08.12): кости, стыки, швы — только
     # у мальчика, до лапок (`paws_rig.install` читает `rr.SEAMS`)
     boy_ears.install(rr)
+    # капюшон у щёк и под подбородком (замечания TestFlight 12.12): углы и
+    # верх рукава у них — на груди, верх полосы под подбородком — мехом, низ
+    # боковины у углов — с подгибкой; до лапок (`paws_rig` берёт веса
+    # капюшона и рукавов через `rr.weights_for`)
+    __import__('hood_fix').install(rr)
     clips_v2.register()
     __import__('clips_bonus_v2').register()      # движения 13, 20–23, 25 (11.12) — после clips_v2
     if rr.PAWS and os.environ.get('PAWS', '1') != '0':

@@ -465,7 +465,15 @@ def breath_hold_hook(ctx):
     оглядывание головы, уши, руки, лицо) — каждый в своём среднем по петле.
     Приложение кладёт её поверх покоя с силой 0,8 × сила клипа, пока
     играют «Потянулся», «Прислушался», «Вздохнул»: обычный вдох-выдох не
-    спорит со вздохом клипа. Моргание и взгляд покоя (свои узлы) — не здесь."""
+    спорит со вздохом клипа. Моргание и взгляд покоя (свои узлы) — не здесь.
+
+    Считается поздней правкой (`rr.LATE`, 12.12), с покоем костей из
+    окончательного скелета — как сам `idle_life`. До 12.12 это был обычный
+    хук до хука лапок мальчика: тот потом поворачивал кость бока `b_side_*`
+    на ±0,447 рад (`paws_rig.side_frames`), а поза оставляла бок в 0 — под
+    «Потянулся», «Прислушался», «Вздохнул» бок кофты с рукавом отворачивался
+    на ≈ 20°, кофта у лап раздувалась вместе с руками (замечания TestFlight
+    3.4, 3.7, 3.10), углы капюшона у щёк тянулись за ним (3.3, 3.9, 3.10)."""
     ab, B = ctx['ab'], ctx['B']
     rest = {name: dict(b['local']) for name, b in B.items()}
     pose = ET.Element('LinearAnimation', {'duration': '1', 'loopValue': '0', 'name': 'pose_breath_hold'})
@@ -479,11 +487,49 @@ def breath_hold_hook(ctx):
     ab.insert(list(ab).index(idle), pose)
 
 
+# Допуск проверки позы: значение не дальше этого от размаха канала в покое
+HOLD_TOL = 1e-4
+
+
+def check_breath_hold(root):
+    """Каждое значение позы `pose_breath_hold` — внутри размаха того же
+    канала (кость, свойство) в `idle_life`: середина дыхания не может стоять
+    вне самого дыхания. 12.12 у мальчика бок `b_side_*` стоял в 0 при покое
+    ±0,447 рад (замечания TestFlight 3.4, 3.7, 3.10) — теперь сборка падает."""
+    ab = root.find('Artboard')
+    anims = {a.get('name'): a for a in ab.iter('LinearAnimation')}
+    pose, idle = anims.get('pose_breath_hold'), anims.get('idle_life')
+    if pose is None or idle is None:
+        return
+    ranges = {}
+    for ko in idle.findall('KeyedObject'):
+        for kp in ko.findall('KeyedProperty'):
+            vals = [float(k.get('value', '0')) for k in kp.findall('KeyFrameDouble')]
+            if vals:
+                ranges[(ko.get('objectId'), kp.get('propertyKey'))] = (min(vals), max(vals))
+    names = {e.get('id'): e.get('name') for e in ab.iter() if e.get('id')}
+    bad = []
+    for ko in pose.findall('KeyedObject'):
+        for kp in ko.findall('KeyedProperty'):
+            key = (ko.get('objectId'), kp.get('propertyKey'))
+            r = ranges.get(key)
+            if r is None:
+                bad.append(f'{names.get(key[0], key[0])}/{key[1]}: в покое нет')
+                continue
+            for k in kp.findall('KeyFrameDouble'):
+                v = float(k.get('value', '0'))
+                if not r[0] - HOLD_TOL <= v <= r[1] + HOLD_TOL:
+                    bad.append(f'{names.get(key[0], key[0])}/{key[1]}: {v:.4f} вне {r[0]:.4f}…{r[1]:.4f}')
+    if bad:
+        raise SystemExit('pose_breath_hold вне покоя: ' + '; '.join(bad[:8]))
+    print('check_breath_hold: ok')
+
+
 # --- Регистрация ------------------------------------------------------------------
 def register(girl=False):
     """Новые клипы — поверх прежних имён (вызывать после
     `clips_v2.register`: «Испуг» и «Растерянность» уже взяли прежние тела);
-    хук позы дыхания — в сборку."""
+    поза середины дыхания — поздней правкой сборки (`rr.LATE`)."""
     rr.EMOTION_ANIMS.update({
         'pet_startle': clip(78 if girl else 66, startle_body(girl), startle_keys(girl)),
         'idle_bonus_1': clip(180, stretch_body(girl), stretch_keys(girl)),
@@ -492,4 +538,5 @@ def register(girl=False):
         'idle_bonus_4': clip(144, step_body(girl), step_keys(girl)),
         'idle_bonus_6': clip(180, sigh_body(girl), sigh_keys(girl)),
     })
-    rr.HOOKS.append(breath_hold_hook)
+    rr.LATE.append(breath_hold_hook)
+    rr.CHECKS.append(check_breath_hold)

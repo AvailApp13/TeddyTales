@@ -32,8 +32,8 @@ const HitMask babyHeadFigure = HitMask(
 
 /// Тело сидящего малыша: прямоугольник картинки `baby_sit.webp`.
 const HitMask babySitFigure = HitMask(
-  '000000000000000000000000000000000080200001c0700003fff80007fffc00'
-  '0ffffe001fffff003fffff803fffff803fffff803fffffc03fffff803fffff80'
+  '0000000000008000007fc00000ffe00001fff00003fff80007fffc000ffffe00'
+  '1fffff001fffff003fffff803fffff803fffff803fffffc03fffff803fffff80'
   '3fffff8007fffc0007fffe000ffffe000fffff000fffff000fffff000ffffe00'
   '0ffffe0007f1fe0007f1fc0003c0fc0000000000000000000000000000000000',
 );
@@ -49,8 +49,8 @@ const HitMask babyHeadGirlFigure = HitMask(
 
 /// Тело сидящей малышки девочки: прямоугольник картинки `baby_sit_girl.webp`.
 const HitMask babySitGirlFigure = HitMask(
-  '0000000000000000000000000000000001c0600003fff00007fff8000ffffc00'
-  '1ffffe003fffff003fffff003fffff803fffff807fffff807fffff803fffff80'
+  '000f0000001f8000007fc00000ffe00003fff00007fff8000ffffc000ffffe00'
+  '1fffff003fffff003fffff003fffff803fffff807fffff807fffff803fffff80'
   '3fffff801fffff001fffff803fffffc03fffffc03fffffc07fffffc01fffff80'
   '0ffffe000ffffc000ff1fc0007e0fc0000000000000000000000000000000000',
 );
