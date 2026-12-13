@@ -1,67 +1,35 @@
 {
  "torso_overlap_before": {
   "arm_left": {
-   "width": 220.7,
-   "overlap": 270.6,
-   "ratio": 1.226
+   "width": 222.1,
+   "overlap": 270.7,
+   "ratio": 1.219
   },
   "arm_right": {
-   "width": 218.5,
-   "overlap": 249.7,
-   "ratio": 1.143
+   "width": 219.0,
+   "overlap": 250.7,
+   "ratio": 1.145
   },
   "leg_left": {
-   "width": 391.9,
-   "overlap": 294.3,
-   "ratio": 0.751
+   "width": 381.9,
+   "overlap": 296.3,
+   "ratio": 0.776
   },
   "leg_right": {
-   "width": 386.9,
-   "overlap": 291.8,
-   "ratio": 0.754
+   "width": 378.3,
+   "overlap": 299.1,
+   "ratio": 0.79
   },
   "head_base": {
-   "width": 773.0,
-   "overlap": 82.0,
-   "ratio": 0.106
-  }
- },
- "torso_extension_texture_shift": [
-  -3.5,
-  79.9
- ],
- "torso_extended_px": 24989,
- "torso_overlap_after": {
-  "arm_left": {
-   "width": 220.7,
-   "overlap": 270.6,
-   "ratio": 1.226
-  },
-  "arm_right": {
-   "width": 218.5,
-   "overlap": 249.6,
-   "ratio": 1.142
-  },
-  "leg_left": {
-   "width": 391.9,
-   "overlap": 294.3,
-   "ratio": 0.751
-  },
-  "leg_right": {
-   "width": 386.9,
-   "overlap": 291.8,
-   "ratio": 0.754
-  },
-  "head_base": {
-   "width": 773.0,
-   "overlap": 120.0,
-   "ratio": 0.155
+   "width": 750.0,
+   "overlap": 118.0,
+   "ratio": 0.157
   }
  },
  "compare": {
-  "mean_abs_diff_255": 0.977,
-  "p99_diff_255": 3.7,
-  "px_diff_over_8": 1429,
+  "mean_abs_diff_255": 1.029,
+  "p99_diff_255": 3.8,
+  "px_diff_over_8": 4646,
   "alpha_mean_abs_diff": 0.00244
  },
  "rig_test": {
@@ -71,40 +39,130 @@
    "semi_seam_px": 0
   },
   "arms_minus60": {
-   "enclosed_px": 9,
+   "enclosed_px": 8,
    "holes": 1,
    "largest": 6,
-   "semi_seam_px": 18
+   "semi_seam_px": 56,
+   "hairline_px": 26
   },
   "arms_plus30": {
    "enclosed_px": 0,
    "holes": 0,
    "largest": 0,
-   "semi_seam_px": 233
+   "semi_seam_px": 269,
+   "hairline_px": 0
   },
   "head_minus12": {
-   "enclosed_px": 1,
+   "enclosed_px": 0,
    "holes": 0,
    "largest": 0,
-   "semi_seam_px": 431
+   "semi_seam_px": 436,
+   "hairline_px": 0
   },
   "head_plus12": {
-   "enclosed_px": 15,
-   "holes": 2,
-   "largest": 6,
-   "semi_seam_px": 323
-  },
-  "legs_minus15": {
-   "enclosed_px": 10,
+   "enclosed_px": 13,
    "holes": 1,
    "largest": 10,
-   "semi_seam_px": 421
+   "semi_seam_px": 312,
+   "hairline_px": 0
+  },
+  "legs_minus15": {
+   "enclosed_px": 0,
+   "holes": 0,
+   "largest": 0,
+   "semi_seam_px": 442,
+   "hairline_px": 0
   },
   "legs_plus15": {
    "enclosed_px": 0,
    "holes": 0,
    "largest": 0,
-   "semi_seam_px": 353
+   "semi_seam_px": 388,
+   "hairline_px": 0
+  },
+  "ext_arms_minus90": {
+   "enclosed_px": 13,
+   "holes": 1,
+   "largest": 11,
+   "semi_seam_px": 15,
+   "hairline_px": 24
+  },
+  "ext_arms_plus45": {
+   "enclosed_px": 0,
+   "holes": 0,
+   "largest": 0,
+   "semi_seam_px": 49,
+   "hairline_px": 0
+  },
+  "ext_head_minus20": {
+   "enclosed_px": 0,
+   "holes": 0,
+   "largest": 0,
+   "semi_seam_px": 431,
+   "hairline_px": 0
+  },
+  "ext_head_plus20": {
+   "enclosed_px": 14,
+   "holes": 1,
+   "largest": 10,
+   "semi_seam_px": 324,
+   "hairline_px": 1
+  },
+  "ext_legs_minus25": {
+   "enclosed_px": 0,
+   "holes": 0,
+   "largest": 0,
+   "semi_seam_px": 310,
+   "hairline_px": 0
+  },
+  "ext_legs_plus25": {
+   "enclosed_px": 2,
+   "holes": 0,
+   "largest": 0,
+   "semi_seam_px": 324,
+   "hairline_px": 0
+  },
+  "ext_ears_15": {
+   "enclosed_px": 3,
+   "holes": 0,
+   "largest": 0,
+   "semi_seam_px": 103,
+   "hairline_px": 0
+  },
+  "ext_ears_minus15": {
+   "enclosed_px": 0,
+   "holes": 0,
+   "largest": 0,
+   "semi_seam_px": 205,
+   "hairline_px": 0
+  },
+  "ext_hood_lag_plus5": {
+   "enclosed_px": 13,
+   "holes": 1,
+   "largest": 10,
+   "semi_seam_px": 283,
+   "hairline_px": 1
+  },
+  "ext_hood_lag_minus5": {
+   "enclosed_px": 0,
+   "holes": 0,
+   "largest": 0,
+   "semi_seam_px": 388,
+   "hairline_px": 0
+  },
+  "ext_breath": {
+   "enclosed_px": 3,
+   "holes": 0,
+   "largest": 0,
+   "semi_seam_px": 822,
+   "hairline_px": 0
+  },
+  "ext_combo": {
+   "enclosed_px": 27,
+   "holes": 2,
+   "largest": 10,
+   "semi_seam_px": 895,
+   "hairline_px": 24
   }
  },
  "psd_layers": [
@@ -211,68 +269,68 @@
  ],
  "pivots": {
   "leg_left": [
-   567.3,
-   1642.2,
+   561.3,
+   1657.3,
    "overlap_center"
   ],
   "leg_right": [
-   875.9,
-   1638.4,
+   882.9,
+   1653.6,
    "overlap_center"
   ],
   "torso": [
-   712.0,
-   1673.0,
+   711.0,
+   1674.0,
    "bottom_center"
   ],
   "arm_left": [
-   442.4,
-   1269.9,
+   442.5,
+   1269.6,
    "overlap_center"
   ],
   "arm_right": [
-   979.4,
-   1251.0,
+   980.5,
+   1259.3,
    "overlap_center"
   ],
   "shorts": [
-   712.4,
-   1606.6,
+   712.5,
+   1606.9,
    "overlap_center"
   ],
   "shirt": [
-   711.9,
-   1432.6,
+   710.9,
+   1438.1,
    "overlap_center"
   ],
   "sleeve_left": [
-   290.5,
-   1322.7,
+   291.3,
+   1324.1,
    "overlap_center"
   ],
   "sleeve_right": [
-   1147.6,
-   1326.2,
+   1146.8,
+   1327.1,
    "overlap_center"
   ],
   "hood_back": [
-   717.2,
-   1126.9,
+   713.1,
+   1133.0,
    "overlap_center"
   ],
   "ear_left": [
-   448.0,
-   629.3,
+   447.9,
+   629.5,
    "overlap_center"
   ],
   "ear_right": [
-   965.0,
+   965.1,
    619.7,
    "overlap_center"
   ],
   "head_base": [
-   717.2,
-   1126.9,
+   713.1,
+   1133.0,
    "overlap_center"
   ],
   "eye_left": [
@@ -296,13 +354,13 @@
    "overlap_center"
   ],
   "hood_rim": [
-   717.2,
-   1126.9,
+   713.1,
+   1133.0,
    "overlap_center"
   ],
   "head": [
-   717.2,
-   1126.9,
+   713.1,
+   1133.0,
    "overlap_center"
   ],
   "bear_nude": [

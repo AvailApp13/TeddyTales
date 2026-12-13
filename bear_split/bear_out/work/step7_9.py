@@ -20,7 +20,10 @@ def disk(r):
     return cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * r + 1, 2 * r + 1))
 
 
-SRC = rgba('../bear_front.png')
+# исходник с поправками в Higgsfield (решение заказчика 13.12: пунктир по краю капюшона, рваный
+# воротник, угол штанины); bear_front.png не меняется
+SRC_PATH = '../bear_front_fixed.png' if os.path.exists('../bear_front_fixed.png') else '../bear_front.png'
+SRC = rgba(SRC_PATH)
 # снизу вверх, по группам (п. 8 задания)
 GROUPS = [
     ('Body', ['leg_left', 'leg_right', 'torso', 'arm_left', 'arm_right']),
@@ -133,10 +136,15 @@ def extend_torso(t0):
     fill[ys, xs] = T[sy, sx]
     REPORT['torso_extension_texture_shift'] = [round(float(v[0]), 1), round(float(v[1]), 1)]
     a_add = cv2.GaussianBlur(add.astype(np.float32), (0, 0), 1.0)
-    newa = np.maximum(T[..., 3], a_add)
-    w = (a_add > T[..., 3])[..., None]
-    T[..., :3] = np.where(w, fill[..., :3], T[..., :3])
-    T[..., 3] = newa
+    # мягкий стык: в 14 px внутри прежнего туловища шерсть плавно переходит в сдвинутую копию
+    din = cv2.distanceTransform((~add).astype(np.uint8), cv2.DIST_L2, 5)
+    blend = tm & (din <= 14)
+    ys2, xs2 = np.nonzero(blend | region)
+    sy2 = np.clip((ys2 + v[1]).astype(int), 0, H - 1); sx2 = np.clip((xs2 + v[0]).astype(int), 0, W - 1)
+    fill[ys2, xs2] = T[sy2, sx2]
+    wgt = np.where(add, 1.0, np.where(blend, 1 - din / 14.0, 0.0))[..., None]
+    T[..., :3] = wgt * fill[..., :3] + (1 - wgt) * T[..., :3]
+    T[..., 3] = np.maximum(T[..., 3], a_add)
     LY['torso'] = T
     Image.fromarray(np.clip(T * 255 + .5, 0, 255).astype(np.uint8)).save('layers/torso.png')
     REPORT['torso_extended_px'] = int(add.sum())
@@ -245,15 +253,78 @@ def rot(n, ang):
     return cv2.getRotationMatrix2D((x, y), ang, 1.0)
 
 
+def scale_y(n, k):
+    x, y, _ = PIV[n]
+    return np.float32([[1, 0, 0], [0, k, y * (1 - k)]])
+
+
+def shift(dx, dy):
+    return np.float32([[1, 0, dx], [0, 1, dy]])
+
+
+def combo(*xfs):
+    """Последовательные аффинные преобразования для разных частей (без пересечений ключей)."""
+    out = {}
+    for xf in xfs:
+        out.update(xf)
+    return out
+
+
+def arms(a):
+    return {'arm_left': rot('arm_left', a), 'arm_right': rot('arm_right', a),
+            'sleeve_left': rot('arm_left', a), 'sleeve_right': rot('arm_right', a)}
+
+
+def head(a):
+    return {n: rot('head_base', a) for n in HEAD_SET}
+
+
+def legs(a):
+    return {'leg_left': rot('leg_left', a), 'leg_right': rot('leg_right', a)}
+
+
+def mat3(M):
+    return np.vstack([M, [0, 0, 1]])
+
+
+def hood_lag(a, base=0):
+    """Голова повёрнута на base, капюшон отстаёт: ещё a градусов вокруг шеи."""
+    hb = rot('head_base', base)
+    lag = cv2.getRotationMatrix2D((PIV['head_base'][0], PIV['head_base'][1]), a, 1.0)
+    out = {n: hb for n in HEAD_SET}
+    out['hood_back'] = (mat3(lag) @ mat3(hb))[:2]
+    out['hood_rim'] = (mat3(lag) @ mat3(hb))[:2]
+    return out
+
+
+def ears(a):
+    return {'ear_left': rot('ear_left', a), 'ear_right': rot('ear_right', -a)}
+
+
+def breath(k=1.02):
+    """Вдох: туловище и кофта растягиваются вверх от таза, голова, руки и рукава поднимаются."""
+    hy = PIV['torso'][1]
+    out = {'torso': scale_y('torso', k), 'shirt': np.float32([[1, 0, 0], [0, k, hy * (1 - k)]])}
+    for n in HEAD_SET:
+        out[n] = shift(0, (PIV['head_base'][1] - hy) * (k - 1))
+    for n, pv in (('arm_left', 'arm_left'), ('arm_right', 'arm_right'), ('sleeve_left', 'arm_left'), ('sleeve_right', 'arm_right')):
+        out[n] = shift(0, (PIV[pv][1] - hy) * (k - 1))
+    return out
+
+
 TESTS = {
-    'arms_minus60': {'arm_left': rot('arm_left', -60), 'arm_right': rot('arm_right', -60),
-                     'sleeve_left': rot('arm_left', -60), 'sleeve_right': rot('arm_right', -60)},
-    'arms_plus30': {'arm_left': rot('arm_left', 30), 'arm_right': rot('arm_right', 30),
-                    'sleeve_left': rot('arm_left', 30), 'sleeve_right': rot('arm_right', 30)},
-    'head_minus12': {n: rot('head_base', -12) for n in HEAD_SET},
-    'head_plus12': {n: rot('head_base', 12) for n in HEAD_SET},
-    'legs_minus15': {'leg_left': rot('leg_left', -15), 'leg_right': rot('leg_right', -15)},
-    'legs_plus15': {'leg_left': rot('leg_left', 15), 'leg_right': rot('leg_right', 15)},
+    # по заданию
+    'arms_minus60': arms(-60), 'arms_plus30': arms(30),
+    'head_minus12': head(-12), 'head_plus12': head(12),
+    'legs_minus15': legs(-15), 'legs_plus15': legs(15),
+    # расширенная проверка
+    'ext_arms_minus90': arms(-90), 'ext_arms_plus45': arms(45),
+    'ext_head_minus20': head(-20), 'ext_head_plus20': head(20),
+    'ext_legs_minus25': legs(-25), 'ext_legs_plus25': legs(25),
+    'ext_ears_15': ears(15), 'ext_ears_minus15': ears(-15),
+    'ext_hood_lag_plus5': hood_lag(5, 10), 'ext_hood_lag_minus5': hood_lag(-5, -10),
+    'ext_breath': breath(1.02),
+    'ext_combo': combo(arms(-40), legs(10), hood_lag(4, 8)),
 }
 
 
@@ -279,15 +350,19 @@ REPORT['rig_test']['rest'] = dict(enclosed_px=int(e0.sum()), holes=len(b0), semi
 for name, xf in TESTS.items():
     im = compose(LY, xf)
     enc, big, semi = holes(im)
+    m_ = (im[..., 3] > 0.5).astype(np.uint8)
+    ff_ = m_.copy(); mk_ = np.zeros((H + 2, W + 2), np.uint8); cv2.floodFill(ff_, mk_, (0, 0), 1)
+    inter_ = cv2.erode(m_ | (ff_ == 0), disk(17)).astype(bool)        # без пушистой кромки меха по контуру
+    hair = inter_ & (im[..., 3] < 0.97) & (comp[..., 3] >= 0.97)       # волосяные щели: в покое тут не было
     REPORT['rig_test'][name] = dict(enclosed_px=int(enc.sum()), holes=len(big), largest=max(big) if big else 0,
-                                    semi_seam_px=int(semi.sum()))
+                                    semi_seam_px=int(semi.sum()), hairline_px=int(hair.sum()))
     vis = on_bg(im, (60, 60, 60)).copy()
     vis[enc] = (255, 0, 0)
     vis[semi & ~enc] = (255, 120, 0)
     for n in xf:
         x, y, _ = PIV[n]
         cv2.circle(vis, (int(x), int(y)), 8, (0, 255, 0), -1)
-    Image.fromarray(vis).resize((W // 2, H // 2), Image.LANCZOS).save(f'rig_test/{name}.png')
+    Image.fromarray(vis).save(f'rig_test/{name}.png')
     print(name, REPORT['rig_test'][name])
 
 # --- parts/*.png и parts.json ------------------------------------------------

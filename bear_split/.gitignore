@@ -5,3 +5,9 @@ bear_out/layers/
 bear_out/work/*/
 bear_out/work/*.png
 bear_out/work/*.log
+# промежуточные этапы исправления исходника (итог — bear_front_fixed.png)
+fix_source/bear_front_fixed_stage*.png
+fix_source/*.npy
+fix_source/gen_collar_r_aligned.png
+# архивы для отправки (те же файлы, что в папках)
+report_bundle.zip

@@ -19,7 +19,10 @@ def rgba(path):
     return np.array(Image.open(path).convert('RGBA')).astype(np.float32) / 255.0
 
 
-SRC = rgba('../bear_front.png')
+# исходник с поправками в Higgsfield (решение заказчика 13.12: пунктир по краю капюшона, рваный
+# воротник, угол штанины); bear_front.png не меняется
+SRC_PATH = '../bear_front_fixed.png' if os.path.exists('../bear_front_fixed.png') else '../bear_front.png'
+SRC = rgba(SRC_PATH)
 SA = SRC[..., 3]
 GEN = {
     'nude': 'work/aligned/0_bear_nude.png', 'head': 'work/aligned/1_head.png',
@@ -108,7 +111,14 @@ x_mid = int(np.median(gaps)) if gaps else int((cols.min() + cols.max()) / 2)
 xx = np.arange(W)[None, :].repeat(H, 0)
 for name, side in (('leg_left', xx < x_mid + 6), ('leg_right', xx >= x_mid)):
     m = (la & side).astype(np.uint8)
-    m = cv2.morphologyEx(m, cv2.MORPH_OPEN, disk(60))      # скруглить верхние углы бедра
+    ys_, xs_ = np.nonzero(m)
+    top = int(ys_.min())
+    row = np.nonzero(m[top + 180])[0]
+    cxl, hw = (row.min() + row.max()) / 2, (row.max() - row.min()) / 2
+    cap = np.zeros_like(m)
+    cv2.ellipse(cap, (int(cxl), int(top + hw)), (int(hw), int(hw)), 0, 0, 360, 1, -1)
+    cap[int(top + hw):, :] = 1
+    m = m & cap                                             # верх бедра — дугой, без углов
     L[name] = G['legs'].copy(); L[name][..., 3] *= soft(m.astype(bool))
 STATS['leg_split_x'] = x_mid
 
@@ -225,8 +235,7 @@ on_head = (L['head'][..., 3] > 0.5) | (earsum > 0.5) & (G['head'][..., 3] > 0.5)
 hv = (own0 == 0) & on_head
 rim_m = cv2.dilate(hv.astype(np.uint8), disk(10)).astype(bool) & on_head
 L['hood_rim'] = G['hood'].copy(); L['hood_rim'][..., 3] *= soft(rim_m)
-L['hood_back'] = G['hood'].copy()
-L['hood_back'][..., 3] *= soft(~cv2.erode(rim_m.astype(np.uint8), disk(6)).astype(bool))
+L['hood_back'] = G['hood'].copy()          # целиком: под передним краем — нахлёст, без шва
 # --- шаг 5: видимые зоны (кому принадлежит каждая точка исходника) ----------
 order = [k for k in STACK if k not in FEAT]
 A, D, cand, owner = ownership(order, L)
@@ -240,6 +249,18 @@ if gap.any():
     okg = gap & (Dg.min(0) < 1e8)
     owner[okg] = best[okg]
 STATS['gap_px_after'] = int((inside & (owner < 0) & (feat_own < 0)).sum())
+
+# ровные границы: каждая точка — части, которой больше всего вокруг (размытие 3 px). В покое
+# картинка не меняется: по обе стороны границы стоят точные пиксели исходника.
+_best = np.full((H, W), -1.0, np.float32); _sm = owner.copy()
+for _i in range(len(order)):
+    _b = cv2.GaussianBlur((owner == _i).astype(np.float32), (0, 0), 3)
+    _u = _b > _best
+    _best[_u] = _b[_u]; _sm[_u] = _i
+_sm[~inside] = -1
+_sm[feat_dil] = order.index('head_base')
+STATS['smoothed_px_changed'] = int((_sm != owner).sum())
+owner = _sm
 
 # прогноз по одному порядку слоёв (без цвета) — для IoU
 pred_first = np.where(cand.any(0), cand.argmax(0), -1)
@@ -272,6 +293,25 @@ for m in ('fur', 'blue', 'yellow'):
     matref[m] = cv2.erode(mm.astype(np.uint8), disk(3)).astype(bool)
 
 
+CONTACT_PX, UNDER_PX = 10, 12
+# у каждой видимой зоны — ближайшая часть сверху (меньший индекс) и расстояние до неё
+SOLID = SA > 0.98
+
+
+def upper_near(i):
+    up = (owner >= 0) & (owner < i) & ~feat_dil
+    if not up.any():
+        return None, None
+    dist, lab_ = cv2.distanceTransformWithLabels((~up).astype(np.uint8), cv2.DIST_L2, 5,
+                                                 labelType=cv2.DIST_LABEL_PIXEL)
+    ys, xs = np.nonzero(up)
+    who = owner[ys[lab_ - 1], xs[lab_ - 1]]
+    return dist, who
+
+
+EXT = []          # (индекс части сверху, маска, альфа, цвет) — переход у соседа сверху
+
+
 def build(k, V, idx=None, trim_outside=True):
     g = L[k]
     a = g[..., 3].copy()
@@ -288,24 +328,42 @@ def build(k, V, idx=None, trim_outside=True):
         gl = match_lab(gl, genpx, ref)
         st['histogram_matched'] = True
         st['deltaE_after'] = round(float(np.linalg.norm((gl[Ve] if how == 'own_visible' else gl[a > 0.5]).mean(0) - ref.mean(0))), 2)
-    grgb = from_lab(gl)
+    grgb = from_lab(gl)                                  # чистая часть (из генерации, цвет подогнан)
     rgb = grgb.copy()
     if V.any():
-        Vin = cv2.erode(V.astype(np.uint8), disk(3)).astype(bool)   # цвет шва — не с самой кромки
-        if Vin.sum() < 50:
-            Vin = V
-        ext, _ = nearest_fill(SRC[..., :3], Vin)
-        _, dist = nearest_fill(SRC[..., :3], V)
-        band = ~V & (dist <= 8) & (a > 0)
-        w = np.clip(dist / 8.0, 0, 1)[..., None]
-        rgb = np.where(band[..., None], (1 - w) * ext + w * grgb, rgb)
         rgb[V] = SRC[..., :3][V]
         a[V] = SA[V]
-    # слой выше владельца точки — прозрачен; ниже владельца на мягком внешнем крае — тоже
     if idx is not None:
-        # индекс 0 — верх стопки: слой выше владельца — у него индекс меньше
-        a[(owner >= 0) & (owner > idx)] = 0                 # выше владельца — убрать
-        a[(owner >= 0) & (owner < idx) & (SA < 0.98)] = 0   # под мягким внешним краем — убрать
+        dist, who = upper_near(idx)
+        if dist is not None:
+            # контактная кромка: в 10 px у соседа сверху часть плавно переходит в чистую
+            # (тень, ворс, подгиб соседа уходят в него самого — мягкой кромкой)
+            band = V & SOLID & (dist <= CONTACT_PX)
+            if band.any():
+                w = np.clip(dist / CONTACT_PX, 0, 1)[..., None]
+                lb = w * SRC[..., :3] + (1 - w) * grgb
+                rgb[band] = lb[band]
+                ea = np.clip(1 - dist / CONTACT_PX, 0, 1)
+                ea = np.where(band, ea, 0)
+                C = np.clip((SRC[..., :3] - (1 - ea[..., None]) * lb) / np.maximum(ea[..., None], 1e-3), 0, 1)
+                for j in np.unique(who[band]):
+                    m = band & (who == j)
+                    EXT.append((int(j), m, ea, C))
+                st['contact_px'] = int(band.sum())
+        # слой выше владельца точки — прозрачен; ниже владельца на мягком внешнем крае — тоже
+        a[(owner >= 0) & (owner > idx)] = 0
+        a[(owner >= 0) & (owner < idx) & (SA < 0.98)] = 0
+        # нахлёст: под частями сверху эта часть продолжается не меньше чем на 12 px
+        under = cv2.dilate(V.astype(np.uint8), disk(UNDER_PX)).astype(bool) & ~V & SOLID & inside \
+            & (owner >= 0) & (owner < idx)
+        need = under & (a < 0.99)
+        if need.any():
+            keep = a > 0.99
+            if keep.any():
+                fillc, _ = nearest_fill(rgb, keep)
+                rgb[need & ~(a > 0.5)] = fillc[need & ~(a > 0.5)]
+            a[need] = 1.0
+            st['underlap_added_px'] = int(need.sum())
     if trim_outside:
         a[~inside] = 0                                      # за силуэтом исходника ничего нет
     out = np.dstack([rgb, a])
@@ -317,9 +375,36 @@ def build(k, V, idx=None, trim_outside=True):
 FINAL = {}
 for i, k in enumerate(order):
     FINAL[k] = build(k, vis[k], i)
+for j, m, ea, C in EXT:
+    k = order[j]
+    F_ = FINAL[k]
+    upd = m & (ea > F_[..., 3])
+    F_[..., :3][upd] = C[upd]
+    F_[..., 3][upd] = ea[upd]
+    STATS[k]['contact_from_below_px'] = STATS[k].get('contact_from_below_px', 0) + int(upd.sum())
 # голова под лицом: точки, которые взяли глаза/нос/рот, — из генерации (мех), с мягким переходом
 for k in FEAT:
     FINAL[k] = FEAT[k]
+# скрытое место 6: под носом и ртом у головы без лица — мех щеки исходника (сдвиг на 175 px влево),
+# без выпуклой мордочки из генерации; край мягкий
+hb = FINAL['head_base']
+nm = ((FEAT['nose'][..., 3] + FEAT['mouth'][..., 3]) > 0.02).astype(np.uint8)
+reg = cv2.dilate(nm, disk(6)).astype(np.float32)
+wreg = cv2.GaussianBlur(reg, (0, 0), 2.5)[..., None]
+shifted = np.roll(SRC[..., :3], 175, axis=1)          # точка (x, y) берёт мех из (x − 175, y)
+hb[..., :3] = wreg * shifted + (1 - wreg) * hb[..., :3]
+STATS['head_base']['muzzle_replaced_px'] = int((reg > 0).sum())
+# скрытое место 7: голубая полоса у низа туловища — мех туловища на 40 px выше
+T_ = FINAL['torso']
+tl = lab(T_[..., :3]); tm_ = T_[..., 3] > 0.5
+bmed = float(np.median(tl[..., 2][tm_]))
+blue = tm_ & (tl[..., 2] < bmed - 10)
+blue = cv2.dilate(blue.astype(np.uint8), disk(3)).astype(bool) & tm_
+if blue.any():
+    up = np.roll(T_[..., :3], -40, axis=0)
+    wb = cv2.GaussianBlur(blue.astype(np.float32), (0, 0), 1.5)[..., None]
+    T_[..., :3] = wb * up + (1 - wb) * T_[..., :3]
+STATS['torso']['blue_strip_replaced_px'] = int(blue.sum())
 # запасная голова с лицом: лицо и мех — из исходника там, где видна голова
 Vh = (vis['head_base'] | feat_dil) & (L['head'][..., 3] > 0.5)
 FINAL['head'] = build('head', Vh)
