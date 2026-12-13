@@ -238,13 +238,14 @@ enum BearFace {
   };
 
   /// Сверх КП 22 000 $ (решение заказчика 11.12, `docs/over-kp.md`): №13
-  /// «Вздрогнул», №34–45 (мимика v2 по видео Ирины), №46–50 (лапки) — 18
-  /// плиток. Пока [kOverKpShown] выключен, их нет ни в ленте, ни в сценах;
+  /// «Вздрогнул», №34–45 (мимика v2 по видео Ирины), №46–50 (лапки) — было
+  /// 18 плиток. Пока [kOverKpShown] выключен, их нет ни в ленте, ни в сценах;
   /// код и клипы остаются. №1 «Улыбка» и №9 «Обида» сюда не входят.
+  /// «Восторг» (прежний №35) с 13.12 — не сверх КП: плитка 6 вместо
+  /// «Смакует» ([stripFaces], заказчик 13.12), выражение по кадру заказчика.
   static const Set<BearFace> overKp = {
     startle,
     joy,
-    delight,
     tender,
     kiss,
     sorry,
@@ -274,7 +275,7 @@ enum BearFace {
   BearFace? kpStandIn({bool overKpShown = kOverKpShown}) {
     if (overKpShown || !isOverKp) return this;
     return switch (this) {
-      joy || delight => laugh,
+      joy => laugh,
       tender => tenderness,
       sorry => sad,
       _ => null,
@@ -304,15 +305,27 @@ enum BearFace {
   /// [overKp]; на экране малыш стадий 1–2 ([baby]) — ещё и без
   /// [notForBaby]. Номер плитки ленты — место среди видимых, подряд на
   /// каждой стадии (заказчик 13.12: «Подряд на каждой стадии»).
+  ///
+  /// Плитка 6 — «Восторг» на месте «Смакует» (заказчик 13.12: «за место
+  /// „смакует“ сделаем восторг»). «Смакует» как плитки нет; в игре
+  /// облизывается, как было (после еды, голодный). Со сверх КП
+  /// ([overKpShown]) — прежняя лента 1–50, номер = место в [BearFace].
   static List<BearFace> stripFaces({
     bool overKpShown = kOverKpShown,
     bool baby = false,
   }) => [
     for (final face in values)
-      if ((overKpShown || !face.isOverKp) &&
+      if (!overKpShown && face == lick)
+        delight
+      else if ((overKpShown || (face != delight && !face.isOverKp)) &&
           !(baby && notForBaby.contains(face)))
         face,
   ];
+
+  /// Место плитки в прежнем порядке [BearFace] (для групп ленты): в ленте
+  /// без сверх КП «Восторг» стоит на месте «Смакует».
+  int stripSlot(List<BearFace> faces) =>
+      this == delight && !faces.contains(lick) ? lick.index : index;
 
   /// Заказчик утвердил — кнопка на проверочной панели больше не нужна
   /// (заказчик 27.09: «которые утвердил — прятать, показывать только новые»).

@@ -12,12 +12,15 @@ void main() {
   /// Номер плитки — `index + 1` (по номерам пишут правки).
   int number(BearFace face) => face.index + 1;
 
-  test('сверх КП — ровно 18 плиток: №13, №34–45, №46–50', () {
-    expect(BearFace.overKp, hasLength(18));
+  test('сверх КП — 17 плиток: №13, №34–45 без «Восторга», №46–50', () {
+    // «Восторг» (№35) с 13.12 — плитка 6 вместо «Смакует» (заказчик)
+    expect(BearFace.overKp, hasLength(17));
     expect(BearFace.overKp.map(number).toList()..sort(), [
       13,
-      for (var n = 34; n <= 50; n++) n,
+      for (var n = 34; n <= 50; n++)
+        if (n != 35) n,
     ]);
+    expect(BearFace.delight.isOverKp, isFalse);
     expect(BearFace.startle.isOverKp, isTrue);
     // 1 «Улыбка» и 9 «Обида» остаются (уже у Ирины)
     expect(BearFace.love.isOverKp, isFalse);
@@ -43,7 +46,6 @@ void main() {
       '«Грусть», остальное не играет', () {
     final expected = <BearFace, BearFace?>{
       BearFace.joy: BearFace.laugh,
-      BearFace.delight: BearFace.laugh,
       BearFace.tender: BearFace.tenderness,
       BearFace.sorry: BearFace.sad,
       BearFace.startle: null,
@@ -77,15 +79,18 @@ void main() {
     }
   });
 
-  test('плитки ленты: без 18, номера подряд 1–32 (заказчик 11.12)', () {
+  test('плитки ленты: без сверх КП, номера подряд 1–32 (заказчик 11.12, 13.12)', () {
     final shown = BearFace.stripFaces(overKpShown: false);
+    // 17 сверх КП и «Смакует» (на его месте — «Восторг», заказчик 13.12)
     expect(shown, hasLength(BearFace.values.length - 18));
     expect(shown.where((f) => f.isOverKp), isEmpty);
-    // по месту в [BearFace] — прежние 1–12 и 14–33…
+    expect(shown, isNot(contains(BearFace.lick)));
+    // по месту в [BearFace] — прежние 1–12 (6 — «Восторг», №35) и 14–33…
     expect(shown.map(number), [
-      for (var n = 1; n <= 12; n++) n,
+      for (var n = 1; n <= 12; n++) n == 6 ? 35 : n,
       for (var n = 14; n <= 33; n++) n,
     ]);
+    expect(emotionStripNumber(shown, BearFace.delight), 6);
     // …а в ленте — подряд: 1–12 те же, «Покой: радость» 13, «Угощение» 32
     expect([for (final f in shown) emotionStripNumber(shown, f)], [
       for (var n = 1; n <= 32; n++) n,
@@ -162,9 +167,10 @@ void main() {
         }
       }
     }
+    // «Смакует» — не плитка: на его месте «Восторг» (заказчик 13.12)
     expect(seen, {
       for (final face in BearFace.values)
-        if (!face.isOverKp) face.name,
+        if (!face.isOverKp && face != BearFace.lick) face.name,
     });
 
     // за «12 Щекотка» сразу «13 Покой: радость» («Вздрогнул» скрыт, номера

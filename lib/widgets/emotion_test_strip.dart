@@ -106,7 +106,9 @@ List<(int, String, Color)> emotionStripGroups(List<BearFace> faces) {
   for (final (from, to, name, color) in _allGroups) {
     final shown = [
       for (var i = 0; i < faces.length; i++)
-        if (faces[i].index + 1 >= from && faces[i].index + 1 <= to) i + 1,
+        if (faces[i].stripSlot(faces) + 1 >= from &&
+            faces[i].stripSlot(faces) + 1 <= to)
+          i + 1,
     ];
     if (shown.isEmpty) continue;
     final first = shown.first;

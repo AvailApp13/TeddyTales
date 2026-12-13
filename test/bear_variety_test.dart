@@ -307,6 +307,9 @@ void main() {
       final strip = BearFace.stripFaces(overKpShown: false);
       for (final f in BearVariety.allFaces) {
         expect(f.isOverKp, isFalse, reason: f.name);
+        // «Смакует» с 13.12 не плитка (на её месте «Восторг», заказчик),
+        // в игре облизывается, как было
+        if (f == BearFace.lick) continue;
         expect(strip, contains(f), reason: f.name);
       }
       for (final f in [

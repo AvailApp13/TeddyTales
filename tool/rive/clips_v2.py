@@ -325,15 +325,29 @@ def fear_body(e):
     rr._ears(e, ears)
 
 
+# «Восторг» по кадру заказчика 13.12 (плитка 6 вместо «Смакует»,
+# `docs/plan-2026-12-12.md`, п. 16; кадр — `16-delight-ref.jpg`): рот — «D»
+# радости с язычком, но площе и шире (уголки вверх), глаза обычные круглые,
+# бровки бледные, высоко на лбу, внутренним концом вверх, румянец на щеках.
+# Прежний «Восторг» по видео Ирины (сплющенные глаза, без бровок, большое
+# «D» 'delight') — заменён; его выражения выше остались для истории.
+EXPR['delight_toy'] = {'p_dlip': 1.0, 'h_delight': 1.0, 'w_delight': 1.0, 'brow': 0.45, 'b_laugh': 1.0,
+                       'blift': 28.0, 'wide': 0.05, 'cheek': 5.0, 'cheek_sy': 0.06, 'muzzle': 1.8, 'chin': -2.0,
+                       'blush': 0.6}
+
+
 def delight_keys():
-    """«Восторг 1–3», 3 с: ∧ → широкая «ω» → «D» растёт по прыжкам (кадры
-    1 → 2 → 3) → «дыхание» восторга → «D» смыкается в «ω» → ∧."""
-    D = lambda name, **kw: (name, kw)
-    return [(0, 'calm'), (6, 'calm'), (16, 'delight_omega', EO), (26, 'delight_1', EO),
-            (40, D('delight_1', h_delight=0.6, chin=-2.0)), (52, 'delight_2', EO), (66, D('delight_2', h_delight=0.78)),
-            (80, 'delight', EO), (100, D('delight', h_delight=0.93, cheek=5.8)), (118, 'delight'),
-            (136, D('delight', h_delight=0.95)), (146, 'delight_2'), (154, D('delight_1', h_delight=0.3)),
-            (160, 'delight_omega'), (170, ('smile_wide', {'p_smile_wide': 0.35, 'cheek': 1.5, 'blush': 0.05}))]
+    """«Восторг» (кадр заказчика 13.12), 3 с: ∧ → широкая «ω», бровки
+    поднимаются → раскрывается плоское «D» с язычком → «дыхание» восторга
+    по прыжкам → «D» смыкается в «ω» → ∧."""
+    d = lambda **kw: ('delight_toy', kw)
+    return [(0, 'calm'), (6, 'calm'),
+            (16, d(h_delight=0.0, w_delight=0.9, brow=0.25, blift=18.0, cheek=3.0, blush=0.25), EO),
+            (28, d(h_delight=0.5, brow=0.38, blift=24.0, blush=0.45), EO),
+            (42, d(), EO), (62, d(h_delight=0.8)), (80, d(), EO), (100, d(h_delight=0.84)), (120, d(), EO),
+            (140, d(h_delight=0.4, brow=0.3, blift=22.0, blush=0.4)),
+            (152, d(h_delight=0.0, w_delight=0.9, brow=0.15, blift=18.0, cheek=2.5, blush=0.25)),
+            (166, ('smile_wide', {'p_smile_wide': 0.35, 'cheek': 1.5, 'blush': 0.08})), (176, 'calm')]
 
 
 def delight_body(e):
