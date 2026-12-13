@@ -37,6 +37,8 @@ WANT_PREFIX = ('es_', 'ea_', 'el_', 'eb_', 'mh_', 'face_lidcap_', 'e_bead_', 'fa
                'face_lash_', 'face_arc_', 'e_arc_', 'b_arc_', 'e_shut_', 'e_lc_', 'e_ear_', 'b_ear_', 'e_cheek_',
                'e_bow_')
 WANT_NAMES = {'fx_eyes_closed', 'e_head', 'b_head', 'e_hips', 'b_breath', 'e_breath', 'b_mouth', 'e_hood3',
+              # сердце «Любви» и его отсвет (п. 13: `test/love_heart_test.dart`)
+              'face_heart_img', 'face_heart_glow_img', 'face_heart_bounce_img',
               }
 VALID = {
     'Node': {13, 14, 15, 16, 17, 18}, 'Shape': {13, 14, 15, 16, 17, 18}, 'Image': {13, 14, 15, 16, 17, 18},

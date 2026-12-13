@@ -730,6 +730,7 @@ class RiveBearTrial extends StatefulWidget {
     this.tuckArms,
     this.asleep = false,
     this.headOnly = false,
+    this.heartOnBody = false,
     this.armsAtRest = false,
     this.holdStill = false,
     this.keepSkin = false,
@@ -793,6 +794,16 @@ class RiveBearTrial extends StatefulWidget {
   /// мишку, его одежду… наложи»): тело рига гаснет (поза `pose_body_off`),
   /// под голову кладётся кофта с рукавами и лапами прежнего мишка.
   final bool headOnly;
+
+  /// Тело под головой — картинка на виду (малыш стадий 1–2 в игровой и на
+  /// коврике в ванной, `NurseryBaby`): при [headOnly] сердце «Любви» на
+  /// груди, его ореол и отсвет на подбородке горят — тело гасит поза
+  /// `pose_body_off_heart` (сердце не трогает). Список по TestFlight 12.12,
+  /// п. 13: у малыша сердце гасло вместе с телом рига — у девочки с 12.12
+  /// («Вариант №1»; до того на стадии 1 она стояла «ребёнком» с сердцем).
+  /// На кухне, в кровати и колыбели тело закрыто столом и одеялом — там
+  /// `false`, сердце гаснет с телом. В файле без позы — как прежде.
+  final bool heartOnBody;
 
   /// Руки, бока и ключицы рига стоят в покое — за кухонным столом
   /// (`KitchenBear`, `KitchenBaby`; список по TestFlight 12.12, п. 5). Тело
@@ -895,6 +906,7 @@ class _RiveBearTrialState extends State<RiveBearTrial>
     ..seated = widget.seated
     ..tuckArms = widget.tuckArms ?? widget.seated
     ..headOnly = widget.headOnly
+    ..heartOnBody = widget.heartOnBody
     ..armsAtRest = widget.armsAtRest
     ..breath = widget.breath
     ..holdStill = widget.holdStill
@@ -1377,6 +1389,9 @@ final class _TrialPainter extends BasicArtboardPainter {
   /// Только голова: тело рига гаснет ([_bodyOff]).
   bool headOnly = false;
 
+  /// Сердце «Любви» горит и при [headOnly] ([RiveBearTrial.heartOnBody]).
+  bool heartOnBody = false;
+
   /// Руки, бока и ключицы — в позе привязки ([RiveBearTrial.armsAtRest]).
   bool armsAtRest = false;
 
@@ -1415,6 +1430,9 @@ final class _TrialPainter extends BasicArtboardPainter {
 
   /// Поза «тело спрятано» (`pose_body_off`) — ставится поверх всего.
   Animation? _bodyOff;
+
+  /// То же тело без сердца «Любви» (`pose_body_off_heart`, [heartOnBody]).
+  Animation? _bodyOffHeart;
 
   /// Середина дыхания покоя (`pose_breath_hold`, `tool/rive/clips_bonus_v2.py`):
   /// каналы `idle_life` в своём среднем — поверх покоя с силой 0,8 гасит
@@ -3102,6 +3120,8 @@ final class _TrialPainter extends BasicArtboardPainter {
     _calm = artboard.animationNamed('idle_calm');
     _bodyOff?.dispose();
     _bodyOff = artboard.animationNamed('pose_body_off');
+    _bodyOffHeart?.dispose();
+    _bodyOffHeart = artboard.animationNamed('pose_body_off_heart');
     _breathHold?.dispose();
     _breathHold = artboard.animationNamed('pose_breath_hold');
     _quietBreathW = 0;
@@ -3367,8 +3387,9 @@ final class _TrialPainter extends BasicArtboardPainter {
     if (armsAtRest) _armsToRest();
     // Тело гаснет поверх всего: эмоции ключуют прозрачность расправленной
     // кофты у подмышек, и она проявлялась бы над кофтой прежнего мишка.
+    // Тело — картинка на виду (малыш, [heartOnBody]): сердце «Любви» горит.
     if (headOnly) {
-      _bodyOff
+      (heartOnBody ? _bodyOffHeart ?? _bodyOff : _bodyOff)
         ?..time = 0
         ..apply(mix: 1);
     }
@@ -3392,6 +3413,7 @@ final class _TrialPainter extends BasicArtboardPainter {
     _idle?.dispose();
     _calm?.dispose();
     _bodyOff?.dispose();
+    _bodyOffHeart?.dispose();
     _breathHold?.dispose();
     _faces?.dispose();
     _petFace?.dispose();
@@ -3638,6 +3660,9 @@ final class BearPainterProbe {
 
   /// Только голова ([RiveBearTrial.headOnly]).
   set headOnly(bool value) => _painter.headOnly = value;
+
+  /// Сердце «Любви» горит и без тела рига ([RiveBearTrial.heartOnBody]).
+  set heartOnBody(bool value) => _painter.heartOnBody = value;
 
   /// Своих движений не начинать ([RiveBearTrial.holdStill]).
   set holdStill(bool value) => _painter.holdStill = value;

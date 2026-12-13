@@ -1545,6 +1545,10 @@ def install(geom):
     rr.HOOKS.extend([seam, parts, prune_layers])
     # сердце и его отсвет — с телом: на кухне и в кровати гаснут вместе
     rr.BODY_IMAGES = rr.BODY_IMAGES + ('face_heart_img', 'face_heart_glow_img', 'face_heart_bounce_img')
+    # у малыша (тело — картинка на виду) сердце «Любви» горит: поза тела без
+    # сердца `pose_body_off_heart` и проверка сердца (список по TestFlight
+    # 12.12, п. 13, `heart_body.py`)
+    __import__('heart_body').install(rr)
     sleep0 = rr.sleep_clips
 
     def sleep_clips(ab, idle, B):
