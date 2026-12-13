@@ -537,7 +537,10 @@ def body(rig_data, always, real):
     s_size = (int((box[2] - box[0]) * UP), int((box[3] - box[1]) * UP))
     a_to_s = compose(canvas_matrix(box), compose(rot, cv2.invertAffineTransform(a_canvas)))
     out = warp(out_a, a_to_s, s_size)
-    save_rgba(out, os.path.join(NURSERY, f'baby_{kind}.webp'))
+    # основа ворота (12.12): верх кофты — кофта рига (`tool/baby_collar.py`)
+    save_rgba(out, os.path.join(SRC, f'baby_{kind}_base.webp'))
+    import baby_collar
+    baby_collar.apply(('boy',))
     sh = warp(shadow, compose(canvas_matrix(box), to_s), s_size)
     save_rgba(sh, os.path.join(NURSERY, f'baby_{kind}_shadow.webp'))
 

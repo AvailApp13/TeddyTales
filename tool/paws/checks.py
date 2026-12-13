@@ -54,6 +54,12 @@
 Уши мальчика с 08.12 другие (`tool/rive/boy_ears.py`): сверки с 31e1897
 (`rest_identity`, `rest_sampled`, `rest_cli`, `idle_drift`) уши не
 сравнивают (`EAR_LAYERS`) — уши проверяет `tool/rive/check_ears.py`.
+Капюшон с 12.12 тоже намеренно другой (`tool/rive/hood_fix.py`, замечания
+TestFlight): верх полосы под подбородком — мехом (`band_zone`, в покое не
+сравнивается) и нижние углы над плечами — на груди (`CORNERS`, в дрейфе
+дыхания капюшон в этих кругах не сравнивается), верх рукава у них — частью
+на груди (`sleeve_pin_points`, в дрейфе не сравнивается); его смотрят листы
+`tool/rive/hood_sheet.py`.
 """
 import hashlib
 import json
@@ -345,6 +351,84 @@ EAR_WELD = 28.0                  # SEAM_R 16 ед. + треугольник се
 TEX_T = (85.9289, -149.3001)     # холст слоёв → мир: мир = K · пиксель + TEX_T
 
 
+def _hood_fix():
+    import hood_fix
+    return hood_fix
+
+
+def band_mask(rig):
+    """Пиксели холста слоёв, которые `hood_fix.band` перекрасил (верх полосы
+    капюшона под подбородком) и `hood_fix.hem_corners` (низ боковины у
+    углов), с запасом 2 px."""
+    rig = R.load(rig)
+    try:
+        face = rig.texture(rig.find('face_img'))[..., 3] / 255.0
+        m = np.zeros(face.shape, bool)
+        for name in ('hood_img', 'hood_back_img'):         # полоса и её копия в заднике
+            m |= _hood_fix().band_zone(rig.texture(rig.find(name))[..., 3] / 255.0, face)
+        hood_a = rig.texture(rig.find('hood_img'))[..., 3]
+        hem = np.zeros(m.shape, bool)
+        for side in ('l', 'r'):                             # низ боковины у углов (`hem_corners`)
+            hem |= _hood_fix().hem_zone(hood_a, side)
+        # вершину ищут уже по скруглённому углу — запас ещё 4 px
+        m |= cv2.dilate(hem.astype(np.uint8), np.ones((9, 9), np.uint8)) > 0
+    except KeyError:
+        return None
+    return cv2.dilate(m.astype(np.uint8), np.ones((5, 5), np.uint8)) > 0
+
+
+def band_mask_art(rig, size=1024):
+    """То же на артборде size × size (мир = K · пиксель + TEX_T)."""
+    m = band_mask(rig)
+    if m is None:
+        return None
+    k = size / 1024.0
+    M = np.array([[K * k, 0, TEX_T[0] * k], [0, K * k, TEX_T[1] * k]], np.float32)
+    a = cv2.warpAffine(m.astype(np.uint8) * 255, M, (size, size), flags=cv2.INTER_LINEAR)
+    return cv2.dilate((a > 0).astype(np.uint8), np.ones((5, 5), np.uint8)) > 0
+
+
+HOOD_CORNER_SLACK = 12.0         # треугольник сетки капюшона у края круга (до 12 ед.)
+
+
+def sleeve_pin_world(rig, world):
+    """Точки мира (N, 2), где вес рукава у угла капюшона намеренно другой
+    (`hood_fix.sleeve_pin`: круг угла, до SLEEVE_PIN_R[1] ед. ниже края
+    капюшона покоя, + треугольник сетки)."""
+    hf = _hood_fix()
+    rig = R.load(rig)
+    try:
+        hood = rig.texture(rig.find('hood_img'))[..., 3] > 127
+    except KeyError:
+        return np.zeros(len(world), bool)
+    far = cv2.distanceTransform((~hood).astype(np.uint8), cv2.DIST_L2, 5) * K
+    px = (np.asarray(world, float) - np.array(TEX_T)) / K
+    pi = np.clip(np.round(px).astype(int), 0, [far.shape[1] - 1, far.shape[0] - 1])
+    near = np.min([np.hypot(world[:, 0] - cx, world[:, 1] - cy) for cx, cy in hf.CORNERS.values()], axis=0)
+    return (near <= hf.CORNER_R[1] + HOOD_CORNER_SLACK) & \
+        (far[pi[:, 1], pi[:, 0]] <= hf.SLEEVE_PIN_R[1] + HOOD_CORNER_SLACK)
+
+
+def sleeve_pin_points(rig, pts, lay_n, lay_o):
+    """Точки холста (pts — пиксели холста слоёв), где ткань показывает рукав
+    и вес его верха у угла капюшона намеренно другой (`hood_fix.sleeve_pin`:
+    у края капюшона доля плеча — на груди): круг угла и SLEEVE_PIN_R[1] ед.
+    ниже края капюшона покоя (+ треугольник сетки)."""
+    hf = _hood_fix()
+    rig = R.load(rig)
+    try:
+        hood = rig.texture(rig.find('hood_img'))[..., 3] > 127
+    except KeyError:
+        return np.zeros(len(pts), bool)
+    far = cv2.distanceTransform((~hood).astype(np.uint8), cv2.DIST_L2, 5) * K
+    pi = np.clip(np.round(pts).astype(int), 0, [far.shape[1] - 1, far.shape[0] - 1])
+    world = pts * K + np.array(TEX_T)
+    near = np.min([np.hypot(world[:, 0] - cx, world[:, 1] - cy) for cx, cy in hf.CORNERS.values()], axis=0)
+    sleeve = np.char.startswith(lay_n.astype(str), 'sleeve_') | np.char.startswith(lay_o.astype(str), 'sleeve_')
+    return sleeve & (near <= hf.CORNER_R[1] + HOOD_CORNER_SLACK) & \
+        (far[pi[:, 1], pi[:, 0]] <= hf.SLEEVE_PIN_R[1] + HOOD_CORNER_SLACK)
+
+
 def _near_lines(pts, lines):
     """Расстояние от точек (N, 2) до ближайшей ломаной из lines, ед."""
     d = np.full(len(pts), np.inf)
@@ -405,12 +489,17 @@ def check_rest_identity(new, old, out):
     a = R.render(ro, premultiplied=True, hide=EAR_LAYERS)
     b = R.render(rn, premultiplied=True, hide=EAR_LAYERS)
     drgb, da, up_bad, down_bad = _rest_compare(a, b, _surplus_zone(rn, ro, a))
+    # полоса под подбородком перекрашена намеренно (`hood_fix.band`, 12.12)
+    bm = band_mask(rn)
+    if bm is not None and bm.shape == drgb.shape:
+        drgb[bm] = 0
     res = dict(max_rgb=round(float(drgb.max()), 3), n_rgb_over_1=int((drgb > 1.0 + 1e-3).sum()),
                max_alpha_up=round(float(da.max()), 3), n_alpha_up_over_1=int((da > 1.0 + 1e-3).sum()),
                n_alpha_up_bad=int(up_bad.sum()), max_alpha_down=round(float(-da.min()), 3),
                n_alpha_down_over_1=int(down_bad.sum()))
     res['passed'] = res['n_rgb_over_1'] == 0 and res['n_alpha_up_bad'] == 0 and \
         res['n_alpha_down_over_1'] <= DOWN_PX_MAX
+    res['band_masked_px'] = int(bm.sum()) if bm is not None else 0
     m = np.zeros(drgb.shape + (3,))
     m[..., 2] = np.where(da > 1.0, np.clip(da * 30, 40, 255), 0)
     m[..., 1] = np.where(da < -1.0, 255, 0)
@@ -437,7 +526,12 @@ def check_rest_sampled(new, old, out):
     ca = a[..., :3] + (1 - a[..., 3:4]) * CLI_BG
     cb = b[..., :3] + (1 - b[..., 3:4]) * CLI_BG
     d = np.abs(ca - cb).max(-1) * 255
-    return _sampled_report(d, out, 'rest_sampled')
+    bm = band_mask_art(rn)                       # полоса под подбородком (`hood_fix.band`)
+    if bm is not None and bm.shape == d.shape:
+        d[bm] = 0
+    rep = _sampled_report(d, out, 'rest_sampled')
+    rep['band_masked_px'] = int(bm.sum()) if bm is not None else 0
+    return rep
 
 
 SAMPLED_PX2 = 600
@@ -505,8 +599,12 @@ def check_rest_cli(new, old, out):
     ears = _ear_mask(R.load(old), view='artboard', size=1024) | _ear_mask(R.load(new), view='artboard', size=1024)
     if ears.shape == d.shape:
         d[ears] = 0
+    bm = band_mask_art(R.load(new))              # полоса под подбородком (`hood_fix.band`)
+    if bm is not None and bm.shape == d.shape:
+        d[bm] = 0
     rep = _sampled_report(d, out, 'rest_cli')
     rep['ears_masked_px'] = int(ears.sum())
+    rep['band_masked_px'] = int(bm.sum()) if bm is not None else 0
     rep.update(CLI_NOTE)
     return rep
 
@@ -615,7 +713,23 @@ def check_idle_drift(new, old, out, step=6, every=6):
     # там капюшон ходит вместе с ухом, а ухо другое
     world = mn['pts'] * K + np.array(TEX_T)
     ear_pts |= _near_lines(world, EAR_SEAM_LINES) <= EAR_WELD
-    both &= ~ear_pts
+    # капюшон у нижних углов — на груди (`hood_fix`, 12.12): в этих кругах
+    # капюшон (и его отворот, нижний слой) с эталоном не сравнивается
+    hf = _hood_fix()
+    hood_pts = np.char.startswith(lay_n.astype(str), 'hood_') | np.char.startswith(lay_o.astype(str), 'hood_')
+    near_corner = np.min([np.hypot(world[:, 0] - cx, world[:, 1] - cy) for cx, cy in hf.CORNERS.values()], axis=0)
+    corner_pts = hood_pts & (near_corner <= hf.CORNER_R[1] + HOOD_CORNER_SLACK)
+    # ...и верх полосы под подбородком (`hood_fix.band`): наращённый мехом край
+    # полосы в покое показывает капюшон, у эталона там мордочка — другой слой
+    bm = band_mask(rn)
+    if bm is not None:
+        pi = np.clip(np.round(mn['pts']).astype(int), 0, [bm.shape[1] - 1, bm.shape[0] - 1])
+        corner_pts |= bm[pi[:, 1], pi[:, 0]]
+    # ...и верх рукава у угла (`hood_fix.sleeve_pin`): доля плеча на груди, как
+    # у угла капюшона, — в дыхании он с эталоном не сравнивается
+    sleeve_pts = sleeve_pin_points(rn, mn['pts'], lay_n, lay_o)
+    corner_pts |= sleeve_pts
+    both &= ~(ear_pts | corner_pts)
     rep = {}
     worst = (0.0, None, None)
     drift_max = np.zeros(len(mn['pts']))
@@ -636,7 +750,8 @@ def check_idle_drift(new, old, out, step=6, every=6):
     i = int(np.argmax(drift_max))
     res = dict(max_wu=round(worst[0], 3), worst_clip=worst[1], worst_frame=worst[2], per_clip=rep,
                worst_point_px=[float(v) for v in mn['pts'][i]], worst_point_layer=lay_n[i],
-               points=int(both.sum()))
+               points=int(both.sum()), hood_points_skipped=int(corner_pts.sum()),
+               sleeve_pin_points_skipped=int(sleeve_pts.sum()))
     big = drift_max > 0.25
     res['over_0.25_by_layer'] = {L: dict(points=int((big & (lay_n == L)).sum()),
                                          max=round(float(drift_max[big & (lay_n == L)].max()), 3))
@@ -1025,7 +1140,11 @@ def check_rest_flap(new, old):
     a = R.render(ro, only=['hood_img'], premultiplied=True)
     b = R.render(rn, only=['hood_img'] + FLAP_LAYERS + LOW_LAYERS, premultiplied=True)
     d = np.abs(a - b).max(-1) * 255
-    return dict(max=round(float(d.max()), 3), n_over_1=int((d > 1 + 1e-3).sum()), passed=bool((d <= 1 + 1e-3).all()))
+    bm = band_mask(rn)                           # полоса под подбородком (`hood_fix.band`)
+    if bm is not None and bm.shape == d.shape:
+        d[bm] = 0
+    return dict(max=round(float(d.max()), 3), n_over_1=int((d > 1 + 1e-3).sum()), passed=bool((d <= 1 + 1e-3).all()),
+                band_masked_px=int(bm.sum()) if bm is not None else 0)
 
 
 def check_motion(new, old, frames, scale=0.5):
@@ -1468,7 +1587,8 @@ def check_weights(new):
     головы, капюшона и туловища там нет; `side_*` — только у угла (35 ед.)
     и у сварки подмышки; по длине руки целиком `arm_*1` (среди костей руки)
     — ≥ 60 %. В зоне прежних весов — веса 31e1897 (их гасят ключи формы при
-    подъёме, `arm_keys`)."""
+    подъёме, `arm_keys`). Верх рукава у угла капюшона (`hood_fix.sleeve_pin`,
+    доля плеча частью на груди, 12.12) — как зона прежних весов."""
     sys.path.insert(0, os.path.join(ROOT, 'tool', 'rive'))
     rn = R.load(new)
     g = GEOM['boy']
@@ -1486,6 +1606,10 @@ def check_weights(new):
         nz = m.wv > 0
         P = R.State(rn).image_geometry(cid)[0]
         zone = np.array([_old_zone(x, y, s) for x, y in P])
+        # верх рукава у угла капюшона — частью на груди намеренно (`hood_fix.sleeve_pin`)
+        pin = sleeve_pin_world(rn, P)
+        rep[f'{s}_sleeve_pin_vertices'] = int((pin & ~zone).sum())
+        zone = zone | pin
         dP = np.hypot(*(P - np.array(g['P'][s])).T)
         corner = dP <= 35 + 1.0
         per = nz.sum(1)

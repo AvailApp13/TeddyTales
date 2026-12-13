@@ -562,7 +562,10 @@ def body(rig_data, always):
     soft = ndimage.gaussian_filter(solid.astype(np.float64), 0.8 * UP)
     soft = np.where(below, 0, soft)
     out = smear_fill(kept, near, soft, seed=23)
-    save_rgba(out, os.path.join(NURSERY, 'baby_sit_girl.webp'))
+    # основа ворота (12.12): верх кофточки — кофта рига (`tool/baby_collar.py`)
+    save_rgba(out, os.path.join(SRC, 'baby_sit_base.webp'))
+    import baby_collar
+    baby_collar.apply(('girl',))
     save_rgba(sh, os.path.join(NURSERY, 'baby_sit_girl_shadow.webp'))
     ys_, xs_ = np.nonzero(out[..., 3] > 128)
     sx = box[0] + xs_ / UP

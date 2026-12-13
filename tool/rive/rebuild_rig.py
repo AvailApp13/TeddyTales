@@ -159,6 +159,13 @@ E_IDS = {}    # имя → id кости эмоции / обёртки
 # Поправки поверх рига (мимика v2, `face_v2.py`): функции ctx → None, их
 # вызывает main, когда лицо, веки и рты построены, — до весов сеток.
 HOOKS = []
+# Поздние правки (12.12, замечания TestFlight 3.4, 3.7, 3.10): то же, что
+# HOOKS, но после всех хуков и покоя `idle_life` — когда скелет уже
+# окончательный. Хук лапок (`paws_rig.side_frames`) поворачивает кость бока
+# `b_side_*` на ±0,447 рад уже после прежних хуков; поза, посчитанная раньше
+# (`pose_breath_hold`), ставила бок в 0 — кофта у лап раздувалась вместе с
+# руками в «Потянулся», «Прислушался», «Вздохнул».
+LATE = []
 # Набор глаз (О1, разбор 11.12): функция имя → входит ли канал в глаза
 # (`face_v2.family`); ставит `face_v2.install`. Клип, который трогает глаза,
 # ключует весь набор (`own_eyes`), иначе сквозь него просвечивает петля
@@ -3394,6 +3401,11 @@ def main(project):
         kp = ET.SubElement(ko, 'KeyedProperty', {'propertyKey': '18'})
         ET.SubElement(kp, 'KeyFrameDouble', {'value': '0', 'frame': '0', 'interpolationType': 'hold'})
     ab.insert(list(ab).index(calm) + 1, body_off)
+
+    # 7д. Поздние правки (LATE): скелет и покой окончательные.
+    for late in LATE:
+        late(dict(project=project, root=root, ab=ab, byname=byname, B=B, W=W,
+                  next_id=lambda: ident(next(ids))))
 
     # 8. Эмоции на новых костях: emo_smile заново, остальные — новые.
     anims = {a.attrib.get('name'): a for a in root.iter('LinearAnimation')}
