@@ -348,7 +348,7 @@ def build(k, V, idx=None, trim_outside=True):
                 C = np.clip((SRC[..., :3] - (1 - ea[..., None]) * lb) / np.maximum(ea[..., None], 1e-3), 0, 1)
                 for j in np.unique(who[band]):
                     m = band & (who == j)
-                    EXT.append((int(j), m, ea, C))
+                    EXT.append((int(j), k, m, ea, C))
                 st['contact_px'] = int(band.sum())
         # слой выше владельца точки — прозрачен; ниже владельца на мягком внешнем крае — тоже
         a[(owner >= 0) & (owner > idx)] = 0
@@ -375,13 +375,34 @@ def build(k, V, idx=None, trim_outside=True):
 FINAL = {}
 for i, k in enumerate(order):
     FINAL[k] = build(k, vis[k], i)
-for j, m, ea, C in EXT:
+# тень и ворс соседа (решение заказчика 13.12: «тени отдельными слоями»): если верхняя и нижняя часть
+# двигаются вместе (одна группа) — кромка в верхней части; если порознь — отдельный слой shadow_<верхняя>
+# прямо под ней (в покое картинка та же; в Rive — за верхней частью, с обрезкой по нижней)
+MOVE = {'hood_rim': 'head', 'hood_back': 'head', 'head_base': 'head', 'ear_left': 'head', 'ear_right': 'head',
+        'torso': 'torso', 'shirt': 'torso', 'shorts': 'torso', 'arm_left': 'arm_l', 'sleeve_left': 'arm_l',
+        'arm_right': 'arm_r', 'sleeve_right': 'arm_r', 'leg_left': 'leg_l', 'leg_right': 'leg_r'}
+SHADOW = {}
+for j, lk, m, ea, C in EXT:
     k = order[j]
-    F_ = FINAL[k]
+    if MOVE[k] == MOVE[lk]:
+        F_ = FINAL[k]
+    else:
+        F_ = SHADOW.setdefault('shadow_' + k, np.zeros((H, W, 4), np.float32))
     upd = m & (ea > F_[..., 3])
     F_[..., :3][upd] = C[upd]
     F_[..., 3][upd] = ea[upd]
-    STATS[k]['contact_from_below_px'] = STATS[k].get('contact_from_below_px', 0) + int(upd.sum())
+    key = 'contact_from_below_px' if MOVE[k] == MOVE[lk] else 'shadow_px'
+    STATS[k][key] = STATS[k].get(key, 0) + int(upd.sum())
+for k, v in list(SHADOW.items()):
+    if (v[..., 3] > 0.02).sum() < 200:                 # крошечная — обратно в саму часть
+        u = k[len('shadow_'):]
+        upd = v[..., 3] > FINAL[u][..., 3]
+        FINAL[u][upd] = v[upd]
+        del SHADOW[k]
+for k, v in SHADOW.items():
+    FINAL[k] = v
+json.dump(sorted(SHADOW), open('work/shadows.json', 'w'))
+STATS['shadow_layers'] = sorted(SHADOW)
 # голова под лицом: точки, которые взяли глаза/нос/рот, — из генерации (мех), с мягким переходом
 for k in FEAT:
     FINAL[k] = FEAT[k]
@@ -405,6 +426,42 @@ if blue.any():
     wb = cv2.GaussianBlur(blue.astype(np.float32), (0, 0), 1.5)[..., None]
     T_[..., :3] = wb * up + (1 - wb) * T_[..., :3]
 STATS['torso']['blue_strip_replaced_px'] = int(blue.sum())
+# чистка закрытых мест (замечание 13.12, крошки при движении): рваный контур сглажен, мелкие дырки заделаны,
+# оторванные островки убраны; видимые в покое пиксели не трогаются
+for k in list(order) + [n for n in FINAL if n.startswith('shadow_')]:
+    if k.startswith('shadow_'):
+        F_ = FINAL[k]
+        n_, lab_, st_, _ = cv2.connectedComponentsWithStats((F_[..., 3] > 0.02).astype(np.uint8), 8)
+        small = np.isin(lab_, [i for i in range(1, n_) if st_[i, 4] < 60])
+        F_[small] = 0
+        continue
+    F_ = FINAL[k]
+    V = vis[k]
+    a = F_[..., 3]
+    solid = (a > 0.5).astype(np.uint8)
+    # 1) дырки внутри части (до 600 точек) — заделать цветом соседей
+    ff = solid.copy(); mk = np.zeros((H + 2, W + 2), np.uint8); cv2.floodFill(ff, mk, (0, 0), 1)
+    holes = (ff == 0)
+    n_, lab_, st_, _ = cv2.connectedComponentsWithStats(holes.astype(np.uint8), 8)
+    holes = np.isin(lab_, [i for i in range(1, n_) if st_[i, 4] <= 600]) & ~V
+    # 2) рваный контур в закрытом месте — сгладить (открытие и закрытие кругом 5 px)
+    sm = cv2.morphologyEx(cv2.morphologyEx(solid | holes.astype(np.uint8), cv2.MORPH_OPEN, disk(5)), cv2.MORPH_CLOSE, disk(5))
+    # 3) оторванные островки (меньше 1 % самой части и не больше 400 точек) — убрать
+    n_, lab_, st_, _ = cv2.connectedComponentsWithStats(sm, 8)
+    if n_ > 1:
+        big = st_[1:, 4].max()
+        sm = np.isin(lab_, [i for i in range(1, n_) if st_[i, 4] > min(400, 0.01 * big)]).astype(np.uint8)
+    new_a = np.clip(cv2.GaussianBlur(sm.astype(np.float32), (0, 0), 0.8), 0, 1)
+    hidden = ~V
+    changed = hidden & (np.abs(new_a - a) > 0.02)
+    if changed.any():
+        fillc, _ = nearest_fill(F_[..., :3], (a > 0.9) & (sm > 0))
+        grow = changed & (new_a > a)
+        F_[..., :3][grow] = fillc[grow]
+        F_[..., 3][hidden] = np.minimum(np.maximum(new_a, 0), 1)[hidden] * (a[hidden] > 0.004) + \
+            np.where(a[hidden] <= 0.004, new_a[hidden] * (sm[hidden] > 0), 0)
+        F_[F_[..., 3] <= 0.004] = 0
+    STATS.setdefault(k, {})['cleanup_changed_px'] = int(changed.sum())
 # запасная голова с лицом: лицо и мех — из исходника там, где видна голова
 Vh = (vis['head_base'] | feat_dil) & (L['head'][..., 3] > 0.5)
 FINAL['head'] = build('head', Vh)

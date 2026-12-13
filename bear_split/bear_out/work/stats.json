@@ -42,7 +42,8 @@
   "color_ref": "own_visible",
   "contact_px": 17335,
   "underlap_added_px": 228,
-  "contact_from_below_px": 6869,
+  "contact_from_below_px": 5965,
+  "shadow_px": 904,
   "muzzle_replaced_px": 12931,
   "iou_visible": 0.997
  },
@@ -73,7 +74,7 @@
   "color_ref": "own_visible",
   "contact_px": 18554,
   "underlap_added_px": 74,
-  "contact_from_below_px": 7375,
+  "shadow_px": 7375,
   "iou_visible": 0.991
  },
  "sleeve_right": {
@@ -83,7 +84,8 @@
   "color_ref": "own_visible",
   "contact_px": 923,
   "underlap_added_px": 387,
-  "contact_from_below_px": 6363,
+  "shadow_px": 4049,
+  "contact_from_below_px": 2314,
   "iou_visible": 0.993
  },
  "sleeve_left": {
@@ -93,7 +95,8 @@
   "color_ref": "own_visible",
   "contact_px": 1474,
   "underlap_added_px": 454,
-  "contact_from_below_px": 6245,
+  "shadow_px": 3842,
+  "contact_from_below_px": 2403,
   "iou_visible": 0.995
  },
  "shirt": {
@@ -103,7 +106,8 @@
   "color_ref": "own_visible",
   "contact_px": 14022,
   "underlap_added_px": 593,
-  "contact_from_below_px": 8840,
+  "contact_from_below_px": 8833,
+  "shadow_px": 7,
   "iou_visible": 0.999
  },
  "shorts": {
@@ -113,7 +117,7 @@
   "color_ref": "own_visible",
   "contact_px": 9097,
   "underlap_added_px": 26,
-  "contact_from_below_px": 6692,
+  "shadow_px": 6692,
   "iou_visible": 1.0
  },
  "arm_right": {
@@ -161,6 +165,13 @@
   "underlap_added_px": 93,
   "iou_visible": 0.996
  },
+ "shadow_layers": [
+  "shadow_head_base",
+  "shadow_hood_back",
+  "shadow_shorts",
+  "shadow_sleeve_left",
+  "shadow_sleeve_right"
+ ],
  "head": {
   "visible_px": 339595,
   "layer_px": 439943,

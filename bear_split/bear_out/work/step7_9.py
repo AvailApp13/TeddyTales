@@ -32,6 +32,9 @@ GROUPS = [
     ('Head', ['hood_back', 'ear_left', 'ear_right', 'head_base', 'eye_left', 'eye_right', 'nose', 'mouth']),
     ('Hood_front', ['hood_rim']),
 ]
+SHADOWS = json.load(open('work/shadows.json')) if os.path.exists('work/shadows.json') else []
+GROUPS = [(g, [x for n in names for x in ((['shadow_' + n] if 'shadow_' + n in SHADOWS else []) + [n])])
+          for g, names in GROUPS]
 ORDER = [n for _, g in GROUPS for n in g]
 LY = {n: rgba(f'layers/{n}.png') for n in ORDER + ['head', 'bear_nude']}
 REPORT = {}
@@ -171,9 +174,11 @@ def compose(layers, xf=None):
     out = np.zeros((H, W, 4), np.float32)
     for n in ORDER:
         L = layers[n]
-        if xf and n in xf:
-            M = xf[n]
-            L = cv2.warpAffine(L, M, (W, H), flags=cv2.INTER_LINEAR, borderValue=(0, 0, 0, 0))
+        key = n[len('shadow_'):] if n.startswith('shadow_') else n
+        if xf and key in xf:
+            L = cv2.warpAffine(L, xf[key], (W, H), flags=cv2.INTER_LINEAR, borderValue=(0, 0, 0, 0))
+        if n.startswith('shadow_'):                       # обрезка по тому, что под тенью
+            L = L.copy(); L[..., 3] *= out[..., 3]
         out = over(out, L)
     return out
 
@@ -242,7 +247,13 @@ def pivot(n):
     return float(xs.mean()), float(ys.mean()), 'center'
 
 
-PIV = {n: pivot(n) for n in ORDER + ['head', 'bear_nude']}
+for _sh in SHADOWS:
+    PARENT[_sh] = _sh[len('shadow_'):]
+    PIVOT_KIND[_sh] = 'follows_' + _sh[len('shadow_'):]
+PIV = {n: (pivot(n) if not n.startswith('shadow_') else None) for n in ORDER + ['head', 'bear_nude']}
+for _sh in SHADOWS:
+    _x, _y, _ = PIV[_sh[len('shadow_'):]]
+    PIV[_sh] = (_x, _y, 'same_as_' + _sh[len('shadow_'):])
 
 # --- тест поворотов -----------------------------------------------------------
 HEAD_SET = ['hood_back', 'ear_left', 'ear_right', 'head_base', 'eye_left', 'eye_right', 'nose', 'mouth', 'hood_rim']
@@ -377,7 +388,10 @@ for gname, names in GROUPS:
         px, py, how = PIV[n]
         PARTS.append(dict(name=n, file=f'parts/{n}.png', group=gname, x=x0, y=y0, width=x1 - x0, height=y1 - y0,
                           z_order=z, parent=PARENT.get(n), pivot_x=round(px, 1), pivot_y=round(py, 1),
-                          pivot_kind=PIVOT_KIND.get(n, 'center'), pivot_rule=how, visible=True))
+                          pivot_kind=PIVOT_KIND.get(n, 'center'), pivot_rule=how, visible=True,
+                          **({'note': 'contact shadow / fuzz of ' + n[len('shadow_'):] + ' on the part below: '
+                              'bind to ' + n[len('shadow_'):] + ', clip to the parts below it (or fade out when it moves away)'}
+                             if n.startswith('shadow_') else {})))
         z += 1
 for n, grp in (('head', 'Head'), ('bear_nude', 'Reference')):
     a = LY[n]
