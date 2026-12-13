@@ -163,6 +163,9 @@ class _NurseryBabyState extends State<NurseryBaby> {
     keepSkin: true,
     seated: true,
     headOnly: true,
+    // тело малыша — картинка на виду: сердце «Любви» на груди горит (список
+    // по TestFlight 12.12, п. 13)
+    heartOnBody: true,
     holdStill: widget.holdStill,
     breath: _breath,
     onTap: widget.onTap,
