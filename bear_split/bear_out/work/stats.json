@@ -1,0 +1,139 @@
+{
+ "leg_split_x": 727,
+ "ear_notches": {
+  "inner": {
+   "l": [
+    554,
+    483
+   ],
+   "r": [
+    860,
+    484
+   ]
+  },
+  "outer": {
+   "l": [
+    342,
+    770
+   ],
+   "r": [
+    1074,
+    751
+   ]
+  }
+ },
+ "gap_px_before": 40993,
+ "gap_px_after": 0,
+ "hood_rim": {
+  "visible_px": 133192,
+  "layer_px": 159587,
+  "deltaE_before": 5.75,
+  "color_ref": "own_visible",
+  "histogram_matched": true,
+  "deltaE_after": 1.41,
+  "iou_visible": 0.833
+ },
+ "head_base": {
+  "visible_px": 319343,
+  "layer_px": 445943,
+  "deltaE_before": 2.66,
+  "color_ref": "own_visible",
+  "iou_visible": 0.997
+ },
+ "ear_right": {
+  "visible_px": 30007,
+  "layer_px": 53588,
+  "deltaE_before": 1.47,
+  "color_ref": "own_visible",
+  "iou_visible": 0.994
+ },
+ "ear_left": {
+  "visible_px": 30458,
+  "layer_px": 57153,
+  "deltaE_before": 1.43,
+  "color_ref": "own_visible",
+  "iou_visible": 0.996
+ },
+ "hood_back": {
+  "visible_px": 229463,
+  "layer_px": 593439,
+  "deltaE_before": 3.5,
+  "color_ref": "own_visible",
+  "iou_visible": 0.99
+ },
+ "sleeve_right": {
+  "visible_px": 77097,
+  "layer_px": 78916,
+  "deltaE_before": 0.13,
+  "color_ref": "own_visible",
+  "iou_visible": 0.993
+ },
+ "sleeve_left": {
+  "visible_px": 75203,
+  "layer_px": 78554,
+  "deltaE_before": 0.12,
+  "color_ref": "own_visible",
+  "iou_visible": 0.995
+ },
+ "shirt": {
+  "visible_px": 407559,
+  "layer_px": 539455,
+  "deltaE_before": 0.33,
+  "color_ref": "own_visible",
+  "iou_visible": 0.999
+ },
+ "shorts": {
+  "visible_px": 226256,
+  "layer_px": 474240,
+  "deltaE_before": 0.28,
+  "color_ref": "own_visible",
+  "iou_visible": 0.998
+ },
+ "arm_right": {
+  "visible_px": 31403,
+  "layer_px": 115955,
+  "deltaE_before": 0.84,
+  "color_ref": "own_visible",
+  "iou_visible": 0.997
+ },
+ "arm_left": {
+  "visible_px": 33560,
+  "layer_px": 114987,
+  "deltaE_before": 0.95,
+  "color_ref": "own_visible",
+  "iou_visible": 0.992
+ },
+ "torso": {
+  "visible_px": 428,
+  "layer_px": 417846,
+  "deltaE_before": 1.52,
+  "color_ref": "material",
+  "iou_visible": null
+ },
+ "leg_right": {
+  "visible_px": 55978,
+  "layer_px": 242783,
+  "deltaE_before": 0.17,
+  "color_ref": "own_visible",
+  "iou_visible": 0.993
+ },
+ "leg_left": {
+  "visible_px": 53087,
+  "layer_px": 244097,
+  "deltaE_before": 0.32,
+  "color_ref": "own_visible",
+  "iou_visible": 0.993
+ },
+ "head": {
+  "visible_px": 338741,
+  "layer_px": 439943,
+  "deltaE_before": 2.53,
+  "color_ref": "own_visible"
+ },
+ "bear_nude": {
+  "visible_px": 0,
+  "layer_px": 1446321,
+  "deltaE_before": 2.5,
+  "color_ref": "material"
+ }
+}

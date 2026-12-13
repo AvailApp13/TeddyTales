@@ -1,0 +1,7 @@
+# дубль: те же файлы, что в bear_out/
+bear_out/bear_parts_pack.zip
+# промежуточное: полные холсты слоёв, приведённые и совмещённые генерации, отладочные листы
+bear_out/layers/
+bear_out/work/*/
+bear_out/work/*.png
+bear_out/work/*.log
