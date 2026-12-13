@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:rive/rive.dart' show File, Artboard;
 import 'package:teddy_tales/bear/baby_idle.dart';
+import 'package:teddy_tales/bear/bear_file_cache.dart';
 import 'package:teddy_tales/bear/bear_rig_spec.dart';
 import 'package:teddy_tales/bear/rive_bear_trial.dart';
 import 'package:teddy_tales/game/baby_look.dart';
@@ -125,6 +127,20 @@ void main() {
   group('кто показывает сердце на теле-картинке', () {
     const size = Size(393, 852);
 
+    // Проверяются только настройки головы, файл мишка не нужен. Настоящий
+    // `.riv` здесь не грузится: на Mac Codemagic нативный Rive в тестах не
+    // поднимается, и тест без метки «rive» с настоящим файлом падал
+    // (сборка 13.12, «Failed to open dynamic library»).
+    late RiveFileCache<File> saved;
+    setUp(() {
+      saved = bearFiles;
+      bearFiles = RiveFileCache<File>(
+        load: (asset) async => _FakeFile(),
+        free: (f) => f.dispose(),
+      );
+    });
+    tearDown(() => bearFiles = saved);
+
     Future<RiveBearTrial> head(WidgetTester tester, Widget child) async {
       tester.view
         ..physicalSize = size
@@ -177,4 +193,16 @@ void main() {
       expect(trial.heartOnBody, isFalse);
     });
   });
+}
+
+/// Файл мишка без нативного Rive: артбордов нет, мишка не рисуется.
+class _FakeFile extends Fake implements File {
+  @override
+  Artboard? artboard(String name, {bool frameOrigin = true}) => null;
+
+  @override
+  Artboard? defaultArtboard({bool frameOrigin = true}) => null;
+
+  @override
+  void dispose() {}
 }
