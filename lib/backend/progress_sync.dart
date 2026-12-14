@@ -507,6 +507,15 @@ class ProgressSync {
       final snapshot = await loading.timeout(timeout);
       _connectedWith = snapshot;
       store = online;
+      // Комната — с сервера (п. 19 списка, 14.12): игра открылась из кеша, и
+      // если в кеше расстановки не было, комната стояла голой до конца
+      // запуска. Отложенное игрока (переставил без связи) — сверху.
+      final room = outbox.overlay(snapshot);
+      game.setRoom(
+        owned: room.inventory,
+        placed: room.placed,
+        slots: room.slots,
+      );
       _apply(snapshot);
       for (final action in [...offline.pending]) {
         // `feed` в очереди без сети — только бутылочка ([bottle])
@@ -561,7 +570,14 @@ class ProgressSync {
     // Шкалы между ответами идут с теми скоростями, что прислал сервер:
     // во сне медленнее, у малыша быстрее (миграция 0016).
     if (snapshot.decay case final decay?) bear.setDecayConfig(decay);
-    onSnapshot?.call(answer);
+    // Ответы на действия (покормить, купить, подарок дня…) мест вещей не
+    // несут — их дочитывает только полная загрузка (`SupabaseStore.load`).
+    // До 14.12 такой ответ ложился в кеш как есть, и следующий запуск из
+    // кеша открывал голую комнату (п. 19 списка). Теперь в кеш — с той
+    // расстановкой, что сейчас в игровой.
+    onSnapshot?.call(
+      answer.slots.isEmpty ? answer.copyWith(slots: game.slots) : answer,
+    );
   }
 
   void _offline(Object error) {

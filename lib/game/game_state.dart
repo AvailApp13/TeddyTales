@@ -90,16 +90,53 @@ class GameState extends ChangeNotifier {
        _placed = {
          ...placed ?? const {'wall_rose', 'floor_wood'},
        } {
-    // Где что стояло в игровой (сервер или кеш телефона, КП 10.7). Берётся
-    // только то, что можно поставить сейчас: место есть в игровой, вещь
-    // куплена, выставлена и сюда помещается. Остальное ждёт в ленте.
-    for (final MapEntry(key: slotId, value: itemId) in (slots ?? const {}).entries) {
+    _takeSlots(slots);
+  }
+
+  /// Где что стояло в игровой (сервер или кеш телефона, КП 10.7). Берётся
+  /// только то, что можно поставить сейчас: место есть в игровой, вещь
+  /// куплена, выставлена и сюда помещается. Остальное ждёт в ленте.
+  void _takeSlots(Map<String, String>? slots) {
+    for (final MapEntry(key: slotId, value: itemId)
+        in (slots ?? const {}).entries) {
       final slot = roomSlots.where((s) => s.id == slotId).firstOrNull;
-      if (slot == null || _slots.containsKey(slotId) || _slots.containsValue(itemId)) continue;
+      if (slot == null || _slots.containsKey(slotId)) continue;
+      if (_slots.containsValue(itemId)) continue;
       if (!_owned.contains(itemId) || !_placed.contains(itemId)) continue;
       if (!slot.takes(ItemCatalog.byId(itemId))) continue;
       _slots[slotId] = itemId;
     }
+  }
+
+  /// Комната с сервера (п. 19 списка, заказчик 14.12: «при повторном входе
+  /// комната голая»): игра открылась из кеша телефона, а полный ответ
+  /// сервера пришёл позже — вещи встают на свои места. [placed] и [slots] —
+  /// как в ответе с отложенным игрока сверху (`Outbox.overlay`), купленное
+  /// ([owned]) только добавляется. Серверу ничего не шлётся ([onPlace] не
+  /// зовётся), «украсил» мишке не засчитывается. Пустой [placed] — ответ
+  /// без комнаты, не трогаем.
+  void setRoom({
+    required Set<String> owned,
+    required Set<String> placed,
+    required Map<String, String> slots,
+  }) {
+    if (placed.isEmpty) return;
+    final before = (
+      owned: {..._owned},
+      placed: {..._placed},
+      slots: {..._slots},
+    );
+    _owned.addAll(owned);
+    _placed
+      ..clear()
+      ..addAll(placed);
+    _slots.clear();
+    _takeSlots(slots);
+    final same =
+        setEquals(before.owned, _owned) &&
+        setEquals(before.placed, _placed) &&
+        mapEquals(before.slots, _slots);
+    if (!same) notifyListeners();
   }
 
   /// Что даётся бесплатно на старте. КП 10.8: 12 предметов бесплатно.
@@ -735,7 +772,8 @@ class GameState extends ChangeNotifier {
   VoidCallback? onSettingsChanged;
 
   /// Включённые уведомления по типам — для сохранения.
-  Map<String, bool> get notificationSettings => Map.unmodifiable(_notifications);
+  Map<String, bool> get notificationSettings =>
+      Map.unmodifiable(_notifications);
 
   /// Сохранённые настройки при запуске. Неизвестные типы пропускаются.
   void restoreSettings({Map<String, bool>? notifications, bool? quietHours}) {

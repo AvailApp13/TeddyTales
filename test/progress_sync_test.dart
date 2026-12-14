@@ -666,6 +666,84 @@ void main() {
     expect(saved, hasLength(1));
   });
 
+  group('п. 19 (заказчик 14.12): при повторном входе комната не голая', () {
+    const room = {'wall_rose', 'floor_wood', 'rug', 'plant'};
+    const slots = {'nursery.rug': 'rug', 'nursery.floor_right': 'plant'};
+
+    test('ответ действия без мест — в кеш с расстановкой игровой', () async {
+      final bear = BearController();
+      final game = GameState(
+        bear: bear,
+        profile: PetProfile(name: 'Тишка', birthAt: DateTime.utc(2026, 9, 1)),
+        owned: room,
+        placed: room,
+        slots: slots,
+      );
+      expect(game.slots, slots);
+      final saved = <PetSnapshot>[];
+      ProgressSync(
+        store: _FakeStore(),
+        bear: bear,
+        game: game,
+        onSnapshot: saved.add,
+      );
+
+      bear.washBear();
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+      // ответ сервера на «искупать» мест не несёт — до 14.12 в кеш ложилось
+      // пусто, и следующий запуск из кеша открывал голую комнату
+      expect(saved.single.slots, slots);
+    });
+
+    test(
+      'запуск из кеша без мест — ответ сервера ставит вещи на места',
+      () async {
+        final bear = BearController();
+        final game = GameState(
+          bear: bear,
+          profile: PetProfile(name: 'Тишка', birthAt: DateTime.utc(2026, 9, 1)),
+          walletFloor: 0,
+          owned: room,
+          placed: room,
+          slots: const {},
+        );
+        expect(game.slots, isEmpty, reason: 'кеш без мест — комната голая');
+        final sync = ProgressSync(store: MemoryStore(), bear: bear, game: game);
+        final server = _FakeStore()
+          ..answer = PetSnapshot(
+            petId: 'pet',
+            profile: PetProfile(
+              name: 'Тишка',
+              birthAt: DateTime.utc(2026, 9, 1),
+            ),
+            state: const BearState(),
+            inventory: room,
+            placed: room,
+            slots: slots,
+            eduProgress: const {},
+            serverTime: DateTime.utc(2026, 12, 14),
+          );
+
+        expect(await sync.reconnect(server), isTrue);
+        expect(game.slots, slots, reason: 'вещи — на своих местах');
+        expect(server.placed, isEmpty, reason: 'серверу ничего не шлётся');
+      },
+    );
+
+    test('ответ без комнаты расстановку не трогает', () {
+      final bear = BearController();
+      final game = GameState(
+        bear: bear,
+        profile: PetProfile(name: 'Тишка', birthAt: DateTime.utc(2026, 9, 1)),
+        owned: room,
+        placed: room,
+        slots: slots,
+      );
+      game.setRoom(owned: const {}, placed: const {}, slots: const {});
+      expect(game.slots, slots);
+    });
+  });
+
   test('запуск без сети: связь вернулась — уход уходит на сервер', () async {
     final bear = BearController();
     final game = GameState(
