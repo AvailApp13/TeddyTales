@@ -545,6 +545,39 @@ def anger_keys():
             (140, g(gx=3.0), EO), (160, g(gx=3.0)), (174, 'calm', EI)]
 
 
+# «Сосёт» — бутылочка на кухне (список TestFlight, п. 21, заказчик 14.12:
+# «чтобы соска попадала в рот, он открывал»; макет
+# `docs/plan-2026-12-12/21-4-mock-drink.jpg`, «Да, так — старт»): ротик
+# покоя переходит в круглое «о» (свой рот `o`, как у «Удивления», ≈27 × 27
+# ед.), шарик соски (≈17 × 15) встаёт в его середину — вокруг виден тёмный
+# ободок рта. Рот раскрывается за [SUCK_LEAD] кадров до того, как соска
+# дошла (приложение включает клип раньше — `KitchenBaby.suckLead`), на
+# каждом глотке (1,6 в секунду, как подаёт бутылочку приложение —
+# `KitchenBaby.suckRate`) губы чуть сжимаются, подбородок и мордочка
+# подаются; закрывается, когда бутылочка уходит. Глаз клип не трогает — они
+# довольно прикрыты сонным покоем; тела нет (голову ведёт приложение).
+EXPR['suck'] = {'h_o': 0.70, 'w_o': 1.15}
+EXPR['suck_pull'] = {'h_o': 0.60, 'w_o': 1.05, 'chin': 1.5, 'muzzle': 0.8}
+SUCK_LEAD = 15                  # 0,25 с до соски
+SUCK_DRINK = 270                # 4,5 с пьёт (`KitchenBaby.drinkTime`)
+SUCK_FRAMES = SUCK_LEAD + SUCK_DRINK + 10
+SUCK_PERIOD = 60 / 1.6
+
+
+def suck_keys():
+    """4,92 с: «о» раскрывается за 12 кадров навстречу соске; на каждом
+    глотке — «пф» (губы сжались, подбородок вверх) и обратно, в такт
+    приложению (пик глотка — середина периода от начала питья); закрывается
+    с уходом бутылочки."""
+    keys = [(0, 'calm'), (12, 'suck', EO)]
+    f = SUCK_LEAD + SUCK_PERIOD / 2
+    while f + 30 < SUCK_LEAD + SUCK_DRINK - 14:
+        keys += [(round(f), 'suck_pull', EIN), (round(f + 16), 'suck', EO)]
+        f += SUCK_PERIOD
+    keys += [(SUCK_FRAMES - 14, 'suck', EI), (SUCK_FRAMES - 4, 'calm', EO)]
+    return keys
+
+
 def anger_keys_ira():
     """«Злость 1–4», 3 с: насупился (бровь-складка на глаза, срез наискось)
     → «фырк» на ударах притопа → сердито моргнул → «хмф!» — отвернулся и
@@ -988,6 +1021,8 @@ def register(extra=None, girl=False):
         'emo_kiss': re(base['emo_love'], kiss_keys(), body=boy(kiss_body)),
         'emo_tender': re(base['emo_love'], tender_keys(), body=boy(tender_body)),
         'emo_anger': re(base['emo_upset'], anger_keys(), dur=180, body=boy(anger_body)),
+        # без тела: голову за соской ведёт приложение (п. 21, 14.12)
+        'emo_suck': re(lambda: (SUCK_FRAMES, {}), suck_keys(), dur=SUCK_FRAMES),
         'emo_upset': re(base['emo_upset'], upset_keys(), dur=240, body=boy(upset_body)),
         'emo_doubt': re(base['reaction_trait_curious_touch'], doubt_keys(), dur=216, body=boy(doubt_body)),
         'emo_yawn': re(base['emo_yawn'], yawn_keys(), body=boy(yawn_body)),

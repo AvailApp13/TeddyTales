@@ -166,7 +166,16 @@ enum BearFace {
   /// клип `paw_cheer_both` — 3 с. ⚠ ждёт согласования: вид локтя и жест
   /// показать заказчику. Только у мальчика; перед публикацией плитка уходит
   /// вместе с лентой, клип остаётся для жестов.
-  pawCheer(0, 3.0);
+  pawCheer(0, 3.0),
+
+  /// Сосёт из бутылочки (кухня, новорождённый; список TestFlight, п. 21,
+  /// заказчик 14.12: «чтобы соска попадала в рот, он открывал»): ротик покоя
+  /// раскрывается в круглое «о» навстречу соске, шарик соски — в его
+  /// середине, на каждом глотке губы и подбородок чуть подаются (клип
+  /// `emo_suck`, 4,92 с: 0,25 с до соски + 4,5 с пьёт + закрылся с уходом
+  /// бутылочки). Глаз не трогает — они довольно прикрыты сонным покоем.
+  /// Только для сцены, плиткой в ленте не показывается ([sceneOnly]).
+  suck(0, 4.92);
 
   const BearFace(this.frame, this.hold);
 
@@ -229,6 +238,7 @@ enum BearFace {
     pawUpBoth => 'paw_up_both',
     pawSweep => 'arm_sweep_test',
     pawCheer => 'paw_cheer_both',
+    suck => 'emo_suck',
   };
 
   /// Плитка поднятых лапок (46–50).
@@ -323,9 +333,14 @@ enum BearFace {
       if (!overKpShown && face == lick)
         delight
       else if ((overKpShown || (face != delight && !face.isOverKp)) &&
-          !(baby && notForBaby.contains(face)))
+          !(baby && notForBaby.contains(face)) &&
+          !sceneOnly.contains(face))
         face,
   ];
+
+  /// Лица только для сцен, не плитки ленты: «Сосёт» — часть кормления из
+  /// бутылочки (п. 21, 14.12), отдельно его не проверяют.
+  static const Set<BearFace> sceneOnly = {suck};
 
   /// Место плитки в прежнем порядке [BearFace] (для групп ленты): в ленте
   /// без сверх КП «Восторг» стоит на месте «Смакует», «Злость» — своей
@@ -498,6 +513,7 @@ enum BearFace {
     pawUpBoth => 'Обе лапки',
     pawSweep => 'Развёртка лапок',
     pawCheer => 'Ура (лапки с локтями)',
+    suck => 'Сосёт',
   };
 
   /// Подпись для героя: у девочки — в женском роде (заказчик 14.10:
@@ -2536,9 +2552,7 @@ final class _TrialPainter extends BasicArtboardPainter {
           ..lineSensor = line
           ..image = image
           ..imageRest = image?.scaleY ?? 1
-          ..only.addAll({
-            for (final e in only.entries) e.key: e.value!,
-          });
+          ..only.addAll({for (final e in only.entries) e.key: e.value!});
       } else {
         for (final a in only.values) {
           a?.dispose();
