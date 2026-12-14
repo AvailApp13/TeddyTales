@@ -598,19 +598,32 @@ class GameState extends ChangeNotifier {
   // --- Комната (КП 10.7) ---------------------------------------------------
 
   /// Ставит или убирает предмет. Обои и пол — единственные в своём роде,
-  /// поэтому выбор одного снимает предыдущий.
+  /// поэтому выбор одного снимает предыдущий — и на сервере тоже (п. 20
+  /// списка, 14.12: до того серверу уходило только «новые поставлены», на
+  /// нём копились все когда-либо выбранные обои, и после повторного входа
+  /// комната показывала прежние).
   void togglePlaced(String id) {
     if (!isOwned(id)) return;
 
     final item = ItemCatalog.byId(id);
+    var removed = const <String>[];
     if (item.kind == ItemKind.wallpaper || item.kind == ItemKind.floor) {
-      _placed.removeWhere((other) => ItemCatalog.byId(other).kind == item.kind);
-      _placed.add(id);
+      removed = [
+        for (final other in _placed)
+          if (other != id && ItemCatalog.byIdOrNull(other)?.kind == item.kind)
+            other,
+      ];
+      _placed
+        ..removeAll(removed)
+        ..add(id);
     } else if (!_placed.remove(id)) {
       _placed.add(id);
     }
 
     bear.recordAction(BearAction.decorate);
+    for (final other in removed) {
+      onPlace?.call(other, placed: false);
+    }
     onPlace?.call(id, placed: _placed.contains(id));
     notifyListeners();
   }

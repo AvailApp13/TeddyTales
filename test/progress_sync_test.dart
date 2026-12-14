@@ -744,6 +744,32 @@ void main() {
     });
   });
 
+  test(
+    'п. 20 (14.12): смена обоев — серверу уходит и «прежние убраны»',
+    () async {
+      final bear = BearController();
+      final game = GameState(
+        bear: bear,
+        profile: PetProfile(name: 'Тишка', birthAt: DateTime.utc(2026, 9, 1)),
+        owned: const {'wall_rose', 'wall_sprigs', 'wall_mint', 'floor_wood'},
+        // как на сервере у учёток до исправления: обоев выставлено двое
+        placed: const {'wall_rose', 'wall_sprigs', 'floor_wood'},
+      );
+      final store = _FakeStore();
+      ProgressSync(store: store, bear: bear, game: game);
+
+      game.togglePlaced('wall_mint');
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+      expect(store.placed, [
+        ('wall_rose', false),
+        ('wall_sprigs', false),
+        ('wall_mint', true),
+      ], reason: 'до 14.12 уходило только («wall_mint», true)');
+      expect(game.placed.where((id) => id.startsWith('wall_')), ['wall_mint']);
+      expect(game.isPlaced('floor_wood'), isTrue, reason: 'пол не трогали');
+    },
+  );
+
   test('запуск без сети: связь вернулась — уход уходит на сервер', () async {
     final bear = BearController();
     final game = GameState(
