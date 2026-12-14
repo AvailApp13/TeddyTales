@@ -7,12 +7,13 @@ import 'package:teddy_tales/widgets/emotion_test_strip.dart';
 /// Плитки ленты эмоций по стадиям (заказчик 13.12, таблица
 /// `docs/emotions-by-stage.md`, «Убрать меньше», «Подряд на каждой
 /// стадии»): у сидящего малыша стадий 1–2 нет «Покой: грязнуля», «Ушко о
-/// плечо», «Переступил» и шести характеров; номера — подряд на каждой
-/// стадии.
+/// плечо», «Переступил», шести характеров и «Злости» (плитка 33, 13.12);
+/// номера — подряд на каждой стадии.
 void main() {
-  test('малыш — 23 плитки без 9, номера подряд', () {
+  test('малыш — 23 плитки без 10, номера подряд', () {
     final baby = BearFace.stripFaces(overKpShown: false, baby: true);
-    expect(BearFace.notForBaby, hasLength(9));
+    expect(BearFace.notForBaby, hasLength(10));
+    expect(baby, isNot(contains(BearFace.anger)));
     expect(baby, hasLength(23));
     expect(baby.where(BearFace.notForBaby.contains), isEmpty);
     expect([for (final f in baby) emotionStripNumber(baby, f)], [
@@ -36,8 +37,8 @@ void main() {
     ]) {
       expect(baby, contains(face), reason: face.name);
     }
-    // стадии 3–5 — все 32, как было
-    expect(BearFace.stripFaces(overKpShown: false), hasLength(32));
+    // стадии 3–5 — все 33: 32 и «Злость» (заказчик 13.12)
+    expect(BearFace.stripFaces(overKpShown: false), hasLength(33));
   });
 
   test('группы у малыша: без «Характера», номера подряд', () {
@@ -79,11 +80,14 @@ void main() {
     expect(find.text('23'), findsOneWidget);
     expect(find.text('24'), findsNothing);
 
-    // плитка стадии: «Первые шаги» — снова все 32
+    expect(find.text('Злость'), findsNothing);
+
+    // плитка стадии: «Первые шаги» — снова все, 33-я — «Злость»
     cue.stage.value = BearStage.firstSteps;
     await tester.pump();
     expect(find.text('Переступил'), findsOneWidget);
     expect(find.text('Активный'), findsOneWidget);
-    expect(find.text('32'), findsOneWidget);
+    expect(find.text('Злость'), findsOneWidget);
+    expect(find.text('33'), findsOneWidget);
   });
 }

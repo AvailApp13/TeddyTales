@@ -437,7 +437,8 @@ void main() {
       }
       expect(find.byKey(const ValueKey('emotion-test-treat')), findsOneWidget);
       expect(find.text('Лапки 46–50'), findsNothing);
-      expect(find.text('Реакции характера 31–32'), findsOneWidget);
+      // в конце ленты — «Злость» (плитка 33, заказчик 13.12)
+      expect(find.text('Злость 33'), findsOneWidget);
     });
 
     testWidgets('со сверх КП: в ленте — группа «Лапки 46–50», плитки '
