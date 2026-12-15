@@ -3751,19 +3751,30 @@ class _RoomScene extends StatelessWidget {
               onPlay: onPlay,
             ),
           ),
-        // ⚠ Проверка показателей живого мишки — снять перед публикацией.
-        // Одной строкой над лентой эмоций, под ногами мишки (заказчик
-        // 10.10: столбиком справа закрывала шкаф и полку). С 10.10
-        // спрятана, пока отрабатываем мимику ([kShowStatsTestPanel]).
+        // ⚠ Проверка показателей живого мишки — снять перед публикацией
+        // вместе с лентой. Заказчик 15.12 (п. 22): столбиком справа, ниже
+        // полки — от [_statsPanelTop] кадра; на низком экране столбик
+        // уменьшается, чтобы не уйти ниже [_statsPanelBottom] (стык стены с
+        // полом). Пока открыты магазин, урок или идёт сцена роста — нет.
         if (kShowStatsTestPanel &&
             room == RoomKind.nursery &&
             !asleep &&
-            !furnishing)
+            !furnishing &&
+            !shopLift &&
+            !lessonOpen &&
+            !growth.visible)
           Positioned(
-            left: 12,
-            right: 12,
-            bottom: stripBottom + EmotionTestStrip.height + 6,
-            child: Center(child: StatsTestPanel(controller: controller)),
+            right: 10,
+            top: frame.rect.top + _statsPanelTop * frame.rect.height,
+            height: math.min(
+              StatsTestPanel.height,
+              (_statsPanelBottom - _statsPanelTop) * frame.rect.height,
+            ),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.topRight,
+              child: StatsTestPanel(controller: controller),
+            ),
           ),
         // ⚠ Проверочная лента всех 33 эмоций под мишкой — снять перед
         // публикацией (заказчик 30.09: пронумеровать, подписать, листать
@@ -3963,6 +3974,12 @@ class _RoomScene extends StatelessWidget {
 
   /// Сколько места вдоль правого края держим свободным под лапу.
   static const double _pawSpace = 112;
+
+  /// ⚠ Проверочная панель показателей (п. 22, 15.12): верх столбика — доля
+  /// кадра игровой ниже места полки справа (низ полки — 0,306 кадра), низ —
+  /// не ниже стыка стены с полом (`floorLine` 0,525) с запасом.
+  static const double _statsPanelTop = 0.36;
+  static const double _statsPanelBottom = 0.52;
 
   /// Низ проверочной ленты эмоций от низа экрана: на телефоне — над лапой
   /// (и над панелью навигации планшета), на планшете — в нижнем ряду, над
