@@ -45,8 +45,11 @@ void main() {
   });
 
   group('какая петля', () {
-    test('новорождённый в обычном и радостном — сонная петля', () {
-      expect(nb.loopFor('mood_normal'), 'mood_sleepy');
+    test('новорождённый: в обычном — дрёма (глаза круглые), в радостном — '
+        'дремотная улыбка, сонный — сонная петля (п. 31)', () {
+      expect(nb.loopFor('mood_normal'), BabyIdle.dozeLoop);
+      expect(BabyIdle.isSleepy(BabyIdle.dozeLoop), isTrue);
+      expect(nb.dozes('mood_normal'), isTrue);
       // радость — дремотная улыбка своей петлёй (п. 27, 16.12)
       expect(nb.loopFor('mood_happy'), 'mood_sleepy_smile');
       expect(BabyIdle.isSleepy(nb.loopFor('mood_happy')), isTrue);

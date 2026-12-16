@@ -908,6 +908,34 @@ def sleepy_loop():
     return ex, mod
 
 
+def doze_loop():
+    """Дрёма новорождённого в покое (п. 31, заказчик 16.12: «заказчице
+    нравится, когда круглые, но только когда сонные, они узкие»): та же
+    сонная петля — клевок, медленные моргания, зевок, — но глаза в покое
+    обычные круглые; клюёт носом, моргает медленно, зевает — глаза сужаются
+    в узкий купол со срезом внизу (как у сонного) и закрываются чертой сна.
+    Сонный малыш (низкий «Сон») — `mood_sleepy`, узкий купол всю петлю."""
+    ex, mod = sleepy_loop()
+    nod = lambda t: rr.mbump(t, 300, 70)
+    slow = lambda t: rr.mbump(t, 150, 38) + rr.mbump(t, 440, 44)
+    yw = lambda t: rr.mbump(t, 540, 72)
+    ye = lambda t: min(1.0, yw(t) / 0.5)
+    close = lambda t: min(1.0, slow(t) + ye(t))
+
+    def held(t, c, w, ramp=18):
+        """1 на всё время горба ±w кадров вокруг c, к нему и от него — за
+        ramp кадров (0,3 с): купол уже сложился, когда глаз начинает
+        закрываться, — сплющенного овала на переходе нет."""
+        d = rr._circ(t, c)
+        if d <= w:
+            return 1.0
+        return 0.5 * (1 + math.cos(math.pi * (d - w) / ramp)) if d < w + ramp else 0.0
+
+    k = lambda t: max(min(1.0, 2.5 * nod(t)), held(t, 150, 38), held(t, 440, 44), held(t, 540, 72))
+    mod = dict(mod, bcut=k, wide=lambda t: k(t) * (1 - close(t)), bsx=lambda t: k(t) * (1 - close(t)))
+    return ex, mod
+
+
 def sleepy_smile_loop():
     """«Дремотная улыбка» новорождённого (п. 27, 16.12): сонная петля с
     куполами-глазами и полуулыбкой. До 16.12 приложение клало радость
@@ -917,7 +945,8 @@ def sleepy_smile_loop():
     заказчика 16.12). Теперь одна петля: глаза, дрёма, клевок и зевок — как в
     сонной, рот — та же смесь, что давала радость вполсилы: «ω» радости
     (`smile_wide`) и ротик сонной петли пополам, румянец 0,05."""
-    ex, mod = sleepy_loop()
+    # п. 31: глаза — как в дрёме покоя (круглые, узкий купол только в дрёме)
+    ex, mod = doze_loop()
     yw = lambda t: rr.mbump(t, 540, 72)
     lip = lambda t: 1 - min(1.0, yw(t) / 0.3)
     sw = EXPR['smile_wide']
@@ -1076,6 +1105,7 @@ def register(extra=None, girl=False):
     M['mood_sleepy'] = sleepy_body(fv.reface_mood(sleepy_base, *sleepy_loop()))
     # «дремотная улыбка» новорождённого — одной петлёй (п. 27, 16.12)
     M['mood_sleepy_smile'] = sleepy_body(fv.reface_mood(sleepy_base, *sleepy_smile_loop()))
+    M['mood_doze'] = sleepy_body(fv.reface_mood(sleepy_base, *doze_loop()))
     hx, hmod = hungry_loop()
     M['mood_hungry'] = fv.reface_mood(M['mood_hungry'], hx, mod=hmod, keep=('brows',))
     M['mood_happy'] = fv.reface_mood(M['mood_happy'], ('smile_wide', {'blush': 0.1}))

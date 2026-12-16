@@ -586,7 +586,7 @@ void main() {
       // настоящем настроении, за столом дышит 6 с
       expect(headMood(tester), BearMood.normal);
       expect(headBaby(tester), BabyIdle.newbornTable);
-      expect(headBaby(tester)!.loopFor('mood_normal'), 'mood_sleepy');
+      expect(headBaby(tester)!.loopFor('mood_normal'), BabyIdle.dozeLoop);
       expect(headHeld(tester), isFalse);
 
       await tester.pumpWidget(kitchen(bottle: 1));
@@ -1050,7 +1050,7 @@ void main() {
       await pump(tester, BabyLook.newborn);
       expect(head().mood, BearMood.normal);
       expect(head().baby, BabyIdle.newbornRoom);
-      expect(head().baby!.loopFor('mood_normal'), 'mood_sleepy');
+      expect(head().baby!.loopFor('mood_normal'), BabyIdle.dozeLoop);
       await pump(tester, BabyLook.newborn, mood: BearMood.happy);
       expect(head().mood, BearMood.happy);
       expect(head().baby!.loopFor('mood_happy'), BabyIdle.sleepySmileLoop);

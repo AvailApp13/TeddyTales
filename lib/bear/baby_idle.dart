@@ -60,20 +60,28 @@ class BabyIdle {
   /// без среза, в дрёме — овал-щёлочка (снимок заказчика 16.12).
   static const String sleepySmileLoop = 'mood_sleepy_smile';
 
+  /// Дрёма новорождённого в покое (п. 31, заказчик 16.12: «заказчице
+  /// нравится, когда круглые, но только когда сонные, они узкие»): та же
+  /// сонная петля — клевок, медленные моргания, зевок, — но глаза в покое
+  /// круглые; в дрёме сужаются в узкий купол со срезом и закрываются. Сонный
+  /// малыш (низкий «Сон») — [sleepyLoop]: узкий купол всю петлю. С 16.12
+  /// (п. 31) так же и [sleepySmileLoop] — дрёма с полуулыбкой.
+  static const String dozeLoop = 'mood_doze';
+
   /// Какая петля настроения играет при выбранном настроении [pick]
   /// (`mood_*`). Обычное у малыша — чистый покой `mood_normal`, а не
-  /// петля характера; у новорождённого обычное и радость — сонная петля
-  /// (глаза чаще закрыты, ТЗ аниматора); радость — дремотная улыбка
-  /// ([sleepySmileLoop]).
+  /// петля характера; у новорождённого обычное — дрёма ([dozeLoop]: глаза
+  /// круглые, в дрёме сужаются; п. 31), радость — дремотная улыбка
+  /// ([sleepySmileLoop]), сонное — сонная петля ([sleepyLoop]).
   String loopFor(String pick) {
-    if (newborn && pick == 'mood_normal') return sleepyLoop;
+    if (newborn && pick == 'mood_normal') return dozeLoop;
     if (newborn && pick == 'mood_happy') return sleepySmileLoop;
     return pick;
   }
 
   /// Сонная ли петля [loop] — с её дрёмой, клевком и зевком.
   static bool isSleepy(String loop) =>
-      loop == sleepyLoop || loop == sleepySmileLoop;
+      loop == sleepyLoop || loop == sleepySmileLoop || loop == dozeLoop;
 
   /// Скорость `idle_calm` при настроении [pick]: возраст × настроение,
   /// характер не влияет. Новорождённый в обычном, радостном, голодном и

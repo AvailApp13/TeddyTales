@@ -585,8 +585,10 @@ double clipEdgeWeight(
 const Map<String, List<(double, double)>> kLoopEvents = {
   // медленное моргание 1,9–3,1 и 6,6–8,1; клевок 3,8–6,2; зевок 7,8–10,2
   'mood_sleepy': [(1.8, 3.2), (3.8, 6.4), (6.5, 10.4)],
-  // дремотная улыбка новорождённого — та же сонная петля (п. 27, 16.12)
+  // дремотная улыбка и дрёма новорождённого — та же сонная петля (п. 27,
+  // п. 31, 16.12)
   'mood_sleepy_smile': [(1.8, 3.2), (3.8, 6.4), (6.5, 10.4)],
+  'mood_doze': [(1.8, 3.2), (3.8, 6.4), (6.5, 10.4)],
   'mood_happy': [(9.3, 10.6)],
   'mood_sad': [(5.3, 9.2)],
   'mood_hungry': [(5.6, 9.0), (9.4, 11.6)],
@@ -2098,7 +2100,7 @@ final class _TrialPainter extends BasicArtboardPainter {
     if (baby != null) {
       final name = baby.loopFor(_moodPick);
       if (_moods.containsKey(name)) return name;
-      // риг без дремотной улыбки — просто сонная петля
+      // риг без дремотной улыбки или дрёмы — просто сонная петля
       return BabyIdle.isSleepy(name) && _moods.containsKey(BabyIdle.sleepyLoop)
           ? BabyIdle.sleepyLoop
           : 'mood_normal';
@@ -2266,6 +2268,7 @@ final class _TrialPainter extends BasicArtboardPainter {
   static const Map<String, (double, double)> _quietSpan = {
     'mood_sleepy': (10.2, 5.5),
     'mood_sleepy_smile': (10.2, 5.5),
+    'mood_doze': (10.2, 5.5),
   };
   static const double _stillFade = 0.6;
   double _stillW = 0;
@@ -3234,6 +3237,7 @@ final class _TrialPainter extends BasicArtboardPainter {
       'mood_hungry',
       'mood_sleepy',
       'mood_sleepy_smile',
+      'mood_doze',
       'mood_dirty',
       'mood_asleep',
       for (final trait in BearTrait.values) 'idle_trait_${trait.name}',
