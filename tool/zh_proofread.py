@@ -197,6 +197,7 @@ STYLE_CHECK = [
 # лица мишки (п. 25: 小熊 → 我, к игроку — 你). Вычитать в первую очередь.
 NEW_1612 = [
     'bathActionPotty',
+    'bathActionToilet',
     'photoFrameTitle',
     'photoFrameCamera',
     'photoFrameGallery',

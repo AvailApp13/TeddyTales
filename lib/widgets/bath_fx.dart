@@ -155,7 +155,8 @@ class BathPuff {
 /// раз в [boil] с, каждый в своей фазе.
 class BathCloud {
   BathCloud(this.c, this.w, this.h, math.Random random)
-    : lobes = [
+    : core = 0.78,
+      lobes = [
         for (var i = 0; i < lobeCount; i++)
           (
             angle: i / lobeCount * 2 * math.pi + random.nextDouble() * 0.5,
@@ -165,7 +166,33 @@ class BathCloud {
           ),
       ];
 
+  /// Облако из заданных клубов [puffs] (середина и радиус, px сцены) без
+  /// большого клуба в середине ([core] = 0) — полосой, например у унитаза
+  /// от пояса мишка вниз (`BathToilet.lobes`, п. 29). [w] и [h] — полуоси
+  /// для подъёма при расходе.
+  BathCloud.puffs(
+    this.c,
+    this.w,
+    this.h,
+    List<(Offset, double)> puffs,
+    math.Random random,
+  ) : core = 0,
+      lobes = [
+        for (final (p, r) in puffs)
+          (
+            angle: math.atan2((p.dy - c.dy) / h, (p.dx - c.dx) / w),
+            reach: math.sqrt(
+              math.pow((p.dx - c.dx) / w, 2) + math.pow((p.dy - c.dy) / h, 2),
+            ),
+            size: r / math.max(w, h),
+            phase: random.nextDouble() * 2 * math.pi,
+          ),
+      ];
+
   static const int lobeCount = 12;
+
+  /// Большой клуб в середине, доля большей полуоси (0 — без него).
+  final double core;
 
   /// «Подкипает» — раз в столько секунд.
   static const double boil = 0.25;
@@ -453,6 +480,15 @@ class BathFx extends ChangeNotifier {
   /// [BathCloud.spread]); убрать — [clearCloud].
   BathCloud cloud(Offset c, {required double w, required double h}) =>
       _cloud = BathCloud(c, w, h, random);
+
+  /// Облако из заданных клубов ([BathCloud.puffs]): середина [c], полуоси
+  /// [w] × [h], клубы — середина и радиус, px сцены.
+  BathCloud cloudOf(
+    Offset c, {
+    required double w,
+    required double h,
+    required List<(Offset, double)> puffs,
+  }) => _cloud = BathCloud.puffs(c, w, h, puffs, random);
 
   void clearCloud() => _cloud = null;
 
@@ -986,7 +1022,15 @@ class BathFx extends ChangeNotifier {
     final grow = (0.6 + 0.4 * a) * (1 + 0.25 * cloud.spread);
     final lift = Offset(0, -0.12 * cloud.h * cloud.spread);
     final beat = 2 * math.pi * cloud.age / BathCloud.boil;
-    _paintSteam(canvas, cloud.c + lift, size * 0.78 * grow, a, dense: true);
+    if (cloud.core > 0) {
+      _paintSteam(
+        canvas,
+        cloud.c + lift,
+        size * cloud.core * grow,
+        a,
+        dense: true,
+      );
+    }
     for (final lobe in cloud.lobes) {
       final breathe = 1 + 0.04 * math.sin(beat + lobe.phase);
       _paintSteam(

@@ -2744,4 +2744,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get bathActionPotty => 'Potty';
+
+  @override
+  String get bathActionToilet => 'Toilet';
 }

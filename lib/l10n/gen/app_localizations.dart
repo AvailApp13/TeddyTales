@@ -4791,6 +4791,12 @@ abstract class AppLocalizations {
   /// In ru, this message translates to:
   /// **'Горшок'**
   String get bathActionPotty;
+
+  /// Кнопка ванной у мальчика стадий 3–5: посидеть на унитазе (п. 29, заказчик 16.12)
+  ///
+  /// In ru, this message translates to:
+  /// **'В туалет'**
+  String get bathActionToilet;
 }
 
 class _AppLocalizationsDelegate

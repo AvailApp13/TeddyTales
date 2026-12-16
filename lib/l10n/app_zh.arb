@@ -1051,5 +1051,6 @@
   "photoFrameDone": "完成",
   "photoFrameSaved": "好棒的照片！现在它在我的相框里啦",
   "photoFrameError": "没能打开相机或照片，再试一次吧",
-  "bathActionPotty": "小马桶"
+  "bathActionPotty": "小马桶",
+  "bathActionToilet": "上厕所"
 }

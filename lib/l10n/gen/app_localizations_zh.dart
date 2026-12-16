@@ -2594,4 +2594,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get bathActionPotty => '小马桶';
+
+  @override
+  String get bathActionToilet => '上厕所';
 }

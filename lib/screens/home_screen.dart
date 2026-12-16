@@ -290,6 +290,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
       !_bath.busy &&
       !_diaper.busy &&
       !_potty.busy &&
+      !_toilet.busy &&
       !_bottleBusy &&
       !_eating &&
       !_fx.busy &&
@@ -366,6 +367,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
     _cancelBath();
     _cancelDiaper();
     _cancelPotty();
+    _cancelToilet();
     _life
       ..present = _bearShownIn(room)
       ..inBed = room == RoomKind.bedroom
@@ -693,6 +695,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
       _cancelBath();
       _cancelDiaper();
       _cancelPotty();
+      _cancelToilet();
     }
     // В обустройстве мишки нет — анимация роста и игра снимаются.
     _cancelPlay();
@@ -879,6 +882,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
         !_bath.busy &&
         !_diaper.busy &&
         !_potty.busy &&
+        !_toilet.busy &&
         !_bottleBusy &&
         _cooking == null &&
         _cookPending == null &&
@@ -1039,7 +1043,9 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
   /// (заказчик: «Да, делай купание малыша»; `BathScene.babyLook`,
   /// [washReply]) — тот же учёт [BathTicket] и тот же `washBear`.
   void _wash() {
-    if (_bath.busy || _diaper.busy || _potty.busy || _asleep) return;
+    if (_bath.busy || _diaper.busy || _potty.busy || _toilet.busy || _asleep) {
+      return;
+    }
     final state = widget.controller.state;
     switch (washReply(
       hero: _faceCue.heroOr(state.skin),
@@ -1090,6 +1096,11 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
     // «Смех»)
     if (_potty.busy) {
       _cancelPotty();
+      setState(() {});
+    }
+    // …или посреди туалета — так же
+    if (_toilet.busy) {
+      _cancelToilet();
       setState(() {});
     }
     if (!_bath.busy) return;
@@ -1146,7 +1157,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
   /// всегда малыш (с 12.12 и у девочки), подсказка «где посмотреть» —
   /// только если флаг снова выключат.
   void _changeDiaper() {
-    if (_asleep || _bath.busy || _potty.busy) return;
+    if (_asleep || _bath.busy || _potty.busy || _toilet.busy) return;
     final state = widget.controller.state;
     final hero = _faceCue.heroOr(state.skin);
     final look = babyLook(
@@ -1269,7 +1280,9 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
   /// малыш стадии 2 (новорождённому — «Подгузник»). Сверх ТЗ — решение
   /// заказчика (пожелания Ирины, №4).
   void _usePotty() {
-    if (_asleep || _bath.busy || _diaper.busy || _potty.busy) return;
+    if (_asleep || _bath.busy || _diaper.busy || _potty.busy || _toilet.busy) {
+      return;
+    }
     final state = widget.controller.state;
     final look = babyLook(
       hero: _faceCue.heroOr(state.skin),
@@ -1306,6 +1319,56 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
   /// Сценку оборвали (ушли из ванной, уснул, сцену сняли).
   void _cancelPotty() {
     if (!_potty.cancel()) return;
+    _life.muted = false;
+  }
+
+  // --- «В туалет» мальчику стадий 3–5 (п. 29, заказчик 16.12) --------------
+
+  /// «В туалет» (вариант «облачко», макет `29-4-toilet-cloud.jpg`: «Да,
+  /// делай»): мишка тает на своём месте, у прежнего унитаза облачко пара,
+  /// в нём он сидит (картинка из листа, голова наклоняется), облачко
+  /// закрывает его от пояса вниз вместе с крышкой; облачко пыхает — он
+  /// снова стоит на месте ([BathScene.toilet], [BathToilet]). Только у
+  /// кого кнопка есть ([bathButtons]: мальчик, стадии 3–5). Сверх ТЗ —
+  /// решение заказчика, как горшок.
+  void _useToilet() {
+    if (_asleep || _bath.busy || _diaper.busy || _potty.busy || _toilet.busy) {
+      return;
+    }
+    final state = widget.controller.state;
+    final hero = _faceCue.heroOr(state.skin);
+    final stage = buttonStage(
+      hero: hero,
+      server: state.stage,
+      picked: _faceCue.stage.value,
+    );
+    if (!bathButtons(stage, hero: hero).contains(BathButton.toilet)) return;
+    if (!_toilet.start()) return;
+    _life.muted = true;
+    setState(() {});
+  }
+
+  /// Учёт туалета — как у горшка.
+  final DiaperTicket _toilet = DiaperTicket();
+
+  /// Посидел — гигиена, ровно один раз: тот же уход, что горшок
+  /// (`controller.washBear`; решение заказчика 16.12: «как у горшка»).
+  void _toiletCredit() {
+    if (!_toilet.credit()) return;
+    setState(() {});
+    widget.controller.washBear();
+  }
+
+  /// Снова стоит на месте — кнопка свободна, «живой мишка» снова слышен.
+  void _toiletDone() {
+    if (!_toilet.busy) return;
+    setState(_toilet.end);
+    _life.muted = false;
+  }
+
+  /// Сценку оборвали (ушли из ванной, уснул, сцену сняли).
+  void _cancelToilet() {
+    if (!_toilet.cancel()) return;
     _life.muted = false;
   }
 
@@ -1609,6 +1672,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
       _cancelBath();
       _cancelDiaper();
       _cancelPotty();
+      _cancelToilet();
       _cancelPlay();
       _growth.abort();
     }
@@ -2418,6 +2482,11 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                         potting: _potty.busy,
                         onPottyCredit: _pottyCredit,
                         onPottyDone: _pottyDone,
+                        onToilet: _useToilet,
+                        toiletRun: _toilet.run,
+                        toileting: _toilet.busy,
+                        onToiletCredit: _toiletCredit,
+                        onToiletDone: _toiletDone,
                         faceCue: _faceCue,
                         growth: _growth,
                         growthArms: _growthArms,
@@ -2877,6 +2946,11 @@ class _RoomScene extends StatelessWidget {
     this.potting = false,
     this.onPottyCredit,
     this.onPottyDone,
+    this.onToilet,
+    this.toiletRun = 0,
+    this.toileting = false,
+    this.onToiletCredit,
+    this.onToiletDone,
     required this.faceCue,
     required this.growth,
     this.growthArms,
@@ -3032,6 +3106,14 @@ class _RoomScene extends StatelessWidget {
   final bool potting;
   final VoidCallback? onPottyCredit;
   final VoidCallback? onPottyDone;
+
+  /// «В туалет» мальчику стадий 3–5 ([BathScene.toilet], п. 29): кнопка,
+  /// счётчик нажатий, идёт ли, посидел (гигиена), снова на месте.
+  final VoidCallback? onToilet;
+  final int toiletRun;
+  final bool toileting;
+  final VoidCallback? onToiletCredit;
+  final VoidCallback? onToiletDone;
 
   /// Бутылочка малыша ([KitchenBaby]): счётчик нажатий, ушла от рта,
   /// кормление кончилось.
@@ -3467,6 +3549,9 @@ class _RoomScene extends StatelessWidget {
                       potty: pottyRun,
                       onPottyCredit: onPottyCredit,
                       onPottyDone: onPottyDone,
+                      toilet: toiletRun,
+                      onToiletCredit: onToiletCredit,
+                      onToiletDone: onToiletDone,
                       onSoaked: onBathSoaked,
                       onWashed: onBathWashed,
                       onAbort: onBathAborted,
@@ -3823,13 +3908,15 @@ class _RoomScene extends StatelessWidget {
             right: _pawSpace,
             bottom: 34 + navLift,
             child: _BathMenu(
-              buttons: bathButtons(buttons),
+              buttons: bathButtons(buttons, hero: hero),
               onWash: onWash,
               washing: bathing,
               onDiaper: onDiaper,
               changing: changing,
               onPotty: onPotty,
               potting: potting,
+              onToilet: onToilet,
+              toileting: toileting,
             ),
           ),
         // Игровая — «Поиграть» (заказчик 12.12): слева внизу, как
@@ -4215,6 +4302,8 @@ class _BathMenu extends StatelessWidget {
     this.changing = false,
     this.onPotty,
     this.potting = false,
+    this.onToilet,
+    this.toileting = false,
   });
 
   /// Какие кнопки стоят ([bathButtons]).
@@ -4234,6 +4323,11 @@ class _BathMenu extends StatelessWidget {
   /// «Горшок» малышу стадии 2 (п. 26); пока сценка идёт — залита зелёным.
   final VoidCallback? onPotty;
   final bool potting;
+
+  /// «В туалет» мальчику стадий 3–5 (п. 29); пока сценка идёт — залита
+  /// зелёным.
+  final VoidCallback? onToilet;
+  final bool toileting;
 
   @override
   Widget build(BuildContext context) {
@@ -4264,6 +4358,13 @@ class _BathMenu extends StatelessWidget {
               icon: Icons.child_care_outlined,
               selected: potting,
               onTap: potting ? null : onPotty,
+            ),
+            BathButton.toilet => _Pill(
+              key: const ValueKey('bath-toilet-button'),
+              label: l10n.bathActionToilet,
+              icon: Icons.wc_rounded,
+              selected: toileting,
+              onTap: toileting ? null : onToilet,
             ),
           },
         ],

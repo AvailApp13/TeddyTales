@@ -2751,4 +2751,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get bathActionPotty => 'Горшок';
+
+  @override
+  String get bathActionToilet => 'В туалет';
 }

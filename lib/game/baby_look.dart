@@ -68,6 +68,10 @@ enum BathButton {
 
   /// «Горшок» — малышу стадии 2 (п. 26, заказчик 16.12; `BathPotty`).
   potty,
+
+  /// «В туалет» — мальчику стадий 3–5 (п. 29, заказчик 16.12, вариант
+  /// «облачко»; `BathToilet`). Девочке — после утверждения мальчика.
+  toilet,
 }
 
 /// Кнопки ванной у стадии кнопок [stage] ([buttonStage]). Заказчик 06.12:
@@ -75,12 +79,17 @@ enum BathButton {
 /// отказывала, купания на стадии 1 по ТЗ 5 нет (U-48); «В туалет» спрятана
 /// у всех — туалета в ТЗ нет (U-26). Остальным — «Искупаться». Малышу
 /// стадии 2 с 16.12 ещё «Горшок» (заказчик: горшок малышам, которые сидят;
-/// «большой мишка» — позже; сверх ТЗ — решение заказчика).
-List<BathButton> bathButtons(BearStage stage) => switch (stage) {
-  BearStage.newborn => const [BathButton.diaper],
-  BearStage.crawling => const [BathButton.wash, BathButton.potty],
-  _ => const [BathButton.wash],
-};
+/// «большой мишка» — позже; сверх ТЗ — решение заказчика). Мальчику стадий
+/// 3–5 с 16.12 ещё «В туалет» (п. 29: «стадия 1 — подгузник, 2 — горшок,
+/// 3–5 — унитаз»; сверх ТЗ — решение заказчика); девочке — после
+/// утверждения мальчика («делаем сначала мальчика»).
+List<BathButton> bathButtons(BearStage stage, {BearSkin hero = BearSkin.boy}) =>
+    switch (stage) {
+      BearStage.newborn => const [BathButton.diaper],
+      BearStage.crawling => const [BathButton.wash, BathButton.potty],
+      _ when hero == BearSkin.boy => const [BathButton.wash, BathButton.toilet],
+      _ => const [BathButton.wash],
+    };
 
 /// Что делает «Искупаться» в ванной.
 enum WashReply {

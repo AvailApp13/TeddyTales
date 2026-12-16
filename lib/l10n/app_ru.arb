@@ -1855,5 +1855,9 @@
   "bathActionPotty": "Горшок",
   "@bathActionPotty": {
     "description": "Кнопка ванной у малыша стадии 2: горшок (п. 26, заказчик 16.12)"
+  },
+  "bathActionToilet": "В туалет",
+  "@bathActionToilet": {
+    "description": "Кнопка ванной у мальчика стадий 3–5: посидеть на унитазе (п. 29, заказчик 16.12)"
   }
 }

@@ -11,6 +11,7 @@ import '../bear/rive_bear_trial.dart';
 import '../game/baby_look.dart';
 import '../game/bath_layers.dart';
 import '../game/bath_potty.dart';
+import '../game/bath_toilet.dart';
 import '../game/room_camera.dart'
     show grownBearScale, kFirstStepsGrownBearScale;
 import '../game/rig_clips.dart';
@@ -318,7 +319,22 @@ class BathScene extends StatefulWidget {
     this.potty = 0,
     this.onPottyCredit,
     this.onPottyDone,
+    this.toilet = 0,
+    this.onToiletCredit,
+    this.onToiletDone,
   });
+
+  /// Счётчик «В туалет» (п. 29, заказчик 16.12; [BathToilet]): вырос —
+  /// мальчик стадий 3–5 садится на унитаз в облачке пара. Только «ребёнок»
+  /// ([babyLook] — `null`), мальчик и когда купания и горшка нет; пока
+  /// сценка идёт, новые нажатия не считаются.
+  final int toilet;
+
+  /// Посидел — гигиена (тем же уходом, что горшок и подгузник).
+  final VoidCallback? onToiletCredit;
+
+  /// Снова стоит на своём месте — кнопка свободна.
+  final VoidCallback? onToiletDone;
 
   /// Счётчик «Горшок» (п. 26, заказчик 16.12; [BathPotty]): вырос —
   /// малыш стадии 2 садится на горшок. Только при [babyLook] «сидит» и
@@ -613,6 +629,7 @@ class BathScene extends StatefulWidget {
   static const Key sinkKey = ValueKey('bath-sink');
   static const Key toiletKey = ValueKey('bath-toilet');
   static const Key pottyKey = ValueKey('bath-potty');
+  static const Key toiletBearKey = ValueKey('bath-toilet-bear');
   static const Key rugKey = ValueKey('bath-rug');
   static const Key fxKey = ValueKey('bath-fx');
 
@@ -1037,18 +1054,147 @@ class _BathSceneState extends State<BathScene>
   void didChangeDependencies() {
     super.didChangeDependencies();
     _still = MediaQuery.disableAnimationsOf(context);
+    // мишка на унитазе — заранее, чтобы проявился с первого кадра сценки
+    if (widget.babyLook == null && !_toiletCached) {
+      _toiletCached = true;
+      for (final a in [BathToilet.bodyAsset, BathToilet.headAsset]) {
+        precacheImage(AssetImage(a), context, onError: (_, _) {});
+      }
+    }
   }
+
+  bool _toiletCached = false;
 
   @override
   void didUpdateWidget(BathScene old) {
     super.didUpdateWidget(old);
-    if (widget.run != old.run && !_busy && _pottyMs == null) _start();
+    if (widget.run != old.run &&
+        !_busy &&
+        _pottyMs == null &&
+        _toiletMs == null) {
+      _start();
+    }
     if (widget.potty != old.potty &&
         !_busy &&
         _pottyMs == null &&
+        _toiletMs == null &&
         widget.babyLook == BabyLook.sitting) {
       _startPotty();
     }
+    if (widget.toilet != old.toilet &&
+        !_busy &&
+        _pottyMs == null &&
+        _toiletMs == null &&
+        widget.babyLook == null &&
+        widget.cue.heroOr(widget.skin) == BearSkin.boy) {
+      _startToilet();
+    }
+  }
+
+  // --- «В туалет» (п. 29) ---------------------------------------------------
+
+  /// Сценка туалета идёт: миллисекунды от нажатия; `null` — нет.
+  double? _toiletMs;
+
+  /// То же для слоя мишка на унитазе: −1 — слоя нет.
+  final ValueNotifier<double> _toiletT = ValueNotifier(-1);
+  bool _toiletCredited = false;
+  bool _toiletBack = false;
+
+  void _startToilet() {
+    _toiletMs = 0;
+    _toiletT.value = 0;
+    _toiletCredited = _toiletBack = false;
+    // тает на своём месте в паре — как перед ванной
+    if (!_still) _fx.steam(_standBox, source: true);
+    final u = _frameRect.width / 941;
+    _fx.cloudOf(
+      _pottyPoint(BathToilet.cloudCentre.dx, BathToilet.cloudCentre.dy),
+      w: BathToilet.cloudW * u,
+      h: BathToilet.cloudH * u,
+      puffs: [
+        for (final (x, y, r) in BathToilet.lobes) (_pottyPoint(x, y), r * u),
+      ],
+    );
+    if (!_ticker.isActive) {
+      _last = Duration.zero;
+      _ticker.start();
+    }
+  }
+
+  /// Шаг сценки туалета: облачко, мишок на унитазе, гигиена, обратно.
+  void _toiletStep(double dt) {
+    final ms = _toiletMs;
+    if (ms == null) return;
+    final now = ms + dt * 1000;
+    _toiletMs = now;
+    _toiletT.value = now;
+    final cloud = _fx.cloudNow;
+    if (cloud != null) {
+      final (level, spread) = BathToilet.cloudAt(now);
+      cloud
+        ..level = level
+        ..spread = _still ? 0 : spread;
+    }
+    if (!_toiletCredited && now >= BathToilet.creditAt) {
+      _toiletCredited = true;
+      widget.onToiletCredit?.call();
+    }
+    if (!_toiletBack && now >= BathToilet.standAt) {
+      _toiletBack = true;
+      if (!_still) _fx.steam(_standBox, source: false);
+    }
+    if (now >= BathToilet.length) {
+      _toiletMs = null;
+      _toiletT.value = -1;
+      _fx.clearCloud();
+      widget.onToiletDone?.call();
+    }
+  }
+
+  /// Мишка на унитазе в момент [ms]: картинка из листа (тело и голова),
+  /// дышит от сиденья, голова наклоняется вокруг шеи. Низ закрывает
+  /// облачко ([BathToilet.lobes], слой пара над сценой).
+  Widget _toiletBear(Rect frame, double ms) {
+    final o = BathToilet.sitOpacity(ms);
+    // «Убрать анимацию»: пара нет (BathFx), а без облачка видна посадка на
+    // крышку — мишка только тает на своём месте и проявляется снова
+    if (o <= 0 || _still) return const SizedBox.shrink();
+    final tilt = _still ? 0.0 : BathToilet.headTilt(ms);
+    final grow = _still ? 0.0 : BathToilet.breathAt(ms);
+    Widget img(String asset) => Image.asset(
+      asset,
+      fit: BoxFit.fill,
+      gaplessPlayback: true,
+      excludeFromSemantics: true,
+    );
+    return Positioned.fromRect(
+      key: BathScene.toiletBearKey,
+      rect: BathRoom.place(frame, BathToilet.rect),
+      child: IgnorePointer(
+        child: Opacity(
+          opacity: o,
+          child: Transform(
+            alignment: Alignment.bottomCenter,
+            transform: Matrix4.diagonal3Values(1, 1 + grow, 1),
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                img(BathToilet.bodyAsset),
+                Transform.rotate(
+                  angle: tilt,
+                  alignment: Alignment(
+                    BathToilet.neck.dx * 2 - 1,
+                    BathToilet.neck.dy * 2 - 1,
+                  ),
+                  child: img(BathToilet.headAsset),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
   }
 
   /// Сценка горшка идёт: миллисекунды от нажатия; `null` — горшка нет.
@@ -1167,7 +1313,7 @@ class _BathSceneState extends State<BathScene>
     // Сцену сняли посреди купания — сказать главному экрану после кадра:
     // сейчас дерево перестраивается.
     final abort = widget.onAbort;
-    if ((_busy || _pottyMs != null) && abort != null) {
+    if ((_busy || _pottyMs != null || _toiletMs != null) && abort != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) => abort());
     }
     for (final (stream, listener) in _streams) {
@@ -1180,6 +1326,7 @@ class _BathSceneState extends State<BathScene>
     _foam.dispose();
     _art.dispose();
     _pottyScale.dispose();
+    _toiletT.dispose();
     _babyLift.dispose();
     _babyShadow.dispose();
     _fx.dispose();
@@ -1254,14 +1401,23 @@ class _BathSceneState extends State<BathScene>
     if (_inTub) _tubT += dt;
     _faces(dt);
     _pottyStep(dt);
+    _toiletStep(dt);
     _advance();
     _brushNow();
     _fx.step(dt, _particlesOn);
-    _bearOpacity.value = _opacity();
+    _bearOpacity.value = _opacity() * _toiletStand();
     _sway.value = _swayNow();
     _foamClock += dt;
     _foam.value = (t: _foamClock, level: _foamLevel(), brushX: _brushX());
-    if (!_busy && _fx.idle && _pottyMs == null) _ticker.stop();
+    if (!_busy && _fx.idle && _pottyMs == null && _toiletMs == null) {
+      _ticker.stop();
+    }
+  }
+
+  /// Стоящий мишка во время сценки туалета: тает и снова проявляется.
+  double _toiletStand() {
+    final ms = _toiletMs;
+    return ms == null ? 1 : BathToilet.standOpacity(ms);
   }
 
   bool get _particlesOn => !_still;
@@ -1858,7 +2014,7 @@ class _BathSceneState extends State<BathScene>
       key: BathScene.bearKey,
       rect: _box,
       child: IgnorePointer(
-        ignoring: _busy,
+        ignoring: _busy || _toiletMs != null,
         child: ListenableBuilder(
           listenable: _look,
           builder: (context, child) => Opacity(
@@ -2038,11 +2194,35 @@ class _BathSceneState extends State<BathScene>
         if (bathRug case final rug?)
           BathRoom.layer(frame, rug, key: BathScene.rugKey),
         // горшок малыша (п. 26) — на коврике, под малышом
+        // Слои сценок — во всю сцену ([Positioned.fill]): пустой слой без
+        // места сжал бы Stack сцены в точку, и при свободных размерах от
+        // AnimatedSwitcher главного экрана вся ванная (с мишком) уезжала
+        // в правый нижний угол (найдено 16.12 на стенде).
         if (baby == BabyLook.sitting)
-          ValueListenableBuilder<double>(
-            valueListenable: _pottyScale,
-            builder: (context, scale, _) =>
-                scale <= 0 ? const SizedBox.shrink() : _potty(frame, scale),
+          Positioned.fill(
+            child: ValueListenableBuilder<double>(
+              valueListenable: _pottyScale,
+              builder: (context, scale, _) => scale <= 0
+                  ? const SizedBox.shrink()
+                  : Stack(
+                      clipBehavior: Clip.none,
+                      children: [_potty(frame, scale)],
+                    ),
+            ),
+          ),
+        // мальчик на унитазе (п. 29) — над унитазом и ковриком; низ
+        // закрывает облачко пара в слое [BathScene.fxKey]
+        if (baby == null)
+          Positioned.fill(
+            child: ValueListenableBuilder<double>(
+              valueListenable: _toiletT,
+              builder: (context, ms, _) => ms < 0
+                  ? const SizedBox.shrink()
+                  : Stack(
+                      clipBehavior: Clip.none,
+                      children: [_toiletBear(frame, ms)],
+                    ),
+            ),
           ),
         if (baby != null) rugBear else if (!_inTub) bear,
         Positioned.fill(
