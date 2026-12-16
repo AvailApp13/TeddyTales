@@ -966,9 +966,15 @@ SHUT_DY, SHUT_HALF = 4.5, 20.0
 CUT_HALF, CUT_REST = 30.0, 22.0
 # сонные глаза — купол со срезом внизу (п. 27, заказчик 16.12, вариант Б):
 # низ клип-пути бусины — прямая через кости lb_<s>o/i; в покое на BCUT_REST
-# под серединой глаза (ниже щеки бусины не видно), при bcut 1 — на BCUT_ON:
-# купол высотой 0,61 ширины, как в макете `27-1-sleepy-eyes-mock.jpg`
-BCUT_REST, BCUT_ON = 45.0, 4.9
+# под серединой глаза (ниже щеки бусины не видно), при bcut 1 — на BCUT_ON.
+# Бусина при этом опускается на DOME_DY (вниз — можно, вверх — никогда):
+# низ купола там, где был низ прежней сонной щёлочки (BEAD_H · 0,7 + её
+# полувысота ≈ 17), купол высотой ≈ 0,62 ширины, как в макете
+# `27-1-sleepy-eyes-mock.jpg`. Закрываясь (дрёма, зевок), купол оседает на
+# ровный срез — черта сна встаёт на линию среза, овала-щёлочки нет.
+# Датчик закрытости `es_` у купола — DOME_CLOSED, как у прежней щёлочки
+# (0,7): моргание покоя над куполом не рисуется, петля моргает сама.
+BCUT_REST, BCUT_ON, DOME_DY, DOME_CLOSED = 45.0, 17.5, 12.0, 0.7
 # реснички-бахрома от нижнего края черты: (сдвиг от середины наружу, длина,
 # наклон наружу, °); мальчик — шесть по всей черте, девочка — три снаружи
 LASHES = ((-14, 2.5, 5), (-8, 3.0, 10), (-2, 3.5, 15), (4, 4.0, 20), (10, 4.5, 25), (16, 4.0, 30))
@@ -2000,7 +2006,12 @@ def shut_drop(ex, s):
     """Насколько ниже своего места встаёт черта сна: туда, где сонная
     щёлочка под тяжёлым веком (`top`), — глаз закрывается там, где был,
     а не прыгает вверх к черте (пункт 17, разбор 11.12)."""
-    return max(0.0, rr.BEAD_H * _side(ex, 'top', s) - SHUT_DY)
+    return max(0.0, rr.BEAD_H * _side(ex, 'top', s) - SHUT_DY, (BCUT_ON - SHUT_DY) * _dome(ex, s))
+
+
+def _dome(ex, s):
+    """Доля сонного купола (п. 27): 0 — обычный глаз, 1 — купол на срезе."""
+    return min(1.0, _side(ex, 'bcut', s))
 
 
 def channels(ex):
@@ -2016,7 +2027,8 @@ def channels(ex):
         wide = ex.get('wide', 0.0)
         out[(f'bead_{s}', SY)] = -flat * (1 + wide) + wide
         out[(f'face_beadfade_{s}', OP)] = (bead - 1.0) if BEAD_FADE else 0.0
-        out[(f'es_{s}', Y)] = closed
+        dome = _dome(ex, s)
+        out[(f'es_{s}', Y)] = max(closed, DOME_CLOSED * dome)
         out[(f'ea_{s}', Y)] = arc_op
         out[(f'el_{s}', Y)] = shut_op
         # закрываясь чертой сна, бусина вытягивается до её ширины (листы 11.12)
@@ -2027,6 +2039,8 @@ def channels(ex):
             out[(f'bead_{s}', R)] = math.radians(_side(ex, 'tilt', s)) * (-1 if s == 'l' else 1)
         if top:
             out[(f'bead_{s}', Y)] = rr.BEAD_H * top
+        if dome:                                  # купол садится на срез (п. 27)
+            out[(f'bead_{s}', Y)] = out.get((f'bead_{s}', Y), 0.0) + DOME_DY * dome
         if ex.get('gx'):
             out[(f'bead_{s}', X)] = ex['gx']
         if ex.get('gy'):
@@ -2034,7 +2048,8 @@ def channels(ex):
         if shut:                               # бусина опускается к черте сна (вверх — никогда)
             line = SHUT_DY + shut_drop(ex, s)
             out[(f'bead_{s}', Y)] = (out.get((f'bead_{s}', Y), 0.0)
-                                     + max(0.0, line - rr.BEAD_H * top) * min(1.0, shut / EYE_SWAP[0]))
+                                     + max(0.0, line - rr.BEAD_H * top - DOME_DY * dome)
+                                     * min(1.0, shut / EYE_SWAP[0]))
         out[(f'face_arc_{s}', OP)] = arc_op
         # изгиб дужки ◠ — только над погасшей бусиной (`ARCH_ON`)
         out[(f'arc_{s}', X)] = _side(ex, 'arch', s) * smoothstep(*ARCH_ON, _side(ex, 'arc', s))
@@ -2062,11 +2077,10 @@ def channels(ex):
             out[(f'lc_{s}o', X)] = -(down - CUT_HALF * slant)
             out[(f'lc_{s}i', X)] = -(down + CUT_HALF * slant)
         # сонный купол (п. 27): низ среза — ровная прямая вверх к BCUT_ON
-        bcut = min(1.0, _side(ex, 'bcut', s))
-        if bcut:
-            out[(f'lb_{s}o', X)] = (BCUT_REST - BCUT_ON) * bcut
-            out[(f'lb_{s}i', X)] = (BCUT_REST - BCUT_ON) * bcut
-        out[(f'face_brim_{s}', OP)] = 0.45 * min(1.0, max(0.0, (bcut - 0.5) / 0.4)) * bead
+        if dome:
+            out[(f'lb_{s}o', X)] = (BCUT_REST - BCUT_ON) * dome
+            out[(f'lb_{s}i', X)] = (BCUT_REST - BCUT_ON) * dome
+        out[(f'face_brim_{s}', OP)] = 0.45 * min(1.0, max(0.0, (dome - 0.5) / 0.4)) * bead
         if _side(ex, 'ulid', s):                  # мех верхнего века наползает
             out[(f'ulid_{s}', X)] = _side(ex, 'ulid', s)
         # черта сна: прогиб (sarch), наклон (stilt, slant), толщина (sbold);

@@ -82,17 +82,32 @@ void main() {
         for (final room in RoomKind.values) {
           final camera = cameraOf(room);
           final frame = RoomFrame.of(scene, room);
-          final scale = [
-            scene.width / camera.artWidth,
-            scene.height / camera.artHeight,
-          ].reduce((a, b) => a > b ? a : b);
-          expect(frame.rect.bottom, scene.height, reason: '$scene $room');
+          // Спальня и ванная на длинном экране (п. 28, заказчик 16.12) — по
+          // ширине, мишка от высоты кадра; остальное — как было.
+          final scale = frame.fitted
+              ? scene.width / camera.artWidth
+              : [
+                  scene.width / camera.artWidth,
+                  scene.height / camera.artHeight,
+                ].reduce((a, b) => a > b ? a : b);
+          expect(
+            frame.rect.bottom,
+            closeTo(scene.height, 1e-9),
+            reason: '$scene $room',
+          );
           expect(
             frame.rect.height,
             closeTo(camera.artHeight * scale, 1e-9),
             reason: '$scene $room',
           );
-          expect(frame.bearHeight, scene.height * bearScreenHeight);
+          expect(
+            frame.bearHeight,
+            closeTo(
+              (frame.fitted ? frame.rect.height : scene.height) *
+                  bearScreenHeight,
+              1e-9,
+            ),
+          );
         }
       }
     });

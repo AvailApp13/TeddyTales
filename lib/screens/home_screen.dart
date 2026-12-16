@@ -3260,6 +3260,13 @@ class _RoomScene extends StatelessWidget {
     // «Поиграть» (заказчик 12.12): пока идёт игра, мишка своих движений не
     // начинает, облачко молчит, плитки ленты не нажимаются.
     final playing = play.busy;
+    // ванная — из слоёв (03.12): фон — вся комната без шторки
+    // (`bath_layers.dart`), остальное кладут слои ниже
+    final backdrop = _cradle
+        ? CradleScene.backdrop
+        : room == RoomKind.bath
+        ? bathBase
+        : null;
     return Stack(
       children: [
         // Потолок — всё, что выше кадра комнаты. Рисуется кодом, пока нет
@@ -3276,20 +3283,32 @@ class _RoomScene extends StatelessWidget {
               centerX: frame.centerX,
             ),
           ),
+        // Спальня и ванная на длинном экране (п. 28, заказчик 16.12): кадр
+        // вписан по ширине, над ним — продолжение верха картинки.
+        if (frame.topStretch > 0)
+          Positioned(
+            left: frame.rect.left,
+            top: 0,
+            width: frame.rect.width,
+            height: frame.topStretch,
+            child: RoomTopStretch(
+              frame: frame.rect,
+              child: Stack(
+                children: [
+                  Positioned.fill(
+                    child: RoomSceneBackdrop(room: room, asset: backdrop),
+                  ),
+                  if (room == RoomKind.bath)
+                    ...BathRoom.surfaces(Offset.zero & frame.rect.size),
+                ],
+              ),
+            ),
+          ),
         // Кадр комнаты: фон прижат к низу, чтобы пол доходил до края
         // экрана.
         Positioned.fromRect(
           rect: frame.rect,
-          child: RoomSceneBackdrop(
-            room: room,
-            // ванная — из слоёв (03.12): фон — вся комната без шторки
-            // (`bath_layers.dart`), остальное кладут слои ниже
-            asset: _cradle
-                ? CradleScene.backdrop
-                : room == RoomKind.bath
-                ? bathBase
-                : null,
-          ),
+          child: RoomSceneBackdrop(room: room, asset: backdrop),
         ),
         // Игровая: выбранные стены и пол — слои поверх картинки (09.10).
         if (room == RoomKind.nursery)

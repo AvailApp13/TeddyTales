@@ -171,8 +171,8 @@ EXPR = {
                  'jaw': -2.0, 'cheek': 1.0, 'bup': -0.5},
     # сонные глаза — купол со срезом внизу, чуть крупнее открытых (п. 27,
     # заказчик 16.12: щёлочка под верхним веком отвергнута; вариант Б — блик)
-    'sleepy': {'bcut': 1.0, 'wide': 0.08, 'bsx': 0.04, 'p_sleepy': 1.0},
-    'sleepy_heavy': {'bcut': 0.8, 'wide': 0.06, 'bsx': 0.03, 'p_sleepy': 0.6},
+    'sleepy': {'bcut': 1.0, 'wide': 0.08, 'bsx': 0.08, 'p_sleepy': 1.0},
+    'sleepy_heavy': {'bcut': 1.0, 'wide': 0.08, 'bsx': 0.08, 'p_sleepy': 0.6},
     'doze': {'shut': 1.0, 'stilt': 2.5, 'sbold': 0.25},
     'wake': {'wide': 0.06, 'bup': 1.5},
     # «Сон 1–3»: черта сна с ресничками, спокойный ∧ с мягкой вершиной
@@ -708,7 +708,7 @@ def yawn_body(e):
 def sleepy_keys():
     """«Сонный», 3,5 с: веки тяжелеют → щель «/ \» под светлым веком →
     задремал (черта уголками вверх) → вздрогнул → открыл глаза."""
-    return [(0, 'calm'), (8, 'calm'), (40, 'sleepy_heavy', EO), (84, ('sleepy_heavy', {'bcut': 0.9})), (106, 'sleepy', EI),
+    return [(0, 'calm'), (8, 'calm'), (40, 'sleepy_heavy', EO), (84, 'sleepy_heavy'), (106, 'sleepy', EI),
             (118, ('doze', {'shut': 0.6, 'stilt': 1.5})), (126, 'doze'), (140, 'doze'), (150, ('doze', {'shut': 0.3}), EO),
             (158, 'wake', EO), (174, ('sleepy_heavy', {'bcut': 0.3, 'wide': 0.02, 'bsx': 0.01, 'p_sleepy': 0.3})), (196, 'sleepy_heavy')]
 
@@ -894,12 +894,12 @@ def sleepy_loop():
     yw = lambda t: rr.mbump(t, 540, 72)
     ye = lambda t: min(1.0, yw(t) / 0.5)
     close = lambda t: min(1.0, slow(t) + ye(t))
-    ex = {'bcut': 1.0, 'wide': 0.08, 'bsx': 0.04, 'p_sleepy': 1.0, 'shut': 1.0, 'stilt': 2.5, 'sbold': 1.0, 'sarch': -3.0,
+    ex = {'bcut': 1.0, 'wide': 0.08, 'bsx': 0.08, 'p_sleepy': 1.0, 'shut': 1.0, 'stilt': 2.5, 'sbold': 1.0, 'sarch': -3.0,
           'p_yawnlip': 1.0, 'h_gape': 1.0, 'w_gape': 1.0, 'chin': -14.0, 'jaw': -10.0, 'cheek': 2.5, 'cheek_sy': 0.04,
           'bup': -1.5}
-    # сонные глаза — купол со срезом внизу (п. 27): клюёт носом — купол чуть
-    # ниже; дрёма и зевок закрывают глаза чертой, как были
-    mod = {'bcut': lambda t: 0.85 + 0.15 * nod(t), 'wide': lambda t: 1 - close(t), 'bsx': lambda t: 1 - close(t),
+    # сонные глаза — купол со срезом внизу (п. 27), всю петлю одного вида;
+    # дрёма и зевок: купол оседает на срез и встаёт чертой на его линии
+    mod = {'wide': lambda t: 1 - close(t), 'bsx': lambda t: 1 - close(t),
            'p_sleepy': lambda t: (0.6 + 0.4 * nod(t)) * (1 - min(1.0, yw(t) / 0.3)),
            'shut': close, 'stilt': lambda t: slow(t) * (1 - ye(t)), 'sbold': lambda t: 0.25 * slow(t) + 0.75 * yw(t),
            'sarch': yw, 'cheek': yw, 'cheek_sy': yw, 'bup': yw, 'chin': yw, 'jaw': yw,

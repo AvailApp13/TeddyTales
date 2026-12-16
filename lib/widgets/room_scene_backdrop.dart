@@ -31,7 +31,13 @@ import '../game/room_layout.dart';
 /// Как кадр ложится на экран, зависит от того, нарисован ли на нём потолок
 /// ([RoomCamera.hasCeiling]).
 class RoomFrame {
-  const RoomFrame._(this.scene, this.rect, this.camera, this.tablet);
+  const RoomFrame._(
+    this.scene,
+    this.rect,
+    this.camera,
+    this.tablet, {
+    this.fitted = false,
+  });
 
   /// Вся сцена — весь экран.
   final Size scene;
@@ -44,6 +50,10 @@ class RoomFrame {
 
   /// Планшет (`TabletScale.isTablet`): срез пола и рост мишки — свои.
   final bool tablet;
+
+  /// Кадр вписан по ширине длинного экрана ([RoomCamera.fitWidth], п. 28):
+  /// над ним полоса [topStretch], мишка — от высоты кадра.
+  final bool fitted;
 
   /// Кадр комнаты [room] на сцене [scene].
   ///
@@ -66,6 +76,24 @@ class RoomFrame {
     double? focusX,
   }) {
     final camera = cameraOf(room);
+
+    // Спальня и ванная на экране длиннее 9:16 (п. 28, заказчик 16.12,
+    // вариант А): вся ширина картинки, кадр прижат к низу; полосу сверху
+    // занимает продолжение верха картинки ([topStretch]). Колыбели сдвиг
+    // ([focusX]) больше не нужен — кадр не срезан по бокам.
+    if (camera.fitWidth &&
+        !tablet &&
+        scene.width / scene.height <
+            fitWidthBelow * camera.artWidth / camera.artHeight) {
+      final height = scene.width * camera.artHeight / camera.artWidth;
+      return RoomFrame._(
+        scene,
+        Rect.fromLTWH(0, scene.height - height, scene.width, height),
+        camera,
+        tablet,
+        fitted: true,
+      );
+    }
 
     if (camera.hasCeiling) {
       // Потолок нарисован — кадр закрывает экран целиком, лишнее уходит за
@@ -118,6 +146,11 @@ class RoomFrame {
     );
   }
 
+  /// Экран уже кадра больше чем на 2 % — тогда [RoomCamera.fitWidth]
+  /// вписывает кадр по ширине; телефоны 16:9 (375 × 667: срез 0,4 px) — как
+  /// раньше.
+  static const double fitWidthBelow = 0.98;
+
   /// Кадр [camera], закрывающий сцену целиком: по большей из сторон.
   static Size _cover(Size scene, RoomCamera camera) {
     final scale = math.max(
@@ -127,8 +160,13 @@ class RoomFrame {
     return Size(camera.artWidth * scale, camera.artHeight * scale);
   }
 
-  /// Полоса под нарисованный потолок. Ноль, если он есть на самой картинке.
-  double get ceilingHeight => math.max(0, rect.top);
+  /// Полоса под нарисованный потолок. Ноль, если он есть на самой картинке
+  /// или полосу занимает продолжение картинки ([topStretch]).
+  double get ceilingHeight => fitted ? 0 : math.max(0, rect.top);
+
+  /// Полоса над кадром, вписанным по ширине ([fitted]): её занимает верх
+  /// картинки, растянутый по высоте ([RoomTopStretch]). Ноль — полосы нет.
+  double get topStretch => fitted ? math.max(0, rect.top) : 0;
 
   /// Точка схода в координатах сцены: по ней сходятся и линии пола на
   /// картинке, и стыки нарисованного потолка.
@@ -150,9 +188,14 @@ class RoomFrame {
   /// роста, что за столом. Согласовано заказчиком 01.12: мишка игровой на
   /// планшете крупнее прежнего (0,56–0,67 высоты экрана вместо 0,5). На
   /// телефоне — прежняя высота экрана.
+  ///
+  /// Кадр по ширине длинного экрана ([fitted], п. 28): от высоты кадра —
+  /// мишка мельче вместе с комнатой, на кровати и на коврике как прежде.
   double get bearHeight =>
       (tablet
           ? _cover(scene, cameraOf(RoomKind.kitchen)).height
+          : fitted
+          ? rect.height
           : scene.height) *
       bearScreenHeight;
 
@@ -228,6 +271,45 @@ class RoomFrame {
 
   /// Сдвиг мишки вправо от центра, в долях ширины.
   static const double bearOffsetX = 0.10;
+}
+
+/// Полоса над кадром, вписанным по ширине длинного экрана (п. 28, заказчик
+/// 16.12, вариант А): верх кадра [child] — фон со слоями стен, — растянутый
+/// по высоте на всю полосу. Верх картинок спальни и ванной — ровная стена и
+/// потолок, растянутые они читаются продолжением комнаты.
+class RoomTopStretch extends StatelessWidget {
+  const RoomTopStretch({super.key, required this.frame, required this.child});
+
+  /// Кадр комнаты на сцене; полоса — над ним, той же ширины.
+  final Rect frame;
+
+  /// Фон кадра в коробке размером с кадр.
+  final Widget child;
+
+  /// Какая доля верха кадра тянется: 0,55 % — 9 px картинки 941 × 1672, над
+  /// лампой ванной (её верх — 20 px).
+  static const double band = 0.0055;
+
+  @override
+  Widget build(BuildContext context) {
+    final k = frame.top / (band * frame.height);
+    return IgnorePointer(
+      child: ClipRect(
+        child: OverflowBox(
+          alignment: Alignment.topLeft,
+          minWidth: frame.width,
+          maxWidth: frame.width,
+          minHeight: frame.height,
+          maxHeight: frame.height,
+          child: Transform(
+            alignment: Alignment.topLeft,
+            transform: Matrix4.diagonal3Values(1, k, 1),
+            child: child,
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 class RoomSceneBackdrop extends StatelessWidget {

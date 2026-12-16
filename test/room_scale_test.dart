@@ -25,15 +25,54 @@ void main() {
       // размер, этого не должно быть». Раньше рост задавался долей кадра, у
       // каждой комнаты своей, — арифметически честно, а на глаз нет: кадры
       // разной формы давали на экране разный размер.
+      // Кроме спальни и ванной на длинном экране (п. 28, заказчик 16.12):
+      // там кадр вписан по ширине, и мишка мельче вместе с комнатой.
       for (final scene in [phone, tall, short]) {
         final sizes = {
           for (final room in RoomKind.values)
-            if (!cameraOf(room).bearInArt) RoomFrame.of(scene, room).bearHeight,
+            if (!cameraOf(room).bearInArt && !RoomFrame.of(scene, room).fitted)
+              RoomFrame.of(scene, room).bearHeight,
         };
 
         expect(sizes, hasLength(1), reason: '$scene');
       }
     });
+
+    test(
+      'спальня и ванная на длинном экране — вся ширина картинки (п. 28)',
+      () {
+        // Заказчик 16.12: «в спальне слева не видно окна… в ванной не видно
+        // унитаза». Вариант А: кадр по ширине экрана, прижат к низу, над ним
+        // полоса продолжения картинки; мишка — от высоты кадра.
+        for (final room in [RoomKind.bedroom, RoomKind.bath]) {
+          for (final scene in [phone, tall, const Size(402, 874)]) {
+            final f = RoomFrame.of(scene, room);
+            expect(f.fitted, isTrue, reason: '$room $scene');
+            expect(f.rect.left, 0);
+            expect(f.rect.width, scene.width);
+            expect(f.rect.bottom, closeTo(scene.height, 1e-9));
+            expect(f.topStretch, closeTo(f.rect.top, 1e-9));
+            expect(f.ceilingHeight, 0);
+            expect(
+              f.bearHeight,
+              closeTo(f.rect.height * bearScreenHeight, 1e-9),
+            );
+          }
+          // 16:9 и шире, планшет — как раньше: по высоте, без полосы
+          for (final scene in [const Size(375, 667), short]) {
+            final f = RoomFrame.of(scene, room);
+            expect(f.fitted, isFalse, reason: '$room $scene');
+            expect(f.topStretch, 0);
+          }
+          final pad = RoomFrame.of(const Size(820, 1180), room, tablet: true);
+          expect(pad.fitted, isFalse);
+        }
+        // игровая и кухня — как раньше
+        for (final room in [RoomKind.nursery, RoomKind.kitchen]) {
+          expect(RoomFrame.of(phone, room).fitted, isFalse);
+        }
+      },
+    );
 
     test('где мишка стоит, он везде примерно одного роста', () {
       // Главное обещание заказчику: «он как будто влитой». Комнаты сняты

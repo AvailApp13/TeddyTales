@@ -91,8 +91,11 @@ void main() {
       test('${room.name}, $name: рост и полосы мишка — прежние', () {
         // кухня и спальня берут [RoomFrame.bearHeight] / свои доли кадра —
         // взрослый коэффициент их не касается
+        // спальня на длинном экране — от высоты кадра (п. 28, 16.12)
         final screen = name.contains('планшет')
             ? f.bearHeight / bearScreenHeight
+            : f.fitted
+            ? f.rect.height
             : f.scene.height;
         expect(f.bearHeight, closeTo(screen * bearScreenHeight, 1e-9));
         expect(f.bearTop, closeTo(f.standY - f.bearHeight, 1e-9));
