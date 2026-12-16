@@ -585,6 +585,8 @@ double clipEdgeWeight(
 const Map<String, List<(double, double)>> kLoopEvents = {
   // медленное моргание 1,9–3,1 и 6,6–8,1; клевок 3,8–6,2; зевок 7,8–10,2
   'mood_sleepy': [(1.8, 3.2), (3.8, 6.4), (6.5, 10.4)],
+  // дремотная улыбка новорождённого — та же сонная петля (п. 27, 16.12)
+  'mood_sleepy_smile': [(1.8, 3.2), (3.8, 6.4), (6.5, 10.4)],
   'mood_happy': [(9.3, 10.6)],
   'mood_sad': [(5.3, 9.2)],
   'mood_hungry': [(5.6, 9.0), (9.4, 11.6)],
@@ -2095,7 +2097,11 @@ final class _TrialPainter extends BasicArtboardPainter {
     final baby = _baby;
     if (baby != null) {
       final name = baby.loopFor(_moodPick);
-      return _moods.containsKey(name) ? name : 'mood_normal';
+      if (_moods.containsKey(name)) return name;
+      // риг без дремотной улыбки — просто сонная петля
+      return BabyIdle.isSleepy(name) && _moods.containsKey(BabyIdle.sleepyLoop)
+          ? BabyIdle.sleepyLoop
+          : 'mood_normal';
     }
     return childLoopName(
       moodPick: _moodPick,
@@ -2196,7 +2202,6 @@ final class _TrialPainter extends BasicArtboardPainter {
   double _babySpeed = 1;
   double _babyHush = 0;
   double _babyK = 1;
-  double _babySmile = 0;
   double _babyDoze = 0;
 
   /// Параметры малыша к выбранному настроению — плавно (постоянная 0,5 с:
@@ -2211,7 +2216,6 @@ final class _TrialPainter extends BasicArtboardPainter {
     _babySpeed = ease(_babySpeed, baby.idleSpeed(pick));
     _babyHush = ease(_babyHush, baby.hush(pick));
     _babyK = ease(_babyK, baby.loopStrength(pick));
-    _babySmile = ease(_babySmile, baby.smile(pick));
     _babyDoze = ease(_babyDoze, baby.dozes(pick) ? 1.0 : 0.0);
   }
 
@@ -2221,7 +2225,7 @@ final class _TrialPainter extends BasicArtboardPainter {
   void _babyLoopApply(Animation cur, double w) {
     if (_baby == null) return;
     // дрёма: в круге без клевка или зевка поверх них — тихий отрезок петли
-    if (_babyDoze > 0.001 && _mood == BabyIdle.sleepyLoop) {
+    if (_babyDoze > 0.001 && BabyIdle.isSleepy(_mood)) {
       final d = cur.duration;
       final skip = BabyIdle.dozeSkip(_moodT % d, (_moodT / d).floor());
       if (skip != null) {
@@ -2230,13 +2234,6 @@ final class _TrialPainter extends BasicArtboardPainter {
           ..time = from % d
           ..apply(mix: Curves.easeInOut.transform(k) * _babyDoze * w);
       }
-    }
-    // дремотная улыбка: радость вполсилы поверх сонной петли
-    final happy = _moods['mood_happy'];
-    if (_babySmile > 0.001 && happy != null && _mood != 'mood_happy') {
-      happy
-        ..time = _moodT % happy.duration
-        ..apply(mix: _babySmile);
     }
   }
 
@@ -2268,6 +2265,7 @@ final class _TrialPainter extends BasicArtboardPainter {
   // 01.12).
   static const Map<String, (double, double)> _quietSpan = {
     'mood_sleepy': (10.2, 5.5),
+    'mood_sleepy_smile': (10.2, 5.5),
   };
   static const double _stillFade = 0.6;
   double _stillW = 0;
@@ -3235,6 +3233,7 @@ final class _TrialPainter extends BasicArtboardPainter {
       'mood_sad',
       'mood_hungry',
       'mood_sleepy',
+      'mood_sleepy_smile',
       'mood_dirty',
       'mood_asleep',
       for (final trait in BearTrait.values) 'idle_trait_${trait.name}',

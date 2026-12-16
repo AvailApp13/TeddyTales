@@ -47,7 +47,9 @@ void main() {
   group('какая петля', () {
     test('новорождённый в обычном и радостном — сонная петля', () {
       expect(nb.loopFor('mood_normal'), 'mood_sleepy');
-      expect(nb.loopFor('mood_happy'), 'mood_sleepy');
+      // радость — дремотная улыбка своей петлёй (п. 27, 16.12)
+      expect(nb.loopFor('mood_happy'), 'mood_sleepy_smile');
+      expect(BabyIdle.isSleepy(nb.loopFor('mood_happy')), isTrue);
       expect(nb.loopFor('mood_sad'), 'mood_sad');
       expect(nb.loopFor('mood_hungry'), 'mood_hungry');
       expect(nb.loopFor('mood_sleepy'), 'mood_sleepy');
@@ -68,10 +70,12 @@ void main() {
       expect(moods.any(s2.dozes), isFalse);
     });
 
-    test('дремотная улыбка — радость вполсилы у новорождённого', () {
-      expect(nb.smile('mood_happy'), 0.5);
-      expect(nb.smile('mood_normal'), 0);
-      expect(s2.smile('mood_happy'), 0);
+    test('дремотная улыбка — своя петля, у малыша её нет (п. 27, 16.12)', () {
+      // радость вполсилы поверх сонной петли возвращала обычный глаз
+      // наполовину (петля держит все каналы глаз) — купол без среза
+      expect(nb.loopFor('mood_happy'), BabyIdle.sleepySmileLoop);
+      expect(s2.loopFor('mood_happy'), 'mood_happy');
+      expect(BabyIdle.isSleepy('mood_happy'), isFalse);
     });
   });
 

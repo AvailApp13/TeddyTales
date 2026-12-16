@@ -908,6 +908,32 @@ def sleepy_loop():
     return ex, mod
 
 
+def sleepy_smile_loop():
+    """«Дремотная улыбка» новорождённого (п. 27, 16.12): сонная петля с
+    куполами-глазами и полуулыбкой. До 16.12 приложение клало радость
+    вполсилы поверх сонной петли (`BabyIdle.smile`), но петля настроения
+    держит все каналы глаз (О1, `own_eyes`) — радость вполсилы наполовину
+    возвращала обычный глаз: купол без среза, в дрёме — овал-щёлочка (снимок
+    заказчика 16.12). Теперь одна петля: глаза, дрёма, клевок и зевок — как в
+    сонной, рот — та же смесь, что давала радость вполсилы: «ω» радости
+    (`smile_wide`) и ротик сонной петли пополам, румянец 0,05."""
+    ex, mod = sleepy_loop()
+    yw = lambda t: rr.mbump(t, 540, 72)
+    lip = lambda t: 1 - min(1.0, yw(t) / 0.3)
+    sw = EXPR['smile_wide']
+    ex = dict(ex, p_smile_wide=0.5 * sw['p_smile_wide'], p_sleepy=0.5, corner=0.5 * sw['corner'],
+              corner_out=0.5 * sw['corner_out'], muzzle=0.5 * sw['muzzle'], blush=0.05, cheek=1.0,
+              cheek_sy=1.0, chin=1.0)
+    # ротик сонной петли — вполсилы (её множитель `p_sleepy` тот же); щёки и
+    # подбородок: у зевка — как в сонной петле, в покое — улыбки вполсилы
+    mod = dict(mod,
+               p_smile_wide=lip, corner=lip, corner_out=lip, muzzle=lip, blush=lip,
+               cheek=lambda t: 2.5 * yw(t) + 0.5 * sw['cheek'] * lip(t),
+               cheek_sy=lambda t: 0.04 * yw(t) + 0.5 * sw['cheek_sy'] * lip(t),
+               chin=lambda t: -14.0 * yw(t) + 0.5 * sw['chin'] * lip(t))
+    return ex, mod
+
+
 def sleepy_body(fn):
     """Зевок сонной петли (О4, разбор 11.12): лицо внутри капюшона выше на 5
     (всего +9, как в плитке «Зевок») — открытый рот не ложится на кофту.
@@ -1046,7 +1072,10 @@ def register(extra=None, girl=False):
     sleep_brows = {k: (lambda t: rr.mhold(t, 440, 530, 30)) for k in ('brow', 'b_sad', 'bup')}
     M['mood_asleep'] = fv.reface_mood(M['mood_asleep'], 'sleep_dream', mod=sleep_brows)
     M['mood_sad'] = fv.reface_mood(M['mood_sad'], 'sad_loop', mod=sad_loop_mod())
-    M['mood_sleepy'] = sleepy_body(fv.reface_mood(M['mood_sleepy'], *sleepy_loop()))
+    sleepy_base = M['mood_sleepy']
+    M['mood_sleepy'] = sleepy_body(fv.reface_mood(sleepy_base, *sleepy_loop()))
+    # «дремотная улыбка» новорождённого — одной петлёй (п. 27, 16.12)
+    M['mood_sleepy_smile'] = sleepy_body(fv.reface_mood(sleepy_base, *sleepy_smile_loop()))
     hx, hmod = hungry_loop()
     M['mood_hungry'] = fv.reface_mood(M['mood_hungry'], hx, mod=hmod, keep=('brows',))
     M['mood_happy'] = fv.reface_mood(M['mood_happy'], ('smile_wide', {'blush': 0.1}))

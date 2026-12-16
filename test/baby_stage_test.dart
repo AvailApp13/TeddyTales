@@ -1042,7 +1042,7 @@ void main() {
       expect(head().baby!.loopFor('mood_normal'), 'mood_sleepy');
       await pump(tester, BabyLook.newborn, mood: BearMood.happy);
       expect(head().mood, BearMood.happy);
-      expect(head().baby!.smile('mood_happy'), 0.5);
+      expect(head().baby!.loopFor('mood_happy'), BabyIdle.sleepySmileLoop);
       // грусть и голод — свои петли
       await pump(tester, BabyLook.newborn, mood: BearMood.sad);
       expect(head().mood, BearMood.sad);
