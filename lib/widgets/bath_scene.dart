@@ -19,6 +19,7 @@ import 'bath_curtain.dart';
 import 'bath_fx.dart';
 import 'bath_room.dart';
 import 'nursery_baby.dart';
+import 'room_enter_glide.dart';
 import 'room_scene_backdrop.dart';
 
 /// Шаги купания ([BathScene]).
@@ -322,12 +323,18 @@ class BathScene extends StatefulWidget {
     this.toilet = 0,
     this.onToiletCredit,
     this.onToiletDone,
+    this.enterFrom,
   });
 
-  /// Счётчик «В туалет» (п. 29, заказчик 16.12; [BathToilet]): вырос —
-  /// мальчик стадий 3–5 садится на унитаз в облачке пара. Только «ребёнок»
-  /// ([babyLook] — `null`), мальчик и когда купания и горшка нет; пока
-  /// сценка идёт, новые нажатия не считаются.
+  /// Где «ребёнок» стоял в прошлой комнате (та же сцена), `null` — не
+  /// важно: при входе он оттуда за 0,3 с доезжает до своего места на коврике
+  /// (п. 33, `RoomEnterGlide`). Малыша не касается.
+  final Rect? enterFrom;
+
+  /// Счётчик «В туалет» (п. 29, 34, заказчик 16.12; [BathToilet]): вырос —
+  /// «ребёнок» стадий 3–5 (мальчик и девочка) садится на унитаз в облачке
+  /// пара. Только «ребёнок» ([babyLook] — `null`) и когда купания и горшка
+  /// нет; пока сценка идёт, новые нажатия не считаются.
   final int toilet;
 
   /// Посидел — гигиена (тем же уходом, что горшок и подгузник).
@@ -1057,8 +1064,10 @@ class _BathSceneState extends State<BathScene>
     // мишка на унитазе — заранее, чтобы проявился с первого кадра сценки
     if (widget.babyLook == null && !_toiletCached) {
       _toiletCached = true;
-      for (final a in [BathToilet.bodyAsset, BathToilet.headAsset]) {
-        precacheImage(AssetImage(a), context, onError: (_, _) {});
+      for (final sit in [BathToilet.boy, BathToilet.girl]) {
+        for (final a in [sit.bodyAsset, sit.headAsset]) {
+          precacheImage(AssetImage(a), context, onError: (_, _) {});
+        }
       }
     }
   }
@@ -1108,12 +1117,15 @@ class _BathSceneState extends State<BathScene>
     // тает на своём месте в паре — как перед ванной
     if (!_still) _fx.steam(_standBox, source: true);
     final u = _frameRect.width / 941;
+    // облачко — у пояса сидящего: ниже на столько же, на сколько ниже пояс
+    final dy = _toiletPlace.cloudDy;
     _fx.cloudOf(
-      _pottyPoint(BathToilet.cloudCentre.dx, BathToilet.cloudCentre.dy),
+      _pottyPoint(BathToilet.cloudCentre.dx, BathToilet.cloudCentre.dy + dy),
       w: BathToilet.cloudW * u,
       h: BathToilet.cloudH * u,
       puffs: [
-        for (final (x, y, r) in BathToilet.lobes) (_pottyPoint(x, y), r * u),
+        for (final (x, y, r) in BathToilet.lobes)
+          (_pottyPoint(x, y + dy), r * u),
       ],
     );
     if (!_ticker.isActive) {
@@ -1152,7 +1164,18 @@ class _BathSceneState extends State<BathScene>
     }
   }
 
-  /// Мишка на унитазе в момент [ms]: картинка из листа (тело и голова),
+  /// Чей мишка на унитазе (герой на экране) и где он: размер — от
+  /// стоящего ×0,92, сиденье на крышке ([BathToilet.place]).
+  ToiletSit get _toiletSit => BathToilet.of(_babySkin);
+
+  ToiletPlace get _toiletPlace => BathToilet.place(
+    _toiletSit,
+    stand: widget.frame.grownBearBox(widget.grownScale),
+    frame: _frameRect,
+    sceneWidth: widget.frame.scene.width,
+  );
+
+  /// Мишка на унитазе в момент [ms]: картинка (тело и голова) его героя,
   /// дышит от сиденья, голова наклоняется вокруг шеи. Низ закрывает
   /// облачко ([BathToilet.lobes], слой пара над сценой).
   Widget _toiletBear(Rect frame, double ms) {
@@ -1168,9 +1191,10 @@ class _BathSceneState extends State<BathScene>
       gaplessPlayback: true,
       excludeFromSemantics: true,
     );
+    final sit = _toiletSit;
     return Positioned.fromRect(
       key: BathScene.toiletBearKey,
-      rect: BathRoom.place(frame, BathToilet.rect),
+      rect: _toiletPlace.rect,
       child: IgnorePointer(
         child: Opacity(
           opacity: o,
@@ -1180,14 +1204,14 @@ class _BathSceneState extends State<BathScene>
             child: Stack(
               fit: StackFit.expand,
               children: [
-                img(BathToilet.bodyAsset),
+                img(sit.bodyAsset),
                 Transform.rotate(
                   angle: tilt,
                   alignment: Alignment(
-                    BathToilet.neck.dx * 2 - 1,
-                    BathToilet.neck.dy * 2 - 1,
+                    sit.neck.dx * 2 - 1,
+                    sit.neck.dy * 2 - 1,
                   ),
-                  child: img(BathToilet.headAsset),
+                  child: img(sit.headAsset),
                 ),
               ],
             ),
@@ -2013,31 +2037,35 @@ class _BathSceneState extends State<BathScene>
     final bear = Positioned.fromRect(
       key: BathScene.bearKey,
       rect: _box,
-      child: IgnorePointer(
-        ignoring: _busy || _toiletMs != null,
-        child: ListenableBuilder(
-          listenable: _look,
-          builder: (context, child) => Opacity(
-            opacity: _bearOpacity.value,
-            child: Transform(
-              key: BathScene.swayKey,
-              alignment: _inTub ? BathScene.tubPivot : BathScene.rugPivot,
-              // сдвиг вбок пропорционально высоте над опорой
-              transform: Matrix4.identity()..setEntry(0, 1, _sway.value),
-              child: child,
+      child: RoomEnterGlide(
+        from: widget.babyLook == null ? widget.enterFrom : null,
+        to: _box,
+        child: IgnorePointer(
+          ignoring: _busy || _toiletMs != null,
+          child: ListenableBuilder(
+            listenable: _look,
+            builder: (context, child) => Opacity(
+              opacity: _bearOpacity.value,
+              child: Transform(
+                key: BathScene.swayKey,
+                alignment: _inTub ? BathScene.tubPivot : BathScene.rugPivot,
+                // сдвиг вбок пропорционально высоте над опорой
+                transform: Matrix4.identity()..setEntry(0, 1, _sway.value),
+                child: child,
+              ),
             ),
-          ),
-          child: RiveBearTrial(
-            cue: widget.cue,
-            trait: widget.trait,
-            // в ванне и пока отряхивается — радость; потом настоящее
-            mood: _busy ? BearMood.happy : widget.mood,
-            skin: widget.skin,
-            seated: _inTub,
-            tuckArms: false,
-            arms: _arms,
-            onTap: widget.onTap,
-            onDone: _bearDone,
+            child: RiveBearTrial(
+              cue: widget.cue,
+              trait: widget.trait,
+              // в ванне и пока отряхивается — радость; потом настоящее
+              mood: _busy ? BearMood.happy : widget.mood,
+              skin: widget.skin,
+              seated: _inTub,
+              tuckArms: false,
+              arms: _arms,
+              onTap: widget.onTap,
+              onDone: _bearDone,
+            ),
           ),
         ),
       ),

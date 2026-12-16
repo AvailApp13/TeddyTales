@@ -1,38 +1,138 @@
 import 'dart:math' as math;
 import 'dart:ui';
 
-import 'bath_layers.dart';
+import '../bear/bear_rig_spec.dart' show BearSkin;
 
-/// «В туалет» — мальчик стадий 3–5 в ванной (заказчик 16.12, п. 29
+/// Картинка мишка на унитазе одного героя: слои тела и головы
+/// (`tool/bath3d/toilet_sit.py`) и замеры по ней, px слоя.
+class ToiletSit {
+  const ToiletSit({
+    required this.bodyAsset,
+    required this.headAsset,
+    required this.size,
+    required this.seat,
+    required this.eyeY,
+    required this.hemY,
+    required this.neck,
+  });
+
+  final String bodyAsset;
+  final String headAsset;
+
+  /// Размер слоя.
+  final Size size;
+
+  /// Сиденье: низ шорт (юбки) у крышки.
+  final Offset seat;
+
+  /// Глаз — по нему размер (вместе с [ToiletSit.seat]).
+  final double eyeY;
+
+  /// Низ кофты — пояс: по нему облачко.
+  final double hemY;
+
+  /// Опора наклона головы, доли слоя.
+  final Offset neck;
+}
+
+/// Где мишка на унитазе: место слоя на сцене и на сколько px кадра облачко
+/// ниже, чем сложены [BathToilet.lobes].
+typedef ToiletPlace = ({Rect rect, double cloudDy});
+
+/// «В туалет» — «ребёнок» стадий 3–5 в ванной: мальчик (заказчик 16.12, п. 29
 /// `docs/plan-2026-12-12.md`; вариант «облачко», макет `29-4-toilet-cloud.jpg`:
-/// «Да, делай»). Сверх ТЗ (туалета в ТЗ нет, U-26) — решение заказчика, как
-/// горшок малышу (п. 26). Девочке — после утверждения мальчика.
+/// «Да, делай») и девочка (п. 34, «Делай», вариант 1). Сверх ТЗ (туалета в ТЗ
+/// нет, U-26) — решение заказчика, как горшок малышу (п. 26).
 ///
-/// Унитаз — прежний нарисованный ([bathFrontToilet]), крышка закрыта и не
-/// перерисовывается: мишка (картинка из листа 01.12, сидит боком, ухо как у
-/// рига) садится на крышку, а облачко пара, как при смене подгузника,
-/// закрывает его **от пояса вниз** вместе с крышкой и местом посадки — зазора
-/// и «двух слоёв» не видно (заказчик: «хитрость»).
+/// Унитаз — прежний нарисованный (`bathFrontToilet`), крышка закрыта и не
+/// перерисовывается: мишка (картинка сидя боком) садится на крышку, а облачко
+/// пара, как при смене подгузника, закрывает его **от пояса вниз** вместе с
+/// крышкой и местом посадки — зазора и «двух слоёв» не видно (заказчик:
+/// «хитрость»).
 ///
-/// Слои — `tool/bath3d/toilet_sit.py`: тело (от шеи вниз) и голова (выше шеи,
-/// в полосе шеи тает), одно место в кадре 941 × 1672; голова наклоняется
-/// вокруг [neck]. Сценка — около 3,4 с ([length]).
+/// Мишка на унитазе — тот же, что стоял на коврике (п. 32, заказчик 16.12,
+/// лист `32-1-toilet-match-mock.jpg`): цвет меха, капюшона, шорт — как у
+/// рига; ухо мальчика — ухо рига в объёме, повёрнутое на 90° (лист
+/// `32-5-ear-3d.jpg`); размер — от стоящего ×[depth] (унитаз дальше
+/// коврика), растёт со стадией; сидит глубже на лишнее «глаза → сиденье»
+/// против рига, облачко — ниже на столько же, на сколько ниже пояс
+/// ([place]). Сценка — около 3,4 с ([length]).
 abstract final class BathToilet {
-  static const String bodyAsset =
-      'assets/rooms/bath3d/toilet_sit_boy_body.webp';
-  static const String headAsset =
-      'assets/rooms/bath3d/toilet_sit_boy_head.webp';
-
-  /// Место картинки мишка на унитазе, доли кадра.
-  static const Rect rect = Rect.fromLTWH(
-    0.674469,
-    0.329451,
-    0.324270,
-    0.358970,
+  /// Мальчик: лист ElevenLabs 01.12, цвет и ухо — по ригу
+  /// (`tool/bath3d/toilet_sit_fix.py`).
+  static const ToiletSit boy = ToiletSit(
+    bodyAsset: 'assets/rooms/bath3d/toilet_sit_boy_body.webp',
+    headAsset: 'assets/rooms/bath3d/toilet_sit_boy_head.webp',
+    size: Size(545, 1072),
+    seat: Offset(306, 1063),
+    eyeY: 442,
+    hemY: 911,
+    neck: Offset(0.4606, 0.5373),
   );
 
-  /// Опора наклона головы, доли картинки.
-  static const Offset neck = Offset(0.4606, 0.5373);
+  /// Девочка: генерация 16.12, вариант 1, цвет по её ригу
+  /// (`tool/bath3d/toilet_sit_girl.py`); уши — её, как на фото.
+  static const ToiletSit girl = ToiletSit(
+    bodyAsset: 'assets/rooms/bath3d/toilet_sit_girl_body.webp',
+    headAsset: 'assets/rooms/bath3d/toilet_sit_girl_head.webp',
+    size: Size(690, 880),
+    seat: Offset(449, 870),
+    eyeY: 262,
+    hemY: 675,
+    neck: Offset(0.5507, 0.4477),
+  );
+
+  static ToiletSit of(BearSkin hero) => hero == BearSkin.girl ? girl : boy;
+
+  /// px картинки на px рига — у обеих картинок один (у мальчика «верх
+  /// капюшона — глаза»: 375 px рига = 438 px картинки).
+  static const double perRig = 438 / 375;
+
+  /// Унитаз дальше коврика: по камере ванной сидящий — ×0,92 стоящего.
+  static const double depth = 0.92;
+
+  /// «Глаза → сиденье» у рига: глаза 417, промежность 830 (px артборда).
+  static const double rigEyeToSeat = 413;
+
+  /// Место посадки — верх крышки, px кадра 941 × 1672.
+  static const Offset lid = Offset(806, 1146);
+
+  /// Пояс, под который сложены [lobes], px кадра (мальчик до п. 32).
+  static const double waistAt = 1060.9;
+
+  /// Где сидит мишок [sit]: размер — от коробки стоящего [stand] (артборд
+  /// 1024 вписан по высоте) ×[depth]; сиденье — на крышке, глубже на
+  /// лишнее «глаза → сиденье»; справа — не за край сцены шириной
+  /// [sceneWidth]. [frame] — кадр ванной на сцене.
+  static ToiletPlace place(
+    ToiletSit sit, {
+    required Rect stand,
+    required Rect frame,
+    required double sceneWidth,
+  }) {
+    final rig = stand.height / 1024;
+    final s = rig * depth / perRig;
+    final f = frame.width / 941;
+    final deeper = math.max(
+      0.0,
+      (sit.seat.dy - sit.eyeY) * s - rigEyeToSeat * rig * depth,
+    );
+    final right = (sit.size.width - sit.seat.dx) * s;
+    final seatX = math.min(frame.left + lid.dx * f, sceneWidth - right);
+    final seatY = frame.top + lid.dy * f + deeper;
+    final rect = Rect.fromLTWH(
+      seatX - sit.seat.dx * s,
+      seatY - sit.seat.dy * s,
+      sit.size.width * s,
+      sit.size.height * s,
+    );
+    // облачко — у пояса, но низ сидящего всегда в нём (плотная середина
+    // нижнего ряда — на 1211 px кадра)
+    final waist = (seatY - (sit.seat.dy - sit.hemY) * s - frame.top) / f;
+    final bottom = (seatY - frame.top) / f;
+    final dy = math.max(waist - waistAt, bottom + 20 - 1211);
+    return (rect: rect, cloudDy: dy);
+  }
 
   /// Наибольший наклон головы, рад (−5°: к груди, вперёд по взгляду).
   static const double tilt = -5 * math.pi / 180;
@@ -135,8 +235,4 @@ abstract final class BathToilet {
     final spread = ms < puffAt ? 0.0 : _ramp(ms, puffAt, puffAt + 400);
     return (level, spread);
   }
-
-  /// Слой мишка на унитазе (для проверок и пред-загрузки).
-  static const BathLayer body = BathLayer(bodyAsset, rect);
-  static const BathLayer head = BathLayer(headAsset, rect);
 }

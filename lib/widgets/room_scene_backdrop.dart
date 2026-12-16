@@ -210,13 +210,30 @@ class RoomFrame {
   /// [bearHeight] × [scale] — доля по стадии ([grownBearScale]: 0,80 /
   /// 0,88 / 0,95 — мальчик с 08.12, девочка с 12.12; до 12.12 девочка 0,85).
   /// Кухня, спальня и малыш берут прежний [bearHeight].
-  double grownBearHeight(double scale) => bearHeight * scale;
+  ///
+  /// Ванная на длинном экране ([RoomCamera.fittedStandLine], п. 33): рост — от
+  /// высоты экрана, как в игровой, а не от кадра; стопы — на своей линии.
+  double grownBearHeight(double scale) => _grownBase * scale;
+
+  /// Рост «ребёнка» при доле 1: как [bearHeight] или, в ванной на длинном
+  /// экране (п. 33), от высоты экрана — как в игровой.
+  double get _grownBase =>
+      _grownLikeNursery ? scene.height * bearScreenHeight : bearHeight;
+
+  /// Линия пола «ребёнка»: [standY] или своя линия ванной на длинном экране.
+  double get _grownStandY => _grownLikeNursery
+      ? rect.top + camera.fittedStandLine! * rect.height
+      : standY;
+
+  bool get _grownLikeNursery => fitted && camera.fittedStandLine != null;
 
   /// Верх взрослого мишка ростом [scale]: уменьшен вокруг стоп — подошвы
-  /// ([grownBearFeet] роста от верха) на той же линии, что при
-  /// [bearHeight], при любой доле.
+  /// ([grownBearFeet] роста от верха) на той же линии, что при полном росте,
+  /// при любой доле.
   double grownBearTop(double scale) =>
-      bearTop + grownBearFeet * (bearHeight - grownBearHeight(scale));
+      _grownStandY -
+      _grownBase +
+      grownBearFeet * (_grownBase - grownBearHeight(scale));
 
   /// Коробка Rive-мишка «ребёнок» ростом [scale] в игровой и стоя в ванной:
   /// ширина 1,2 роста, артборд вписан по высоте и прижат к низу.

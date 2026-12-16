@@ -1,44 +1,117 @@
 import 'dart:io';
 
+import 'package:flutter/painting.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:teddy_tales/bear/bear_rig_spec.dart';
 import 'package:teddy_tales/game/bath_layers.dart';
 import 'package:teddy_tales/game/bath_toilet.dart';
+import 'package:teddy_tales/game/room_camera.dart';
+import 'package:teddy_tales/game/room_kind.dart';
+import 'package:teddy_tales/widgets/room_scene_backdrop.dart';
 
-/// «В туалет» мальчику стадий 3–5 (п. 29, заказчик 16.12, вариант
-/// «облачко», макет `docs/plan-2026-12-12/29-4-toilet-cloud.jpg`).
+/// «В туалет» «ребёнку» стадий 3–5: мальчик (п. 29, 32) и девочка (п. 34),
+/// заказчик 16.12, вариант «облачко», макеты `29-4-toilet-cloud.jpg`,
+/// `32-1-toilet-match-mock.jpg`, `34-1-girl-toilet-mock.jpg`.
 void main() {
-  test('картинки мишка на унитазе есть, место — внутри кадра', () {
-    for (final a in [BathToilet.bodyAsset, BathToilet.headAsset]) {
-      expect(File(a).existsSync(), isTrue, reason: a);
+  const screens = [
+    Size(402, 874),
+    Size(375, 667),
+    Size(430, 932),
+    Size(360, 800),
+  ];
+
+  test('картинки обоих героев есть, замеры — внутри слоя', () {
+    for (final sit in [BathToilet.boy, BathToilet.girl]) {
+      for (final a in [sit.bodyAsset, sit.headAsset]) {
+        expect(File(a).existsSync(), isTrue, reason: a);
+      }
+      final s = sit.size;
+      expect(sit.seat.dx, inExclusiveRange(0, s.width));
+      expect(sit.seat.dy, inExclusiveRange(s.height * 0.9, s.height));
+      expect(sit.eyeY, lessThan(sit.hemY));
+      expect(sit.hemY, lessThan(sit.seat.dy));
+      expect(sit.neck.dx, inExclusiveRange(0, 1));
+      expect(sit.neck.dy, inExclusiveRange(0, 1));
     }
-    final r = BathToilet.rect;
-    expect(r.left, greaterThanOrEqualTo(0));
-    expect(r.top, greaterThanOrEqualTo(0));
-    expect(r.right, lessThanOrEqualTo(1));
-    expect(r.bottom, lessThanOrEqualTo(1));
-    // мишка сидит над прежним унитазом: низ картинки — на его крышке
-    final t = bathFrontToilet.rect;
-    expect(r.bottom, inExclusiveRange(t.top, t.top + t.height * 0.5));
-    expect(BathToilet.neck.dx, inExclusiveRange(0, 1));
-    expect(BathToilet.neck.dy, inExclusiveRange(0, 1));
+    expect(BathToilet.of(BearSkin.boy), same(BathToilet.boy));
+    expect(BathToilet.of(BearSkin.girl), same(BathToilet.girl));
+  });
+
+  test('размер — от стоящего ×0,92, растёт со стадией; сидит на крышке, '
+      'целиком на экране', () {
+    for (final size in screens) {
+      final frame = RoomFrame.of(size, RoomKind.bath);
+      final t = bathFrontToilet.rect;
+      final lidTop = frame.rect.top + t.top * frame.rect.height;
+      for (final sit in [BathToilet.boy, BathToilet.girl]) {
+        double? prev;
+        for (final k in kGrownBearScale.values) {
+          final stand = frame.grownBearBox(k);
+          final p = BathToilet.place(
+            sit,
+            stand: stand,
+            frame: frame.rect,
+            sceneWidth: size.width,
+          );
+          final s = p.rect.height / sit.size.height;
+          // глаза → сиденье у сидящего не больше, чем у рига ×0,92
+          final rig = stand.height / 1024;
+          expect(
+            (sit.seat.dy - sit.eyeY) * s,
+            greaterThanOrEqualTo(BathToilet.rigEyeToSeat * rig * 0.92 - 0.01),
+          );
+          expect(s * BathToilet.perRig / rig, closeTo(0.92, 1e-9));
+          // сиденье — не выше крышки, справа ничего не срезано
+          final seatY = p.rect.top + sit.seat.dy * s;
+          expect(seatY, greaterThanOrEqualTo(lidTop - 1), reason: '$size');
+          expect(p.rect.right, lessThanOrEqualTo(size.width + 0.01));
+          // облачко закрывает сидящего от пояса и низ целиком
+          final f = frame.rect.width / 941;
+          final waist = (p.rect.top + sit.hemY * s - frame.rect.top) / f;
+          final bottom = (seatY - frame.rect.top) / f;
+          final cloudTop = 1028 + p.cloudDy;
+          final cloudCore = 1211 + p.cloudDy;
+          expect(cloudTop, lessThan(waist + 1), reason: '$size $k');
+          expect(cloudCore, greaterThanOrEqualTo(bottom + 19.9));
+          if (prev != null) expect(p.rect.height, greaterThan(prev));
+          prev = p.rect.height;
+        }
+      }
+    }
+  });
+
+  test('ванная на длинном экране: «ребёнок» ростом как в игровой (п. 33)', () {
+    const size = Size(402, 874);
+    final nursery = RoomFrame.of(size, RoomKind.nursery);
+    final bath = RoomFrame.of(size, RoomKind.bath);
+    expect(bath.fitted, isTrue);
+    for (final k in kGrownBearScale.values) {
+      final n = nursery.grownBearBox(k);
+      final b = bath.grownBearBox(k);
+      expect(b.height, closeTo(n.height, 1e-9));
+      // стопы на коврике: дальний край коврика — y 1279 из 1672
+      final sole = b.top + grownBearFeet * b.height;
+      final rugFar = bath.rect.top + 1279 / 1672 * bath.rect.height;
+      expect(sole, greaterThan(rugFar));
+      expect(sole, lessThan(bath.rect.bottom));
+      // сдвиг верха при смене комнат — не больше 7 % экрана
+      expect((b.top - n.top).abs() / size.height, lessThan(0.07));
+    }
+    // на 375 × 667 (16:9) ванная по-прежнему — по высоте, рост прежний
+    final short = RoomFrame.of(const Size(375, 667), RoomKind.bath);
+    expect(short.fitted, isFalse);
+    expect(short.grownBearHeight(1), short.bearHeight);
   });
 
   test('облачко — от пояса до низа сиденья, поперёк крышки', () {
     final t = bathFrontToilet.rect;
     final lidLeft = t.left * 941;
-    var top = double.infinity, bottom = 0.0, left = double.infinity;
+    var top = double.infinity, left = double.infinity;
     for (final (x, y, r) in BathToilet.lobes) {
       top = top < y - r ? top : y - r;
-      bottom = bottom > y + r ? bottom : y + r;
       left = left < x - r ? left : x - r;
     }
-    // плотная часть клуба — до 0,55 радиуса: пояс (≈1040) закрыт
-    for (final (_, y, r) in BathToilet.lobes.take(6)) {
-      expect(y - 0.55 * r, lessThan(1060));
-    }
     expect(top, greaterThan(1000), reason: 'выше пояса облачка нет');
-    // ниже — унитаз виден: край облачка выше нижней трети унитаза
-    expect(bottom, lessThan((t.top + t.height * 0.7) * 1672));
     expect(left, lessThan(lidLeft), reason: 'крышка закрыта целиком');
   });
 

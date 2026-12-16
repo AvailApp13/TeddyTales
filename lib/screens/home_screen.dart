@@ -82,6 +82,7 @@ import '../widgets/room_ceiling.dart';
 import '../widgets/room_slot_layer.dart';
 import '../widgets/room_swipe.dart';
 import '../game/room_camera.dart' show grownBearFeet, grownBearScale;
+import '../widgets/room_enter_glide.dart';
 import '../widgets/room_scene_backdrop.dart';
 import '../widgets/purchase_confirm.dart';
 import '../widgets/room_surfaces.dart';
@@ -184,6 +185,10 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
   /// Открытая комната. Живёт в памяти экрана: это не прогресс, а взгляд —
   /// куда человек сейчас смотрит. Уходить на сервер здесь нечему.
   RoomKind _room = RoomKind.nursery;
+
+  /// Откуда пришли в [_room]: «ребёнок» доезжает оттуда до своего места
+  /// (п. 33, `RoomEnterGlide`); `null` — с запуска.
+  RoomKind? _cameFrom;
 
   /// Мишку уложили спать: глаза закрыты, кнопка на ковре убрана.
   /// Сон живёт на сервере (миграция 0016): уложили — спит, пока не
@@ -374,6 +379,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
       ..inKitchen = room == RoomKind.kitchen;
     _eatingTimer?.cancel();
     setState(() {
+      _cameFrom = _room;
       _room = room;
       // Ушли с кухни — мишка там больше не ест, блюда и готовка со стола
       // убираются.
@@ -384,6 +390,11 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
       _dropCookPending();
       _dropBottle();
       _resetArc();
+    });
+    // доезд при входе — один раз: потом (сон, обустройство) мишка просто
+    // стоит на месте
+    Future<void>.delayed(const Duration(milliseconds: 450), () {
+      if (mounted && _room == room) _cameFrom = null;
     });
     _maybePlayGrowth();
     if (playNext) {
@@ -702,6 +713,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
     _growth.abort();
     setState(() {
       if (toNursery) _room = RoomKind.nursery;
+      _cameFrom = null;
       _furnishing = true;
       _picked = null;
       _surfaceTab = false;
@@ -1322,15 +1334,15 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
     _life.muted = false;
   }
 
-  // --- «В туалет» мальчику стадий 3–5 (п. 29, заказчик 16.12) --------------
+  // --- «В туалет» «ребёнку» стадий 3–5 (п. 29, 34, заказчик 16.12) ---------
 
   /// «В туалет» (вариант «облачко», макет `29-4-toilet-cloud.jpg`: «Да,
   /// делай»): мишка тает на своём месте, у прежнего унитаза облачко пара,
   /// в нём он сидит (картинка из листа, голова наклоняется), облачко
   /// закрывает его от пояса вниз вместе с крышкой; облачко пыхает — он
   /// снова стоит на месте ([BathScene.toilet], [BathToilet]). Только у
-  /// кого кнопка есть ([bathButtons]: мальчик, стадии 3–5). Сверх ТЗ —
-  /// решение заказчика, как горшок.
+  /// кого кнопка есть ([bathButtons]: мальчик и девочка, стадии 3–5). Сверх
+  /// ТЗ — решение заказчика, как горшок.
   void _useToilet() {
     if (_asleep || _bath.busy || _diaper.busy || _potty.busy || _toilet.busy) {
       return;
@@ -2426,6 +2438,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                         picked: _picked,
                         surfacePreview: _surfacePreview,
                         room: _room,
+                        cameFrom: _cameFrom,
                         onRoomChanged: _showRoom,
                         asleep: _asleep,
                         meal: _meal,
@@ -2897,6 +2910,7 @@ class _RoomScene extends StatelessWidget {
     required this.picked,
     this.surfacePreview,
     required this.room,
+    this.cameFrom,
     required this.onRoomChanged,
     required this.asleep,
     required this.meal,
@@ -3017,6 +3031,10 @@ class _RoomScene extends StatelessWidget {
 
   /// Какая комната показана и что делать при переключении.
   final RoomKind room;
+
+  /// Откуда пришли в [room] (п. 33): «ребёнок» из игровой в ванную и обратно
+  /// доезжает до своего места за 0,3 с (`RoomEnterGlide`); `null` — сразу.
+  final RoomKind? cameFrom;
   final ValueChanged<RoomKind> onRoomChanged;
 
   /// Спит ли мишка, как уложить и как разбудить: кнопки на ковре спальни.
@@ -3545,6 +3563,14 @@ class _RoomScene extends StatelessWidget {
                       // стоит на коврике ростом «ребёнка» по герою и стадии
                       // (как в игровой; мальчик — по стадиям, 08.12)
                       grownScale: grownK,
+                      // из игровой — доезжает с её места (п. 33)
+                      enterFrom: cameFrom == RoomKind.nursery
+                          ? RoomFrame.of(
+                              frame.scene,
+                              RoomKind.nursery,
+                              tablet: frame.tablet,
+                            ).grownBearBox(grownK)
+                          : null,
                       run: bathRun,
                       potty: pottyRun,
                       onPottyCredit: onPottyCredit,
@@ -3698,21 +3724,33 @@ class _RoomScene extends StatelessWidget {
                             // 08.12, девочка так же с 12.12 ([grownBearScale]).
                             Positioned.fromRect(
                               rect: frame.grownBearBox(grownK),
-                              // Без приветственной эмоции при входе (заказчик
-                              // 26.09): мишка просто стоит и дышит.
-                              child: RiveBearTrial(
-                                cue: faceCue,
-                                trait: controller.state.trait,
-                                mood: mood,
-                                skin: controller.state.skin,
-                                // в сцене роста, на уроке и в игре — без
-                                // своих разбивок и эмоций
-                                holdStill: growth.busy || lessonHold || playing,
-                                arms: growthArms,
-                                onTap: controller.petBear,
-                                onDone: onBearDone,
-                                // только по фигуре (U-22)
-                                hitFigureOnly: true,
+                              // Из ванной — доезжает с её места (п. 33).
+                              child: RoomEnterGlide(
+                                from: cameFrom == RoomKind.bath
+                                    ? RoomFrame.of(
+                                        frame.scene,
+                                        RoomKind.bath,
+                                        tablet: frame.tablet,
+                                      ).grownBearBox(grownK)
+                                    : null,
+                                to: frame.grownBearBox(grownK),
+                                // Без приветственной эмоции при входе (заказчик
+                                // 26.09): мишка просто стоит и дышит.
+                                child: RiveBearTrial(
+                                  cue: faceCue,
+                                  trait: controller.state.trait,
+                                  mood: mood,
+                                  skin: controller.state.skin,
+                                  // в сцене роста, на уроке и в игре — без
+                                  // своих разбивок и эмоций
+                                  holdStill:
+                                      growth.busy || lessonHold || playing,
+                                  arms: growthArms,
+                                  onTap: controller.petBear,
+                                  onDone: onBearDone,
+                                  // только по фигуре (U-22)
+                                  hitFigureOnly: true,
+                                ),
                               ),
                             ),
                           ],

@@ -30,6 +30,15 @@ void main() {
 
   double feetOf(RoomFrame f) => f.bearTop + grownBearFeet * f.bearHeight;
 
+  // Ванная на длинном экране (п. 33, 16.12): «ребёнок» — ростом как в
+  // игровой (от высоты экрана), полный рост стоит на своей линии кадра.
+  bool likeNursery(RoomFrame f) => f.fitted && f.camera.fittedStandLine != null;
+  double baseOf(RoomFrame f) =>
+      likeNursery(f) ? f.scene.height * bearScreenHeight : f.bearHeight;
+  double topOf(RoomFrame f) => likeNursery(f)
+      ? f.rect.top + f.camera.fittedStandLine! * f.rect.height - baseOf(f)
+      : f.bearTop;
+
   test('таблица: 0,80 / 0,88 / 0,95 у обоих героев; стопы — 978 из 1024 '
       'артборда', () {
     expect(kFirstStepsGrownBearScale, 0.80);
@@ -61,24 +70,23 @@ void main() {
   for (final room in [RoomKind.nursery, RoomKind.bath]) {
     for (final (name, f) in framesOf(room)) {
       test('${room.name}, $name: рост «ребёнка» по доле, вокруг стоп', () {
+        final base = baseOf(f), top0 = topOf(f);
         for (final k in scales) {
-          expect(f.grownBearHeight(k), closeTo(f.bearHeight * k, 1e-9));
+          expect(f.grownBearHeight(k), closeTo(base * k, 1e-9));
           final box = f.grownBearBox(k);
           expect(box.height, closeTo(f.grownBearHeight(k), 1e-9));
           expect(box.width, closeTo(1.2 * box.height, 1e-9));
           expect(box.center.dx, closeTo(f.bearCenterX, 1e-9));
           expect(box.top, closeTo(f.grownBearTop(k), 1e-9));
-          // подошвы на той же линии, что при прежнем росте: не поднялись
+          // подошвы на той же линии, что при полном росте: не поднялись
           expect(
             box.top + grownBearFeet * box.height,
-            closeTo(feetOf(f), 1e-9),
+            closeTo(top0 + grownBearFeet * base, 1e-9),
           );
-          // макушка ниже прежней на (1 − k) роста до стоп
-          expect(
-            box.top - f.bearTop,
-            closeTo((1 - k) * grownBearFeet * f.bearHeight, 1e-9),
-          );
+          // макушка ниже полного роста на (1 − k) роста до стоп
+          expect(box.top - top0, closeTo((1 - k) * grownBearFeet * base, 1e-9));
         }
+        if (!likeNursery(f)) expect(top0 + grownBearFeet * base, feetOf(f));
         // мишка выше от стадии к стадии
         expect(f.grownBearBox(0.88).top, lessThan(f.grownBearBox(0.80).top));
         expect(f.grownBearBox(0.95).top, lessThan(f.grownBearBox(0.88).top));

@@ -87,7 +87,7 @@ void main() {
     );
 
     test('ванная: у новорождённого «Подгузник», у малыша — и «Горшок», '
-        'у мальчика стадий 3–5 — и «В туалет»', () {
+        'у «ребёнка» стадий 3–5 — и «В туалет»', () {
       // Заказчик 06.12: U-48 — «Искупаться» у новорождённого спрятана;
       // U-26 — «В туалет» спрятана у всех (туалета в ТЗ нет). 16.12
       // (п. 26): малышу стадии 2 — «Горшок»; «большой мишка» — позже.
@@ -96,18 +96,15 @@ void main() {
         BathButton.wash,
         BathButton.potty,
       ]);
-      // 16.12 (п. 29): мальчику стадий 3–5 — «В туалет»; девочке — после
-      // утверждения мальчика
+      // 16.12 (п. 29): мальчику стадий 3–5 — «В туалет»; девочке так же
+      // (п. 34, 16.12)
       for (final stage in BearStage.values.skip(2)) {
-        expect(bathButtons(stage), [
-          BathButton.wash,
-          BathButton.toilet,
-        ], reason: '$stage');
-        expect(
-          bathButtons(stage, hero: BearSkin.girl),
-          [BathButton.wash],
-          reason: '$stage',
-        );
+        for (final hero in BearSkin.values) {
+          expect(bathButtons(stage, hero: hero), [
+            BathButton.wash,
+            BathButton.toilet,
+          ], reason: '$hero $stage');
+        }
       }
       List<BathButton> of(BearSkin hero, BearStage server) =>
           bathButtons(buttonStage(hero: hero, server: server));
