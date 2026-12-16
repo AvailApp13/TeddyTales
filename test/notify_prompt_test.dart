@@ -114,7 +114,7 @@ void main() {
 
       final now = born.add(const Duration(days: 2));
       await ask(tester, game, now);
-      expect(find.text('Напоминать о малыше?'), findsOneWidget);
+      expect(find.text('Можно я буду тебе напоминать о себе?'), findsOneWidget);
       await tester.tap(find.byKey(const ValueKey('notify-yes')));
       await tester.pumpAndSettle();
       expect(asked, 1);

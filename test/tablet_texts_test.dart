@@ -140,7 +140,7 @@ void main() {
       expect(
         find.text(
           '$nom не разрешил уведомления. '
-          'Включите их в настройках $gen → TeddyTales.',
+          'Включи их в настройках $gen → TeddyTales.',
         ),
         findsOneWidget,
         reason: '$screen',

@@ -1216,17 +1216,17 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String roomItemBought(String name) {
-    return 'Куплено: $name';
+    return 'Спасибо за подарок: $name!';
   }
 
   @override
   String roomItemPlaced(String name) {
-    return '$name поставлено';
+    return '$name на месте — спасибо!';
   }
 
   @override
   String roomItemRemoved(String name) {
-    return '$name убрано';
+    return 'Убрали: $name';
   }
 
   @override
@@ -1248,19 +1248,19 @@ class AppLocalizationsRu extends AppLocalizations {
   String get roomSelectedLabel => 'Выбрано';
 
   @override
-  String get roomSheetOwned => 'уже есть';
+  String get roomSheetOwned => 'уже у меня есть';
 
   @override
-  String get roomSheetRemove => 'Убрать из комнаты';
+  String get roomSheetRemove => 'Убери из моей комнаты';
 
   @override
-  String get roomSheetReplace => 'Заменить на';
+  String get roomSheetReplace => 'Давай поменяем на…';
 
   @override
-  String get roomSlotEmpty => 'Свободное место';
+  String get roomSlotEmpty => 'Тут пока пусто';
 
   @override
-  String get roomSlotPut => 'Поставить';
+  String get roomSlotPut => 'Что поставим?';
 
   @override
   String get roomTitle => 'Моя комната';
@@ -1344,19 +1344,19 @@ class AppLocalizationsRu extends AppLocalizations {
   String get settingsVersion => 'Версия';
 
   @override
-  String get shopGroupLater => 'Пригодится, когда подрастёт';
+  String get shopGroupLater => 'Пригодится, когда подрасту';
 
   @override
-  String get shopGroupNow => 'Малышу сейчас';
+  String get shopGroupNow => 'Мне сейчас';
 
   @override
   String get shopNotEnoughCoins => 'Не хватает монет';
 
   @override
-  String get furnishPickItem => 'Выберите предмет интерьера';
+  String get furnishPickItem => 'Выбери, что поставить в мою комнату';
 
   @override
-  String get furnishPickSlot => 'Теперь выберите место';
+  String get furnishPickSlot => 'Теперь покажи, куда поставить';
 
   @override
   String get furnishDone => 'Готово';
@@ -1366,16 +1366,16 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String furnishPlaced(String name) {
-    return '$name на месте';
+    return '$name на месте — спасибо!';
   }
 
   @override
   String furnishRemoved(String name) {
-    return '$name убрали';
+    return 'Убрали: $name';
   }
 
   @override
-  String get furnishNoSlot => 'Для этой вещи здесь нет места';
+  String get furnishNoSlot => 'Для этой вещи у меня нет места';
 
   @override
   String get shopZoom => 'Рассмотреть';
@@ -1400,7 +1400,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String shopBoughtInRoom(String name) {
-    return 'Куплено — $name уже в комнате';
+    return 'Спасибо! $name уже у меня в комнате';
   }
 
   @override
@@ -1889,11 +1889,11 @@ class AppLocalizationsRu extends AppLocalizations {
   String get emailErrorCode => 'Код неверный или устарел — запросите новый';
 
   @override
-  String get buyConfirmTitle => 'Подтвердите покупку';
+  String get buyConfirmTitle => 'Купишь мне это?';
 
   @override
   String buyConfirmBalance(int coins, int left) {
-    return 'На счету $coins · останется $left';
+    return 'У тебя $coins · останется $left';
   }
 
   @override
@@ -1903,36 +1903,36 @@ class AppLocalizationsRu extends AppLocalizations {
   String get buyConfirmCancel => 'Отмена';
 
   @override
-  String get buyNotEnoughTitle => 'Не хватает монет';
+  String get buyNotEnoughTitle => 'Не хватает монеток';
 
   @override
   String buyNotEnough(int missing) {
     String _temp0 = intl.Intl.pluralLogic(
       missing,
       locale: localeName,
-      other: 'Не хватает $missing монет',
-      one: 'Не хватает $missing монеты',
+      other: 'Не хватает $missing монеток',
+      one: 'Не хватает $missing монетки',
     );
     return '$_temp0';
   }
 
   @override
-  String get buyNotEnoughOk => 'Понятно';
+  String get buyNotEnoughOk => 'Хорошо';
 
   @override
   String welcomeBackGrandma(String name) {
-    return '$name гостил у бабушки, пока вас не было: сыт, умыт и очень соскучился. Бабушка передала монетки в подарок!';
+    return 'Я гостил у бабушки, пока тебя не было: сыт, умыт и очень соскучился! Бабушка передала тебе монетки в подарок!';
   }
 
   @override
   String get dailyTitle => 'Сегодня';
 
   @override
-  String get dailyGiftClaimed => 'Подарок забран — завтра будет следующий';
+  String get dailyGiftClaimed => 'Подарок твой! Завтра будет следующий';
 
   @override
   String get dailyGiftFailed =>
-      'Не получилось забрать подарок. Проверьте связь';
+      'Не получилось забрать подарок. Проверь интернет';
 
   @override
   String get dailyTasksTitle => 'Задания дня';
@@ -1945,28 +1945,29 @@ class AppLocalizationsRu extends AppLocalizations {
       'Подарки и задания появятся, когда будет связь с сервером';
 
   @override
-  String get dailyTaskPet => 'Погладьте мишку';
+  String get dailyTaskPet => 'Погладь меня';
 
   @override
-  String get dailyTaskPlay => 'Поиграйте с мишкой';
+  String get dailyTaskPlay => 'Поиграй со мной';
 
   @override
-  String get dailyTaskWash => 'Искупайте мишку';
+  String get dailyTaskWash => 'Искупай меня';
 
   @override
-  String get dailyTaskFeed => 'Накормите готовым блюдом';
+  String get dailyTaskFeed => 'Накорми меня готовым блюдом';
 
   @override
-  String get dailyTaskCook => 'Приготовьте блюдо';
+  String get dailyTaskCook => 'Приготовь мне что-нибудь вкусное';
 
   @override
-  String get dailyTaskLearn => 'Пройдите урок';
+  String get dailyTaskLearn => 'Позанимайся со мной';
 
   @override
-  String get dailyTaskMealOnTime => 'Покормите вовремя: завтрак, обед или ужин';
+  String get dailyTaskMealOnTime =>
+      'Покорми меня вовремя: завтрак, обед или ужин';
 
   @override
-  String get dailyTaskBedtime => 'Уложите спать вовремя (20:00–23:00)';
+  String get dailyTaskBedtime => 'Уложи меня спать вовремя (20:00–23:00)';
 
   @override
   String get profileLinkDaily => 'Подарок и задания дня';
@@ -1991,14 +1992,14 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String stageUpCelebrate(String name, String stage) {
-    return '$name подрос! Теперь — «$stage». Подарок: монетки';
+    return 'Я подрос! Новая стадия — «$stage». Подарок тебе — монетки';
   }
 
   @override
-  String get giftEnvelopeTap => 'Нажмите на конверт, чтобы открыть';
+  String get giftEnvelopeTap => 'Нажми на конверт, чтобы открыть';
 
   @override
-  String get giftBoxTap => 'Нажмите на коробку — там сюрприз!';
+  String get giftBoxTap => 'Нажми на коробку — там сюрприз!';
 
   @override
   String get giftBoxDay7 => 'ДЕНЬ 7 · БОЛЬШОЙ ПОДАРОК';
@@ -2086,7 +2087,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get inviteOffline => 'Нет связи с сервером. Попробуйте позже.';
 
   @override
-  String get dailyStreakBroken => 'Вчера пропущен день — серия прервалась.';
+  String get dailyStreakBroken => 'Вчера мы не виделись — серия прервалась.';
 
   @override
   String dailyStreakRestore(int price) {
@@ -2141,7 +2142,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get rewardFromFriend => 'Подарок от друга — и другу тоже!';
 
   @override
-  String get rewardInviter => 'Друг пришёл по вашему коду!';
+  String get rewardInviter => 'Друг пришёл по твоему коду!';
 
   @override
   String get sleepAwayTitle => 'Мишка спит';
@@ -2198,18 +2199,18 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get notifyDenied =>
-      'Телефон не разрешил уведомления. Включите их в настройках телефона → TeddyTales.';
+      'Телефон не разрешил уведомления. Включи их в настройках телефона → TeddyTales.';
 
   @override
   String get notifyDeniedTablet =>
-      'Планшет не разрешил уведомления. Включите их в настройках планшета → TeddyTales.';
+      'Планшет не разрешил уведомления. Включи их в настройках планшета → TeddyTales.';
 
   @override
-  String get notifyAskTitle => 'Напоминать о малыше?';
+  String get notifyAskTitle => 'Можно я буду тебе напоминать о себе?';
 
   @override
   String notifyAskLead(String name) {
-    return '$name даст знать, когда проголодается, захочет играть или пора спать. Не чаще нужного и не в тихие часы.';
+    return 'Я дам знать, когда проголодаюсь, захочу играть или пора спать. Не чаще нужного и не в тихие часы.';
   }
 
   @override
@@ -2515,10 +2516,10 @@ class AppLocalizationsRu extends AppLocalizations {
   String get furnishTabFloor => 'Пол';
 
   @override
-  String get furnishPickWall => 'Выберите стены';
+  String get furnishPickWall => 'Выбери мне стены';
 
   @override
-  String get furnishPickFloor => 'Выберите пол';
+  String get furnishPickFloor => 'Выбери мне пол';
 
   @override
   String get furnishFree => 'Бесплатно';
@@ -2537,7 +2538,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String furnishSoonToast(String what) {
-    return '$what — в следующем обновлении';
+    return '$what — скоро будет!';
   }
 
   @override
@@ -2624,7 +2625,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String stageUpCelebrateGirl(String name, String stage) {
-    return '$name подросла! Теперь — «$stage». Подарок: монетки';
+    return 'Я подросла! Новая стадия — «$stage». Подарок тебе — монетки';
   }
 
   @override
@@ -2639,7 +2640,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String welcomeBackGrandmaGirl(String name) {
-    return '$name гостила у бабушки, пока вас не было: сыта, умыта и очень соскучилась. Бабушка передала монетки в подарок!';
+    return 'Я гостила у бабушки, пока тебя не было: сыта, умыта и очень соскучилась! Бабушка передала тебе монетки в подарок!';
   }
 
   @override
@@ -2715,22 +2716,22 @@ class AppLocalizationsRu extends AppLocalizations {
   String get testStageTileShowAdult => 'показать\nвзрослого';
 
   @override
-  String get photoFrameTitle => 'Своё фото в рамке';
+  String get photoFrameTitle => 'Поставь своё фото в мою рамку!';
 
   @override
-  String get photoFrameCamera => 'Снять фото';
+  String get photoFrameCamera => 'Сфотографируй';
 
   @override
-  String get photoFrameGallery => 'Выбрать из галереи';
+  String get photoFrameGallery => 'Выбери из галереи';
 
   @override
-  String get photoFrameReset => 'Вернуть картинку';
+  String get photoFrameReset => 'Верни мою картинку';
 
   @override
-  String get photoFrameResetDone => 'В рамке снова её картинка';
+  String get photoFrameResetDone => 'В рамке снова моя картинка';
 
   @override
-  String get photoFrameHint => 'Двигайте и увеличивайте фото';
+  String get photoFrameHint => 'Двигай и увеличивай фото пальцами';
 
   @override
   String get photoFrameHintSub => 'В рамку попадёт то, что внутри сетки';
@@ -2742,8 +2743,9 @@ class AppLocalizationsRu extends AppLocalizations {
   String get photoFrameDone => 'Готово';
 
   @override
-  String get photoFrameSaved => 'Фото в рамке!';
+  String get photoFrameSaved => 'Какое фото! Теперь оно у меня в рамке';
 
   @override
-  String get photoFrameError => 'Не удалось открыть камеру или фото';
+  String get photoFrameError =>
+      'Не получилось открыть камеру или фото. Попробуй ещё раз';
 }

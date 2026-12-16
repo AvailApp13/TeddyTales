@@ -80,14 +80,14 @@ void main() {
     await tester.pumpWidget(wrap(DailySheet(game: game)));
     expect(find.byKey(const ValueKey('daily-gift-7')), findsOneWidget);
     expect(find.text('Забрать +20'), findsOneWidget);
-    expect(find.text('Приготовьте блюдо'), findsOneWidget);
+    expect(find.text('Приготовь мне что-нибудь вкусное'), findsOneWidget);
     expect(find.text('1/3'), findsOneWidget);
     expect(find.textContaining('2 из 5'), findsOneWidget);
 
     // «Забрать» открывает конверт; подарок забирается касанием по нему.
     await tester.tap(find.byKey(const ValueKey('daily-claim')));
     await tester.pump(const Duration(milliseconds: 300));
-    expect(find.text('Нажмите на конверт, чтобы открыть'), findsOneWidget);
+    expect(find.text('Нажми на конверт, чтобы открыть'), findsOneWidget);
     expect(claims, 0);
     await tester.tapAt(const Offset(400, 300));
     await tester.pump();
@@ -113,7 +113,7 @@ void main() {
     );
     await tester.pump();
     expect(
-      find.text('Подарок забран — завтра будет следующий'),
+      find.text('Подарок твой! Завтра будет следующий'),
       findsOneWidget,
     );
   });
@@ -147,7 +147,7 @@ void main() {
     };
     await tester.pumpWidget(wrap(DailySheet(game: game)));
     expect(
-      find.text('Вчера пропущен день — серия прервалась.'),
+      find.text('Вчера мы не виделись — серия прервалась.'),
       findsOneWidget,
     );
     expect(find.text('Вернуть за 30'), findsOneWidget);

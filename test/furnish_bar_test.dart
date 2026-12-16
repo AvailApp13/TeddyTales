@@ -159,9 +159,9 @@ void main() {
 
     await tester.tap(find.text('Тюль'));
     await tester.pump();
-    expect(find.text('Тюль — в следующем обновлении'), findsOneWidget);
+    expect(find.text('Тюль — скоро будет!'), findsOneWidget);
     // Лента не переключилась: по-прежнему интерьер.
-    expect(find.text('Выберите предмет интерьера'), findsOneWidget);
+    expect(find.text('Выбери, что поставить в мою комнату'), findsOneWidget);
   });
 
   testWidgets('названия в ленте — до двух строк, без многоточия (U-49)', (

@@ -2113,19 +2113,19 @@ abstract class AppLocalizations {
   /// No description provided for @roomItemBought.
   ///
   /// In ru, this message translates to:
-  /// **'Куплено: {name}'**
+  /// **'Спасибо за подарок: {name}!'**
   String roomItemBought(String name);
 
   /// No description provided for @roomItemPlaced.
   ///
   /// In ru, this message translates to:
-  /// **'{name} поставлено'**
+  /// **'{name} на месте — спасибо!'**
   String roomItemPlaced(String name);
 
   /// No description provided for @roomItemRemoved.
   ///
   /// In ru, this message translates to:
-  /// **'{name} убрано'**
+  /// **'Убрали: {name}'**
   String roomItemRemoved(String name);
 
   /// No description provided for @roomKindBath.
@@ -2167,31 +2167,31 @@ abstract class AppLocalizations {
   /// No description provided for @roomSheetOwned.
   ///
   /// In ru, this message translates to:
-  /// **'уже есть'**
+  /// **'уже у меня есть'**
   String get roomSheetOwned;
 
   /// No description provided for @roomSheetRemove.
   ///
   /// In ru, this message translates to:
-  /// **'Убрать из комнаты'**
+  /// **'Убери из моей комнаты'**
   String get roomSheetRemove;
 
   /// No description provided for @roomSheetReplace.
   ///
   /// In ru, this message translates to:
-  /// **'Заменить на'**
+  /// **'Давай поменяем на…'**
   String get roomSheetReplace;
 
   /// No description provided for @roomSlotEmpty.
   ///
   /// In ru, this message translates to:
-  /// **'Свободное место'**
+  /// **'Тут пока пусто'**
   String get roomSlotEmpty;
 
   /// No description provided for @roomSlotPut.
   ///
   /// In ru, this message translates to:
-  /// **'Поставить'**
+  /// **'Что поставим?'**
   String get roomSlotPut;
 
   /// No description provided for @roomTitle.
@@ -2353,13 +2353,13 @@ abstract class AppLocalizations {
   /// No description provided for @shopGroupLater.
   ///
   /// In ru, this message translates to:
-  /// **'Пригодится, когда подрастёт'**
+  /// **'Пригодится, когда подрасту'**
   String get shopGroupLater;
 
   /// No description provided for @shopGroupNow.
   ///
   /// In ru, this message translates to:
-  /// **'Малышу сейчас'**
+  /// **'Мне сейчас'**
   String get shopGroupNow;
 
   /// No description provided for @shopNotEnoughCoins.
@@ -2371,13 +2371,13 @@ abstract class AppLocalizations {
   /// No description provided for @furnishPickItem.
   ///
   /// In ru, this message translates to:
-  /// **'Выберите предмет интерьера'**
+  /// **'Выбери, что поставить в мою комнату'**
   String get furnishPickItem;
 
   /// No description provided for @furnishPickSlot.
   ///
   /// In ru, this message translates to:
-  /// **'Теперь выберите место'**
+  /// **'Теперь покажи, куда поставить'**
   String get furnishPickSlot;
 
   /// No description provided for @furnishDone.
@@ -2395,19 +2395,19 @@ abstract class AppLocalizations {
   /// No description provided for @furnishPlaced.
   ///
   /// In ru, this message translates to:
-  /// **'{name} на месте'**
+  /// **'{name} на месте — спасибо!'**
   String furnishPlaced(String name);
 
   /// No description provided for @furnishRemoved.
   ///
   /// In ru, this message translates to:
-  /// **'{name} убрали'**
+  /// **'Убрали: {name}'**
   String furnishRemoved(String name);
 
   /// No description provided for @furnishNoSlot.
   ///
   /// In ru, this message translates to:
-  /// **'Для этой вещи здесь нет места'**
+  /// **'Для этой вещи у меня нет места'**
   String get furnishNoSlot;
 
   /// No description provided for @shopZoom.
@@ -2455,7 +2455,7 @@ abstract class AppLocalizations {
   /// No description provided for @shopBoughtInRoom.
   ///
   /// In ru, this message translates to:
-  /// **'Куплено — {name} уже в комнате'**
+  /// **'Спасибо! {name} уже у меня в комнате'**
   String shopBoughtInRoom(String name);
 
   /// No description provided for @shopCategoryCount.
@@ -3313,13 +3313,13 @@ abstract class AppLocalizations {
   /// No description provided for @buyConfirmTitle.
   ///
   /// In ru, this message translates to:
-  /// **'Подтвердите покупку'**
+  /// **'Купишь мне это?'**
   String get buyConfirmTitle;
 
   /// No description provided for @buyConfirmBalance.
   ///
   /// In ru, this message translates to:
-  /// **'На счету {coins} · останется {left}'**
+  /// **'У тебя {coins} · останется {left}'**
   String buyConfirmBalance(int coins, int left);
 
   /// No description provided for @buyConfirmAction.
@@ -3337,25 +3337,25 @@ abstract class AppLocalizations {
   /// No description provided for @buyNotEnoughTitle.
   ///
   /// In ru, this message translates to:
-  /// **'Не хватает монет'**
+  /// **'Не хватает монеток'**
   String get buyNotEnoughTitle;
 
   /// No description provided for @buyNotEnough.
   ///
   /// In ru, this message translates to:
-  /// **'{missing, plural, one{Не хватает {missing} монеты} other{Не хватает {missing} монет}}'**
+  /// **'{missing, plural, one{Не хватает {missing} монетки} other{Не хватает {missing} монеток}}'**
   String buyNotEnough(int missing);
 
   /// No description provided for @buyNotEnoughOk.
   ///
   /// In ru, this message translates to:
-  /// **'Понятно'**
+  /// **'Хорошо'**
   String get buyNotEnoughOk;
 
   /// No description provided for @welcomeBackGrandma.
   ///
   /// In ru, this message translates to:
-  /// **'{name} гостил у бабушки, пока вас не было: сыт, умыт и очень соскучился. Бабушка передала монетки в подарок!'**
+  /// **'Я гостил у бабушки, пока тебя не было: сыт, умыт и очень соскучился! Бабушка передала тебе монетки в подарок!'**
   String welcomeBackGrandma(String name);
 
   /// No description provided for @dailyTitle.
@@ -3367,13 +3367,13 @@ abstract class AppLocalizations {
   /// No description provided for @dailyGiftClaimed.
   ///
   /// In ru, this message translates to:
-  /// **'Подарок забран — завтра будет следующий'**
+  /// **'Подарок твой! Завтра будет следующий'**
   String get dailyGiftClaimed;
 
   /// No description provided for @dailyGiftFailed.
   ///
   /// In ru, this message translates to:
-  /// **'Не получилось забрать подарок. Проверьте связь'**
+  /// **'Не получилось забрать подарок. Проверь интернет'**
   String get dailyGiftFailed;
 
   /// No description provided for @dailyTasksTitle.
@@ -3397,49 +3397,49 @@ abstract class AppLocalizations {
   /// No description provided for @dailyTaskPet.
   ///
   /// In ru, this message translates to:
-  /// **'Погладьте мишку'**
+  /// **'Погладь меня'**
   String get dailyTaskPet;
 
   /// No description provided for @dailyTaskPlay.
   ///
   /// In ru, this message translates to:
-  /// **'Поиграйте с мишкой'**
+  /// **'Поиграй со мной'**
   String get dailyTaskPlay;
 
   /// No description provided for @dailyTaskWash.
   ///
   /// In ru, this message translates to:
-  /// **'Искупайте мишку'**
+  /// **'Искупай меня'**
   String get dailyTaskWash;
 
   /// No description provided for @dailyTaskFeed.
   ///
   /// In ru, this message translates to:
-  /// **'Накормите готовым блюдом'**
+  /// **'Накорми меня готовым блюдом'**
   String get dailyTaskFeed;
 
   /// No description provided for @dailyTaskCook.
   ///
   /// In ru, this message translates to:
-  /// **'Приготовьте блюдо'**
+  /// **'Приготовь мне что-нибудь вкусное'**
   String get dailyTaskCook;
 
   /// No description provided for @dailyTaskLearn.
   ///
   /// In ru, this message translates to:
-  /// **'Пройдите урок'**
+  /// **'Позанимайся со мной'**
   String get dailyTaskLearn;
 
   /// No description provided for @dailyTaskMealOnTime.
   ///
   /// In ru, this message translates to:
-  /// **'Покормите вовремя: завтрак, обед или ужин'**
+  /// **'Покорми меня вовремя: завтрак, обед или ужин'**
   String get dailyTaskMealOnTime;
 
   /// No description provided for @dailyTaskBedtime.
   ///
   /// In ru, this message translates to:
-  /// **'Уложите спать вовремя (20:00–23:00)'**
+  /// **'Уложи меня спать вовремя (20:00–23:00)'**
   String get dailyTaskBedtime;
 
   /// No description provided for @profileLinkDaily.
@@ -3475,19 +3475,19 @@ abstract class AppLocalizations {
   /// No description provided for @stageUpCelebrate.
   ///
   /// In ru, this message translates to:
-  /// **'{name} подрос! Теперь — «{stage}». Подарок: монетки'**
+  /// **'Я подрос! Новая стадия — «{stage}». Подарок тебе — монетки'**
   String stageUpCelebrate(String name, String stage);
 
   /// No description provided for @giftEnvelopeTap.
   ///
   /// In ru, this message translates to:
-  /// **'Нажмите на конверт, чтобы открыть'**
+  /// **'Нажми на конверт, чтобы открыть'**
   String get giftEnvelopeTap;
 
   /// No description provided for @giftBoxTap.
   ///
   /// In ru, this message translates to:
-  /// **'Нажмите на коробку — там сюрприз!'**
+  /// **'Нажми на коробку — там сюрприз!'**
   String get giftBoxTap;
 
   /// No description provided for @giftBoxDay7.
@@ -3631,7 +3631,7 @@ abstract class AppLocalizations {
   /// No description provided for @dailyStreakBroken.
   ///
   /// In ru, this message translates to:
-  /// **'Вчера пропущен день — серия прервалась.'**
+  /// **'Вчера мы не виделись — серия прервалась.'**
   String get dailyStreakBroken;
 
   /// No description provided for @dailyStreakRestore.
@@ -3721,7 +3721,7 @@ abstract class AppLocalizations {
   /// No description provided for @rewardInviter.
   ///
   /// In ru, this message translates to:
-  /// **'Друг пришёл по вашему коду!'**
+  /// **'Друг пришёл по твоему коду!'**
   String get rewardInviter;
 
   /// No description provided for @sleepAwayTitle.
@@ -3829,25 +3829,25 @@ abstract class AppLocalizations {
   /// No description provided for @notifyDenied.
   ///
   /// In ru, this message translates to:
-  /// **'Телефон не разрешил уведомления. Включите их в настройках телефона → TeddyTales.'**
+  /// **'Телефон не разрешил уведомления. Включи их в настройках телефона → TeddyTales.'**
   String get notifyDenied;
 
   /// То же на планшете (заказчик 01.12: «Да, на планшете «планшета»»)
   ///
   /// In ru, this message translates to:
-  /// **'Планшет не разрешил уведомления. Включите их в настройках планшета → TeddyTales.'**
+  /// **'Планшет не разрешил уведомления. Включи их в настройках планшета → TeddyTales.'**
   String get notifyDeniedTablet;
 
   /// No description provided for @notifyAskTitle.
   ///
   /// In ru, this message translates to:
-  /// **'Напоминать о малыше?'**
+  /// **'Можно я буду тебе напоминать о себе?'**
   String get notifyAskTitle;
 
   /// No description provided for @notifyAskLead.
   ///
   /// In ru, this message translates to:
-  /// **'{name} даст знать, когда проголодается, захочет играть или пора спать. Не чаще нужного и не в тихие часы.'**
+  /// **'Я дам знать, когда проголодаюсь, захочу играть или пора спать. Не чаще нужного и не в тихие часы.'**
   String notifyAskLead(String name);
 
   /// No description provided for @notifyAskYes.
@@ -4399,13 +4399,13 @@ abstract class AppLocalizations {
   /// No description provided for @furnishPickWall.
   ///
   /// In ru, this message translates to:
-  /// **'Выберите стены'**
+  /// **'Выбери мне стены'**
   String get furnishPickWall;
 
   /// No description provided for @furnishPickFloor.
   ///
   /// In ru, this message translates to:
-  /// **'Выберите пол'**
+  /// **'Выбери мне пол'**
   String get furnishPickFloor;
 
   /// No description provided for @furnishFree.
@@ -4441,7 +4441,7 @@ abstract class AppLocalizations {
   /// No description provided for @furnishSoonToast.
   ///
   /// In ru, this message translates to:
-  /// **'{what} — в следующем обновлении'**
+  /// **'{what} — скоро будет!'**
   String furnishSoonToast(String what);
 
   /// Анимация роста (ТЗ 5.6, макет 05.12): надпись над названием новой стадии в карточке.
@@ -4579,7 +4579,7 @@ abstract class AppLocalizations {
   /// Тест 06.12, U-14: женский род для девочки (героиня JOY). В английском и китайском рода нет — текст как у основы.
   ///
   /// In ru, this message translates to:
-  /// **'{name} подросла! Теперь — «{stage}». Подарок: монетки'**
+  /// **'Я подросла! Новая стадия — «{stage}». Подарок тебе — монетки'**
   String stageUpCelebrateGirl(String name, String stage);
 
   /// Тест 06.12, U-14: женский род для девочки (героиня JOY). В английском и китайском рода нет — текст как у основы.
@@ -4597,7 +4597,7 @@ abstract class AppLocalizations {
   /// Тест 06.12, U-14: женский род для девочки (героиня JOY). В английском и китайском рода нет — текст как у основы.
   ///
   /// In ru, this message translates to:
-  /// **'{name} гостила у бабушки, пока вас не было: сыта, умыта и очень соскучилась. Бабушка передала монетки в подарок!'**
+  /// **'Я гостила у бабушки, пока тебя не было: сыта, умыта и очень соскучилась! Бабушка передала тебе монетки в подарок!'**
   String welcomeBackGrandmaGirl(String name);
 
   /// Тест 06.12, U-14: женский род для девочки (героиня JOY). В английском и китайском рода нет — текст как у основы.
@@ -4723,37 +4723,37 @@ abstract class AppLocalizations {
   /// Подпись над кнопками фото в окне рамки «мишка с сердцем» (п. 24, 16.12)
   ///
   /// In ru, this message translates to:
-  /// **'Своё фото в рамке'**
+  /// **'Поставь своё фото в мою рамку!'**
   String get photoFrameTitle;
 
   /// Кнопка: снять фото камерой для рамки
   ///
   /// In ru, this message translates to:
-  /// **'Снять фото'**
+  /// **'Сфотографируй'**
   String get photoFrameCamera;
 
   /// Кнопка: взять фото из галереи для рамки
   ///
   /// In ru, this message translates to:
-  /// **'Выбрать из галереи'**
+  /// **'Выбери из галереи'**
   String get photoFrameGallery;
 
   /// Кнопка: убрать своё фото, вернуть картинку рамки
   ///
   /// In ru, this message translates to:
-  /// **'Вернуть картинку'**
+  /// **'Верни мою картинку'**
   String get photoFrameReset;
 
   /// Уведомление после «Вернуть картинку»
   ///
   /// In ru, this message translates to:
-  /// **'В рамке снова её картинка'**
+  /// **'В рамке снова моя картинка'**
   String get photoFrameResetDone;
 
   /// Подсказка на экране подгонки фото по сетке
   ///
   /// In ru, this message translates to:
-  /// **'Двигайте и увеличивайте фото'**
+  /// **'Двигай и увеличивай фото пальцами'**
   String get photoFrameHint;
 
   /// Вторая строка подсказки на экране подгонки
@@ -4777,13 +4777,13 @@ abstract class AppLocalizations {
   /// Уведомление: фото встало в рамку
   ///
   /// In ru, this message translates to:
-  /// **'Фото в рамке!'**
+  /// **'Какое фото! Теперь оно у меня в рамке'**
   String get photoFrameSaved;
 
   /// Уведомление: камера или галерея не открылись (нет доступа)
   ///
   /// In ru, this message translates to:
-  /// **'Не удалось открыть камеру или фото'**
+  /// **'Не получилось открыть камеру или фото. Попробуй ещё раз'**
   String get photoFrameError;
 }
 

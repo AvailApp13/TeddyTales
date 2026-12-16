@@ -120,8 +120,8 @@ void main() {
 
   test('девочка говорит о себе в женском роде, к игроку — без рода', () {
     final p = BearPhrases.all.firstWhere((p) => p.id == 'greeting_1');
-    expect(p.text(BearLanguage.ru, girl: true), 'Ура, вы здесь! Я скучала.');
-    expect(p.text(BearLanguage.ru), 'Ура, вы здесь! Я скучал.');
+    expect(p.text(BearLanguage.ru, girl: true), 'Ура, ты здесь! Я скучала.');
+    expect(p.text(BearLanguage.ru), 'Ура, ты здесь! Я скучал.');
     expect(p.text(BearLanguage.en, girl: true), p.en);
   });
 
@@ -176,7 +176,7 @@ void main() {
         {
           'id': 'greeting_1',
           'context': 'greetingAfterBreak',
-          'ru': 'Ура, вы здесь! Я скучал.',
+          'ru': 'Ура, ты здесь! Я скучал.',
           'en': "You're back! I missed you.",
           'zh': '你回来啦！我好想你。',
           'enabled': true,
@@ -186,7 +186,7 @@ void main() {
       final p = BearPhrases.forContext(
         BearPhraseContext.greetingAfterBreak,
       ).firstWhere((p) => p.id == 'greeting_1');
-      expect(p.text(BearLanguage.ru, girl: true), 'Ура, вы здесь! Я скучала.');
+      expect(p.text(BearLanguage.ru, girl: true), 'Ура, ты здесь! Я скучала.');
     });
   });
 }

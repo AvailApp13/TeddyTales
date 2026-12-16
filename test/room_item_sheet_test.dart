@@ -85,7 +85,7 @@ void main() {
         lessThanOrEqualTo(screen.height - keep),
         reason: 'окно не заходит на ленту эмоций и лапу',
       );
-      expect(find.text('Убрать из комнаты'), findsOneWidget);
+      expect(find.text('Убери из моей комнаты'), findsOneWidget);
 
       // «Заменить на» — два с половиной ряда, остальное — прокруткой.
       final list = find.byKey(const ValueKey('slot-options'));

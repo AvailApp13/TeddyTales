@@ -157,7 +157,7 @@ void main() {
     );
     await tester.pump();
 
-    expect(find.text('Двигайте и увеличивайте фото'), findsOneWidget);
+    expect(find.text('Двигай и увеличивай фото пальцами'), findsOneWidget);
     expect(find.byKey(const ValueKey('photo-crop-area')), findsOneWidget);
     expect(find.byKey(const ValueKey('photo-crop-done')), findsOneWidget);
 

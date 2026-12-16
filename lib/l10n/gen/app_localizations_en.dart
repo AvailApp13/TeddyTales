@@ -1208,17 +1208,17 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String roomItemBought(String name) {
-    return '$name purchased';
+    return 'Thank you for the gift: $name!';
   }
 
   @override
   String roomItemPlaced(String name) {
-    return '$name placed';
+    return '$name is in place — thank you!';
   }
 
   @override
   String roomItemRemoved(String name) {
-    return '$name put away';
+    return 'Put away: $name';
   }
 
   @override
@@ -1240,19 +1240,19 @@ class AppLocalizationsEn extends AppLocalizations {
   String get roomSelectedLabel => 'Selected';
 
   @override
-  String get roomSheetOwned => 'owned';
+  String get roomSheetOwned => 'I have it';
 
   @override
-  String get roomSheetRemove => 'Remove from the room';
+  String get roomSheetRemove => 'Take it out of my room';
 
   @override
-  String get roomSheetReplace => 'Replace with';
+  String get roomSheetReplace => 'Let\'s swap it for…';
 
   @override
-  String get roomSlotEmpty => 'An empty spot';
+  String get roomSlotEmpty => 'Nothing here yet';
 
   @override
-  String get roomSlotPut => 'Put here';
+  String get roomSlotPut => 'What shall we put here?';
 
   @override
   String get roomTitle => 'My Room';
@@ -1336,19 +1336,19 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsVersion => 'Version';
 
   @override
-  String get shopGroupLater => 'For when they grow up';
+  String get shopGroupLater => 'For when I grow up';
 
   @override
-  String get shopGroupNow => 'For your little one now';
+  String get shopGroupNow => 'For me now';
 
   @override
   String get shopNotEnoughCoins => 'Not enough coins';
 
   @override
-  String get furnishPickItem => 'Pick an interior item';
+  String get furnishPickItem => 'Pick something for my room';
 
   @override
-  String get furnishPickSlot => 'Now pick a spot';
+  String get furnishPickSlot => 'Now show me where to put it';
 
   @override
   String get furnishDone => 'Done';
@@ -1358,16 +1358,16 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String furnishPlaced(String name) {
-    return '$name is in place';
+    return '$name is in place — thank you!';
   }
 
   @override
   String furnishRemoved(String name) {
-    return '$name taken away';
+    return 'Put away: $name';
   }
 
   @override
-  String get furnishNoSlot => 'No spot for this here';
+  String get furnishNoSlot => 'I have no spot for this';
 
   @override
   String get shopZoom => 'Take a closer look';
@@ -1392,7 +1392,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String shopBoughtInRoom(String name) {
-    return '$name purchased — it\'s in the room';
+    return 'Thank you! $name is already in my room';
   }
 
   @override
@@ -1879,7 +1879,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get emailErrorCode => 'Wrong or expired code — request a new one';
 
   @override
-  String get buyConfirmTitle => 'Confirm your purchase';
+  String get buyConfirmTitle => 'Will you buy me this?';
 
   @override
   String buyConfirmBalance(int coins, int left) {
@@ -1911,18 +1911,18 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String welcomeBackGrandma(String name) {
-    return '$name stayed with grandma while you were away: fed, washed and missing you a lot. Grandma sent some coins as a gift!';
+    return 'I stayed with grandma while you were away: fed, washed and missing you a lot! Grandma sent you some coins as a gift!';
   }
 
   @override
   String get dailyTitle => 'Today';
 
   @override
-  String get dailyGiftClaimed => 'Claimed — the next gift comes tomorrow';
+  String get dailyGiftClaimed =>
+      'The gift is yours! The next one comes tomorrow';
 
   @override
-  String get dailyGiftFailed =>
-      'Couldn\'t claim the gift. Check your connection';
+  String get dailyGiftFailed => 'Couldn\'t claim the gift. Check your internet';
 
   @override
   String get dailyTasksTitle => 'Today\'s tasks';
@@ -1935,28 +1935,29 @@ class AppLocalizationsEn extends AppLocalizations {
       'Gifts and tasks will appear once the server is reachable';
 
   @override
-  String get dailyTaskPet => 'Pet your bear';
+  String get dailyTaskPet => 'Pet me';
 
   @override
-  String get dailyTaskPlay => 'Play with your bear';
+  String get dailyTaskPlay => 'Play with me';
 
   @override
-  String get dailyTaskWash => 'Give your bear a bath';
+  String get dailyTaskWash => 'Give me a bath';
 
   @override
-  String get dailyTaskFeed => 'Serve a ready dish';
+  String get dailyTaskFeed => 'Feed me a ready dish';
 
   @override
-  String get dailyTaskCook => 'Cook a dish';
+  String get dailyTaskCook => 'Cook me something tasty';
 
   @override
-  String get dailyTaskLearn => 'Complete a lesson';
+  String get dailyTaskLearn => 'Do a lesson with me';
 
   @override
-  String get dailyTaskMealOnTime => 'Feed on time: breakfast, lunch or dinner';
+  String get dailyTaskMealOnTime =>
+      'Feed me on time: breakfast, lunch or dinner';
 
   @override
-  String get dailyTaskBedtime => 'Put to bed on time (8–11 pm)';
+  String get dailyTaskBedtime => 'Put me to bed on time (8–11 pm)';
 
   @override
   String get profileLinkDaily => 'Daily gift and tasks';
@@ -1981,7 +1982,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String stageUpCelebrate(String name, String stage) {
-    return '$name has grown! Now: “$stage”. A gift of coins';
+    return 'I\'ve grown! New stage: “$stage”. A gift of coins for you';
   }
 
   @override
@@ -2077,7 +2078,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get dailyStreakBroken =>
-      'You missed yesterday — your streak was broken.';
+      'We didn\'t see each other yesterday — the streak was broken.';
 
   @override
   String dailyStreakRestore(int price) {
@@ -2196,11 +2197,11 @@ class AppLocalizationsEn extends AppLocalizations {
       'Your tablet blocked notifications. Turn them on in tablet Settings → TeddyTales.';
 
   @override
-  String get notifyAskTitle => 'Remind you about your cub?';
+  String get notifyAskTitle => 'May I remind you about me?';
 
   @override
   String notifyAskLead(String name) {
-    return '$name will let you know when hungry, playful or sleepy. Only when needed and never during quiet hours.';
+    return 'I\'ll let you know when I\'m hungry, want to play or it\'s time to sleep. Only when needed and never during quiet hours.';
   }
 
   @override
@@ -2510,10 +2511,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get furnishTabFloor => 'Floor';
 
   @override
-  String get furnishPickWall => 'Pick the walls';
+  String get furnishPickWall => 'Pick walls for me';
 
   @override
-  String get furnishPickFloor => 'Pick the floor';
+  String get furnishPickFloor => 'Pick a floor for me';
 
   @override
   String get furnishFree => 'Free';
@@ -2532,7 +2533,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String furnishSoonToast(String what) {
-    return '$what — coming in the next update';
+    return '$what — coming soon!';
   }
 
   @override
@@ -2617,7 +2618,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String stageUpCelebrateGirl(String name, String stage) {
-    return '$name has grown! Now: “$stage”. A gift of coins';
+    return 'I\'ve grown! New stage: “$stage”. A gift of coins for you';
   }
 
   @override
@@ -2632,7 +2633,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String welcomeBackGrandmaGirl(String name) {
-    return '$name stayed with grandma while you were away: fed, washed and missing you a lot. Grandma sent some coins as a gift!';
+    return 'I stayed with grandma while you were away: fed, washed and missing you a lot! Grandma sent you some coins as a gift!';
   }
 
   @override
@@ -2708,22 +2709,22 @@ class AppLocalizationsEn extends AppLocalizations {
   String get testStageTileShowAdult => 'show\ngrown-up';
 
   @override
-  String get photoFrameTitle => 'Your photo in the frame';
+  String get photoFrameTitle => 'Put your photo in my frame!';
 
   @override
   String get photoFrameCamera => 'Take a photo';
 
   @override
-  String get photoFrameGallery => 'Choose from gallery';
+  String get photoFrameGallery => 'Choose from your gallery';
 
   @override
-  String get photoFrameReset => 'Bring back the picture';
+  String get photoFrameReset => 'Bring back my picture';
 
   @override
-  String get photoFrameResetDone => 'The frame has its picture again';
+  String get photoFrameResetDone => 'My picture is back in the frame';
 
   @override
-  String get photoFrameHint => 'Move and zoom the photo';
+  String get photoFrameHint => 'Move and zoom the photo with your fingers';
 
   @override
   String get photoFrameHintSub => 'What is inside the grid goes into the frame';
@@ -2735,8 +2736,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get photoFrameDone => 'Done';
 
   @override
-  String get photoFrameSaved => 'Your photo is in the frame!';
+  String get photoFrameSaved => 'What a photo! Now it\'s in my frame';
 
   @override
-  String get photoFrameError => 'Could not open the camera or the photo';
+  String get photoFrameError =>
+      'Couldn\'t open the camera or the photo. Try again';
 }

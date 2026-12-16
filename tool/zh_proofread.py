@@ -64,6 +64,7 @@ PLACES = {
     'feed': 'Кухня: кормление',
     'friend': 'Код друга',
     'furnish': 'Обустройство комнаты',
+    'photo': 'Игровая: своё фото в рамке «мишка с сердцем» (16.12)',
     'game': 'Игры',
     'gift': 'Подарок дня',
     'growth': 'Профиль → «Рост и развитие», сцена роста',
@@ -190,6 +191,65 @@ STYLE_CHECK = [
     ('careFootnote', '«轻点它» → «点击»: без местоимения, нажать — 点击'),
     ('nameFirstLead', '«给它» → «给宝宝», «在个人资料里» → «在“我的”里» (вкладка профиля)'),
     ('sleepAwayLetSleep', '«它» → «小熊» и в кнопках «叫醒小熊…» (sleepAwayWake*)'),
+]
+
+# Новое 16.12 (заказчик): своё фото в рамке (п. 24) и надписи игровой от
+# лица мишки (п. 25: 小熊 → 我, к игроку — 你). Вычитать в первую очередь.
+NEW_1612 = [
+    'photoFrameTitle',
+    'photoFrameCamera',
+    'photoFrameGallery',
+    'photoFrameReset',
+    'photoFrameResetDone',
+    'photoFrameHint',
+    'photoFrameHintSub',
+    'photoFrameRetake',
+    'photoFrameDone',
+    'photoFrameSaved',
+    'photoFrameError',
+    'roomSlotEmpty',
+    'roomSlotPut',
+    'roomSheetReplace',
+    'roomSheetRemove',
+    'roomSheetOwned',
+    'roomItemPlaced',
+    'roomItemRemoved',
+    'roomItemBought',
+    'furnishPickWall',
+    'furnishPickFloor',
+    'furnishPickItem',
+    'furnishPickSlot',
+    'furnishNoSlot',
+    'furnishPlaced',
+    'furnishRemoved',
+    'furnishSoonToast',
+    'buyConfirmTitle',
+    'buyConfirmBalance',
+    'buyNotEnoughTitle',
+    'buyNotEnoughOk',
+    'shopBoughtInRoom',
+    'shopGroupNow',
+    'shopGroupLater',
+    'dailyTaskPet',
+    'dailyTaskPlay',
+    'dailyTaskWash',
+    'dailyTaskFeed',
+    'dailyTaskCook',
+    'dailyTaskLearn',
+    'dailyTaskMealOnTime',
+    'dailyTaskBedtime',
+    'dailyGiftClaimed',
+    'dailyGiftFailed',
+    'dailyStreakBroken',
+    'welcomeBackGrandma',
+    'welcomeBackGrandmaGirl',
+    'stageUpCelebrate',
+    'stageUpCelebrateGirl',
+    'notifyAskTitle',
+    'notifyAskLead',
+    'phrase.forgotten_1',
+    'ios.NSCameraUsageDescription',
+    'ios.NSPhotoLibraryUsageDescription',
 ]
 
 STR = r"""'(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*\""""
@@ -363,12 +423,23 @@ def misc_rows() -> list[list[str]]:
     plist_ru = (ROOT / 'ios/Runner/ru.lproj/InfoPlist.strings').read_text(encoding='utf-8')
     alarm = re.search(r'"NSAlarmKitUsageDescription" = "([^"]*)"', plist).group(1)
     alarm_ru = re.search(r'"NSAlarmKitUsageDescription" = "([^"]*)"', plist_ru).group(1)
+
+    def ios(key: str) -> tuple[str, str]:
+        pat = rf'"{key}" = "([^"]*)"'
+        return re.search(pat, plist_ru).group(1), re.search(pat, plist).group(1)
+
+    camera_ru, camera = ios('NSCameraUsageDescription')
+    photos_ru, photos = ios('NSPhotoLibraryUsageDescription')
     return [
         ['code.pet_age', '{месяцы} мес. {дни} дн.', age.replace('$months', '{months}').replace('$days', '{days}'),
          'Возраст мишки ({months} — месяцы, {days} — дни)'],
         ['code.language_name', 'Китайский (название языка)', '中文', 'Настройки → «Язык»: строка выбора языка'],
         ['ios.NSAlarmKitUsageDescription', alarm_ru, alarm,
          'Системное окно iPhone: разрешение на будильник «Давайте проснёмся вместе»'],
+        ['ios.NSCameraUsageDescription', camera_ru, camera,
+         'Системное окно iPhone: разрешение на камеру (своё фото в рамке, 16.12)'],
+        ['ios.NSPhotoLibraryUsageDescription', photos_ru, photos,
+         'Системное окно iPhone: разрешение на фото (своё фото в рамке, 16.12)'],
     ]
 
 
@@ -400,6 +471,10 @@ def native_block(by_key: dict[str, list[str]]) -> list[list[str]]:
     for key, note in STYLE_CHECK:
         key_, ru, zh, _ = by_key[key]
         block.append([key_, ru, zh, f'Стиль 12.12: {note}'])
+    block.append(['⚠ НОВОЕ 16.12', 'Своё фото в рамке и надписи игровой от лица мишки (我, к игроку 你) — вычитать в первую очередь', '', ''])
+    for key in NEW_1612:
+        key_, ru, zh, place = by_key[key]
+        block.append([key_, ru, zh, f'Новое 16.12 · {place}'])
     block.append(['— ВСЕ СТРОКИ —', '', '', ''])
     return block
 
@@ -423,7 +498,7 @@ def main() -> int:
         writer.writerows(rows)
     counts = collections.Counter(r[0].split('.')[0] if '.' in r[0] else 'arb' for r in rows)
     print(f'{out}: {len(rows)} строк', dict(counts),
-          f'· блок для носителя: {len(block) - 3} строк · не показываются: {len(unused)}')
+          f'· блок для носителя: {len(block) - 4} строк · не показываются: {len(unused)}')
     return 0
 
 

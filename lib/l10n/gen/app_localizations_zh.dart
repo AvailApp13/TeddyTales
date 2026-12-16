@@ -1130,17 +1130,17 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String roomItemBought(String name) {
-    return '已购买“$name”';
+    return '谢谢你的礼物：“$name”！';
   }
 
   @override
   String roomItemPlaced(String name) {
-    return '已摆放“$name”';
+    return '“$name”放好啦，谢谢你！';
   }
 
   @override
   String roomItemRemoved(String name) {
-    return '已收起“$name”';
+    return '收起来了：“$name”';
   }
 
   @override
@@ -1162,19 +1162,19 @@ class AppLocalizationsZh extends AppLocalizations {
   String get roomSelectedLabel => '已选择';
 
   @override
-  String get roomSheetOwned => '已拥有';
+  String get roomSheetOwned => '我已经有了';
 
   @override
-  String get roomSheetRemove => '从房间移除';
+  String get roomSheetRemove => '从我的房间拿走';
 
   @override
-  String get roomSheetReplace => '换成';
+  String get roomSheetReplace => '我们换成……';
 
   @override
-  String get roomSlotEmpty => '空位';
+  String get roomSlotEmpty => '这里还空着';
 
   @override
-  String get roomSlotPut => '放置';
+  String get roomSlotPut => '放点什么呢？';
 
   @override
   String get roomTitle => '我的房间';
@@ -1257,19 +1257,19 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsVersion => '版本';
 
   @override
-  String get shopGroupLater => '长大后会用到';
+  String get shopGroupLater => '等我长大会用到';
 
   @override
-  String get shopGroupNow => '现在适合宝宝';
+  String get shopGroupNow => '我现在用得上';
 
   @override
   String get shopNotEnoughCoins => '金币不足';
 
   @override
-  String get furnishPickItem => '选一件家居';
+  String get furnishPickItem => '选一件放进我的房间吧';
 
   @override
-  String get furnishPickSlot => '再选一个位置';
+  String get furnishPickSlot => '现在告诉我放在哪儿';
 
   @override
   String get furnishDone => '完成';
@@ -1279,16 +1279,16 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String furnishPlaced(String name) {
-    return '$name已就位';
+    return '$name放好啦，谢谢你！';
   }
 
   @override
   String furnishRemoved(String name) {
-    return '已收起$name';
+    return '收起来了：$name';
   }
 
   @override
-  String get furnishNoSlot => '这里没有合适的位置';
+  String get furnishNoSlot => '我这里放不下这件';
 
   @override
   String get shopZoom => '放大查看';
@@ -1313,7 +1313,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String shopBoughtInRoom(String name) {
-    return '已购买“$name”，已摆进房间';
+    return '谢谢你！“$name”已经在我的房间里了';
   }
 
   @override
@@ -1775,11 +1775,11 @@ class AppLocalizationsZh extends AppLocalizations {
   String get emailErrorCode => '验证码错误或已过期，请重新获取';
 
   @override
-  String get buyConfirmTitle => '确认购买';
+  String get buyConfirmTitle => '给我买这个好吗？';
 
   @override
   String buyConfirmBalance(int coins, int left) {
-    return '余额：$coins · 购买后剩余$left';
+    return '你有$coins · 买后剩$left';
   }
 
   @override
@@ -1789,7 +1789,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get buyConfirmCancel => '取消';
 
   @override
-  String get buyNotEnoughTitle => '金币不足';
+  String get buyNotEnoughTitle => '金币不够啦';
 
   @override
   String buyNotEnough(int missing) {
@@ -1797,21 +1797,21 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get buyNotEnoughOk => '知道了';
+  String get buyNotEnoughOk => '好的';
 
   @override
   String welcomeBackGrandma(String name) {
-    return '你不在的时候，$name去奶奶家住了：吃饱了、洗干净了，很想你。奶奶还送来了金币！';
+    return '你不在的时候，我去奶奶家住了：吃饱了、洗干净了，好想你！奶奶还给你送来了金币！';
   }
 
   @override
   String get dailyTitle => '今天';
 
   @override
-  String get dailyGiftClaimed => '已领取——明天还有新礼物';
+  String get dailyGiftClaimed => '礼物是你的啦！明天还有新礼物';
 
   @override
-  String get dailyGiftFailed => '礼物领取失败，请检查网络';
+  String get dailyGiftFailed => '礼物没领到，检查一下网络吧';
 
   @override
   String get dailyTasksTitle => '今日任务';
@@ -1823,28 +1823,28 @@ class AppLocalizationsZh extends AppLocalizations {
   String get dailyOffline => '连接服务器后将显示礼物和任务';
 
   @override
-  String get dailyTaskPet => '抚摸小熊';
+  String get dailyTaskPet => '摸摸我';
 
   @override
-  String get dailyTaskPlay => '陪小熊玩';
+  String get dailyTaskPlay => '陪我玩';
 
   @override
-  String get dailyTaskWash => '给小熊洗澡';
+  String get dailyTaskWash => '给我洗个澡';
 
   @override
-  String get dailyTaskFeed => '喂一份现成的菜';
+  String get dailyTaskFeed => '喂我吃一份现成的菜';
 
   @override
-  String get dailyTaskCook => '做一道菜';
+  String get dailyTaskCook => '给我做点好吃的';
 
   @override
-  String get dailyTaskLearn => '完成一节课';
+  String get dailyTaskLearn => '陪我上一节课';
 
   @override
-  String get dailyTaskMealOnTime => '按时喂饭：早餐、午餐或晚餐';
+  String get dailyTaskMealOnTime => '按时喂我吃饭：早餐、午餐或晚餐';
 
   @override
-  String get dailyTaskBedtime => '按时哄睡（20:00–23:00）';
+  String get dailyTaskBedtime => '按时哄我睡觉（20:00–23:00）';
 
   @override
   String get profileLinkDaily => '每日礼物和任务';
@@ -1869,7 +1869,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String stageUpCelebrate(String name, String stage) {
-    return '$name长大了！现在是“$stage”。奖励金币。';
+    return '我长大了！新阶段：“$stage”。送你金币。';
   }
 
   @override
@@ -1964,7 +1964,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get inviteOffline => '无法连接服务器，请稍后再试。';
 
   @override
-  String get dailyStreakBroken => '昨天没来，连续签到中断了。';
+  String get dailyStreakBroken => '昨天我们没见面，连续签到中断了。';
 
   @override
   String dailyStreakRestore(int price) {
@@ -2081,11 +2081,11 @@ class AppLocalizationsZh extends AppLocalizations {
   String get notifyDeniedTablet => '平板未允许通知。请在平板设置 → TeddyTales 中开启。';
 
   @override
-  String get notifyAskTitle => '要提醒你照顾宝宝吗？';
+  String get notifyAskTitle => '我可以提醒你来看我吗？';
 
   @override
   String notifyAskLead(String name) {
-    return '$name饿了、想玩或该睡觉时会告诉你。只在需要时提醒，免打扰时段内不提醒。';
+    return '我饿了、想玩或该睡觉时会告诉你。只在需要时提醒，免打扰时段内不提醒。';
   }
 
   @override
@@ -2368,10 +2368,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get furnishTabFloor => '地板';
 
   @override
-  String get furnishPickWall => '选择墙面';
+  String get furnishPickWall => '帮我选墙面吧';
 
   @override
-  String get furnishPickFloor => '选择地板';
+  String get furnishPickFloor => '帮我选地板吧';
 
   @override
   String get furnishFree => '免费';
@@ -2390,7 +2390,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String furnishSoonToast(String what) {
-    return '$what将在下次更新中推出';
+    return '$what很快就有啦！';
   }
 
   @override
@@ -2469,7 +2469,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String stageUpCelebrateGirl(String name, String stage) {
-    return '$name长大了！现在是“$stage”。奖励金币。';
+    return '我长大了！新阶段：“$stage”。送你金币。';
   }
 
   @override
@@ -2484,7 +2484,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String welcomeBackGrandmaGirl(String name) {
-    return '你不在的时候，$name去奶奶家住了：吃饱了、洗干净了，很想你。奶奶还送来了金币！';
+    return '你不在的时候，我去奶奶家住了：吃饱了、洗干净了，好想你！奶奶还给你送来了金币！';
   }
 
   @override
@@ -2560,22 +2560,22 @@ class AppLocalizationsZh extends AppLocalizations {
   String get testStageTileShowAdult => '显示\n成年';
 
   @override
-  String get photoFrameTitle => '相框里放自己的照片';
+  String get photoFrameTitle => '把你的照片放进我的相框吧！';
 
   @override
-  String get photoFrameCamera => '拍照';
+  String get photoFrameCamera => '拍张照片';
 
   @override
-  String get photoFrameGallery => '从相册选择';
+  String get photoFrameGallery => '从相册里选';
 
   @override
-  String get photoFrameReset => '恢复原图';
+  String get photoFrameReset => '换回我的画';
 
   @override
-  String get photoFrameResetDone => '相框已恢复原图';
+  String get photoFrameResetDone => '相框里又是我的画啦';
 
   @override
-  String get photoFrameHint => '拖动和放大照片';
+  String get photoFrameHint => '用手指拖动和放大照片';
 
   @override
   String get photoFrameHintSub => '网格内的部分会放进相框';
@@ -2587,8 +2587,8 @@ class AppLocalizationsZh extends AppLocalizations {
   String get photoFrameDone => '完成';
 
   @override
-  String get photoFrameSaved => '照片已放进相框！';
+  String get photoFrameSaved => '好棒的照片！现在它在我的相框里啦';
 
   @override
-  String get photoFrameError => '无法打开相机或照片';
+  String get photoFrameError => '没能打开相机或照片，再试一次吧';
 }

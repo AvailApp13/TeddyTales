@@ -65,9 +65,9 @@ void main() {
     game.earn(500);
     await openBuy(tester, 'table');
 
-    expect(find.text('Подтвердите покупку'), findsOneWidget);
+    expect(find.text('Купишь мне это?'), findsOneWidget);
     expect(find.text('90'), findsOneWidget);
-    expect(find.text('На счету 500 · останется 410'), findsOneWidget);
+    expect(find.text('У тебя 500 · останется 410'), findsOneWidget);
     expect(find.text('Купить'), findsOneWidget);
     expect(find.text('Отмена'), findsOneWidget);
   });
@@ -96,10 +96,10 @@ void main() {
     game.earn(50);
     await openBuy(tester, 'table');
 
-    expect(find.text('Не хватает монет'), findsOneWidget);
-    expect(find.text('Не хватает 40 монет'), findsOneWidget);
+    expect(find.text('Не хватает монеток'), findsOneWidget);
+    expect(find.text('Не хватает 40 монеток'), findsOneWidget);
     expect(find.text('Купить'), findsNothing);
-    await tester.tap(find.text('Понятно'));
+    await tester.tap(find.text('Хорошо'));
     await tester.pumpAndSettle();
     expect(game.isOwned('table'), isFalse);
     expect(game.coins, 50);
@@ -108,7 +108,7 @@ void main() {
   testWidgets('английский', (tester) async {
     game.earn(500);
     await openBuy(tester, 'table', lang: 'en');
-    expect(find.text('Confirm your purchase'), findsOneWidget);
+    expect(find.text('Will you buy me this?'), findsOneWidget);
     expect(find.text('Buy'), findsOneWidget);
     expect(find.text('Cancel'), findsOneWidget);
     expect(find.text('You have 500 · 410 left after'), findsOneWidget);
@@ -117,7 +117,7 @@ void main() {
   testWidgets('китайский', (tester) async {
     game.earn(500);
     await openBuy(tester, 'table', lang: 'zh');
-    expect(find.text('确认购买'), findsOneWidget);
+    expect(find.text('给我买这个好吗？'), findsOneWidget);
     expect(find.text('购买'), findsOneWidget);
     expect(find.text('取消'), findsOneWidget);
   });

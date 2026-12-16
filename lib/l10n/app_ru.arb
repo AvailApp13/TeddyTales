@@ -785,7 +785,7 @@
       }
     }
   },
-  "roomItemBought": "Куплено: {name}",
+  "roomItemBought": "Спасибо за подарок: {name}!",
   "@roomItemPlaced": {
     "placeholders": {
       "name": {
@@ -793,7 +793,7 @@
       }
     }
   },
-  "roomItemPlaced": "{name} поставлено",
+  "roomItemPlaced": "{name} на месте — спасибо!",
   "@roomItemRemoved": {
     "placeholders": {
       "name": {
@@ -801,18 +801,18 @@
       }
     }
   },
-  "roomItemRemoved": "{name} убрано",
+  "roomItemRemoved": "Убрали: {name}",
   "roomKindBath": "Ванная",
   "roomKindKitchen": "Кухня",
   "roomKindNursery": "Детская",
   "roomNotEnoughCoins": "Не хватает монет",
   "roomOwnedLabel": "Куплено",
   "roomSelectedLabel": "Выбрано",
-  "roomSheetOwned": "уже есть",
-  "roomSheetRemove": "Убрать из комнаты",
-  "roomSheetReplace": "Заменить на",
-  "roomSlotEmpty": "Свободное место",
-  "roomSlotPut": "Поставить",
+  "roomSheetOwned": "уже у меня есть",
+  "roomSheetRemove": "Убери из моей комнаты",
+  "roomSheetReplace": "Давай поменяем на…",
+  "roomSlotEmpty": "Тут пока пусто",
+  "roomSlotPut": "Что поставим?",
   "roomTitle": "Моя комната",
   "settingsNotifEvent": "Событие",
   "settingsNotifGift": "Подарок",
@@ -845,16 +845,16 @@
   "settingsSignOutHint": "Вернёт к выбору способа входа",
   "settingsTitle": "Настройки",
   "settingsVersion": "Версия",
-  "shopGroupLater": "Пригодится, когда подрастёт",
-  "shopGroupNow": "Малышу сейчас",
+  "shopGroupLater": "Пригодится, когда подрасту",
+  "shopGroupNow": "Мне сейчас",
   "shopNotEnoughCoins": "Не хватает монет",
-  "furnishPickItem": "Выберите предмет интерьера",
-  "furnishPickSlot": "Теперь выберите место",
+  "furnishPickItem": "Выбери, что поставить в мою комнату",
+  "furnishPickSlot": "Теперь покажи, куда поставить",
   "furnishDone": "Готово",
   "furnishBuyMore": "Купить ещё",
-  "furnishPlaced": "{name} на месте",
-  "furnishRemoved": "{name} убрали",
-  "furnishNoSlot": "Для этой вещи здесь нет места",
+  "furnishPlaced": "{name} на месте — спасибо!",
+  "furnishRemoved": "Убрали: {name}",
+  "furnishNoSlot": "Для этой вещи у меня нет места",
   "@furnishPlaced": {
     "placeholders": {
       "name": {
@@ -883,7 +883,7 @@
       }
     }
   },
-  "shopBoughtInRoom": "Куплено — {name} уже в комнате",
+  "shopBoughtInRoom": "Спасибо! {name} уже у меня в комнате",
   "@shopCategoryCount": {
     "placeholders": {
       "count": {
@@ -1152,8 +1152,8 @@
   "emailCodeChangeEmail": "Изменить почту",
   "emailEnterCode": "Ввести код из письма",
   "emailErrorCode": "Код неверный или устарел — запросите новый",
-  "buyConfirmTitle": "Подтвердите покупку",
-  "buyConfirmBalance": "На счету {coins} · останется {left}",
+  "buyConfirmTitle": "Купишь мне это?",
+  "buyConfirmBalance": "У тебя {coins} · останется {left}",
   "@buyConfirmBalance": {
     "placeholders": {
       "coins": {
@@ -1166,8 +1166,8 @@
   },
   "buyConfirmAction": "Купить",
   "buyConfirmCancel": "Отмена",
-  "buyNotEnoughTitle": "Не хватает монет",
-  "buyNotEnough": "{missing, plural, one{Не хватает {missing} монеты} other{Не хватает {missing} монет}}",
+  "buyNotEnoughTitle": "Не хватает монеток",
+  "buyNotEnough": "{missing, plural, one{Не хватает {missing} монетки} other{Не хватает {missing} монеток}}",
   "@buyNotEnough": {
     "placeholders": {
       "missing": {
@@ -1175,8 +1175,8 @@
       }
     }
   },
-  "buyNotEnoughOk": "Понятно",
-  "welcomeBackGrandma": "{name} гостил у бабушки, пока вас не было: сыт, умыт и очень соскучился. Бабушка передала монетки в подарок!",
+  "buyNotEnoughOk": "Хорошо",
+  "welcomeBackGrandma": "Я гостил у бабушки, пока тебя не было: сыт, умыт и очень соскучился! Бабушка передала тебе монетки в подарок!",
   "@welcomeBackGrandma": {
     "placeholders": {
       "name": {
@@ -1185,19 +1185,19 @@
     }
   },
   "dailyTitle": "Сегодня",
-  "dailyGiftClaimed": "Подарок забран — завтра будет следующий",
-  "dailyGiftFailed": "Не получилось забрать подарок. Проверьте связь",
+  "dailyGiftClaimed": "Подарок твой! Завтра будет следующий",
+  "dailyGiftFailed": "Не получилось забрать подарок. Проверь интернет",
   "dailyTasksTitle": "Задания дня",
   "dailyWeeklyDone": "Задание недели выполнено!",
   "dailyOffline": "Подарки и задания появятся, когда будет связь с сервером",
-  "dailyTaskPet": "Погладьте мишку",
-  "dailyTaskPlay": "Поиграйте с мишкой",
-  "dailyTaskWash": "Искупайте мишку",
-  "dailyTaskFeed": "Накормите готовым блюдом",
-  "dailyTaskCook": "Приготовьте блюдо",
-  "dailyTaskLearn": "Пройдите урок",
-  "dailyTaskMealOnTime": "Покормите вовремя: завтрак, обед или ужин",
-  "dailyTaskBedtime": "Уложите спать вовремя (20:00–23:00)",
+  "dailyTaskPet": "Погладь меня",
+  "dailyTaskPlay": "Поиграй со мной",
+  "dailyTaskWash": "Искупай меня",
+  "dailyTaskFeed": "Накорми меня готовым блюдом",
+  "dailyTaskCook": "Приготовь мне что-нибудь вкусное",
+  "dailyTaskLearn": "Позанимайся со мной",
+  "dailyTaskMealOnTime": "Покорми меня вовремя: завтрак, обед или ужин",
+  "dailyTaskBedtime": "Уложи меня спать вовремя (20:00–23:00)",
   "profileLinkDaily": "Подарок и задания дня",
   "profileLinkDailySubtitle": "календарь на 7 дней и задания",
   "dailyGiftDay": "День {n}",
@@ -1230,7 +1230,7 @@
       }
     }
   },
-  "stageUpCelebrate": "{name} подрос! Теперь — «{stage}». Подарок: монетки",
+  "stageUpCelebrate": "Я подрос! Новая стадия — «{stage}». Подарок тебе — монетки",
   "@stageUpCelebrate": {
     "placeholders": {
       "name": {
@@ -1241,8 +1241,8 @@
       }
     }
   },
-  "giftEnvelopeTap": "Нажмите на конверт, чтобы открыть",
-  "giftBoxTap": "Нажмите на коробку — там сюрприз!",
+  "giftEnvelopeTap": "Нажми на конверт, чтобы открыть",
+  "giftBoxTap": "Нажми на коробку — там сюрприз!",
   "giftBoxDay7": "ДЕНЬ 7 · БОЛЬШОЙ ПОДАРОК",
   "giftCollect": "Забрать",
   "giftCoinsCaption": "+{coins} монет!",
@@ -1328,7 +1328,7 @@
   "inviteLate": "Код друга вводят в первую неделю.",
   "inviteFull": "У друга закончились приглашения.",
   "inviteOffline": "Нет связи с сервером. Попробуйте позже.",
-  "dailyStreakBroken": "Вчера пропущен день — серия прервалась.",
+  "dailyStreakBroken": "Вчера мы не виделись — серия прервалась.",
   "dailyStreakRestore": "Вернуть за {price}",
   "@dailyStreakRestore": {
     "placeholders": {
@@ -1384,7 +1384,7 @@
   },
   "friendCodeSkip": "Пропустить",
   "rewardFromFriend": "Подарок от друга — и другу тоже!",
-  "rewardInviter": "Друг пришёл по вашему коду!",
+  "rewardInviter": "Друг пришёл по твоему коду!",
   "sleepAwayTitle": "Мишка спит",
   "sleepAwayLead": "Сладко посапывает в спальне.",
   "sleepAwayWakeBreakfast": "Разбудить и позвать завтракать",
@@ -1409,13 +1409,13 @@
   "birthIntroSex": "Пол",
   "birthIntroTrait": "Первая черта",
   "birthIntroName": "Дать имя",
-  "notifyDenied": "Телефон не разрешил уведомления. Включите их в настройках телефона → TeddyTales.",
-  "notifyDeniedTablet": "Планшет не разрешил уведомления. Включите их в настройках планшета → TeddyTales.",
+  "notifyDenied": "Телефон не разрешил уведомления. Включи их в настройках телефона → TeddyTales.",
+  "notifyDeniedTablet": "Планшет не разрешил уведомления. Включи их в настройках планшета → TeddyTales.",
   "@notifyDeniedTablet": {
     "description": "То же на планшете (заказчик 01.12: «Да, на планшете «планшета»»)"
   },
-  "notifyAskTitle": "Напоминать о малыше?",
-  "notifyAskLead": "{name} даст знать, когда проголодается, захочет играть или пора спать. Не чаще нужного и не в тихие часы.",
+  "notifyAskTitle": "Можно я буду тебе напоминать о себе?",
+  "notifyAskLead": "Я дам знать, когда проголодаюсь, захочу играть или пора спать. Не чаще нужного и не в тихие часы.",
   "@notifyAskLead": {
     "placeholders": {
       "name": {
@@ -1576,14 +1576,14 @@
   "furnishTabItems": "Интерьер",
   "furnishTabWalls": "Стены",
   "furnishTabFloor": "Пол",
-  "furnishPickWall": "Выберите стены",
-  "furnishPickFloor": "Выберите пол",
+  "furnishPickWall": "Выбери мне стены",
+  "furnishPickFloor": "Выбери мне пол",
   "furnishFree": "Бесплатно",
   "furnishCurrent": "Сейчас",
   "furnishTabCurtains": "Тюль",
   "furnishTabCeiling": "Потолок",
   "furnishSoon": "скоро",
-  "furnishSoonToast": "{what} — в следующем обновлении",
+  "furnishSoonToast": "{what} — скоро будет!",
   "@furnishSoonToast": {
     "placeholders": {
       "what": {
@@ -1659,7 +1659,7 @@
   "@stageAdultGirl": {
     "description": "Тест 06.12, U-14: женский род для девочки (героиня JOY). В английском и китайском рода нет — текст как у основы."
   },
-  "stageUpCelebrateGirl": "{name} подросла! Теперь — «{stage}». Подарок: монетки",
+  "stageUpCelebrateGirl": "Я подросла! Новая стадия — «{stage}». Подарок тебе — монетки",
   "@stageUpCelebrateGirl": {
     "placeholders": {
       "name": {
@@ -1689,7 +1689,7 @@
     },
     "description": "Тест 06.12, U-14: женский род для девочки (героиня JOY). В английском и китайском рода нет — текст как у основы."
   },
-  "welcomeBackGrandmaGirl": "{name} гостила у бабушки, пока вас не было: сыта, умыта и очень соскучилась. Бабушка передала монетки в подарок!",
+  "welcomeBackGrandmaGirl": "Я гостила у бабушки, пока тебя не было: сыта, умыта и очень соскучилась! Бабушка передала тебе монетки в подарок!",
   "@welcomeBackGrandmaGirl": {
     "placeholders": {
       "name": {
@@ -1808,27 +1808,27 @@
   "@testStageTileShowAdult": {
     "description": "Подпись плитки стадии: кого покажет тап."
   },
-  "photoFrameTitle": "Своё фото в рамке",
+  "photoFrameTitle": "Поставь своё фото в мою рамку!",
   "@photoFrameTitle": {
     "description": "Подпись над кнопками фото в окне рамки «мишка с сердцем» (п. 24, 16.12)"
   },
-  "photoFrameCamera": "Снять фото",
+  "photoFrameCamera": "Сфотографируй",
   "@photoFrameCamera": {
     "description": "Кнопка: снять фото камерой для рамки"
   },
-  "photoFrameGallery": "Выбрать из галереи",
+  "photoFrameGallery": "Выбери из галереи",
   "@photoFrameGallery": {
     "description": "Кнопка: взять фото из галереи для рамки"
   },
-  "photoFrameReset": "Вернуть картинку",
+  "photoFrameReset": "Верни мою картинку",
   "@photoFrameReset": {
     "description": "Кнопка: убрать своё фото, вернуть картинку рамки"
   },
-  "photoFrameResetDone": "В рамке снова её картинка",
+  "photoFrameResetDone": "В рамке снова моя картинка",
   "@photoFrameResetDone": {
     "description": "Уведомление после «Вернуть картинку»"
   },
-  "photoFrameHint": "Двигайте и увеличивайте фото",
+  "photoFrameHint": "Двигай и увеличивай фото пальцами",
   "@photoFrameHint": {
     "description": "Подсказка на экране подгонки фото по сетке"
   },
@@ -1844,11 +1844,11 @@
   "@photoFrameDone": {
     "description": "Кнопка экрана подгонки: поставить фото в рамку"
   },
-  "photoFrameSaved": "Фото в рамке!",
+  "photoFrameSaved": "Какое фото! Теперь оно у меня в рамке",
   "@photoFrameSaved": {
     "description": "Уведомление: фото встало в рамку"
   },
-  "photoFrameError": "Не удалось открыть камеру или фото",
+  "photoFrameError": "Не получилось открыть камеру или фото. Попробуй ещё раз",
   "@photoFrameError": {
     "description": "Уведомление: камера или галерея не открылись (нет доступа)"
   }

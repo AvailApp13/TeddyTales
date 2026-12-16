@@ -167,7 +167,7 @@ void main() {
       expect(traitTitle(l10n, BearTrait.affectionate, girl: true), 'Ласковая');
       expect(
         l10n.stageUpCelebrateGirl('Тедди', 'Подрастающая'),
-        startsWith('Тедди подросла!'),
+        startsWith('Я подросла!'),
       );
       expect(l10n.shareGrownGirl('Тедди'), 'Тедди подросла!');
       expect(l10n.sleepAwayTiredGirl(40), contains('не выспалась'));
@@ -282,7 +282,134 @@ void main() {
     });
   });
 
-  group('U-39: по-русски — на «вы»', () {
+  // П. 25 (заказчик 16.12): надписи игровой — от лица мишки, на «ты»;
+  // остальные экраны — на «вы» (U-39). Таблица — docs/plan-2026-12-12/
+  // 25-texts-ty.md.
+  const nurseryTy = {
+      'buyConfirmBalance',
+      'buyConfirmTitle',
+      'buyNotEnough',
+      'buyNotEnoughOk',
+      'buyNotEnoughTitle',
+      'dailyGiftClaimed',
+      'dailyGiftFailed',
+      'dailyStreakBroken',
+      'dailyTaskBedtime',
+      'dailyTaskCook',
+      'dailyTaskFeed',
+      'dailyTaskLearn',
+      'dailyTaskMealOnTime',
+      'dailyTaskPet',
+      'dailyTaskPlay',
+      'dailyTaskWash',
+      'furnishNoSlot',
+      'furnishPickFloor',
+      'furnishPickItem',
+      'furnishPickSlot',
+      'furnishPickWall',
+      'furnishPlaced',
+      'furnishRemoved',
+      'furnishSoonToast',
+      'giftBoxTap',
+      'giftEnvelopeTap',
+      'notifyAskLead',
+      'notifyAskTitle',
+      'notifyDenied',
+      'notifyDeniedTablet',
+      'photoFrameCamera',
+      'photoFrameError',
+      'photoFrameGallery',
+      'photoFrameHint',
+      'photoFrameReset',
+      'photoFrameResetDone',
+      'photoFrameSaved',
+      'photoFrameTitle',
+      'rewardInviter',
+      'roomItemBought',
+      'roomItemPlaced',
+      'roomItemRemoved',
+      'roomSheetOwned',
+      'roomSheetRemove',
+      'roomSheetReplace',
+      'roomSlotEmpty',
+      'roomSlotPut',
+      'shopBoughtInRoom',
+      'shopGroupLater',
+      'shopGroupNow',
+      'stageUpCelebrate',
+      'stageUpCelebrateGirl',
+      'welcomeBackGrandma',
+      'welcomeBackGrandmaGirl',
+  };
+  // Обращение на «вы»: местоимения и повелительное наклонение.
+  final vy = RegExp(
+    r'(?<![а-яё])(вы|вас|вам|вами|ваш[а-яё]*|[а-яё]+(?:йте|ите))(?![а-яё])',
+    caseSensitive: false,
+  );
+
+  group('П. 25: игровая — от лица мишки, на «ты»', () {
+    test('надписи игровой — без «вы»', () {
+      final ru =
+          jsonDecode(File('lib/l10n/app_ru.arb').readAsStringSync())
+              as Map<String, dynamic>;
+      final bad = <String>[
+        for (final key in nurseryTy)
+          if (vy.hasMatch(ru[key] as String)) '$key: ${ru[key]}',
+      ];
+      expect(bad, isEmpty);
+    });
+
+    test('реплики мишки — на «ты», без «вы» (и у девочки)', () {
+      final bad = <String>[
+        for (final phrase in BearPhrases.all)
+          for (final girl in [false, true])
+            if (vy.hasMatch(phrase.text(BearLanguage.ru, girl: girl)))
+              '${phrase.id}: ${phrase.text(BearLanguage.ru, girl: girl)}',
+      ];
+      expect(bad, isEmpty);
+      final stageUp = BearPhrases.all.firstWhere((p) => p.id == 'stage_up_1');
+      expect(stageUp.text(BearLanguage.ru, girl: true), 'Смотри, я подросла!');
+    });
+
+    test('прежний текст панели на «вы» заменяется текстом из кода', () {
+      addTearDown(BearPhrases.resetServer);
+      BearPhrases.applyServer([
+        {
+          'id': 'stage_up_1',
+          'context': 'stageUp',
+          'ru': 'Смотрите, я подрос!',
+          'en': "Look, I've grown up!",
+          'zh': '你看，我长大了！',
+          'enabled': true,
+        },
+        {
+          'id': 'happy_2',
+          'context': 'happy',
+          'ru': 'С вами весело!',
+          'en': "It's fun with you!",
+          'zh': '和你在一起真开心！',
+          'enabled': true,
+        },
+        {
+          'id': 'greeting_1',
+          'context': 'greetingAfterBreak',
+          'ru': 'Ура, вы здесь! Я скучал.',
+          'en': "You're back! I missed you.",
+          'zh': '你回来啦！我好想你。',
+          'enabled': true,
+        },
+      ]);
+      String ru(String id, {bool girl = false}) => BearPhrases.current
+          .firstWhere((p) => p.id == id)
+          .text(BearLanguage.ru, girl: girl);
+      expect(ru('stage_up_1'), 'Смотри, я подрос!');
+      expect(ru('stage_up_1', girl: true), 'Смотри, я подросла!');
+      expect(ru('happy_2'), 'С тобой весело!');
+      expect(ru('greeting_1', girl: true), 'Ура, ты здесь! Я скучала.');
+    });
+  });
+
+  group('U-39: по-русски — на «вы» (кроме игровой, п. 25)', () {
     // Обращение на «ты»: местоимения и повелительное наклонение.
     final ty = RegExp(
       r'(?<![а-яё])(ты|тебя|тебе|тобой|твой|твоя|твоё|твои|твоего|твоему|'
@@ -307,54 +434,12 @@ void main() {
         for (final MapEntry(:key, :value) in ru.entries)
           if (!key.startsWith('@') &&
               !toBaby.contains(key) &&
+              !nurseryTy.contains(key) &&
               value is String &&
               ty.hasMatch(value))
             '$key: $value',
       ];
       expect(bad, isEmpty);
-    });
-
-    test('реплики мишки (приветствия — отдельно, U-42)', () {
-      final bad = [
-        for (final phrase in BearPhrases.all)
-          if (!phrase.id.startsWith('greeting') && ty.hasMatch(phrase.ru))
-            '${phrase.id}: ${phrase.ru}',
-      ];
-      expect(bad, isEmpty);
-      // и у девочки
-      final stageUp = BearPhrases.all.firstWhere((p) => p.id == 'stage_up_1');
-      expect(
-        stageUp.text(BearLanguage.ru, girl: true),
-        'Смотрите, я подросла!',
-      );
-    });
-
-    test('прежний текст панели на «ты» заменяется текстом из кода', () {
-      addTearDown(BearPhrases.resetServer);
-      BearPhrases.applyServer([
-        {
-          'id': 'stage_up_1',
-          'context': 'stageUp',
-          'ru': 'Смотри, я подрос!',
-          'en': "Look, I've grown up!",
-          'zh': '你看，我长大了！',
-          'enabled': true,
-        },
-        {
-          'id': 'happy_2',
-          'context': 'happy',
-          'ru': 'С тобой весело!',
-          'en': "It's fun with you!",
-          'zh': '和你在一起真开心！',
-          'enabled': true,
-        },
-      ]);
-      String ru(String id, {bool girl = false}) => BearPhrases.current
-          .firstWhere((p) => p.id == id)
-          .text(BearLanguage.ru, girl: girl);
-      expect(ru('stage_up_1'), 'Смотрите, я подрос!');
-      expect(ru('stage_up_1', girl: true), 'Смотрите, я подросла!');
-      expect(ru('happy_2'), 'С вами весело!');
     });
 
     test('уведомления: живые тексты и прежний стартовый текст панели', () {

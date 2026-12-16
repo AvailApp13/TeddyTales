@@ -116,34 +116,37 @@ abstract final class BearPhrases {
   /// Реплики девочки (героиня JOY с 14.10), где род меняется: «скучала»,
   /// «голодна», «подросла». Пол игрока приложение не знает (проверка
   /// 17.11), поэтому к игроку — без рода (тест 06.12, U-42: вместо «Ты
-  /// пришёл!» — «Ура, вы здесь!»; по-русски на «вы» — решение заказчика
-  /// 06.12 по U-39).
+  /// пришёл!» — «Ура, ты здесь!»). Обращение — на «ты», мишка говорит сам
+  /// (заказчик 16.12, п. 25 `docs/plan-2026-12-12.md`; до того с 06.12 по
+  /// U-39 было «вы»).
   static const Map<String, String> _girlRu = {
-    'greeting_1': 'Ура, вы здесь! Я скучала.',
-    'greeting_3': 'Я вас ждала.',
+    'greeting_1': 'Ура, ты здесь! Я скучала.',
+    'greeting_3': 'Я тебя ждала.',
     'hungry_1': 'Я немного голодна…',
     'dirty_1': 'Кажется, я испачкалась.',
     'after_feed_2': 'Теперь я сытая и довольная.',
     'after_wash_1': 'Я чистенькая!',
     'after_wake_1': 'Доброе утро! Я выспалась.',
     'invite_play_2': 'Я нашла новую игру!',
-    'stage_up_1': 'Смотрите, я подросла!',
+    'stage_up_1': 'Смотри, я подросла!',
   };
 
-  /// Прежние тексты реплик, переписанных на «вы» (тест 06.12, U-39,
-  /// решение заказчика: «всё по-русски на „вы“ — и реплики мишки»). Если
-  /// панель отдаёт такой текст, его там не переписывали — он просто
-  /// прежний, и звучит текст из кода. На сервере тексты заменены миграцией
-  /// 0036, кроме `stage_up_1`: сборка в TestFlight сверяет с прежним текстом
-  /// женский вариант «подросла», и до её замены строка панели остаётся
-  /// прежней — эта сборка её подменяет сама.
-  static const Map<String, String> _legacyRu = {
-    'happy_2': 'С тобой весело!',
-    'sad_2': 'Побудь со мной, пожалуйста.',
-    'after_pet_2': 'Я тебя люблю.',
-    'invite_learn_1': 'Научишь меня чему-нибудь?',
-    'stage_up_1': 'Смотри, я подрос!',
-    'forgotten_1': 'Ты про меня забыл?',
+  /// Прежние тексты реплик с обращением к игроку. Если панель отдаёт такой
+  /// текст, его там не переписывали — он просто прежний, и звучит текст из
+  /// кода (с 16.12 — на «ты», п. 25). Прежние — и на «ты» до 06.12, и на
+  /// «вы» 06.12–16.12 (U-39; на сервере — миграции 0035, 0036). Строки
+  /// сервера заменить на новые, когда заказчик установит сборку с ними
+  /// (миграция 0045): сборка до 16.12 сверяет девочку с текстом панели и
+  /// при новом тексте сказала бы «я скучал».
+  static const Map<String, Set<String>> _legacyRu = {
+    'greeting_1': {'Ура, вы здесь! Я скучал.'},
+    'greeting_3': {'Я вас ждал.'},
+    'happy_2': {'С вами весело!'},
+    'sad_2': {'Побудьте со мной, пожалуйста.'},
+    'after_pet_2': {'Я вас люблю.'},
+    'invite_learn_1': {'Научите меня чему-нибудь?'},
+    'stage_up_1': {'Смотрите, я подрос!'},
+    'forgotten_1': {'Ты про меня забыл?', 'Вы про меня забыли?'},
   };
 
   static const List<BearPhrase> all = <BearPhrase>[
@@ -153,7 +156,7 @@ abstract final class BearPhrases {
     BearPhrase(
       'greeting_1',
       BearPhraseContext.greetingAfterBreak,
-      'Ура, вы здесь! Я скучал.',
+      'Ура, ты здесь! Я скучал.',
       "You're back! I missed you.",
       '你回来啦！我好想你。',
     ),
@@ -167,7 +170,7 @@ abstract final class BearPhrases {
     BearPhrase(
       'greeting_3',
       BearPhraseContext.greetingAfterBreak,
-      'Я вас ждал.',
+      'Я тебя ждал.',
       'I was waiting for you.',
       '我一直在等你。',
     ),
@@ -206,7 +209,7 @@ abstract final class BearPhrases {
     BearPhrase(
       'happy_2',
       BearPhraseContext.happy,
-      'С вами весело!',
+      'С тобой весело!',
       "It's fun with you!",
       '和你在一起真开心！',
     ),
@@ -220,7 +223,7 @@ abstract final class BearPhrases {
     BearPhrase(
       'sad_2',
       BearPhraseContext.sad,
-      'Побудьте со мной, пожалуйста.',
+      'Побудь со мной, пожалуйста.',
       'Please stay with me.',
       '请陪陪我。',
     ),
@@ -329,7 +332,7 @@ abstract final class BearPhrases {
     BearPhrase(
       'after_pet_2',
       BearPhraseContext.afterPet,
-      'Я вас люблю.',
+      'Я тебя люблю.',
       'I love you.',
       '我爱你。',
     ),
@@ -359,7 +362,7 @@ abstract final class BearPhrases {
     BearPhrase(
       'invite_learn_1',
       BearPhraseContext.inviteLearn,
-      'Научите меня чему-нибудь?',
+      'Научишь меня чему-нибудь?',
       'Will you teach me something?',
       '你能教我点什么吗？',
     ),
@@ -368,7 +371,7 @@ abstract final class BearPhrases {
     BearPhrase(
       'stage_up_1',
       BearPhraseContext.stageUp,
-      'Смотрите, я подрос!',
+      'Смотри, я подрос!',
       "Look, I've grown up!",
       '你看，我长大了！',
     ),
@@ -377,9 +380,9 @@ abstract final class BearPhrases {
     BearPhrase(
       'forgotten_1',
       BearPhraseContext.forgotten,
-      'Вы про меня забыли?',
-      'Did you forget about me?',
-      '你把我忘了吗？',
+      'Ты про меня помнишь?',
+      'Do you still remember me?',
+      '你还记得我吗？',
     ),
     BearPhrase(
       'forgotten_2',
@@ -423,8 +426,8 @@ abstract final class BearPhrases {
       if (context == null || ru is! String || en is! String || zh is! String) {
         continue;
       }
-      // Прежний текст на «ты» — не правка панели: звучит текст из кода.
-      if (_legacyRu[id] == ru) ru = _codeRu[id] ?? ru;
+      // Прежний текст — не правка панели: звучит текст из кода.
+      if (_legacyRu[id]?.contains(ru) ?? false) ru = _codeRu[id] ?? ru;
       if (ru.trim().isEmpty || en.trim().isEmpty || zh.trim().isEmpty) continue;
       byId[id] = BearPhrase(id, context, ru, en, zh);
     }
