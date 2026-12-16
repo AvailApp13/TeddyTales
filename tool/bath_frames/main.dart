@@ -10,7 +10,9 @@
 // адрес http://127.0.0.1:8171/bf/?hero=boy (окно 470 × 836 при dpr 2 —
 // снимок ровно в px кадра).
 //
-// Параметры адреса: hero=boy|girl, bare=1 — ванная без малыша (фон).
+// Параметры адреса: hero=boy|girl, bare=1 — ванная без малыша (фон),
+// key=00ff00 — малыш на сплошном фоне этого цвета (вырезка хромакеем), на
+// том же месте, что на коврике.
 // Из страницы: ttShow('laugh') — эмоция по имени [BearFace].
 import 'dart:js_interop';
 import 'dart:js_interop_unsafe';
@@ -25,6 +27,7 @@ import 'package:teddy_tales/game/room_kind.dart';
 import 'package:teddy_tales/widgets/baby_body.dart';
 import 'package:teddy_tales/widgets/bath_room.dart';
 import 'package:teddy_tales/widgets/bath_scene.dart';
+import 'package:teddy_tales/widgets/nursery_baby.dart';
 import 'package:teddy_tales/widgets/room_scene_backdrop.dart';
 
 Future<void> main() async {
@@ -48,6 +51,7 @@ class _BathFramesState extends State<_BathFrames> {
   final BearFaceCue _cue = BearFaceCue();
   late final BearSkin _hero;
   late final bool _bare;
+  late final Color? _key;
 
   @override
   void initState() {
@@ -55,6 +59,8 @@ class _BathFramesState extends State<_BathFrames> {
     final q = Uri.base.queryParameters;
     _hero = q['hero'] == 'girl' ? BearSkin.girl : BearSkin.boy;
     _bare = q['bare'] == '1';
+    final key = q['key'];
+    _key = key == null ? null : Color(0xFF000000 | int.parse(key, radix: 16));
     globalContext.setProperty(
       'ttShow'.toJS,
       ((JSString name) {
@@ -78,6 +84,24 @@ class _BathFramesState extends State<_BathFrames> {
               Size(c.maxWidth, c.maxHeight),
               RoomKind.bath,
             );
+            if (_key case final key?) {
+              return Stack(
+                fit: StackFit.expand,
+                children: [
+                  ColoredBox(color: key),
+                  Positioned.fill(
+                    child: NurseryBaby(
+                      look: BabyLook.sitting,
+                      skin: _hero,
+                      frame: frame,
+                      cue: _cue,
+                      mood: BearMood.normal,
+                      trait: BearTrait.active,
+                    ),
+                  ),
+                ],
+              );
+            }
             return Stack(
               fit: StackFit.expand,
               children: [
