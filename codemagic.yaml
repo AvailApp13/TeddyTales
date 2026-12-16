@@ -413,3 +413,117 @@ workflows:
         notify:
           success: true
           failure: true
+
+  # TeddyTales Admin — отдельное приложение для команды (заказчик 16.12),
+  # только TestFlight, в App Store не подаётся. Код — admin_app/ в ветке
+  # admin-panel; запуск: Start new build → ветка admin-panel → «Admin →
+  # TestFlight». Что сделать один раз до первого запуска (заказчик):
+  #   1. App Store Connect → Apps → «+» → New App: iOS, имя «TeddyTales
+  #      Admin», Bundle ID com.teddytales.admin (появится в списке после
+  #      шага 0 ниже или после первого запуска этого сценария), SKU
+  #      teddytales-admin.
+  #   2. Числовой Apple ID нового приложения — в Codemagic, группа
+  #      `appstore`, переменная ADMIN_APP_STORE_APP_ID.
+  #   3. В TestFlight нового приложения — группа «Internal testers».
+  # Памятка — docs/admin/README.md.
+  ios-admin-testflight:
+    name: Admin → TestFlight
+    instance_type: mac_mini_m2
+    max_build_duration: 45
+    working_directory: admin_app
+
+    integrations:
+      app_store_connect: Codemagic Admin 2
+
+    environment:
+      flutter: *flutter_version
+      xcode: latest
+      cocoapods: default
+      groups:
+        - appstore
+      vars:
+        BUNDLE_ID: com.teddytales.admin
+
+    cache:
+      cache_paths:
+        - $HOME/.pub-cache
+
+    scripts:
+      - name: Зависимости
+        script: flutter pub get
+
+      - name: Анализ и тесты
+        script: |
+          flutter analyze
+          flutter test
+
+      - name: Номер сборки
+        # Как у игры: дата-время до секунды, больше любого прежнего номера.
+        script: |
+          set -e
+          if [ -z "$ADMIN_APP_STORE_APP_ID" ]; then
+            echo "Нет переменной ADMIN_APP_STORE_APP_ID (группа appstore) — номер возьму по времени"
+          fi
+          STAMP=$(date -u +%Y%m%d%H%M%S)
+          LATEST=""
+          if [ -n "$ADMIN_APP_STORE_APP_ID" ]; then
+            LATEST=$(app-store-connect get-latest-testflight-build-number \
+              "$ADMIN_APP_STORE_APP_ID" 2>/dev/null || echo "")
+          fi
+          echo "Последний в TestFlight: ${LATEST:-<нет>}; таймстамп: $STAMP"
+          if [ -n "$LATEST" ] && [ "$LATEST" -ge "$STAMP" ] 2>/dev/null; then
+            BUILD_NUMBER=$(($LATEST + 1))
+          else
+            BUILD_NUMBER=$STAMP
+          fi
+          echo "Номер этой сборки: $BUILD_NUMBER"
+          echo "BUILD_NUMBER=$BUILD_NUMBER" >> $CM_ENV
+
+      - name: Bundle ID в портале
+        # Создаёт com.teddytales.admin, если его ещё нет. Есть — ничего не
+        # трогает. Особых прав (вход через Apple, push) админке не нужно.
+        script: |
+          set -e
+          if app-store-connect list-bundle-ids --bundle-id-identifier "$BUNDLE_ID" 2>/dev/null \
+              | grep -q "$BUNDLE_ID"; then
+            echo "Bundle ID $BUNDLE_ID уже есть"
+          else
+            echo "Создаю Bundle ID $BUNDLE_ID"
+            app-store-connect bundle-ids create "$BUNDLE_ID" --name "TeddyTales Admin" --platform IOS
+          fi
+
+      - name: Профили подписи
+        # Тем же способом, что у игры (ios-testflight): ключ сертификата —
+        # CERTIFICATE_PRIVATE_KEY из группы appstore.
+        script: |
+          set -e
+          keychain initialize
+          app-store-connect fetch-signing-files "$BUNDLE_ID" \
+            --type IOS_APP_STORE --create
+          keychain add-certificates
+          xcode-project use-profiles
+
+      - name: Сборка ipa
+        script: |
+          flutter build ipa --release \
+            --build-number=$BUILD_NUMBER \
+            --export-options-plist=$HOME/export_options.plist
+
+    artifacts:
+      - build/ios/ipa/*.ipa
+      - /tmp/xcodebuild_logs/*.log
+
+    publishing:
+      app_store_connect:
+        auth: integration
+        submit_to_testflight: true
+        beta_groups:
+          - Internal testers
+        submit_to_app_store: false
+
+      email:
+        recipients:
+          - ru.life3@gmail.com
+        notify:
+          success: true
+          failure: true

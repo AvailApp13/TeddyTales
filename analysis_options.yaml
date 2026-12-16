@@ -1,5 +1,11 @@
 include: package:flutter_lints/flutter.yaml
 
+# Приложение TeddyTales Admin — отдельный пакет со своими зависимостями и
+# своей проверкой (`cd admin_app && flutter analyze`).
+analyzer:
+  exclude:
+    - admin_app/**
+
 linter:
   rules:
     - prefer_single_quotes
