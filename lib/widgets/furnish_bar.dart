@@ -83,9 +83,16 @@ class FurnishBar extends StatefulWidget {
   /// 10 стен и 10 полов). Стены и пол не вещь в слоте, а вся комната:
   /// выбрать их вслепую в магазине нельзя, поэтому здесь видны все, с ценой,
   /// и платный вариант сначала примеряется на комнате.
-  static List<ShopItem> surfaces(ItemKind kind) => [
+  ///
+  /// Скрытые в админке ([ItemOverrides]) — только у кого они уже есть.
+  static List<ShopItem> surfaces(
+    ItemKind kind, {
+    bool Function(String id)? owned,
+  }) => [
     for (final item in ItemCatalog.ofKind(kind))
-      if (item.photo) item,
+      if (item.photo &&
+          (!ItemOverrides.hiddenNow(item.id) || (owned?.call(item.id) ?? false)))
+        item,
   ];
 
   /// Высота карточки ленты. С 06.12 (U-49) название — в две строки
@@ -119,7 +126,7 @@ class _FurnishBarState extends State<FurnishBar> {
     };
     final surfaces = surfaceKind == null
         ? const <ShopItem>[]
-        : FurnishBar.surfaces(surfaceKind);
+        : FurnishBar.surfaces(surfaceKind, owned: widget.game.isOwned);
     // На планшете короткий ряд карточек — по середине, как вкладки над ним
     // (01.12: на iPad 13" правая треть ленты пустовала). Длинный ряд
     // листается, как раньше; телефон не меняется.

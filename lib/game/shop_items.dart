@@ -67,6 +67,44 @@ abstract final class ItemPrices {
   static void reset() => _prices = const {};
 }
 
+/// Показ вещей в магазине из админки (заказчик 16.12, 0046): настройка
+/// `item_overrides` в `game_config` — `{id: {hidden: true, from: 'ГГГГ-ММ-ДД',
+/// to: 'ГГГГ-ММ-ДД'}}`. Скрытая или вне дат вещь не продаётся; у кого она
+/// уже есть — остаётся в комнате и в ленте обустройства.
+abstract final class ItemOverrides {
+  static Map<String, ({bool hidden, DateTime? from, DateTime? to})> _rules =
+      const {};
+
+  static void apply(Map<String, dynamic> config) {
+    final raw = config['item_overrides'];
+    if (raw is! Map) return;
+    _rules = {
+      for (final e in raw.entries)
+        if (e.value is Map)
+          e.key.toString(): (
+            hidden: (e.value as Map)['hidden'] == true,
+            from: DateTime.tryParse('${(e.value as Map)['from'] ?? ''}'),
+            to: DateTime.tryParse('${(e.value as Map)['to'] ?? ''}'),
+          ),
+    };
+  }
+
+  /// Не продаётся сейчас: скрыта или вне дат показа ([to] — включительно).
+  static bool hiddenNow(String id, {DateTime? now}) {
+    final rule = _rules[id];
+    if (rule == null) return false;
+    if (rule.hidden) return true;
+    final day = now ?? DateTime.now();
+    final today = DateTime(day.year, day.month, day.day);
+    if (rule.from != null && today.isBefore(rule.from!)) return true;
+    if (rule.to != null && today.isAfter(rule.to!)) return true;
+    return false;
+  }
+
+  /// Забыть настройку сервера — для тестов.
+  static void reset() => _rules = const {};
+}
+
 /// Предмет игры.
 class ShopItem {
   const ShopItem({
@@ -151,9 +189,13 @@ class ShopItem {
   bool get isSurface => kind == ItemKind.wallpaper || kind == ItemKind.floor;
 
   /// Продаётся ли сейчас: есть картинка, а стены и пол — только когда их
-  /// выбор открыт ([kRoomSurfacesShown]).
+  /// выбор открыт ([kRoomSurfacesShown]); не скрыта в админке
+  /// ([ItemOverrides]).
   bool get onSale =>
-      photo && !withdrawn && (!isSurface || kRoomSurfacesShown);
+      photo &&
+      !withdrawn &&
+      (!isSurface || kRoomSurfacesShown) &&
+      !ItemOverrides.hiddenNow(id);
 
   /// Слой стены или пола игровой из 3D (`tool/nursery3d/compose.py`):
   /// стена — непрозрачная на весь кадр, пол — с прозрачностью по краям.
