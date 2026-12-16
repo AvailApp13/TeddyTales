@@ -27,7 +27,7 @@ import 'game/game_state.dart';
 import 'game/growth_steps.dart' show StageRewards;
 import 'game/pet_name.dart';
 import 'game/pet_profile.dart';
-import 'game/shop_items.dart' show ItemPrices;
+import 'game/shop_items.dart' show ItemOverrides, ItemPrices;
 import 'l10n/app_language.dart';
 import 'l10n/l10n.dart';
 import 'notifications/notification_service.dart';
@@ -38,6 +38,7 @@ import 'notifications/smart_texts.dart'
 import 'alarm/wake_alarm.dart';
 import 'audio/sounds.dart';
 import 'game/test_stubs.dart';
+import 'backend/telemetry.dart';
 import 'backend/web_host.dart';
 import 'game/first_run.dart';
 import 'game/photo_frame.dart';
@@ -53,6 +54,10 @@ import 'widgets/top_toast.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+
+  // Ошибки — в админку (заказчик 16.12, 0046): перехват с первого кадра,
+  // отправка — когда поднимется сервер. Игрок ничего не видит.
+  if (!kIsWeb) Telemetry.installErrorHooks();
 
   // Только вертикально — на телефонах и планшетах (заказчик 10.10: лёжа
   // комната и лента эмоций разъезжаются). То же в Info.plist и манифесте
@@ -81,8 +86,9 @@ Future<void> main() async {
   // поднялся рантайм — мишка покажет плейсхолдер, остальное живо.
   try {
     await RiveNative.init().timeout(const Duration(seconds: 5));
-  } on Object catch (error) {
+  } on Object catch (error, stack) {
     debugPrint('[TeddyTales] Rive runtime не инициализировался: $error');
+    Telemetry.report('rive', 'RiveNative.init: $error', stack);
   }
 
   // Прогресс поднимается до первого кадра: показать демонстрационные
@@ -90,6 +96,9 @@ Future<void> main() async {
   // пользователю чужими цифрами. Не вышло достучаться до сервера — идём
   // офлайн (КП 1.1), приложение открывается в любом случае.
   final boot = await Bootstrap.start();
+  if (boot.error != null) Telemetry.report('server', 'Bootstrap: ${boot.error}');
+  // Устройство, «в игре», время в приложении, страна и город — в админку.
+  unawaited(Telemetry.instance.attach());
 
   // Напоминания не обязательны для игры: не поднялись — она работает молча.
   final notifications = await NotificationService.create();
@@ -676,6 +685,8 @@ class _TeddyTalesAppState extends State<TeddyTalesApp> {
       // Порог сытости «Я сыт!» (`food_rules.refuse_at`; 0 — отказа нет).
       FoodRules.apply(config);
       ItemPrices.apply(config);
+      // Скрытые вещи и показ по датам — из админки (0046).
+      ItemOverrides.apply(config);
       // Монеты за новую стадию — в карточке анимации роста (ТЗ 5.6).
       StageRewards.apply(config);
       BearPhrases.applyServer(config[kPhrasesKey]);

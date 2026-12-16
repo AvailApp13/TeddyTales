@@ -9,6 +9,7 @@ import 'email_auth.dart';
 import '../game/referral_info.dart';
 import 'pet_snapshot.dart';
 import 'progress_store.dart';
+import 'telemetry.dart';
 
 /// Настройки подключения к бэкенду.
 ///
@@ -613,13 +614,22 @@ class SupabaseStore implements BootBackend {
       rethrow;
     } on PostgrestException catch (error) {
       // Сервер ответил отказом: код TT402 «не хватает монет» и прочие —
-      // по ним приложение отличает отказ от обрыва связи.
+      // по ним приложение отличает отказ от обрыва связи. Отказы игры (TT…)
+      // — не ошибки; остальное уходит в админку (0046).
+      if (!(error.code ?? '').startsWith('TT')) {
+        Telemetry.report('server', '$function: ${error.code} ${error.message}');
+      }
       throw ProgressStoreException(
         'Ошибка вызова $function',
         cause: error,
         code: error.code,
       );
-    } on Object catch (error) {
+    } on Object catch (error, stack) {
+      Telemetry.report(
+        Telemetry.classify(error.toString(), stack),
+        '$function: $error',
+        stack,
+      );
       throw ProgressStoreException('Ошибка вызова $function', cause: error);
     }
   }

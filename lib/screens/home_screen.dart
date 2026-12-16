@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 
+import '../backend/telemetry.dart';
 import '../bear/bear.dart';
 import '../bear/bear_accents.dart';
 import '../bear/rive_bear_trial.dart';
@@ -378,6 +379,8 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
       ..inBed = room == RoomKind.bedroom
       ..inKitchen = room == RoomKind.kitchen;
     _eatingTimer?.cancel();
+    // Комната — для ошибок в админке (где случилась).
+    Telemetry.screen = room.name;
     setState(() {
       _cameFrom = _room;
       _room = room;
