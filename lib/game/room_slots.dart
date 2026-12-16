@@ -254,6 +254,10 @@ const List<RoomSlot> nursery3dSlots = [
   // 07.12 (вариант А): полки — во всю ширину места 0,90 м, верх вровень с
   // картинами; место левее ещё на 11 см (x −0,20 м → u 708,2), картины
   // разведены: левая x −1,52 (u 386,0), правая x −0,95 (u 525,1).
+  //
+  // 16.12 (заказчик по снимку TestFlight, макет «А — ниже только две
+  // картины»): кольца показателей закрывали картины — места картин ниже на
+  // 0,34 м (z 1,95 → 1,61, точка y 0,249 → 0,299); полка на месте.
   RoomSlot(
     id: 'nursery.wall_shelf',
     room: RoomKind.nursery,
@@ -267,7 +271,7 @@ const List<RoomSlot> nursery3dSlots = [
     id: 'nursery.wall_pic_left',
     room: RoomKind.nursery,
     x: 0.410,
-    y: 0.249,
+    y: 0.299,
     fit: ItemFit.wall,
     metres: 0.55,
     maxMetres: 0.7,
@@ -276,7 +280,7 @@ const List<RoomSlot> nursery3dSlots = [
     id: 'nursery.wall_pic_right',
     room: RoomKind.nursery,
     x: 0.558,
-    y: 0.249,
+    y: 0.299,
     fit: ItemFit.wall,
     metres: 0.55,
     maxMetres: 0.7,

@@ -426,7 +426,7 @@
   "hit": "000000000007fe0003fffffc03fffffe03fffffe03fffffe03fffffe03fffffe03fffffe03fffffe03fffffe03fffffe03fffffe03fffffe03fffffe03fffffe03fffffe03fffffe03fffffe03fffffe03fffffe03fffffe03fffffe03fffffe03fffffe03fffffe03fffffe03fffffe03fffffe03fffffe01fffffc00000000",
   "rect": [
    0.31137,
-   0.20036,
+   0.24999,
    0.16897,
    0.09569
   ]
@@ -435,7 +435,7 @@
   "hit": "00000000003ffffc007ffffe00fffffe00fffffe00fffffe00fffffe00fffffe00fffffe00fffffe00fffffe00fffffe00fffffe00fffffe00fffffe00fffffe00fffffe00fffffe00fffffe00fffffe00fffffe00fffffe00fffffe00fffffe00fffffe00fffffe00fffffe00fffffe00fffffe007ffffe003ffffc00000000",
   "rect": [
    0.29012,
-   0.19617,
+   0.2458,
    0.19129,
    0.10407
   ]
@@ -444,7 +444,7 @@
   "hit": "00000000007ff8007ffffff8fffffffcfffffffcfffffffcfffffffcfffffff8fffffff8fffffff8fffffffcfffffffcfffffffcfffffffcfffffffcfffffffcfffffffcfffffffcfffffffcfffffffcfffffffcfffffffcfffffffcfffffffcfffffff8fffffffcfffffffcfffffffcfffffffcfffffffc7ffffef800000000",
   "rect": [
    0.49097,
-   0.20036,
+   0.24999,
    0.1424,
    0.09629
   ]
@@ -453,7 +453,7 @@
   "hit": "000000003fffffe07ffffff8fffffff8fffffffcfffffffcfffffffcfffffffcfffffffcfffffffcfffffffcfffffffcfffffffcfffffffcfffffffcfffffffcfffffffcfffffffcfffffffcfffffffcfffffffcfffffffcfffffffcfffffffcfffffffcfffffffcfffffffcfffffffcfffffff87ffffff83ffffff000000000",
   "rect": [
    0.4899,
-   0.19557,
+   0.2452,
    0.14453,
    0.10467
   ]
