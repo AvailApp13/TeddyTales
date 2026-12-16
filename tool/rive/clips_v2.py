@@ -169,8 +169,10 @@ EXPR = {
                 'cheek_sy': 0.02, 'bup': -0.5},
     'yawn_out': {'shut': 1.0, 'sarch': -1.5, 'sbold': 0.4, 'p_yawnlip': 0.6, 'h_gape': 0.25, 'w_gape': 0.6, 'chin': -3.0,
                  'jaw': -2.0, 'cheek': 1.0, 'bup': -0.5},
-    'sleepy': {'top': 0.88, 'tilt': -6.0, 'lidcap': 1.0, 'p_sleepy': 1.0},
-    'sleepy_heavy': {'top': 0.6, 'tilt': -3.5, 'lidcap': 1.0, 'p_sleepy': 0.6},
+    # сонные глаза — купол со срезом внизу, чуть крупнее открытых (п. 27,
+    # заказчик 16.12: щёлочка под верхним веком отвергнута; вариант Б — блик)
+    'sleepy': {'bcut': 1.0, 'wide': 0.08, 'bsx': 0.04, 'p_sleepy': 1.0},
+    'sleepy_heavy': {'bcut': 0.8, 'wide': 0.06, 'bsx': 0.03, 'p_sleepy': 0.6},
     'doze': {'shut': 1.0, 'stilt': 2.5, 'sbold': 0.25},
     'wake': {'wide': 0.06, 'bup': 1.5},
     # «Сон 1–3»: черта сна с ресничками, спокойный ∧ с мягкой вершиной
@@ -686,7 +688,7 @@ def yawn_keys():
     return [(0, 'calm'), (10, 'calm'), (28, 'yawn_start'), (44, 'yawn_in', EO), (74, 'yawn', EO), (80, Y_(0.96)),
             (86, 'yawn'), (92, Y_(0.96)), (98, 'yawn'), (104, Y_(0.94)), (120, 'yawn'), (148, 'yawn_out', EI),
             (166, 'doze'), (176, ('doze', {'shut': 0.5, 'stilt': 1.0}), EO),
-            (188, ('sleepy', {'top': 0.45, 'lidcap': 0.5, 'p_sleepy': 0.4}), EO)]
+            (188, ('sleepy', {'bcut': 0.6, 'wide': 0.05, 'bsx': 0.02, 'p_sleepy': 0.4}), EO)]
 
 
 def yawn_body(e):
@@ -706,9 +708,9 @@ def yawn_body(e):
 def sleepy_keys():
     """«Сонный», 3,5 с: веки тяжелеют → щель «/ \» под светлым веком →
     задремал (черта уголками вверх) → вздрогнул → открыл глаза."""
-    return [(0, 'calm'), (8, 'calm'), (40, 'sleepy_heavy', EO), (84, ('sleepy_heavy', {'top': 0.7})), (106, 'sleepy', EI),
+    return [(0, 'calm'), (8, 'calm'), (40, 'sleepy_heavy', EO), (84, ('sleepy_heavy', {'bcut': 0.9})), (106, 'sleepy', EI),
             (118, ('doze', {'shut': 0.6, 'stilt': 1.5})), (126, 'doze'), (140, 'doze'), (150, ('doze', {'shut': 0.3}), EO),
-            (158, 'wake', EO), (174, ('sleepy_heavy', {'top': 0.2, 'p_sleepy': 0.3})), (196, 'sleepy_heavy')]
+            (158, 'wake', EO), (174, ('sleepy_heavy', {'bcut': 0.3, 'wide': 0.02, 'bsx': 0.01, 'p_sleepy': 0.3})), (196, 'sleepy_heavy')]
 
 
 C0, T_CHEW = 30, 36
@@ -885,17 +887,20 @@ def sad_loop_mod():
 
 
 def sleepy_loop():
-    """«Покой: сонный» — тяжёлые веки, медленные моргания-дрёмы, зевок «U»."""
+    """«Покой: сонный» — глаза-купола со срезом внизу (п. 27), медленные
+    моргания-дрёмы, зевок «U»."""
     nod = lambda t: rr.mbump(t, 300, 70)
     slow = lambda t: rr.mbump(t, 150, 38) + rr.mbump(t, 440, 44)
     yw = lambda t: rr.mbump(t, 540, 72)
     ye = lambda t: min(1.0, yw(t) / 0.5)
     close = lambda t: min(1.0, slow(t) + ye(t))
-    ex = {'top': 1.0, 'tilt': -6.0, 'lidcap': 1.0, 'p_sleepy': 1.0, 'shut': 1.0, 'stilt': 2.5, 'sbold': 1.0, 'sarch': -3.0,
+    ex = {'bcut': 1.0, 'wide': 0.08, 'bsx': 0.04, 'p_sleepy': 1.0, 'shut': 1.0, 'stilt': 2.5, 'sbold': 1.0, 'sarch': -3.0,
           'p_yawnlip': 1.0, 'h_gape': 1.0, 'w_gape': 1.0, 'chin': -14.0, 'jaw': -10.0, 'cheek': 2.5, 'cheek_sy': 0.04,
           'bup': -1.5}
-    mod = {'top': lambda t: 0.6 + 0.28 * nod(t), 'tilt': lambda t: (0.6 + 0.4 * nod(t)) * (1 - close(t)),
-           'lidcap': lambda t: 1 - close(t), 'p_sleepy': lambda t: (0.6 + 0.4 * nod(t)) * (1 - min(1.0, yw(t) / 0.3)),
+    # сонные глаза — купол со срезом внизу (п. 27): клюёт носом — купол чуть
+    # ниже; дрёма и зевок закрывают глаза чертой, как были
+    mod = {'bcut': lambda t: 0.85 + 0.15 * nod(t), 'wide': lambda t: 1 - close(t), 'bsx': lambda t: 1 - close(t),
+           'p_sleepy': lambda t: (0.6 + 0.4 * nod(t)) * (1 - min(1.0, yw(t) / 0.3)),
            'shut': close, 'stilt': lambda t: slow(t) * (1 - ye(t)), 'sbold': lambda t: 0.25 * slow(t) + 0.75 * yw(t),
            'sarch': yw, 'cheek': yw, 'cheek_sy': yw, 'bup': yw, 'chin': yw, 'jaw': yw,
            'p_yawnlip': lambda t: min(1.0, yw(t) / 0.3), 'h_gape': lambda t: max(0.0, (yw(t) - 0.25) / 0.75),

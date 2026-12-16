@@ -12,7 +12,8 @@
 //
 // Параметры адреса: hero=boy|girl, bare=1 — ванная без малыша (фон),
 // key=00ff00 — малыш на сплошном фоне этого цвета (вырезка хромакеем), на
-// том же месте, что на коврике.
+// том же месте, что на коврике; look=newborn — новорождённый (иначе малыш
+// стадии 2), room=nursery — место и рост малыша, как в игровой.
 // Из страницы: ttShow('laugh') — эмоция по имени [BearFace]; ttPotty() —
 // «Горшок» (п. 26: горшок вырастает, малыш садится, «Смех», уходит в пол).
 import 'dart:js_interop';
@@ -53,6 +54,8 @@ class _BathFramesState extends State<_BathFrames> {
   late final BearSkin _hero;
   late final bool _bare;
   late final Color? _key;
+  late final BabyLook _look;
+  late final RoomKind _room;
   int _potty = 0;
 
   @override
@@ -61,6 +64,8 @@ class _BathFramesState extends State<_BathFrames> {
     final q = Uri.base.queryParameters;
     _hero = q['hero'] == 'girl' ? BearSkin.girl : BearSkin.boy;
     _bare = q['bare'] == '1';
+    _look = q['look'] == 'newborn' ? BabyLook.newborn : BabyLook.sitting;
+    _room = q['room'] == 'nursery' ? RoomKind.nursery : RoomKind.bath;
     final key = q['key'];
     _key = key == null ? null : Color(0xFF000000 | int.parse(key, radix: 16));
     globalContext.setProperty(
@@ -88,7 +93,7 @@ class _BathFramesState extends State<_BathFrames> {
           builder: (context, c) {
             final frame = RoomFrame.of(
               Size(c.maxWidth, c.maxHeight),
-              RoomKind.bath,
+              _key == null ? RoomKind.bath : _room,
             );
             if (_key case final key?) {
               return Stack(
@@ -97,7 +102,7 @@ class _BathFramesState extends State<_BathFrames> {
                   ColoredBox(color: key),
                   Positioned.fill(
                     child: NurseryBaby(
-                      look: BabyLook.sitting,
+                      look: _look,
                       skin: _hero,
                       frame: frame,
                       cue: _cue,

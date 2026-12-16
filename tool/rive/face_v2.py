@@ -964,6 +964,11 @@ SHUT_DY, SHUT_HALF = 4.5, 20.0
 # срез бусины веком («Грусть», «Огорчение», «Плач», «Злость»): край — прямая
 # через кости lc_<s>o/i на ±CUT_HALF; в покое на CUT_REST над серединой глаза
 CUT_HALF, CUT_REST = 30.0, 22.0
+# сонные глаза — купол со срезом внизу (п. 27, заказчик 16.12, вариант Б):
+# низ клип-пути бусины — прямая через кости lb_<s>o/i; в покое на BCUT_REST
+# под серединой глаза (ниже щеки бусины не видно), при bcut 1 — на BCUT_ON:
+# купол высотой 0,61 ширины, как в макете `27-1-sleepy-eyes-mock.jpg`
+BCUT_REST, BCUT_ON = 45.0, 4.9
 # реснички-бахрома от нижнего края черты: (сдвиг от середины наружу, длина,
 # наклон наружу, °); мальчик — шесть по всей черте, девочка — три снаружи
 LASHES = ((-14, 2.5, 5), (-8, 3.0, 10), (-2, 3.5, 15), (4, 4.0, 20), (10, 4.5, 25), (16, 4.0, 30))
@@ -1365,12 +1370,22 @@ def parts(ctx):
         # срез бусины веком: клип-путь обёртки — прямая через кости lc_<s>o/i
         # сверху, ниже — до щеки; в покое край на CUT_REST над серединой глаза
         o_x, i_x = cx - toward * CUT_HALF, cx + toward * CUT_HALF
-        clip_pts = [(o_x, cy - CUT_REST), (i_x, cy - CUT_REST), (i_x, cy + 45.0), (o_x, cy + 45.0)]
+        clip_pts = [(o_x, cy - CUT_REST), (i_x, cy - CUT_REST), (i_x, cy + BCUT_REST), (o_x, cy + BCUT_REST)]
         clip_w = {clip_pts[0]: {f'lc_{s}o': 1.0}, clip_pts[1]: {f'lc_{s}i': 1.0},
-                  clip_pts[2]: {'face': 1.0}, clip_pts[3]: {'face': 1.0}}
+                  clip_pts[2]: {f'lb_{s}i': 1.0}, clip_pts[3]: {f'lb_{s}o': 1.0}}
         clipper = vec.shape(f'cut_{s}', clip_pts, weights=lambda x, y, lk=clip_w: lk[(x, y)], closed=True, **gcommon)
         gaze.append(clipper)
         ET.SubElement(wrap, 'ClippingShape', {'sourceId': clipper.get('id'), 'name': 'cut', 'id': nid()})
+        # светлая кромка под ровным срезом сонного купола — над бусиной, на
+        # костях нижнего среза (в покое — под глазом и прозрачна)
+        brim = ET.Element('Node', {'x': '0', 'y': '0', 'opacity': '0', 'name': f'face_brim_{s}', 'id': nid()})
+        rim_y = cy + BCUT_REST + 1.2
+        rim_pts = [(cx - toward * 15.5, rim_y), (cx + toward * 15.5, rim_y)]
+        rim_w = {rim_pts[0]: {f'lb_{s}o': 1.0}, rim_pts[1]: {f'lb_{s}i': 1.0}}
+        brim.append(vec.shape('brim', rim_pts, weights=lambda x, y, lk=rim_w: lk[(x, y)],
+                              stroke=(1.6, G.get('brim_rgb', '#fff7ea'), 1.0), **gcommon))
+        gaze.insert(list(gaze).index(wrap) + 1, brim)
+        rr.E_IDS[f'face_brim_{s}'] = brim.get('id')
         # под бусиной: тяжёлое светлое веко («Сонливость 2») и белок («Сомнение 1»)
         at = list(gaze).index(wrap) + 1
         arc = [(cx + 20 * math.cos(f), cy + 12 - 24 * math.sin(f)) for f in [math.pi * (1 - i / 20) for i in range(21)]]
@@ -1568,6 +1583,9 @@ def install(geom):
         # срез бусины веком: прямая через две кости над глазом
         for p, dx in (('o', -toward * CUT_HALF), ('i', toward * CUT_HALF)):
             rr.CHAIN.append((f'lc_{s}{p}', 'face', (x + dx, y - CUT_REST), (x + dx, y - CUT_REST - 10)))
+        # сонный купол: срез бусины снизу — прямая через две кости под глазом
+        for p, dx in (('o', -toward * CUT_HALF), ('i', toward * CUT_HALF)):
+            rr.CHAIN.append((f'lb_{s}{p}', 'face', (x + dx, y + BCUT_REST), (x + dx, y + BCUT_REST - 10)))
     rr.CHAIN.append(('d_tongue', 'mouth_d', (jx, jy + 19.0), (jx + 20, jy + 19.0)))
     rr.HOOKS.extend([seam, parts, prune_layers])
     # сердце и его отсвет — с телом: на кухне и в кровати гаснут вместе
@@ -2043,6 +2061,12 @@ def channels(ex):
             down = (CUT_REST - rr.BEAD_H) * min(1.0, cut / 0.01) + 2 * rr.BEAD_H * cut
             out[(f'lc_{s}o', X)] = -(down - CUT_HALF * slant)
             out[(f'lc_{s}i', X)] = -(down + CUT_HALF * slant)
+        # сонный купол (п. 27): низ среза — ровная прямая вверх к BCUT_ON
+        bcut = min(1.0, _side(ex, 'bcut', s))
+        if bcut:
+            out[(f'lb_{s}o', X)] = (BCUT_REST - BCUT_ON) * bcut
+            out[(f'lb_{s}i', X)] = (BCUT_REST - BCUT_ON) * bcut
+        out[(f'face_brim_{s}', OP)] = 0.45 * min(1.0, max(0.0, (bcut - 0.5) / 0.4)) * bead
         if _side(ex, 'ulid', s):                  # мех верхнего века наползает
             out[(f'ulid_{s}', X)] = _side(ex, 'ulid', s)
         # черта сна: прогиб (sarch), наклон (stilt, slant), толщина (sbold);
@@ -2106,7 +2130,8 @@ def family(name):
     """К какой части лица относится канал (для `reface`); None — тело."""
     if name in ('bead_l', 'bead_r', 'sock_l', 'sock_r', 'eye_l', 'eye_r', 'lid_l', 'lid_r', 'ulid_l', 'ulid_r',
                 'face_shut', 'face_blink', 'face_happy', 'face_surprised') or name.startswith(
-                    ('arc_', 'face_arc_', 'face_wet_', 'face_rim_', 'face_lash_', 'shut_', 'lc_', 'face_pool_',
+                    ('arc_', 'face_arc_', 'face_wet_', 'face_rim_', 'face_lash_', 'shut_', 'lc_', 'lb_',
+                     'face_brim_', 'face_pool_',
                      'face_white_', 'face_dull_', 'face_olash_', 'face_lidcap_', 'face_beadfade_', 'es_', 'ea_', 'el_')):
         # face_happy, face_surprised — глаза прежнего лица девочки и
         # удивления (картинки поверх глаз): в наборе глаз клипа (О1)
