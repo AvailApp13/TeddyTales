@@ -10,6 +10,7 @@ import '../bear/bear_rig_spec.dart';
 import '../bear/rive_bear_trial.dart';
 import '../game/baby_look.dart';
 import '../game/bath_layers.dart';
+import '../game/bath_potty.dart';
 import '../game/room_camera.dart'
     show grownBearScale, kFirstStepsGrownBearScale;
 import '../game/rig_clips.dart';
@@ -314,7 +315,21 @@ class BathScene extends StatefulWidget {
     this.overKpShown = kOverKpShown,
     this.babyLook,
     this.tubScale = 1,
+    this.potty = 0,
+    this.onPottyCredit,
+    this.onPottyDone,
   });
+
+  /// Счётчик «Горшок» (п. 26, заказчик 16.12; [BathPotty]): вырос —
+  /// малыш стадии 2 садится на горшок. Только при [babyLook] «сидит» и
+  /// когда купания нет; пока сценка идёт, новые нажатия не считаются.
+  final int potty;
+
+  /// Сценка на «Смехе» — гигиена (тем же уходом, что подгузник).
+  final VoidCallback? onPottyCredit;
+
+  /// Горшок ушёл в пол — кнопка свободна.
+  final VoidCallback? onPottyDone;
 
   /// Купание малыша стадии 2 (КП 4.3, 5.2; заказчик 12.12: «Да, делай
   /// купание малыша» — по раскадровке `docs/baby-stage.md`, «Купание малыша
@@ -597,6 +612,7 @@ class BathScene extends StatefulWidget {
   static const Key curtainKey = ValueKey('bath-curtain');
   static const Key sinkKey = ValueKey('bath-sink');
   static const Key toiletKey = ValueKey('bath-toilet');
+  static const Key pottyKey = ValueKey('bath-potty');
   static const Key rugKey = ValueKey('bath-rug');
   static const Key fxKey = ValueKey('bath-fx');
 
@@ -1026,7 +1042,124 @@ class _BathSceneState extends State<BathScene>
   @override
   void didUpdateWidget(BathScene old) {
     super.didUpdateWidget(old);
-    if (widget.run != old.run && !_busy) _start();
+    if (widget.run != old.run && !_busy && _pottyMs == null) _start();
+    if (widget.potty != old.potty &&
+        !_busy &&
+        _pottyMs == null &&
+        widget.babyLook == BabyLook.sitting) {
+      _startPotty();
+    }
+  }
+
+  /// Сценка горшка идёт: миллисекунды от нажатия; `null` — горшка нет.
+  double? _pottyMs;
+  final ValueNotifier<double> _pottyScale = ValueNotifier(0);
+  final ValueNotifier<double> _babyLift = ValueNotifier(0);
+  final ValueNotifier<double> _babyShadow = ValueNotifier(1);
+  bool _pottyListen = false;
+  bool _pottyLaugh = false;
+  bool _pottyAway = false;
+
+  void _startPotty() {
+    _pottyMs = 0;
+    _pottyListen = _pottyLaugh = _pottyAway = false;
+    if (!_still) _pottySparks(up: false);
+    if (!_ticker.isActive) {
+      _last = Duration.zero;
+      _ticker.start();
+    }
+  }
+
+  /// Горшок на коврике ростом [scale]: дно всё время на полу — растёт и
+  /// уходит в пол вокруг середины низа дна ([BathPotty.base]).
+  Widget _potty(Rect frame, double scale) {
+    final layer = BathPotty.of(_babySkin);
+    final rect = BathRoom.place(frame, layer.rect);
+    final base = _pottyPoint(BathPotty.base.dx, BathPotty.base.dy);
+    return Positioned.fromRect(
+      key: BathScene.pottyKey,
+      rect: rect,
+      child: IgnorePointer(
+        child: Transform.scale(
+          scale: scale,
+          alignment: Alignment(
+            (base.dx - rect.left) / rect.width * 2 - 1,
+            (base.dy - rect.top) / rect.height * 2 - 1,
+          ),
+          child: Image.asset(
+            layer.asset,
+            fit: BoxFit.fill,
+            gaplessPlayback: true,
+            excludeFromSemantics: true,
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// Точка кадра 941 × 1672 на сцене.
+  Offset _pottyPoint(double x, double y) =>
+      _frameRect.topLeft +
+      Offset(x * _frameRect.width / 941, y * _frameRect.height / 1672);
+
+  /// Искорки: вокруг дна на коврике (горшок появляется и уходит) или
+  /// вверх вокруг малыша («Смех»).
+  void _pottySparks({required bool up}) {
+    final u = _unit;
+    const ring = [
+      (300.0, 1430.0, 22.0),
+      (640.0, 1420.0, 18.0),
+      (250.0, 1330.0, 14.0),
+      (690.0, 1320.0, 16.0),
+      (470.0, 1480.0, 15.0),
+      (340.0, 1480.0, 12.0),
+      (600.0, 1475.0, 12.0),
+    ];
+    const rise = [
+      (300.0, 1060.0, 20.0),
+      (640.0, 1000.0, 24.0),
+      (250.0, 1180.0, 14.0),
+      (700.0, 1140.0, 16.0),
+      (560.0, 900.0, 14.0),
+      (380.0, 930.0, 13.0),
+    ];
+    for (final (i, (x, y, r)) in (up ? rise : ring).indexed) {
+      _fx.spark(_pottyPoint(x, y), r: r * u, delay: i * 0.05);
+    }
+  }
+
+  /// Шаг сценки горшка ([BathPotty]): рост, подъём малыша, эмоции, гигиена.
+  void _pottyStep(double dt) {
+    final ms = _pottyMs;
+    if (ms == null) return;
+    final now = ms + dt * 1000;
+    _pottyMs = now;
+    final scale = BathPotty.scaleAt(now);
+    _pottyScale.value = scale;
+    _babyLift.value =
+        BathPotty.lift(scale, _babySkin) * _frameRect.height / 1672;
+    _babyShadow.value = (1 - scale * 2).clamp(0.0, 1.0);
+    if (!_pottyListen && now >= BathPotty.listenAt) {
+      _pottyListen = true;
+      widget.cue.show(BearFace.bonusListen);
+    }
+    if (!_pottyLaugh && now >= BathPotty.laughAt) {
+      _pottyLaugh = true;
+      widget.cue.show(BearFace.laugh);
+      if (!_still) _pottySparks(up: true);
+      widget.onPottyCredit?.call();
+    }
+    if (!_pottyAway && now >= BathPotty.awayAt) {
+      _pottyAway = true;
+      if (!_still) _pottySparks(up: false);
+    }
+    if (now >= BathPotty.length) {
+      _pottyMs = null;
+      _pottyScale.value = 0;
+      _babyLift.value = 0;
+      _babyShadow.value = 1;
+      widget.onPottyDone?.call();
+    }
   }
 
   @override
@@ -1034,7 +1167,7 @@ class _BathSceneState extends State<BathScene>
     // Сцену сняли посреди купания — сказать главному экрану после кадра:
     // сейчас дерево перестраивается.
     final abort = widget.onAbort;
-    if (_busy && abort != null) {
+    if ((_busy || _pottyMs != null) && abort != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) => abort());
     }
     for (final (stream, listener) in _streams) {
@@ -1046,6 +1179,9 @@ class _BathSceneState extends State<BathScene>
     _brush.dispose();
     _foam.dispose();
     _art.dispose();
+    _pottyScale.dispose();
+    _babyLift.dispose();
+    _babyShadow.dispose();
     _fx.dispose();
     super.dispose();
   }
@@ -1117,6 +1253,7 @@ class _BathSceneState extends State<BathScene>
     _stepT += dt;
     if (_inTub) _tubT += dt;
     _faces(dt);
+    _pottyStep(dt);
     _advance();
     _brushNow();
     _fx.step(dt, _particlesOn);
@@ -1124,7 +1261,7 @@ class _BathSceneState extends State<BathScene>
     _sway.value = _swayNow();
     _foamClock += dt;
     _foam.value = (t: _foamClock, level: _foamLevel(), brushX: _brushX());
-    if (!_busy && _fx.idle) _ticker.stop();
+    if (!_busy && _fx.idle && _pottyMs == null) _ticker.stop();
   }
 
   bool get _particlesOn => !_still;
@@ -1793,7 +1930,9 @@ class _BathSceneState extends State<BathScene>
                   cue: widget.cue,
                   mood: _busy ? BearMood.happy : widget.mood,
                   trait: widget.trait,
-                  holdStill: _busy,
+                  holdStill: _busy || _pottyMs != null,
+                  lift: _babyLift,
+                  shadow: _babyShadow,
                   onTap: widget.onTap,
                   onDone: () {
                     if (!_inTub) _bearDone();
@@ -1898,6 +2037,13 @@ class _BathSceneState extends State<BathScene>
         BathRoom.layer(frame, bathFrontToilet, key: BathScene.toiletKey),
         if (bathRug case final rug?)
           BathRoom.layer(frame, rug, key: BathScene.rugKey),
+        // горшок малыша (п. 26) — на коврике, под малышом
+        if (baby == BabyLook.sitting)
+          ValueListenableBuilder<double>(
+            valueListenable: _pottyScale,
+            builder: (context, scale, _) =>
+                scale <= 0 ? const SizedBox.shrink() : _potty(frame, scale),
+          ),
         if (baby != null) rugBear else if (!_inTub) bear,
         Positioned.fill(
           key: BathScene.fxKey,

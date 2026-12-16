@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../bear/baby_idle.dart';
@@ -51,6 +52,8 @@ class NurseryBaby extends StatefulWidget {
     this.holdStill = false,
     this.probe = '',
     this.skin = BearSkin.boy,
+    this.lift,
+    this.shadow,
   });
 
   final BabyLook look;
@@ -69,6 +72,14 @@ class NurseryBaby extends StatefulWidget {
   /// Голова своих движений не начинает ([RiveBearTrial.holdStill]): идёт
   /// сцена вокруг малыша — смена подгузника в ванной (`BathBaby`).
   final bool holdStill;
+
+  /// Подъём тела и головы вверх, px сцены (горшок в ванной, `BathPotty`):
+  /// тень остаётся на полу. `null` — на месте.
+  final ValueListenable<double>? lift;
+
+  /// Прозрачность тени на полу (1 — как всегда): под горшком тень тает,
+  /// иначе легла бы на него. `null` — как всегда.
+  final ValueListenable<double>? shadow;
 
   /// Съёмка замеров (`kBabyProbe`): `head` — одна голова крупно на
   /// пурпурном фоне, `check` — малыш на пурпурном фоне без комнаты.
@@ -174,6 +185,29 @@ class _NurseryBabyState extends State<NurseryBaby> {
     touch: _touch,
   );
 
+  /// Тело и голова подняты на [NurseryBaby.lift] (тень — нет).
+  Widget _lifted(Widget child) => switch (widget.lift) {
+    null => child,
+    final lift => ValueListenableBuilder<double>(
+      valueListenable: lift,
+      child: child,
+      builder: (context, l, child) => l == 0
+          ? child!
+          : Transform.translate(offset: Offset(0, -l), child: child),
+    ),
+  };
+
+  /// Тень на полу — с прозрачностью [NurseryBaby.shadow].
+  Widget _fade(Widget child) => switch (widget.shadow) {
+    null => child,
+    final shadow => ValueListenableBuilder<double>(
+      valueListenable: shadow,
+      child: child,
+      builder: (context, o, child) =>
+          o >= 1 ? child! : Opacity(opacity: o.clamp(0.0, 1.0), child: child),
+    ),
+  };
+
   /// Тело и тень проявляются, когда голова готова ([_headReady]).
   Widget _withHead(Widget child) => AnimatedOpacity(
     opacity: _headReady ? 1 : 0,
@@ -202,37 +236,41 @@ class _NurseryBabyState extends State<NurseryBaby> {
               rect: rect,
               child: IgnorePointer(
                 child: _withHead(
-                  Image.asset(
-                    BabyBody.sitShadowAssetOf(widget.skin),
-                    fit: BoxFit.fill,
+                  _fade(
+                    Image.asset(
+                      BabyBody.sitShadowAssetOf(widget.skin),
+                      fit: BoxFit.fill,
+                    ),
                   ),
                 ),
               ),
             ),
             Positioned.fromRect(
               rect: rect,
-              child: FigureHit.mask(
-                mask: widget.skin == BearSkin.girl
-                    ? babySitGirlFigure
-                    : babySitFigure,
-                child: GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTap: _touchBody,
-                  child: _withHead(
-                    ValueListenableBuilder<double>(
-                      valueListenable: _breath,
-                      builder: (context, b, child) =>
-                          BabyBody.sitBody(breath: b, child: child!),
-                      child: Image.asset(
-                        BabyBody.sitAssetOf(widget.skin),
-                        fit: BoxFit.fill,
+              child: _lifted(
+                FigureHit.mask(
+                  mask: widget.skin == BearSkin.girl
+                      ? babySitGirlFigure
+                      : babySitFigure,
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: _touchBody,
+                    child: _withHead(
+                      ValueListenableBuilder<double>(
+                        valueListenable: _breath,
+                        builder: (context, b, child) =>
+                            BabyBody.sitBody(breath: b, child: child!),
+                        child: Image.asset(
+                          BabyBody.sitAssetOf(widget.skin),
+                          fit: BoxFit.fill,
+                        ),
                       ),
                     ),
                   ),
                 ),
               ),
             ),
-            Positioned.fromRect(rect: head, child: _head()),
+            Positioned.fromRect(rect: head, child: _lifted(_head())),
           ],
         );
       },

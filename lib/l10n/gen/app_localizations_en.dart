@@ -2741,4 +2741,7 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get photoFrameError =>
       'Couldn\'t open the camera or the photo. Try again';
+
+  @override
+  String get bathActionPotty => 'Potty';
 }

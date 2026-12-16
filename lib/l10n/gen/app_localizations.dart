@@ -4785,6 +4785,12 @@ abstract class AppLocalizations {
   /// In ru, this message translates to:
   /// **'Не получилось открыть камеру или фото. Попробуй ещё раз'**
   String get photoFrameError;
+
+  /// Кнопка ванной у малыша стадии 2: горшок (п. 26, заказчик 16.12)
+  ///
+  /// In ru, this message translates to:
+  /// **'Горшок'**
+  String get bathActionPotty;
 }
 
 class _AppLocalizationsDelegate

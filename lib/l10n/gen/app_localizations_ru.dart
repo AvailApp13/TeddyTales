@@ -2748,4 +2748,7 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get photoFrameError =>
       'Не получилось открыть камеру или фото. Попробуй ещё раз';
+
+  @override
+  String get bathActionPotty => 'Горшок';
 }

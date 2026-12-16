@@ -13,7 +13,8 @@
 // Параметры адреса: hero=boy|girl, bare=1 — ванная без малыша (фон),
 // key=00ff00 — малыш на сплошном фоне этого цвета (вырезка хромакеем), на
 // том же месте, что на коврике.
-// Из страницы: ttShow('laugh') — эмоция по имени [BearFace].
+// Из страницы: ttShow('laugh') — эмоция по имени [BearFace]; ttPotty() —
+// «Горшок» (п. 26: горшок вырастает, малыш садится, «Смех», уходит в пол).
 import 'dart:js_interop';
 import 'dart:js_interop_unsafe';
 
@@ -52,6 +53,7 @@ class _BathFramesState extends State<_BathFrames> {
   late final BearSkin _hero;
   late final bool _bare;
   late final Color? _key;
+  int _potty = 0;
 
   @override
   void initState() {
@@ -69,6 +71,10 @@ class _BathFramesState extends State<_BathFrames> {
             .firstOrNull;
         if (face != null) _cue.show(face);
       }).toJS,
+    );
+    globalContext.setProperty(
+      'ttPotty'.toJS,
+      (() => setState(() => _potty++)).toJS,
     );
   }
 
@@ -118,6 +124,7 @@ class _BathFramesState extends State<_BathFrames> {
                     skin: _hero,
                     babyLook: BabyLook.sitting,
                     tubScale: BabyBody.headScale,
+                    potty: _potty,
                   ),
               ],
             );

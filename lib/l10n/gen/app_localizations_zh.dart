@@ -2591,4 +2591,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get photoFrameError => '没能打开相机或照片，再试一次吧';
+
+  @override
+  String get bathActionPotty => '小马桶';
 }

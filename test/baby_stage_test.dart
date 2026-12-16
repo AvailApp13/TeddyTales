@@ -86,20 +86,31 @@ void main() {
       },
     );
 
-    test('ванная: у новорождённого только «Подгузник», «В туалет» нет', () {
+    test('ванная: у новорождённого «Подгузник», у малыша — и «Горшок»', () {
       // Заказчик 06.12: U-48 — «Искупаться» у новорождённого спрятана;
-      // U-26 — «В туалет» спрятана у всех (туалета в ТЗ нет).
+      // U-26 — «В туалет» спрятана у всех (туалета в ТЗ нет). 16.12
+      // (п. 26): малышу стадии 2 — «Горшок»; «большой мишка» — позже.
       expect(bathButtons(BearStage.newborn), [BathButton.diaper]);
-      for (final stage in BearStage.values.skip(1)) {
+      expect(bathButtons(BearStage.crawling), [
+        BathButton.wash,
+        BathButton.potty,
+      ]);
+      for (final stage in BearStage.values.skip(2)) {
         expect(bathButtons(stage), [BathButton.wash], reason: '$stage');
       }
       List<BathButton> of(BearSkin hero, BearStage server) =>
           bathButtons(buttonStage(hero: hero, server: server));
       expect(of(BearSkin.boy, BearStage.newborn), [BathButton.diaper]);
-      expect(of(BearSkin.boy, BearStage.crawling), [BathButton.wash]);
+      expect(of(BearSkin.boy, BearStage.crawling), [
+        BathButton.wash,
+        BathButton.potty,
+      ]);
       // девочка — как мальчик (12.12): у новорождённой «Подгузник»
       expect(of(BearSkin.girl, BearStage.newborn), [BathButton.diaper]);
-      expect(of(BearSkin.girl, BearStage.crawling), [BathButton.wash]);
+      expect(of(BearSkin.girl, BearStage.crawling), [
+        BathButton.wash,
+        BathButton.potty,
+      ]);
     });
 
     test('кнопки мальчика без плитки — по стадии сервера', () {

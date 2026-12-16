@@ -196,6 +196,7 @@ STYLE_CHECK = [
 # Новое 16.12 (заказчик): своё фото в рамке (п. 24) и надписи игровой от
 # лица мишки (п. 25: 小熊 → 我, к игроку — 你). Вычитать в первую очередь.
 NEW_1612 = [
+    'bathActionPotty',
     'photoFrameTitle',
     'photoFrameCamera',
     'photoFrameGallery',

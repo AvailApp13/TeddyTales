@@ -65,15 +65,22 @@ enum BathButton {
 
   /// «Подгузник» — смена подгузника новорождённому.
   diaper,
+
+  /// «Горшок» — малышу стадии 2 (п. 26, заказчик 16.12; `BathPotty`).
+  potty,
 }
 
 /// Кнопки ванной у стадии кнопок [stage] ([buttonStage]). Заказчик 06.12:
 /// у новорождённого только «Подгузник» — «Искупаться» у него лишь
 /// отказывала, купания на стадии 1 по ТЗ 5 нет (U-48); «В туалет» спрятана
-/// у всех — туалета в ТЗ нет (U-26). Остальным — «Искупаться».
-List<BathButton> bathButtons(BearStage stage) => stage == BearStage.newborn
-    ? const [BathButton.diaper]
-    : const [BathButton.wash];
+/// у всех — туалета в ТЗ нет (U-26). Остальным — «Искупаться». Малышу
+/// стадии 2 с 16.12 ещё «Горшок» (заказчик: горшок малышам, которые сидят;
+/// «большой мишка» — позже; сверх ТЗ — решение заказчика).
+List<BathButton> bathButtons(BearStage stage) => switch (stage) {
+  BearStage.newborn => const [BathButton.diaper],
+  BearStage.crawling => const [BathButton.wash, BathButton.potty],
+  _ => const [BathButton.wash],
+};
 
 /// Что делает «Искупаться» в ванной.
 enum WashReply {

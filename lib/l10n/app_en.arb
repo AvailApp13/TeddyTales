@@ -990,5 +990,6 @@
   "photoFrameRetake": "Retake",
   "photoFrameDone": "Done",
   "photoFrameSaved": "What a photo! Now it's in my frame",
-  "photoFrameError": "Couldn't open the camera or the photo. Try again"
+  "photoFrameError": "Couldn't open the camera or the photo. Try again",
+  "bathActionPotty": "Potty"
 }
