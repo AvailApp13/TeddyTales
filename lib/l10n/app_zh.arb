@@ -1039,5 +1039,16 @@
   "testStageTileShowBaby": "显示\n宝宝",
   "testStageTileShowFirstSteps": "显示\n蹒跚学步",
   "testStageTileShowGrowing": "显示\n成长期",
-  "testStageTileShowAdult": "显示\n成年"
+  "testStageTileShowAdult": "显示\n成年",
+  "photoFrameTitle": "相框里放自己的照片",
+  "photoFrameCamera": "拍照",
+  "photoFrameGallery": "从相册选择",
+  "photoFrameReset": "恢复原图",
+  "photoFrameResetDone": "相框已恢复原图",
+  "photoFrameHint": "拖动和放大照片",
+  "photoFrameHintSub": "网格内的部分会放进相框",
+  "photoFrameRetake": "重拍",
+  "photoFrameDone": "完成",
+  "photoFrameSaved": "照片已放进相框！",
+  "photoFrameError": "无法打开相机或照片"
 }

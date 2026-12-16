@@ -4719,6 +4719,72 @@ abstract class AppLocalizations {
   /// In ru, this message translates to:
   /// **'показать\nвзрослого'**
   String get testStageTileShowAdult;
+
+  /// Подпись над кнопками фото в окне рамки «мишка с сердцем» (п. 24, 16.12)
+  ///
+  /// In ru, this message translates to:
+  /// **'Своё фото в рамке'**
+  String get photoFrameTitle;
+
+  /// Кнопка: снять фото камерой для рамки
+  ///
+  /// In ru, this message translates to:
+  /// **'Снять фото'**
+  String get photoFrameCamera;
+
+  /// Кнопка: взять фото из галереи для рамки
+  ///
+  /// In ru, this message translates to:
+  /// **'Выбрать из галереи'**
+  String get photoFrameGallery;
+
+  /// Кнопка: убрать своё фото, вернуть картинку рамки
+  ///
+  /// In ru, this message translates to:
+  /// **'Вернуть картинку'**
+  String get photoFrameReset;
+
+  /// Уведомление после «Вернуть картинку»
+  ///
+  /// In ru, this message translates to:
+  /// **'В рамке снова её картинка'**
+  String get photoFrameResetDone;
+
+  /// Подсказка на экране подгонки фото по сетке
+  ///
+  /// In ru, this message translates to:
+  /// **'Двигайте и увеличивайте фото'**
+  String get photoFrameHint;
+
+  /// Вторая строка подсказки на экране подгонки
+  ///
+  /// In ru, this message translates to:
+  /// **'В рамку попадёт то, что внутри сетки'**
+  String get photoFrameHintSub;
+
+  /// Кнопка экрана подгонки: снять заново
+  ///
+  /// In ru, this message translates to:
+  /// **'Переснять'**
+  String get photoFrameRetake;
+
+  /// Кнопка экрана подгонки: поставить фото в рамку
+  ///
+  /// In ru, this message translates to:
+  /// **'Готово'**
+  String get photoFrameDone;
+
+  /// Уведомление: фото встало в рамку
+  ///
+  /// In ru, this message translates to:
+  /// **'Фото в рамке!'**
+  String get photoFrameSaved;
+
+  /// Уведомление: камера или галерея не открылись (нет доступа)
+  ///
+  /// In ru, this message translates to:
+  /// **'Не удалось открыть камеру или фото'**
+  String get photoFrameError;
 }
 
 class _AppLocalizationsDelegate

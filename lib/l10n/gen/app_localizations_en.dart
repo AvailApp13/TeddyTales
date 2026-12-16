@@ -2706,4 +2706,37 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get testStageTileShowAdult => 'show\ngrown-up';
+
+  @override
+  String get photoFrameTitle => 'Your photo in the frame';
+
+  @override
+  String get photoFrameCamera => 'Take a photo';
+
+  @override
+  String get photoFrameGallery => 'Choose from gallery';
+
+  @override
+  String get photoFrameReset => 'Bring back the picture';
+
+  @override
+  String get photoFrameResetDone => 'The frame has its picture again';
+
+  @override
+  String get photoFrameHint => 'Move and zoom the photo';
+
+  @override
+  String get photoFrameHintSub => 'What is inside the grid goes into the frame';
+
+  @override
+  String get photoFrameRetake => 'Retake';
+
+  @override
+  String get photoFrameDone => 'Done';
+
+  @override
+  String get photoFrameSaved => 'Your photo is in the frame!';
+
+  @override
+  String get photoFrameError => 'Could not open the camera or the photo';
 }

@@ -38,6 +38,8 @@ dependencies:
   # Версия и номер сборки в настройках (КП 14.2) — из самой сборки:
   # CFBundleVersion на iPhone, versionCode на Android, version.json в вебе.
   package_info_plus: ^10.2.2
+  image_picker: ^1.2.4
+  path_provider: ^2.1.6
 
 dev_dependencies:
   flutter_test:

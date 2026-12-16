@@ -19,6 +19,10 @@
 		<string>ru</string>
 		<string>zh-Hans</string>
 	</array>
+	<key>NSCameraUsageDescription</key>
+	<string>To take a photo for the picture frame in your bear's room. The photo stays on this phone.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>To choose a photo for the picture frame in your bear's room. The photo stays on this phone.</string>
 	<key>NSAlarmKitUsageDescription</key>
 	<string>To wake you up together with your bear at the time you choose.</string>
 	<key>CFBundleDisplayName</key>

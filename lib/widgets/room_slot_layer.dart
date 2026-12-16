@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -7,6 +8,7 @@ import '../game/game_state.dart';
 import '../game/hit_mask.dart';
 import '../game/item_metrics.dart';
 import '../game/item_shapes.dart';
+import '../game/photo_frame.dart';
 import '../game/play_toy.dart';
 import '../game/room_kind.dart';
 import '../game/room_render.dart';
@@ -17,6 +19,7 @@ import '../l10n/l10n.dart';
 import '../game/room_camera.dart';
 import '../theme/app_colors.dart';
 import 'item_picture.dart';
+import 'photo_frame_picture.dart';
 import 'play_scene.dart';
 
 /// По какую сторону от мишки лежит место.
@@ -439,6 +442,10 @@ class RoomSlotLayer extends StatelessWidget {
                 layer: render == null
                     ? null
                     : roomRenderAsset(slot.id, item.id),
+                // Своё фото в окне рамки «мишка с сердцем» (п. 24, 16.12).
+                photoWindow: render != null && item.id == PhotoFrame.itemId
+                    ? PhotoFrame.layerWindow[slot.id]
+                    : null,
                 // Нажимается только сама вещь — не тень и не прозрачные
                 // углы картинки (заказчик 09.10: нажатие по комоду
                 // открывало кресло).
@@ -480,9 +487,14 @@ class _FilledSlot extends StatelessWidget {
     this.shape,
     this.replaceable = false,
     this.hop,
+    this.photoWindow,
   });
 
   final ShopItem item;
+
+  /// Окно рамки в слое (доли слоя) и его скругление (доля ширины слоя):
+  /// сюда встаёт своё фото игрока ([PhotoFrame]); `null` — вещь не рамка.
+  final (Rect, double)? photoWindow;
 
   /// Игрушка в «Поиграть»: прыжок поверх прежней картинки ([PlayToyHop]).
   final Widget Function(Widget still)? hop;
@@ -494,9 +506,40 @@ class _FilledSlot extends StatelessWidget {
   final HitMask? shape;
 
   Widget _picture() {
-    final still = layer == null
+    final Widget base = layer == null
         ? ItemPicture(item: item)
         : Image.asset(layer!, fit: BoxFit.fill, gaplessPlayback: true);
+    final window = photoWindow;
+    final still = window == null
+        ? base
+        : ValueListenableBuilder<File?>(
+            valueListenable: PhotoFrame.photo,
+            child: base,
+            builder: (context, file, base) => file == null
+                ? base!
+                : LayoutBuilder(
+                    builder: (context, c) {
+                      final (rect, radius) = window;
+                      return Stack(
+                        fit: StackFit.expand,
+                        children: [
+                          base!,
+                          Positioned(
+                            left: rect.left * c.maxWidth,
+                            top: rect.top * c.maxHeight,
+                            width: rect.width * c.maxWidth,
+                            height: rect.height * c.maxHeight,
+                            child: PhotoFramePicture(
+                              key: ValueKey(file.path),
+                              file: file,
+                              radius: radius * c.maxWidth,
+                            ),
+                          ),
+                        ],
+                      );
+                    },
+                  ),
+          );
     return hop == null ? still : hop!(still);
   }
 

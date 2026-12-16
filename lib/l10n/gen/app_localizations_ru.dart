@@ -2713,4 +2713,37 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get testStageTileShowAdult => 'показать\nвзрослого';
+
+  @override
+  String get photoFrameTitle => 'Своё фото в рамке';
+
+  @override
+  String get photoFrameCamera => 'Снять фото';
+
+  @override
+  String get photoFrameGallery => 'Выбрать из галереи';
+
+  @override
+  String get photoFrameReset => 'Вернуть картинку';
+
+  @override
+  String get photoFrameResetDone => 'В рамке снова её картинка';
+
+  @override
+  String get photoFrameHint => 'Двигайте и увеличивайте фото';
+
+  @override
+  String get photoFrameHintSub => 'В рамку попадёт то, что внутри сетки';
+
+  @override
+  String get photoFrameRetake => 'Переснять';
+
+  @override
+  String get photoFrameDone => 'Готово';
+
+  @override
+  String get photoFrameSaved => 'Фото в рамке!';
+
+  @override
+  String get photoFrameError => 'Не удалось открыть камеру или фото';
 }

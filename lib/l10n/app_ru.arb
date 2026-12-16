@@ -1807,5 +1807,49 @@
   "testStageTileShowAdult": "показать\nвзрослого",
   "@testStageTileShowAdult": {
     "description": "Подпись плитки стадии: кого покажет тап."
+  },
+  "photoFrameTitle": "Своё фото в рамке",
+  "@photoFrameTitle": {
+    "description": "Подпись над кнопками фото в окне рамки «мишка с сердцем» (п. 24, 16.12)"
+  },
+  "photoFrameCamera": "Снять фото",
+  "@photoFrameCamera": {
+    "description": "Кнопка: снять фото камерой для рамки"
+  },
+  "photoFrameGallery": "Выбрать из галереи",
+  "@photoFrameGallery": {
+    "description": "Кнопка: взять фото из галереи для рамки"
+  },
+  "photoFrameReset": "Вернуть картинку",
+  "@photoFrameReset": {
+    "description": "Кнопка: убрать своё фото, вернуть картинку рамки"
+  },
+  "photoFrameResetDone": "В рамке снова её картинка",
+  "@photoFrameResetDone": {
+    "description": "Уведомление после «Вернуть картинку»"
+  },
+  "photoFrameHint": "Двигайте и увеличивайте фото",
+  "@photoFrameHint": {
+    "description": "Подсказка на экране подгонки фото по сетке"
+  },
+  "photoFrameHintSub": "В рамку попадёт то, что внутри сетки",
+  "@photoFrameHintSub": {
+    "description": "Вторая строка подсказки на экране подгонки"
+  },
+  "photoFrameRetake": "Переснять",
+  "@photoFrameRetake": {
+    "description": "Кнопка экрана подгонки: снять заново"
+  },
+  "photoFrameDone": "Готово",
+  "@photoFrameDone": {
+    "description": "Кнопка экрана подгонки: поставить фото в рамку"
+  },
+  "photoFrameSaved": "Фото в рамке!",
+  "@photoFrameSaved": {
+    "description": "Уведомление: фото встало в рамку"
+  },
+  "photoFrameError": "Не удалось открыть камеру или фото",
+  "@photoFrameError": {
+    "description": "Уведомление: камера или галерея не открылись (нет доступа)"
   }
 }

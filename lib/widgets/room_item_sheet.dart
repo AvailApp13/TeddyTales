@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../game/game_state.dart';
+import '../game/photo_frame.dart';
 import '../game/room_slots.dart';
 import '../game/shop_items.dart';
 import '../l10n/catalog_l10n.dart';
@@ -8,6 +9,7 @@ import '../l10n/l10n.dart';
 import '../theme/app_colors.dart';
 import 'glass_panel.dart';
 import 'item_picture.dart';
+import 'photo_frame_crop.dart';
 import 'purchase_confirm.dart';
 import 'scene_label.dart';
 import 'top_toast.dart';
@@ -87,11 +89,33 @@ class _SlotSheet extends StatelessWidget {
     );
   }
 
+  /// Своё фото в рамку (п. 24, 16.12): окно вещи закрывается, дальше —
+  /// камера или галерея и подгонка по сетке.
+  void _photo(BuildContext context, PhotoFrameSource source) {
+    final nav = Navigator.of(context);
+    final toasts = topToasts(context);
+    final l10n = context.l10n;
+    nav.pop();
+    pickPhotoForFrame(nav: nav, toasts: toasts, l10n: l10n, source: source);
+  }
+
+  void _photoReset(BuildContext context) {
+    final toasts = topToasts(context);
+    final l10n = context.l10n;
+    Navigator.of(context).pop();
+    PhotoFrame.clear();
+    toasts.show(l10n.photoFrameResetDone);
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final standing = game.itemInSlot(slot.id);
     final stage = game.bear.state.stage;
+    // Рамка «мишка с сердцем» на стене — в неё можно поставить своё фото.
+    final photoFrame =
+        standing == PhotoFrame.itemId &&
+        PhotoFrame.layerWindow.containsKey(slot.id);
 
     // Что сюда становится: вещи подходящих категорий, кроме той, что уже
     // стоит здесь, и кроме тех, что заняты другими местами. Вещь не может
@@ -134,6 +158,42 @@ class _SlotSheet extends StatelessWidget {
             const GlassCloseButton(),
           ],
         ),
+        if (photoFrame) ...[
+          const SizedBox(height: 14),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: SceneLabel(
+              text: l10n.photoFrameTitle,
+              size: 12.5,
+              weight: 800,
+              padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 4),
+            ),
+          ),
+          const SizedBox(height: 8),
+          GlassButton(
+            key: const ValueKey('photo-frame-camera'),
+            icon: Icons.photo_camera_rounded,
+            label: l10n.photoFrameCamera,
+            primary: true,
+            onPressed: () => _photo(context, PhotoFrameSource.camera),
+          ),
+          const SizedBox(height: 8),
+          GlassButton(
+            key: const ValueKey('photo-frame-gallery'),
+            icon: Icons.photo_library_rounded,
+            label: l10n.photoFrameGallery,
+            onPressed: () => _photo(context, PhotoFrameSource.gallery),
+          ),
+          if (PhotoFrame.photo.value != null) ...[
+            const SizedBox(height: 8),
+            GlassButton(
+              key: const ValueKey('photo-frame-reset'),
+              icon: Icons.undo_rounded,
+              label: l10n.photoFrameReset,
+              onPressed: () => _photoReset(context),
+            ),
+          ],
+        ],
         if (standing != null) ...[
           const SizedBox(height: 14),
           GlassButton(

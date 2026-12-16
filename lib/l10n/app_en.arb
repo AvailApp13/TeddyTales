@@ -979,5 +979,16 @@
   "testStageTileShowBaby": "show\nbaby",
   "testStageTileShowFirstSteps": "show\nfirst steps",
   "testStageTileShowGrowing": "show\ngrowing up",
-  "testStageTileShowAdult": "show\ngrown-up"
+  "testStageTileShowAdult": "show\ngrown-up",
+  "photoFrameTitle": "Your photo in the frame",
+  "photoFrameCamera": "Take a photo",
+  "photoFrameGallery": "Choose from gallery",
+  "photoFrameReset": "Bring back the picture",
+  "photoFrameResetDone": "The frame has its picture again",
+  "photoFrameHint": "Move and zoom the photo",
+  "photoFrameHintSub": "What is inside the grid goes into the frame",
+  "photoFrameRetake": "Retake",
+  "photoFrameDone": "Done",
+  "photoFrameSaved": "Your photo is in the frame!",
+  "photoFrameError": "Could not open the camera or the photo"
 }

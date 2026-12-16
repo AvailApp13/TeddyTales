@@ -40,6 +40,7 @@ import 'audio/sounds.dart';
 import 'game/test_stubs.dart';
 import 'backend/web_host.dart';
 import 'game/first_run.dart';
+import 'game/photo_frame.dart';
 import 'game/last_visit.dart';
 import 'widgets/birth_intro.dart';
 import 'widgets/rename_pet_dialog.dart';
@@ -499,6 +500,8 @@ class _TeddyTalesAppState extends State<TeddyTalesApp> {
     if (late && _online) return;
     _online = true;
     _serverSnapshot = snapshot;
+    // Своё фото в рамке — этого мишки на этом телефоне (п. 24, 16.12).
+    unawaited(PhotoFrame.load(_petKey));
     if (late) {
       // Рост, сон, подарок дня и задания уже применил мост (`_apply`).
       // «Гостил у бабушки» приходит только с этим ответом — показать его.
@@ -586,6 +589,9 @@ class _TeddyTalesAppState extends State<TeddyTalesApp> {
             : null,
       )
       ..onSettingsChanged = _saveSettings;
+    // Своё фото в рамке «мишка с сердцем» хранится только на телефоне
+    // (п. 24, решение заказчика 16.12).
+    unawaited(PhotoFrame.load(_petKey));
     // Обращение к полю поднимает `late final` и включает подписку на
     // действия. Без этой строки мост создался бы только при первом
     // обращении из разметки, то есть никогда.

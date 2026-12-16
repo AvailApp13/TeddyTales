@@ -2558,4 +2558,37 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get testStageTileShowAdult => '显示\n成年';
+
+  @override
+  String get photoFrameTitle => '相框里放自己的照片';
+
+  @override
+  String get photoFrameCamera => '拍照';
+
+  @override
+  String get photoFrameGallery => '从相册选择';
+
+  @override
+  String get photoFrameReset => '恢复原图';
+
+  @override
+  String get photoFrameResetDone => '相框已恢复原图';
+
+  @override
+  String get photoFrameHint => '拖动和放大照片';
+
+  @override
+  String get photoFrameHintSub => '网格内的部分会放进相框';
+
+  @override
+  String get photoFrameRetake => '重拍';
+
+  @override
+  String get photoFrameDone => '完成';
+
+  @override
+  String get photoFrameSaved => '照片已放进相框！';
+
+  @override
+  String get photoFrameError => '无法打开相机或照片';
 }
