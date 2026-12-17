@@ -10,6 +10,7 @@ import '../theme/app_colors.dart';
 import '../l10n/food_l10n.dart';
 import '../l10n/l10n.dart';
 import 'scene_label.dart';
+import 'food_image.dart';
 
 /// Готовые блюда прямо на столе кухни — дугой, с прокруткой по кругу.
 ///
@@ -338,12 +339,10 @@ class _DishPlatesState<T extends TablePlate> extends State<DishPlates<T>>
                         child: Transform.rotate(
                           angle: p.tilt,
                           alignment: Alignment.bottomCenter,
-                          child: Image.asset(
+                          child: FoodImage(
                             dishes[p.index].image,
                             key: ValueKey('$tag-${dishes[p.index].id}'),
-                            fit: BoxFit.contain,
-                            alignment: Alignment.bottomCenter,
-                            filterQuality: FilterQuality.medium,
+                            emoji: _emojiOf(dishes[p.index]),
                             gaplessPlayback: true,
                           ),
                         ),
@@ -1132,3 +1131,10 @@ class _StepDot extends StatelessWidget {
     );
   }
 }
+
+/// Значок тарелки — на случай, если её картинка из сети не загрузилась.
+String? _emojiOf(TablePlate plate) => switch (plate) {
+  Dish(:final emoji) => emoji,
+  Recipe(:final emoji) => emoji,
+  _ => null,
+};

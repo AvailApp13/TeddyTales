@@ -98,6 +98,7 @@ import 'profile_screen.dart';
 import 'settings_screen.dart';
 import 'shop_screen.dart';
 import '../widgets/top_toast.dart';
+import '../widgets/food_image.dart';
 
 /// Что стало с будильником, на [time] (прежний — [previous]) — текст
 /// уведомления сверху. На планшете — «планшета», не «телефона» (заказчик
@@ -2121,9 +2122,44 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
   late final AnimationController _closeGap;
 
   /// Вход на кухню — перед мишкой паста (или первое, что осталось).
+  ///
+  /// Кухня из админки (17.12): пришла с сервера — встаёт здесь, при смене
+  /// комнаты, а не под рукой на открытой кухне; стол и рецепты
+  /// пересчитываются, картинки из сети подгружаются заранее.
   void _resetArc() {
+    FoodCatalog.open = _room == RoomKind.kitchen;
+    if (_room == RoomKind.kitchen) {
+      FoodCatalog.adoptPending();
+      _table = [
+        for (final dish in FoodCatalog.dishes)
+          if (!_eaten.isEaten(dish.id)) dish,
+      ];
+      final sandwich = FoodCatalog.recipes.indexWhere((r) => r.id == 'sandwich');
+      _recipeArc.reset(
+        count: FoodCatalog.recipes.length,
+        current: sandwich < 0 ? 0 : sandwich,
+      );
+      _precacheKitchen();
+    }
     final pasta = _table.indexWhere((d) => d.id == 'pasta');
     _dishArc.reset(count: _table.length, current: pasta < 0 ? 0 : pasta);
+  }
+
+  /// Картинки блюд и продуктов из админки — до того, как их подадут на стол.
+  void _precacheKitchen() {
+    final paths = {
+      for (final d in FoodCatalog.dishes) d.image,
+      for (final r in FoodCatalog.recipes) ...[
+        r.image,
+        for (final i in r.allChoices) i.image,
+      ],
+    };
+    for (final path in paths) {
+      if (!isNetworkImage(path)) continue;
+      unawaited(
+        precacheImage(FoodImage.provider(path), context, onError: (_, _) {}),
+      );
+    }
   }
 
   void _toggleDishes() {

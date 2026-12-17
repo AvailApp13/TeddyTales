@@ -95,6 +95,10 @@ Future<void> main() async {
   // значения, а через секунду подменить их настоящими — значит мигнуть
   // пользователю чужими цифрами. Не вышло достучаться до сервера — идём
   // офлайн (КП 1.1), приложение открывается в любом случае.
+  // Кухня из админки, сохранённая в прошлый раз, — до первого кадра игры:
+  // без сети стол тот же, что был с сервера (17.12).
+  await FoodCatalog.loadCached();
+
   final boot = await Bootstrap.start();
   if (boot.error != null) Telemetry.report('server', 'Bootstrap: ${boot.error}');
   // Устройство, «в игре», время в приложении, страна и город — в админку.
@@ -687,6 +691,8 @@ class _TeddyTalesAppState extends State<TeddyTalesApp> {
       ItemPrices.apply(config);
       // Скрытые вещи и показ по датам — из админки (0046).
       ItemOverrides.apply(config);
+      // Кухня из админки: блюда, рецепты, продукты (0047, 17.12).
+      FoodCatalog.apply(config);
       // Монеты за новую стадию — в карточке анимации роста (ТЗ 5.6).
       StageRewards.apply(config);
       BearPhrases.applyServer(config[kPhrasesKey]);

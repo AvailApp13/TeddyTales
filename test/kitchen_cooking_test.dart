@@ -53,7 +53,7 @@ void main() {
       tester,
     ) async {
       phone(tester);
-      const recipes = FoodCatalog.recipes;
+      final recipes = FoodCatalog.recipes;
       final arc = DishArc(
         count: recipes.length,
         initial: recipes.indexWhere((r) => r.id == 'sandwich'),

@@ -10,6 +10,7 @@ import '../l10n/l10n.dart';
 import 'dish_carousel.dart';
 import 'paw_zone.dart';
 import 'scene_label.dart';
+import 'food_image.dart';
 
 /// Готовка прямо на кухне, без шторки (вариант A, утверждён заказчиком
 /// 24.09).
@@ -401,9 +402,7 @@ class _KitchenCookingState extends State<KitchenCooking>
     }
     final slot = (right - left) / n;
     final box = math.min(40 * scale, slot * 0.86);
-    final names = [
-      for (final i in _order) ingredientName(l10n, _choices[i]),
-    ];
+    final names = [for (final i in _order) ingredientName(l10n, _choices[i])];
     final widths = [
       for (final name in names) _labelWidth(name, labelSize, padX),
     ];
@@ -547,17 +546,10 @@ class _KitchenCookingState extends State<KitchenCooking>
                 child: Transform.scale(
                   scale: grow,
                   alignment: Alignment.bottomCenter,
-                  child: Image.asset(
+                  child: FoodImage(
                     ingredient.image,
-                    fit: BoxFit.contain,
-                    alignment: Alignment.bottomCenter,
-                    filterQuality: FilterQuality.medium,
-                    // ⚠ Картинки новых продуктов (рецепты Ирины, 28.09) ещё
-                    // рисуются в Higgsfield — пока на их месте значок.
-                    errorBuilder: (_, _, _) => FittedBox(
-                      alignment: Alignment.bottomCenter,
-                      child: Text(ingredient.emoji),
-                    ),
+                    // Картинки продукта нет или не загрузилась — значок.
+                    emoji: ingredient.emoji,
                   ),
                 ),
               ),
@@ -645,12 +637,10 @@ class _KitchenCookingState extends State<KitchenCooking>
                 fit: StackFit.expand,
                 children: [
                   CustomPaint(painter: _PlateShadow(scale: scale)),
-                  Image.asset(
+                  FoodImage(
                     _recipe.image,
                     key: ValueKey('cook-dish-${_recipe.id}'),
-                    fit: BoxFit.contain,
-                    alignment: Alignment.bottomCenter,
-                    filterQuality: FilterQuality.medium,
+                    emoji: _recipe.emoji,
                   ),
                 ],
               ),

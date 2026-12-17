@@ -2754,4 +2754,9 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get bathActionToilet => 'В туалет';
+
+  @override
+  String cravingAny(String dish) {
+    return 'Моё любимое — $dish! Можно?';
+  }
 }

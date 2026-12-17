@@ -12,7 +12,12 @@ import '../game/food.dart';
 import 'gen/app_localizations.dart';
 
 /// Название готового блюда по [Dish.id].
-String dishName(AppLocalizations l10n, String id) => switch (id) {
+///
+/// Кухня с сервера (админка, 17.12) — её название на языке игрока.
+String dishName(AppLocalizations l10n, String id) =>
+    FoodCatalog.dishNameIn(id, l10n.localeName) ?? _dishNameBuiltIn(l10n, id);
+
+String _dishNameBuiltIn(AppLocalizations l10n, String id) => switch (id) {
   'porridge' => l10n.dishPorridge,
   'soup' => l10n.dishSoup,
   'sandwich' => l10n.dishSandwich,
@@ -29,22 +34,31 @@ String dishName(AppLocalizations l10n, String id) => switch (id) {
 /// Короткое описание блюда для табло на скатерти (заказчик 24.09):
 /// «Паста — с томатным соусом». Нет ключа — пустая строка, табло покажет
 /// одно название.
-String dishDescription(AppLocalizations l10n, String id) => switch (id) {
-  'porridge' => l10n.dishDescPorridge,
-  'soup' => l10n.dishDescSoup,
-  'sandwich' => l10n.dishDescSandwich,
-  'fruit' => l10n.dishDescFruit,
-  'fish' => l10n.dishDescFish,
-  'cookie' => l10n.dishDescCookie,
-  'salad' => l10n.dishDescSalad,
-  'pasta' => l10n.dishDescPasta,
-  'omelette' => l10n.dishDescOmelette,
-  'chicken' => l10n.dishDescChicken,
-  _ => '',
-};
+String dishDescription(AppLocalizations l10n, String id) =>
+    FoodCatalog.dishDescriptionIn(id, l10n.localeName) ??
+    _dishDescriptionBuiltIn(l10n, id);
+
+String _dishDescriptionBuiltIn(AppLocalizations l10n, String id) =>
+    switch (id) {
+      'porridge' => l10n.dishDescPorridge,
+      'soup' => l10n.dishDescSoup,
+      'sandwich' => l10n.dishDescSandwich,
+      'fruit' => l10n.dishDescFruit,
+      'fish' => l10n.dishDescFish,
+      'cookie' => l10n.dishDescCookie,
+      'salad' => l10n.dishDescSalad,
+      'pasta' => l10n.dishDescPasta,
+      'omelette' => l10n.dishDescOmelette,
+      'chicken' => l10n.dishDescChicken,
+      _ => '',
+    };
 
 /// Название рецепта по [Recipe.id].
-String recipeName(AppLocalizations l10n, String id) => switch (id) {
+String recipeName(AppLocalizations l10n, String id) =>
+    FoodCatalog.recipeNameIn(id, l10n.localeName) ??
+    _recipeNameBuiltIn(l10n, id);
+
+String _recipeNameBuiltIn(AppLocalizations l10n, String id) => switch (id) {
   'cookie' => l10n.recipeCookie,
   'sandwich' => l10n.recipeSandwich,
   'fruit_salad' => l10n.recipeFruitSalad,
@@ -58,6 +72,10 @@ String recipeName(AppLocalizations l10n, String id) => switch (id) {
 /// У [Ingredient] нет id, поэтому ключ подбирается по эталонному русскому
 /// [Ingredient.title] из каталога.
 String ingredientName(AppLocalizations l10n, Ingredient ingredient) =>
+    kitchenName(ingredient.names, l10n.localeName) ??
+    _ingredientNameBuiltIn(l10n, ingredient);
+
+String _ingredientNameBuiltIn(AppLocalizations l10n, Ingredient ingredient) =>
     switch (ingredient.title) {
       'Мука' => l10n.ingredientFlour,
       'Сахар' => l10n.ingredientSugar,
@@ -136,5 +154,9 @@ String? cravingText(AppLocalizations l10n, BearTrait trait, String dish) =>
       (BearTrait.reserved, 'fruit') => l10n.cravingReservedFruit,
       (BearTrait.reserved, 'cookie') => l10n.cravingReservedCookie,
       (BearTrait.reserved, 'soup') => l10n.cravingReservedSoup,
+      // Любимое, отмеченное в админке (17.12), без своей фразы.
+      _ when FoodCatalog.favourites(trait).contains(dish) => l10n.cravingAny(
+        dishName(l10n, dish),
+      ),
       _ => null,
     };

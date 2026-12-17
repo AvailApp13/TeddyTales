@@ -4797,6 +4797,12 @@ abstract class AppLocalizations {
   /// In ru, this message translates to:
   /// **'В туалет'**
   String get bathActionToilet;
+
+  /// Мишка просит любимое блюдо, отмеченное в админке, у которого нет своей фразы (17.12).
+  ///
+  /// In ru, this message translates to:
+  /// **'Моё любимое — {dish}! Можно?'**
+  String cravingAny(String dish);
 }
 
 class _AppLocalizationsDelegate

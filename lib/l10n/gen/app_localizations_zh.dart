@@ -2597,4 +2597,9 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get bathActionToilet => '上厕所';
+
+  @override
+  String cravingAny(String dish) {
+    return '我最爱的是$dish！可以吃吗？';
+  }
 }

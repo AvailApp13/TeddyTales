@@ -16,7 +16,7 @@ import 'package:teddy_tales/widgets/kitchen_scene.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  const dishes = FoodCatalog.dishes;
+  final dishes = FoodCatalog.dishes;
   final pasta = dishes.indexWhere((d) => d.id == 'pasta');
 
   // Кадр кухни 941 × 1672 в уменьшенном виде — влезает в тестовый экран.

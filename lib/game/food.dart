@@ -1,7 +1,11 @@
 /// Еда: 10 готовых блюд и 5 рецептов с мини-играми (КП 8).
 library;
 
+import 'dart:async';
+import 'dart:convert';
 import 'dart:math';
+
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../bear/bear_rig_spec.dart' show BearTrait;
 
@@ -88,6 +92,28 @@ abstract final class FoodRules {
   static void reset() => _refuseAt = 0;
 }
 
+/// Название на языке игрока из названий кухни с сервера (`{ru, en, zh}`);
+/// `null` — названий нет, берётся из переводов приложения.
+String? kitchenName(Map<String, String>? names, String locale) {
+  if (names == null) return null;
+  final lang = locale.split(RegExp('[_-]')).first;
+  final text = names[lang] ?? names['ru'];
+  return (text == null || text.trim().isEmpty) ? null : text;
+}
+
+/// Картинка кухни по ссылке с сервера: `asset:<путь под
+/// assets/rooms/kitchen/>` — встроенная в игру, `https://…` — загруженная
+/// из админки в хранилище `kitchen` (заказчик 17.12).
+String kitchenImage(String ref) {
+  if (ref.startsWith('http://') || ref.startsWith('https://')) return ref;
+  final path = ref.startsWith('asset:') ? ref.substring(6) : ref;
+  return 'assets/rooms/kitchen/$path';
+}
+
+/// Картинка из сети, а не из сборки.
+bool isNetworkImage(String path) =>
+    path.startsWith('http://') || path.startsWith('https://');
+
 /// Готовое блюдо из вкладки «Готовые блюда» (КП 8.2).
 class Dish implements TablePlate {
   const Dish({
@@ -96,6 +122,10 @@ class Dish implements TablePlate {
     required this.title,
     required int price,
     required double foodGain,
+    this.names,
+    this.descriptions,
+    this.imageRef,
+    this.likes,
   }) : _price = price,
        _foodGain = foodGain;
 
@@ -103,6 +133,16 @@ class Dish implements TablePlate {
   final String id;
   final String emoji;
   final String title;
+
+  /// Названия и описания на трёх языках — у блюд с сервера (админка).
+  final Map<String, String>? names;
+  final Map<String, String>? descriptions;
+
+  /// Картинка с сервера ([kitchenImage]); `null` — встроенная по [id].
+  final String? imageRef;
+
+  /// У каких характеров это любимое блюдо (с сервера).
+  final List<String>? likes;
 
   final int _price;
   final double _foodGain;
@@ -118,20 +158,36 @@ class Dish implements TablePlate {
   /// Картинка блюда для стола на кухне: тарелка без фона, в стиле и
   /// ракурсе кухни (Higgsfield, 24.09).
   @override
-  String get image => 'assets/rooms/kitchen/dishes/$id.webp';
+  String get image => imageRef != null
+      ? kitchenImage(imageRef!)
+      : 'assets/rooms/kitchen/dishes/$id.webp';
 }
 
 /// Ингредиент мини-игры готовки.
 class Ingredient {
-  const Ingredient(this.id, this.emoji, this.title);
+  const Ingredient(
+    this.id,
+    this.emoji,
+    this.title, {
+    this.names,
+    this.imageRef,
+  });
 
   final String id;
   final String emoji;
   final String title;
 
+  /// Названия на трёх языках — у продуктов с сервера (админка).
+  final Map<String, String>? names;
+
+  /// Картинка с сервера ([kitchenImage]); `null` — встроенная по [id].
+  final String? imageRef;
+
   /// Картинка продукта под столом кухни (Higgsfield, 24.09; заказчик
   /// утвердил все 23).
-  String get image => 'assets/rooms/kitchen/ingredients/$id.webp';
+  String get image => imageRef != null
+      ? kitchenImage(imageRef!)
+      : 'assets/rooms/kitchen/ingredients/$id.webp';
 }
 
 /// Рецепт из вкладки «Приготовить» (КП 8.3, 8.5).
@@ -145,8 +201,16 @@ class Recipe implements TablePlate {
     required double foodGain,
     required this.steps,
     required this.distractors,
+    this.names,
+    this.imageRef,
   }) : _reward = reward,
        _foodGain = foodGain;
+
+  /// Названия на трёх языках — у рецептов с сервера (админка).
+  final Map<String, String>? names;
+
+  /// Картинка с сервера ([kitchenImage]); `null` — встроенная.
+  final String? imageRef;
 
   @override
   final String id;
@@ -180,18 +244,217 @@ class Recipe implements TablePlate {
   /// «Курица с овощами» — готовое блюдо «Курица» (Ирина 28.09); пасты с
   /// грибами среди готовых нет — своя картинка.
   @override
-  String get image => switch (id) {
-    'meat' => 'assets/rooms/kitchen/dishes/chicken.webp',
-    'veggie' => 'assets/rooms/kitchen/recipes/pasta_mushrooms.webp',
-    'fruit_salad' => 'assets/rooms/kitchen/dishes/fruit.webp',
-    _ => 'assets/rooms/kitchen/dishes/$id.webp',
-  };
+  String get image => imageRef != null
+      ? kitchenImage(imageRef!)
+      : switch (id) {
+          'meat' => 'assets/rooms/kitchen/dishes/chicken.webp',
+          'veggie' => 'assets/rooms/kitchen/recipes/pasta_mushrooms.webp',
+          'fruit_salad' => 'assets/rooms/kitchen/dishes/fruit.webp',
+          _ => 'assets/rooms/kitchen/dishes/$id.webp',
+        };
+}
+
+/// Кухня с сервера (заказчик 17.12, `game_config.kitchen`, миграция 0047):
+/// блюда, рецепты с составом и продукты из админки, только видимые.
+class KitchenMenu {
+  const KitchenMenu({
+    required this.dishes,
+    required this.recipes,
+    required this.likes,
+  });
+
+  final List<Dish> dishes;
+  final List<Recipe> recipes;
+
+  /// Любимые блюда характера — из отметок «любимое у характеров».
+  final Map<String, List<String>> likes;
+
+  /// Разобрать `game_config.kitchen`. Что-то не сходится (рецепт ссылается
+  /// на неизвестный продукт, нет ни одного блюда) — `null`: игра остаётся
+  /// на встроенной кухне, а не показывает сломанную.
+  static KitchenMenu? parse(Object? raw) {
+    try {
+      if (raw is! Map) return null;
+      Map<String, String>? names(Object? v) => v is Map
+          ? {for (final e in v.entries) '${e.key}': '${e.value}'}
+          : null;
+      String text(Map<String, String>? n) => n?['ru'] ?? '';
+      bool shown(Map m) => m['hidden'] != true;
+
+      final ingredients = <String, Ingredient>{};
+      for (final m in (raw['ingredients'] as List).cast<Map>()) {
+        final id = m['id'] as String;
+        final n = names(m['name']);
+        ingredients[id] = Ingredient(
+          id,
+          (m['emoji'] as String?) ?? '🍽',
+          text(n),
+          names: n,
+          imageRef: m['image'] as String?,
+        );
+      }
+      final dishes = <Dish>[];
+      final likes = <String, List<String>>{};
+      for (final m in (raw['dishes'] as List).cast<Map>()) {
+        if (!shown(m)) continue;
+        final id = m['id'] as String;
+        final n = names(m['name']);
+        final like = [for (final t in (m['likes'] as List?) ?? const []) '$t'];
+        for (final t in like) {
+          (likes[t] ??= []).add(id);
+        }
+        dishes.add(
+          Dish(
+            id: id,
+            emoji: (m['emoji'] as String?) ?? '🍽',
+            title: text(n),
+            price: (m['price'] as num).round(),
+            foodGain: (m['food'] as num).toDouble(),
+            names: n,
+            descriptions: names(m['desc']),
+            imageRef: m['image'] as String?,
+            likes: like,
+          ),
+        );
+      }
+      final recipes = <Recipe>[];
+      for (final m in (raw['recipes'] as List).cast<Map>()) {
+        if (!shown(m)) continue;
+        List<Ingredient> list(Object? ids) => [
+          for (final id in (ids as List?) ?? const []) ingredients['$id']!,
+        ];
+        final n = names(m['name']);
+        final steps = list(m['steps']);
+        if (steps.length < 2) return null;
+        recipes.add(
+          Recipe(
+            id: m['id'] as String,
+            emoji: (m['emoji'] as String?) ?? '🍽',
+            title: text(n),
+            difficulty: ((m['difficulty'] as num?) ?? 1).round().clamp(1, 3),
+            reward: ((m['reward'] as num?) ?? 0).round(),
+            foodGain: ((m['food'] as num?) ?? 0).toDouble(),
+            steps: steps,
+            distractors: list(m['decoys']),
+            names: n,
+            imageRef: m['image'] as String?,
+          ),
+        );
+      }
+      if (dishes.isEmpty) return null;
+      return KitchenMenu(dishes: dishes, recipes: recipes, likes: likes);
+    } on Object {
+      return null;
+    }
+  }
 }
 
 /// Каталог еды.
 abstract final class FoodCatalog {
-  /// Ровно 10 блюд, состав из КП 8.2.
-  static const List<Dish> dishes = <Dish>[
+  /// Кухня с сервера, которой игра пользуется сейчас; `null` — встроенная.
+  static KitchenMenu? _server;
+
+  /// Пришла с сервера, пока кухня была открыта: встанет при следующем
+  /// входе на кухню ([adoptPending]), чтобы блюда на столе не поменялись
+  /// под рукой.
+  static KitchenMenu? _pending;
+
+  static const _cacheKey = 'kitchen_menu_v1';
+
+  /// Блюда на кухне: с сервера (из админки) или встроенные.
+  static List<Dish> get dishes => _server?.dishes ?? builtInDishes;
+
+  /// Рецепты на кухне: с сервера (из админки) или встроенные.
+  static List<Recipe> get recipes => _server?.recipes ?? builtInRecipes;
+
+  /// Любимые блюда характера: с сервера или встроенные (КП 7.4).
+  static List<String> favourites(BearTrait trait) {
+    final server = _server;
+    if (server == null) return favouriteDishesByTrait[trait] ?? const [];
+    return server.likes[trait.name] ?? const [];
+  }
+
+  /// Название блюда, рецепта или продукта с сервера на языке игрока.
+  static String? dishNameIn(String id, String locale) =>
+      kitchenName(_dish(id)?.names, locale);
+  static String? dishDescriptionIn(String id, String locale) {
+    final dish = _dish(id);
+    if (dish?.names == null) return null;
+    return kitchenName(dish!.descriptions, locale) ?? '';
+  }
+
+  static String? recipeNameIn(String id, String locale) {
+    for (final r in recipes) {
+      if (r.id == id) return kitchenName(r.names, locale);
+    }
+    return null;
+  }
+
+  static Dish? _dish(String id) {
+    for (final d in dishes) {
+      if (d.id == id) return d;
+    }
+    return null;
+  }
+
+  /// Кухня из `game_config` (при входе в игру). Встаёт сразу, если кухня
+  /// ещё не открыта, иначе — при следующем входе на кухню; сохраняется на
+  /// телефоне для запуска без сети.
+  static void apply(Map<String, dynamic> config) {
+    final raw = config['kitchen'];
+    final menu = KitchenMenu.parse(raw);
+    if (menu == null) return;
+    _pending = menu;
+    if (!_open) adoptPending();
+    unawaited(_save(raw));
+  }
+
+  /// Открыта ли кухня (стол на экране).
+  static bool _open = false;
+
+  /// Кухня открылась или закрылась ([HomeScreen]).
+  static set open(bool value) => _open = value;
+
+  /// Взять кухню, пришедшую с сервера, — при входе на кухню.
+  static bool adoptPending() {
+    final next = _pending;
+    if (next == null) return false;
+    _pending = null;
+    _server = next;
+    return true;
+  }
+
+  /// Последняя кухня с сервера, сохранённая на телефоне, — до первого
+  /// кадра игры (запуск без сети).
+  static Future<void> loadCached() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final text = prefs.getString(_cacheKey);
+      if (text == null) return;
+      _server = KitchenMenu.parse(jsonDecode(text)) ?? _server;
+    } on Object {
+      // Нет сохранённой — встроенная кухня.
+    }
+  }
+
+  static Future<void> _save(Object? raw) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(_cacheKey, jsonEncode(raw));
+    } on Object {
+      // Не сохранилась — в следующий раз придёт с сервера.
+    }
+  }
+
+  /// Забыть кухню с сервера — для тестов.
+  static void reset() {
+    _server = null;
+    _pending = null;
+    _open = false;
+  }
+
+  /// Ровно 10 блюд, состав из КП 8.2 — встроенные в игру (без сервера).
+  static const List<Dish> builtInDishes = <Dish>[
     Dish(id: 'porridge', emoji: '🥣', title: 'Каша', price: 5, foodGain: 20),
     Dish(id: 'soup', emoji: '🍲', title: 'Суп', price: 8, foodGain: 28),
     Dish(id: 'sandwich', emoji: '🥪', title: 'Сэндвич', price: 7, foodGain: 25),
@@ -210,7 +473,7 @@ abstract final class FoodCatalog {
   /// 28.09). Механика — по КП 8.4: верный порядок, ошибка — подсказка и
   /// повтор. Продукты-обманки правдоподобные, без «рыбы в печенье» (Ирина).
   /// id `meat` и `veggie` прежние — по ним сервер считает награду.
-  static const List<Recipe> recipes = <Recipe>[
+  static const List<Recipe> builtInRecipes = <Recipe>[
     Recipe(
       id: 'cookie',
       emoji: '🍪',
@@ -337,7 +600,7 @@ const Map<BearTrait, List<String>> favouriteDishesByTrait = {
 
 /// Любимое ли блюдо [dish] у характера [trait].
 bool isFavouriteDish(BearTrait trait, String dish) =>
-    favouriteDishesByTrait[trait]?.contains(dish) ?? false;
+    FoodCatalog.favourites(trait).contains(dish);
 
 /// Какое из любимых блюд мишка попросит сейчас: случайно, из тех, что ещё
 /// стоят на столе ([available]); если ни одного нет — из всех любимых.
@@ -346,7 +609,9 @@ String pickCraving(
   Random random, {
   Iterable<String>? available,
 }) {
-  final all = favouriteDishesByTrait[trait] ?? const ['pasta'];
+  var all = FoodCatalog.favourites(trait);
+  // Любимых нет (в админке не отмечены) — просит любое блюдо кухни.
+  if (all.isEmpty) all = [for (final d in FoodCatalog.dishes) d.id];
   final onTable = available == null
       ? all
       : all.where(available.contains).toList();
