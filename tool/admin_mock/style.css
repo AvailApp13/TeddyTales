@@ -139,3 +139,54 @@ body{background:var(--page);font-family:Inter,"WenQuanYi Zen Hei","Noto Color Em
 .big{height:50px;border-radius:16px;display:flex;align-items:center;justify-content:center;font-size:15.5px;font-weight:700}
 .big.g{background:linear-gradient(90deg,#ff5c97,#5aa9ff);color:#fff}
 .big.s{background:var(--card2)}
+
+/* Разделы товаров и кухня (17.12) */
+.seg{display:flex;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:3px;gap:3px;margin:2px 0 9px}
+.seg div{flex:1;text-align:center;font-size:13px;font-weight:700;color:var(--muted);padding:8px 2px;border-radius:11px;line-height:1.15}
+.seg div small{display:block;font-size:11px;font-weight:600;color:var(--dim)}
+.seg div.on{background:linear-gradient(90deg,#ff5c97,#5aa9ff);color:#fff}
+.seg div.on small{color:#ffe6f0}
+.dish .ph{height:96px;background-color:#f4ede3;background-size:contain;background-position:center}
+.meta{display:flex;gap:6px;align-items:center;font-size:12.5px;font-weight:700;margin-top:4px}
+.meta .c{color:var(--honey)} .meta .f{color:#ffa14a}
+.banner{background:var(--honeybg);color:var(--honey);border-radius:14px;padding:9px 12px;font-size:12.5px;font-weight:600;line-height:1.35;margin-bottom:9px}
+.banner b{color:#ffd98a}
+.cl{display:flex;align-items:center;gap:11px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:9px 11px;margin-bottom:7px}
+.cl .sw2{width:44px;height:44px;border-radius:12px;background:#2a2b33;display:flex;align-items:center;justify-content:center;font-size:24px;flex:none}
+.cl .m{flex:1;font-size:14px;font-weight:700}
+.cl .m small{display:block;font-size:12px;color:var(--muted);font-weight:500;margin-top:2px}
+.cl .p{font-size:13.5px;font-weight:700;color:var(--honey)}
+.hero{display:flex;gap:12px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:20px;padding:10px;margin-bottom:9px}
+.hero img{width:96px;height:80px;object-fit:contain;background:#f4ede3;border-radius:14px}
+.hero .m{font-size:13px;color:var(--muted);line-height:1.35}
+.hero .m b{display:block;color:var(--text);font-size:15px;margin-bottom:3px}
+.two{display:flex;gap:7px}
+.two .in{flex:1}
+.stars{color:var(--yellow);letter-spacing:2px;font-size:15px}
+.stars i{color:#3a3b44;font-style:normal}
+.step{display:flex;align-items:center;gap:9px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:5px 10px 5px 6px;margin-bottom:5px}
+.step .n{width:24px;height:24px;border-radius:50%;background:var(--bluebg);color:var(--blue);font-size:12.5px;font-weight:800;display:flex;align-items:center;justify-content:center;flex:none}
+.step img{width:36px;height:36px;object-fit:contain}
+.step .t{flex:1;font-size:14px;font-weight:700}
+.step .t small{color:var(--muted);font-weight:500;font-size:12px;margin-left:4px}
+.step .h{color:var(--dim);font-size:16px;letter-spacing:-2px}
+.step .x{color:var(--dim);font-size:14px;margin-left:8px}
+.chipsw{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
+.ing{display:flex;align-items:center;gap:5px;background:var(--card);border:1px solid var(--line);border-radius:20px;padding:3px 10px 3px 4px;font-size:13px;font-weight:700}
+.ing img{width:26px;height:26px;object-fit:contain}
+.ing.add{border-style:dashed;color:var(--blue);padding:7px 12px}
+.ing.red{border-color:#6b2a2e}
+.hint{font-size:12px;color:var(--muted);line-height:1.4;margin:0 2px 8px}
+.hint.ok{color:var(--green)}
+.sheetbg{position:absolute;left:0;right:0;top:0;bottom:0;background:rgba(0,0,0,.55)}
+.bsheet{position:absolute;left:0;right:0;bottom:0;top:250px;background:#17181d;border-radius:26px 26px 0 0;border-top:1px solid var(--line);padding:8px 14px 0}
+.grab{width:40px;height:5px;border-radius:3px;background:#3a3b44;margin:0 auto 10px}
+.ig{display:grid;grid-template-columns:repeat(4,1fr);gap:7px}
+.ig div{background:var(--card);border:1px solid var(--line);border-radius:13px;padding:5px 2px 6px;text-align:center;font-size:11px;font-weight:600;color:#cfd0d8;position:relative}
+.ig img{width:44px;height:40px;object-fit:contain;display:block;margin:0 auto 2px}
+.ig div.on{border:2px solid var(--blue)}
+.ig div .ck{position:absolute;right:4px;top:3px;font-size:11px;color:var(--blue);font-weight:800}
+.ig div.dis{opacity:.35}
+.ig div.new{border-style:dashed;color:var(--blue);display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:22px}
+.ig div.new small{font-size:11px}
+.like{display:flex;flex-wrap:wrap;gap:5px}
