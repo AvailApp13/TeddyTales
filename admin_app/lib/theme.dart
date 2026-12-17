@@ -52,13 +52,19 @@ ThemeData adminTheme({String? fontFamily, List<String>? fallback}) {
   );
   return base.copyWith(
     textTheme: base.textTheme.apply(bodyColor: C.text, displayColor: C.text),
-    appBarTheme: const AppBarTheme(
+    appBarTheme: AppBarTheme(
       backgroundColor: C.bg,
       foregroundColor: C.text,
       elevation: 0,
       scrolledUnderElevation: 0,
       centerTitle: false,
-      titleTextStyle: TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: C.text),
+      titleTextStyle: TextStyle(
+        fontSize: 22,
+        fontWeight: FontWeight.w700,
+        color: C.text,
+        fontFamily: fontFamily,
+        fontFamilyFallback: fallback,
+      ),
     ),
     dialogTheme: const DialogThemeData(backgroundColor: C.card),
     snackBarTheme: const SnackBarThemeData(

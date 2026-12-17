@@ -994,5 +994,314 @@
    "withdrawn": false,
    "wearable": true
   }
+ ],
+ "clothesGroups": [
+  {
+   "key": "outfits",
+   "title": "Комплекты"
+  },
+  {
+   "key": "tops",
+   "title": "Верх"
+  },
+  {
+   "key": "bottoms",
+   "title": "Низ"
+  },
+  {
+   "key": "hats",
+   "title": "Головные уборы"
+  },
+  {
+   "key": "shoes",
+   "title": "Обувь"
+  },
+  {
+   "key": "extras",
+   "title": "Аксессуары"
+  }
+ ],
+ "clothes": [
+  {
+   "id": "out_yellow",
+   "group": "outfits",
+   "kind": "outfit",
+   "title": "Комплект жёлтый",
+   "price": 160,
+   "suitsFrom": "firstSteps",
+   "icon": "👕"
+  },
+  {
+   "id": "out_sailor",
+   "group": "outfits",
+   "kind": "outfit",
+   "title": "Комплект матрос",
+   "price": 180,
+   "suitsFrom": "firstSteps",
+   "icon": "⚓"
+  },
+  {
+   "id": "out_bear",
+   "group": "outfits",
+   "kind": "outfit",
+   "title": "Костюм мишки",
+   "price": 200,
+   "suitsFrom": "firstSteps",
+   "icon": "🐻"
+  },
+  {
+   "id": "out_berry",
+   "group": "outfits",
+   "kind": "outfit",
+   "title": "Костюм клубника",
+   "price": 220,
+   "suitsFrom": "firstSteps",
+   "icon": "🍓"
+  },
+  {
+   "id": "out_bee",
+   "group": "outfits",
+   "kind": "outfit",
+   "title": "Костюм пчёлка",
+   "price": 238,
+   "suitsFrom": "firstSteps",
+   "icon": "🐝"
+  },
+  {
+   "id": "out_glasses",
+   "group": "outfits",
+   "kind": "outfit",
+   "title": "Комплект очкарик",
+   "price": 100,
+   "suitsFrom": "firstSteps",
+   "icon": "👓"
+  },
+  {
+   "id": "out_winter",
+   "group": "outfits",
+   "kind": "outfit",
+   "title": "Комплект зимний",
+   "price": 190,
+   "suitsFrom": "firstSteps",
+   "icon": "🧣"
+  },
+  {
+   "id": "out_sport",
+   "group": "outfits",
+   "kind": "outfit",
+   "title": "Комплект спорт",
+   "price": 150,
+   "suitsFrom": "firstSteps",
+   "icon": "⚽"
+  },
+  {
+   "id": "top_rose",
+   "group": "tops",
+   "kind": "top",
+   "title": "Свитер розовый",
+   "price": 120,
+   "suitsFrom": "firstSteps",
+   "icon": "🧶"
+  },
+  {
+   "id": "top_sage",
+   "group": "tops",
+   "kind": "top",
+   "title": "Кофта зелёная",
+   "price": 130,
+   "suitsFrom": "firstSteps",
+   "icon": "🧥"
+  },
+  {
+   "id": "top_blue",
+   "group": "tops",
+   "kind": "top",
+   "title": "Толстовка голубая",
+   "price": 138,
+   "suitsFrom": "firstSteps",
+   "icon": "👕"
+  },
+  {
+   "id": "bot_yellow",
+   "group": "bottoms",
+   "kind": "bottom",
+   "title": "Шорты жёлтые",
+   "price": 110,
+   "suitsFrom": "firstSteps",
+   "icon": "🩳"
+  },
+  {
+   "id": "bot_blue",
+   "group": "bottoms",
+   "kind": "bottom",
+   "title": "Штаны синие",
+   "price": 120,
+   "suitsFrom": "firstSteps",
+   "icon": "👖"
+  },
+  {
+   "id": "bot_skirt",
+   "group": "bottoms",
+   "kind": "bottom",
+   "title": "Юбка розовая",
+   "price": 125,
+   "suitsFrom": "firstSteps",
+   "icon": "👗"
+  },
+  {
+   "id": "hat_cap",
+   "group": "hats",
+   "kind": "headwear",
+   "title": "Шапка",
+   "price": 90,
+   "suitsFrom": "firstSteps",
+   "icon": "🧢"
+  },
+  {
+   "id": "acc_bow",
+   "group": "extras",
+   "kind": "accessory",
+   "title": "Бантик",
+   "price": 60,
+   "suitsFrom": "firstSteps",
+   "icon": "🎀"
+  }
+ ],
+ "bath": [
+  {
+   "id": "bath_wall_tile_blue",
+   "layer": "wall_tile_blue",
+   "kind": "wall",
+   "title": "Голубая плитка",
+   "price": 0,
+   "image": "assets/items/bath_wall_tile_blue.webp",
+   "default": true
+  },
+  {
+   "id": "bath_wall_tile_mint",
+   "layer": "wall_tile_mint",
+   "kind": "wall",
+   "title": "Мятная плитка",
+   "price": 0,
+   "image": "assets/items/bath_wall_tile_mint.webp",
+   "default": false
+  },
+  {
+   "id": "bath_wall_tile_rose",
+   "layer": "wall_tile_rose",
+   "kind": "wall",
+   "title": "Розовая плитка",
+   "price": 0,
+   "image": "assets/items/bath_wall_tile_rose.webp",
+   "default": false
+  },
+  {
+   "id": "bath_wall_tile_lavender",
+   "layer": "wall_tile_lavender",
+   "kind": "wall",
+   "title": "Лавандовая плитка",
+   "price": 0,
+   "image": "assets/items/bath_wall_tile_lavender.webp",
+   "default": false
+  },
+  {
+   "id": "bath_wall_tile_cream",
+   "layer": "wall_tile_cream",
+   "kind": "wall",
+   "title": "Кремовая плитка",
+   "price": 0,
+   "image": "assets/items/bath_wall_tile_cream.webp",
+   "default": false
+  },
+  {
+   "id": "bath_wall_tile_cornflower",
+   "layer": "wall_tile_cornflower",
+   "kind": "wall",
+   "title": "Васильковая плитка",
+   "price": 0,
+   "image": "assets/items/bath_wall_tile_cornflower.webp",
+   "default": false
+  },
+  {
+   "id": "bath_wall_tile_white",
+   "layer": "wall_tile_white",
+   "kind": "wall",
+   "title": "Белая плитка",
+   "price": 0,
+   "image": "assets/items/bath_wall_tile_white.webp",
+   "default": false
+  },
+  {
+   "id": "bath_wall_plain_white",
+   "layer": "wall_plain_white",
+   "kind": "wall",
+   "title": "Белая стена",
+   "price": 0,
+   "image": "assets/items/bath_wall_plain_white.webp",
+   "default": false
+  },
+  {
+   "id": "bath_floor_tile_sand",
+   "layer": "floor_tile_sand",
+   "kind": "floor",
+   "title": "Песочная плитка",
+   "price": 0,
+   "image": "assets/items/bath_floor_tile_sand.webp",
+   "default": true
+  },
+  {
+   "id": "bath_floor_tile_cream",
+   "layer": "floor_tile_cream",
+   "kind": "floor",
+   "title": "Кремовая плитка",
+   "price": 0,
+   "image": "assets/items/bath_floor_tile_cream.webp",
+   "default": false
+  },
+  {
+   "id": "bath_floor_tile_white",
+   "layer": "floor_tile_white",
+   "kind": "floor",
+   "title": "Белая плитка",
+   "price": 0,
+   "image": "assets/items/bath_floor_tile_white.webp",
+   "default": false
+  },
+  {
+   "id": "bath_floor_tile_checker",
+   "layer": "floor_tile_checker",
+   "kind": "floor",
+   "title": "Плитка «шахматка»",
+   "price": 0,
+   "image": "assets/items/bath_floor_tile_checker.webp",
+   "default": false
+  },
+  {
+   "id": "bath_floor_tile_peach",
+   "layer": "floor_tile_peach",
+   "kind": "floor",
+   "title": "Персиковая плитка",
+   "price": 0,
+   "image": "assets/items/bath_floor_tile_peach.webp",
+   "default": false
+  },
+  {
+   "id": "bath_floor_tile_grey",
+   "layer": "floor_tile_grey",
+   "kind": "floor",
+   "title": "Серая плитка",
+   "price": 0,
+   "image": "assets/items/bath_floor_tile_grey.webp",
+   "default": false
+  },
+  {
+   "id": "bath_rug",
+   "layer": "rug",
+   "kind": "rug",
+   "title": "Коврик",
+   "price": 0,
+   "image": "assets/items/bath_rug.webp",
+   "default": true
+  }
  ]
 }

@@ -259,12 +259,53 @@ class CatalogItem {
   bool get listed => section != null && image != null && !withdrawn;
 }
 
+/// Вещь одежды — картинок ещё нет, вместо них значок (`icon`).
+class ClothesItem {
+  ClothesItem(Json j)
+    : id = '${j['id']}',
+      group = str(j['group']) ?? '',
+      kind = str(j['kind']) ?? '',
+      title = str(j['title']) ?? '${j['id']}',
+      price = toInt(j['price']),
+      suitsFrom = str(j['suitsFrom']) ?? 'newborn',
+      icon = str(j['icon']) ?? '👕';
+
+  final String id, group, kind, title, suitsFrom, icon;
+  final int price;
+
+  /// Головной убор — проверить, что не зелёный (Китай, 绿帽子).
+  bool get headwear => kind == 'headwear';
+}
+
+/// Вариант ванной: стена, пол или коврик (`lib/game/bath_layers.dart`).
+/// Ключ цены и показа — `bath_<слой>`.
+class BathItem {
+  BathItem(Json j)
+    : id = '${j['id']}',
+      layer = str(j['layer']) ?? '',
+      kind = str(j['kind']) ?? '',
+      title = str(j['title']) ?? '${j['id']}',
+      price = toInt(j['price']),
+      image = str(j['image']),
+      isDefault = j['default'] == true;
+
+  final String id, layer, kind, title;
+  final String? image;
+  final int price;
+  final bool isDefault;
+}
+
 class Catalog {
   Catalog(Json j)
     : sections = asList(j['sections'])
           .map((e) => MapEntry('${e['key']}', '${e['title']}'))
           .toList(),
-      items = asList(j['items']).map(CatalogItem.new).toList() {
+      items = asList(j['items']).map(CatalogItem.new).toList(),
+      clothesGroups = asList(j['clothesGroups'])
+          .map((e) => MapEntry('${e['key']}', '${e['title']}'))
+          .toList(),
+      clothes = asList(j['clothes']).map(ClothesItem.new).toList(),
+      bath = asList(j['bath']).map(BathItem.new).toList() {
     for (final i in items) {
       byId[i.id] = i;
     }
@@ -272,6 +313,12 @@ class Catalog {
 
   final List<MapEntry<String, String>> sections;
   final List<CatalogItem> items;
+  final List<MapEntry<String, String>> clothesGroups;
+  final List<ClothesItem> clothes;
+  final List<BathItem> bath;
+
+  /// Все вещи игровой с картинкой в разделах «Товаров».
+  int get roomCount => items.where((i) => i.listed && i.section != null).length;
   final Map<String, CatalogItem> byId = {};
 
   String titleOf(String id) => byId[id]?.title ?? id;

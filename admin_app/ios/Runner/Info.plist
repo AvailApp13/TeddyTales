@@ -6,6 +6,8 @@
 	<true/>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Чтобы выбрать картинку блюда или продукта для кухни TeddyTales.</string>
 	<key>CFBundleDisplayName</key>
 	<string>TeddyTales Admin</string>
 	<key>CFBundleExecutable</key>

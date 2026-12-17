@@ -9,6 +9,7 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+  image_picker: ^1.2.4
   supabase_flutter: ^2.17.2
 
 dev_dependencies:
@@ -22,3 +23,6 @@ flutter:
     - assets/catalog.json
     - assets/avatars/
     - assets/items/
+    - assets/kitchen/dishes/
+    - assets/kitchen/recipes/
+    - assets/kitchen/ingredients/

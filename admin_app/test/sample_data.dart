@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:teddytales_admin/api.dart';
 import 'package:teddytales_admin/models.dart';
@@ -257,10 +258,34 @@ Json errorsJson() => {
 Catalog sampleCatalog() =>
     Catalog(asMap(jsonDecode(File('assets/catalog.json').readAsStringSync())));
 
+/// Кухня сервера — первая версия (`supabase/seed/kitchen.json`, 0047).
+Json seedKitchen() =>
+    asMap(jsonDecode(File('../supabase/seed/kitchen.json').readAsStringSync()));
+
 /// Подставной сервер: отдаёт пример и запоминает записи.
 class FakeData implements AdminData {
   final writes = <String, Object>{};
   final statuses = <String, String>{};
+  Json kitchenJson = seedKitchen();
+  final savedKitchens = <Json>[];
+  final uploads = <String>[];
+
+  @override
+  Future<Json> kitchen() async => kitchenJson;
+  @override
+  Future<Json> saveKitchen(Json kitchen) async {
+    // Тот же JSON, что ушёл бы на сервер, — через кодирование, как по сети.
+    final sent = asMap(jsonDecode(jsonEncode(kitchen)));
+    savedKitchens.add(sent);
+    kitchenJson = sent;
+    return sent;
+  }
+  @override
+  Future<String> uploadKitchenImage(String folder, String id, Uint8List bytes, {required String ext}) async {
+    final url = 'https://example.supabase.co/storage/v1/object/public/kitchen/$folder/$id-1.$ext';
+    uploads.add(url);
+    return url;
+  }
 
   @override
   Future<Overview> overview({required String tz, required int days}) async => Overview(overviewJson());

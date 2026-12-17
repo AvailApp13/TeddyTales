@@ -30,6 +30,14 @@ abstract class AdminData {
   Future<Map<String, int>> itemStats();
   Future<Json> config(String key);
   Future<void> writeConfig(String key, Object value);
+
+  /// Кухня (0047): прочитать `game_config.kitchen` и сохранить целиком
+  /// через `admin_kitchen_save` (проверка и цены — на сервере).
+  Future<Json> kitchen();
+  Future<Json> saveKitchen(Json kitchen);
+
+  /// Картинка кухни в хранилище `kitchen` — публичный адрес.
+  Future<String> uploadKitchenImage(String folder, String id, Uint8List bytes, {required String ext});
   Future<List<Json>> invites();
   Future<void> invite(String email, String role);
   Future<void> uninvite(String email);
@@ -102,6 +110,22 @@ class SupabaseAdminData implements AdminData {
     // Строка ключа есть всегда (миграции кладут её заранее): правим, как
     // веб-панель, — update по ключу, история пишется триггером.
     await db.from('game_config').update({'value': value}).eq('key', key);
+  }
+
+  @override
+  Future<Json> kitchen() async => config('kitchen');
+
+  @override
+  Future<Json> saveKitchen(Json kitchen) async =>
+      asMap(await db.rpc('admin_kitchen_save', params: {'p_kitchen': kitchen}));
+
+  @override
+  Future<String> uploadKitchenImage(String folder, String id, Uint8List bytes, {required String ext}) async {
+    final path = '$folder/$id-${DateTime.now().millisecondsSinceEpoch}.$ext';
+    final type = switch (ext) { 'png' => 'image/png', 'webp' => 'image/webp', _ => 'image/jpeg' };
+    final bucket = db.storage.from('kitchen');
+    await bucket.uploadBinary(path, bytes, fileOptions: FileOptions(contentType: type, upsert: false));
+    return bucket.getPublicUrl(path);
   }
 
   @override
@@ -189,7 +213,10 @@ String explain(Object error) {
       .hasMatch(s)) {
     return 'Нет связи с сервером. Проверьте интернет и потяните экран вниз.';
   }
+  // Отказ проверки кухни (admin_kitchen_save) — текст уже понятный.
+  if (error is PostgrestException && error.code == 'TT422') return error.message;
   if (error is PostgrestException) return 'Сервер ответил ошибкой: ${error.message}';
+  if (error is StorageException) return 'Картинка не загрузилась: ${error.message}';
   if (error is AuthException) return error.message;
   return s.length > 200 ? '${s.substring(0, 200)}…' : s;
 }

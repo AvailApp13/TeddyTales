@@ -7,7 +7,9 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:teddytales_admin/main.dart';
 import 'package:teddytales_admin/screens/errors.dart';
+import 'package:teddytales_admin/models.dart';
 import 'package:teddytales_admin/screens/goods.dart';
+import 'package:teddytales_admin/screens/kitchen.dart';
 import 'package:teddytales_admin/screens/home.dart';
 import 'package:teddytales_admin/screens/player_card.dart';
 import 'package:teddytales_admin/theme.dart';
@@ -65,9 +67,13 @@ Future<void> _shot(WidgetTester tester, String name) async {
     }
   });
   await tester.pump();
-  final boundary = tester.renderObject<RenderRepaintBoundary>(find.byKey(const Key('shot')));
+  // Открытый поверх экран или шторка — снимок всего окна.
+  final home = find.byKey(const Key('shot'));
+  final view = tester.binding.renderViews.first;
   final bytes = await tester.runAsync(() async {
-    final img = await boundary.toImage(pixelRatio: 2);
+    final img = home.evaluate().isNotEmpty
+        ? await tester.renderObject<RenderRepaintBoundary>(home).toImage(pixelRatio: 2)
+        : await (view.debugLayer! as OffsetLayer).toImage(Offset.zero & (view.size * 2), pixelRatio: 1);
     final data = await img.toByteData(format: ui.ImageByteFormat.png);
     return data!.buffer.asUint8List();
   });
@@ -75,6 +81,20 @@ Future<void> _shot(WidgetTester tester, String name) async {
 }
 
 Widget _wrap(Widget child) => RepaintBoundary(key: const Key('shot'), child: child);
+
+/// Прокрутить экран редактора до [target] (список строится лениво).
+Future<void> _scrollTo(WidgetTester tester, Finder target) async {
+  await tester.dragUntilVisible(target, find.byType(ListView).first, const Offset(0, -250));
+  await tester.pump();
+}
+
+/// Чип ленты может уехать за край (в тестах шрифт шире).
+Future<void> _tapChip(WidgetTester tester, String text) async {
+  await tester.ensureVisible(find.text(text));
+  await tester.pumpAndSettle();
+  await tester.tap(find.text(text));
+  await tester.pumpAndSettle();
+}
 
 void main() {
   setUpAll(() async {
@@ -147,8 +167,13 @@ void main() {
     await tester.pump();
     expect(find.text('Обои «Облака и радуги»'), findsOneWidget);
     expect(find.text('купили 34'), findsOneWidget);
-    expect(find.text('скрыта'), findsOneWidget);
     await _shot(tester, 'goods');
+    final room = find.descendant(of: find.byKey(const Key('pane-room')), matching: find.byType(CustomScrollView));
+    await tester.drag(room, const Offset(0, -400));
+    await tester.pump();
+    expect(find.text('скрыта'), findsOneWidget);
+    await tester.drag(room, const Offset(0, 400));
+    await tester.pump();
     await tester.tap(find.text('60 🪙 ✎').first);
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).last, '140');
@@ -162,5 +187,120 @@ void main() {
     final prices = data.writes['item_prices'] as Map;
     expect(prices.values, contains(130));
     expect(prices['wall_clouds'], 60, reason: 'остальные цены остаются');
+  });
+
+  testWidgets('товары: четыре раздела — одежда и ванная', (tester) async {
+    final data = FakeData();
+    await _pump(tester, _app(data, _wrap(const Scaffold(body: GoodsScreen()))));
+    await tester.pump();
+    expect(find.text('Игровая'), findsOneWidget);
+    expect(find.text('Кухня'), findsOneWidget);
+    expect(find.text('10 · 5 · 24'), findsOneWidget);
+    expect(find.text('16 вещей'), findsOneWidget);
+    await tester.tap(find.text('Одежда'));
+    await tester.pumpAndSettle();
+    expect(find.text('Все · 16'), findsOneWidget);
+    expect(find.text('Комплект жёлтый'), findsOneWidget);
+    expect(find.textContaining('с «Первых шагов»'), findsWidgets);
+    await _shot(tester, 'goods_clothes');
+    await tester.dragUntilVisible(
+        find.text('⚠ не зелёная (Китай)'),
+        find.descendant(of: find.byKey(const Key('pane-clothes')), matching: find.byType(CustomScrollView)),
+        const Offset(0, -200));
+    await tester.pump();
+    expect(find.text('⚠ не зелёная (Китай)'), findsOneWidget);
+    await tester.tap(find.text('Ванная'));
+    await tester.pumpAndSettle();
+    expect(find.text('Стены · 8'), findsOneWidget);
+    expect(find.text('Пол · 6'), findsOneWidget);
+    expect(find.text('Голубая плитка'), findsOneWidget);
+    expect(find.text('сейчас в игре'), findsOneWidget);
+    await _shot(tester, 'goods_bath');
+    await tester.tap(find.text('бесплатно ✎').first);
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).last, '30');
+    await tester.tap(find.text('Сохранить'));
+    await tester.pumpAndSettle();
+    expect((data.writes['item_prices'] as Map)['bath_wall_tile_blue'], 30);
+  });
+
+  testWidgets('кухня: блюда сеткой, правка цены блюда — проверка 4 и сохранение целиком', (tester) async {
+    final data = FakeData();
+    await _pump(tester, _app(data, _wrap(const Scaffold(body: GoodsScreen(initialPart: GoodsPart.kitchen)))));
+    await tester.pumpAndSettle();
+    expect(find.text('Блюда · 10'), findsOneWidget);
+    expect(find.text('Каша'), findsOneWidget);
+    expect(find.text('+ Блюдо'), findsOneWidget);
+    await _shot(tester, 'kitchen_dishes');
+    await tester.tap(find.text('Каша'));
+    await tester.pumpAndSettle();
+    expect(find.text('Картинка блюда'), findsOneWidget);
+    expect(find.text('麦片粥'), findsOneWidget);
+    await _shot(tester, 'kitchen_dish');
+    final price = find.widgetWithText(TextField, '5');
+    await tester.enterText(price, '14');
+    await tester.pump();
+    expect(find.text('Без цифры 4 (Китай, ТЗ 10.9)'), findsOneWidget);
+    await tester.enterText(find.widgetWithText(TextField, '14'), '13');
+    await tester.pump();
+    await _scrollTo(tester, find.text('Сохранить'));
+    await tester.tap(find.text('Сохранить'));
+    await tester.pumpAndSettle();
+    expect(data.savedKitchens, hasLength(1));
+    final dishes = asList(data.savedKitchens.single['dishes']);
+    expect(dishes.firstWhere((d) => d['id'] == 'porridge')['price'], 13);
+    expect(dishes, hasLength(10));
+    expect(asList(data.savedKitchens.single['ingredients']), hasLength(24));
+  });
+
+  testWidgets('кухня: рецепт — шаги по порядку, обманки, выбор продукта', (tester) async {
+    final data = FakeData();
+    await _pump(tester, _app(data, _wrap(const Scaffold(body: GoodsScreen(initialPart: GoodsPart.kitchen)))));
+    await tester.pumpAndSettle();
+    await _tapChip(tester, 'Рецепты · 5');
+    expect(find.text('+ Рецепт'), findsOneWidget);
+    await _shot(tester, 'kitchen_recipes');
+    await tester.tap(find.text('Печенье'));
+    await tester.pumpAndSettle();
+    expect(find.text('ШАГИ ПО ПОРЯДКУ · 5'), findsOneWidget);
+    await _shot(tester, 'kitchen_recipe');
+    await _scrollTo(tester, find.textContaining('На столе будет'));
+    expect(find.textContaining('На столе будет 8 продуктов'), findsOneWidget);
+    // Убрать «Шоколад» (5-й шаг) — на столе 7.
+    await tester.tap(find.text('✕').at(4));
+    await tester.pump();
+    expect(find.textContaining('На столе будет 7 продуктов'), findsOneWidget);
+    // Добавить шаг: шторка со всеми продуктами, взять «Шоколад» обратно.
+    await _scrollTo(tester, find.text('＋ Добавить шаг'));
+    await tester.tap(find.text('＋ Добавить шаг'));
+    await tester.pumpAndSettle();
+    expect(find.text('Добавить шаг 5'), findsOneWidget);
+    await _shot(tester, 'kitchen_picker');
+    final choc = find.descendant(of: find.byType(IngredientPicker), matching: find.text('Шоколад'));
+    await tester.dragUntilVisible(choc, find.byType(GridView), const Offset(0, -150));
+    await tester.pumpAndSettle();
+    await tester.tap(choc);
+    await tester.pumpAndSettle();
+    await _scrollTo(tester, find.textContaining('На столе будет'));
+    expect(find.textContaining('На столе будет 8 продуктов'), findsOneWidget);
+    await _scrollTo(tester, find.text('Сохранить рецепт'));
+    await tester.tap(find.text('Сохранить рецепт'));
+    await tester.pumpAndSettle();
+    final cookie = asList(data.savedKitchens.single['recipes']).firstWhere((r) => r['id'] == 'cookie');
+    expect(cookie['steps'], ['butter', 'sugar', 'egg', 'flour', 'chocolate']);
+    expect(cookie['decoys'], ['bread', 'cheese', 'yogurt']);
+  });
+
+  testWidgets('кухня: продукт в рецептах удалить нельзя', (tester) async {
+    final data = FakeData();
+    await _pump(tester, _app(data, _wrap(const Scaffold(body: GoodsScreen(initialPart: GoodsPart.kitchen)))));
+    await tester.pumpAndSettle();
+    await _tapChip(tester, 'Продукты · 24');
+    await _shot(tester, 'kitchen_ingredients');
+    await tester.tap(find.text('Масло'));
+    await tester.pumpAndSettle();
+    await _scrollTo(tester, find.text('Удалить нельзя — продукт в рецептах'));
+    expect(find.text('Печенье'), findsOneWidget);
+    expect(find.text('Удалить нельзя — продукт в рецептах'), findsOneWidget);
   });
 }
