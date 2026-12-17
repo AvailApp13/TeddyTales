@@ -171,8 +171,10 @@ EXPR = {
                  'jaw': -2.0, 'cheek': 1.0, 'bup': -0.5},
     # сонные глаза — купол со срезом внизу, чуть крупнее открытых (п. 27,
     # заказчик 16.12: щёлочка под верхним веком отвергнута; вариант Б — блик)
-    'sleepy': {'bcut': 1.0, 'wide': 0.08, 'bsx': 0.08, 'p_sleepy': 1.0},
-    'sleepy_heavy': {'bcut': 1.0, 'wide': 0.08, 'bsx': 0.08, 'p_sleepy': 0.6},
+    # п. 36 (17.12, вариант Б): бусина прежнего размера — ровный низ на всю
+    # ширину глаза, без «линзы»
+    'sleepy': {'bcut': 1.0, 'p_sleepy': 1.0},
+    'sleepy_heavy': {'bcut': 1.0, 'p_sleepy': 0.6},
     'doze': {'shut': 1.0, 'stilt': 2.5, 'sbold': 0.25},
     'wake': {'wide': 0.06, 'bup': 1.5},
     # «Сон 1–3»: черта сна с ресничками, спокойный ∧ с мягкой вершиной
@@ -688,7 +690,7 @@ def yawn_keys():
     return [(0, 'calm'), (10, 'calm'), (28, 'yawn_start'), (44, 'yawn_in', EO), (74, 'yawn', EO), (80, Y_(0.96)),
             (86, 'yawn'), (92, Y_(0.96)), (98, 'yawn'), (104, Y_(0.94)), (120, 'yawn'), (148, 'yawn_out', EI),
             (166, 'doze'), (176, ('doze', {'shut': 0.5, 'stilt': 1.0}), EO),
-            (188, ('sleepy', {'bcut': 0.6, 'wide': 0.05, 'bsx': 0.02, 'p_sleepy': 0.4}), EO)]
+            (188, ('sleepy', {'bcut': 0.6, 'p_sleepy': 0.4}), EO)]
 
 
 def yawn_body(e):
@@ -710,7 +712,7 @@ def sleepy_keys():
     задремал (черта уголками вверх) → вздрогнул → открыл глаза."""
     return [(0, 'calm'), (8, 'calm'), (40, 'sleepy_heavy', EO), (84, 'sleepy_heavy'), (106, 'sleepy', EI),
             (118, ('doze', {'shut': 0.6, 'stilt': 1.5})), (126, 'doze'), (140, 'doze'), (150, ('doze', {'shut': 0.3}), EO),
-            (158, 'wake', EO), (174, ('sleepy_heavy', {'bcut': 0.3, 'wide': 0.02, 'bsx': 0.01, 'p_sleepy': 0.3})), (196, 'sleepy_heavy')]
+            (158, 'wake', EO), (174, ('sleepy_heavy', {'bcut': 0.3, 'p_sleepy': 0.3})), (196, 'sleepy_heavy')]
 
 
 C0, T_CHEW = 30, 36
@@ -894,7 +896,7 @@ def sleepy_loop():
     yw = lambda t: rr.mbump(t, 540, 72)
     ye = lambda t: min(1.0, yw(t) / 0.5)
     close = lambda t: min(1.0, slow(t) + ye(t))
-    ex = {'bcut': 1.0, 'wide': 0.08, 'bsx': 0.08, 'p_sleepy': 1.0, 'shut': 1.0, 'stilt': 2.5, 'sbold': 1.0, 'sarch': -3.0,
+    ex = {'bcut': 1.0, 'p_sleepy': 1.0, 'shut': 1.0, 'stilt': 2.5, 'sbold': 1.0, 'sarch': -3.0,
           'p_yawnlip': 1.0, 'h_gape': 1.0, 'w_gape': 1.0, 'chin': -14.0, 'jaw': -10.0, 'cheek': 2.5, 'cheek_sy': 0.04,
           'bup': -1.5}
     # сонные глаза — купол со срезом внизу (п. 27), всю петлю одного вида;

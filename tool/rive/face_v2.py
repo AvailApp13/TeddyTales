@@ -976,7 +976,15 @@ CUT_HALF, CUT_REST = 30.0, 22.0
 # ровный срез — черта сна встаёт на линию среза, овала-щёлочки нет.
 # Датчик закрытости `es_` у купола — DOME_CLOSED, как у прежней щёлочки
 # (0,7): моргание покоя над куполом не рисуется, петля моргает сама.
-BCUT_REST, BCUT_ON, DOME_DY, DOME_CLOSED = 45.0, 17.5, 20.5, 0.7
+# П. 36 (заказчик 17.12, TestFlight: «опять бусинки… нет внизу ровной
+# линии»; макет 36-1, вариант Б — «чуть больше приоткрыт, низ ровный»):
+# в сборке купол выходил линзой — меховое кольцо век (`lid_patch_img`,
+# `lids.py`) стоит по прежнему месту бусины и закрывало края опущенной
+# бусины, ровный срез оставался короткой полоской. Теперь бусина прежнего
+# размера (без `wide`/`bsx`), верх — у середины глаза, ровный низ на 2
+# ниже её середины, на всю ширину (высота ≈ 0,56 ширины); кольцо век на
+# время купола гаснет (`lid_patch`, по доле купола).
+BCUT_REST, BCUT_ON, DOME_DY, DOME_CLOSED = 45.0, 18.0, 16.0, 0.7
 # реснички-бахрома от нижнего края черты: (сдвиг от середины наружу, длина,
 # наклон наружу, °); мальчик — шесть по всей черте, девочка — три снаружи
 LASHES = ((-14, 2.5, 5), (-8, 3.0, 10), (-2, 3.5, 15), (4, 4.0, 20), (10, 4.5, 25), (16, 4.0, 30))
@@ -1130,6 +1138,9 @@ def parts(ctx):
     ab, B, byname, root = ctx['ab'], ctx['B'], ctx['byname'], ctx['root']
     Wm = world_map(ab)
     lid = byname['lid_patch_img']
+    # кольцо век гаснет под сонным куполом (п. 36, `channels`)
+    rr.E_IDS['lid_patch'] = lid.get('id')
+    rr.E_REST['lid_patch'] = dict(x=0.0, y=0.0)
     holder = next(p for p in ab.iter() if lid in list(p))
     hw = Wm[holder]
     nid = ctx['next_id']
@@ -2118,6 +2129,13 @@ def channels(ex):
     for ch, layer in LAYER_CH.items():
         out[(layer, OP)] = min(1.0, ex.get(ch, 0.0))
     out[('face_shut', OP)] = smoothstep(*EYE_ON, shut)
+    # кольцо век (меховая заплатка вокруг прежнего места бусины) гаснет под
+    # сонным куполом: опущенная бусина видна целиком, а не линзой (п. 36)
+    # Гаснет сразу в начале опускания (к доле купола 0,2 — бусина ниже на
+    # 3 ед.): иначе на дрёме и зевке полупрозрачное кольцо видно серпом.
+    dome_k = max(_dome(ex, s) for s in SIDES)
+    if dome_k:
+        out[('lid_patch', OP)] = -min(1.0, dome_k / 0.2)
     out[('face_heart_glow', OP)] = min(1.0, ex.get('heart', 0.0) * ex.get('glow', 1.0))
     out[('face_crease', OP)] = min(1.0, ex.get('crease', 0.0))
     out[('face_flush_lid', OP)] = min(1.0, ex.get('flush', 0.0))   # краска и на заплатке века
@@ -2145,7 +2163,7 @@ FAMILY = ('eyes', 'brows', 'mouth', 'cheeks', 'layers')
 def family(name):
     """К какой части лица относится канал (для `reface`); None — тело."""
     if name in ('bead_l', 'bead_r', 'sock_l', 'sock_r', 'eye_l', 'eye_r', 'lid_l', 'lid_r', 'ulid_l', 'ulid_r',
-                'face_shut', 'face_blink', 'face_happy', 'face_surprised') or name.startswith(
+                'lid_patch', 'face_shut', 'face_blink', 'face_happy', 'face_surprised') or name.startswith(
                     ('arc_', 'face_arc_', 'face_wet_', 'face_rim_', 'face_lash_', 'shut_', 'lc_', 'lb_',
                      'face_brim_', 'face_pool_',
                      'face_white_', 'face_dull_', 'face_olash_', 'face_lidcap_', 'face_beadfade_', 'es_', 'ea_', 'el_')):
