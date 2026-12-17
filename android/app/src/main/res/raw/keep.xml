@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Релизная сборка выбрасывает картинки, на которые нет ссылок в коде
+     Android (shrinkResources). Значок уведомлений приложение называет
+     строкой из Dart (NotificationService.statusIcon) — без этой строки он
+     пропал бы, и уведомления не показывались бы вовсе. -->
+<resources xmlns:tools="http://schemas.android.com/tools"
+    tools:keep="@drawable/ic_stat_teddy" />

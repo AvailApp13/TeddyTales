@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 12+ показывает свою заставку сам: иконка по центру на фоне
+     темы. Без этого фон светлый, и перед ковром сцены загрузки мелькал бы
+     светлый кадр. Цвет — тот же ковёр, что в launch_background.xml. -->
+<resources>
+    <style name="LaunchTheme" parent="@android:style/Theme.Light.NoTitleBar">
+        <item name="android:windowBackground">@drawable/launch_background</item>
+        <item name="android:windowSplashScreenBackground">#FFECC9BC</item>
+    </style>
+</resources>

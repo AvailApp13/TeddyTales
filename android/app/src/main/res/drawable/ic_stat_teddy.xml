@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Значок строки уведомлений: белый знак «голова мишки». Фото-иконка здесь была бы белым квадратом.
+     Создано tool/android_icon.py — руками не править. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:fillType="evenOdd"
+        android:pathData="M4.200,13.900 a7.800,6.600 0 1,0 15.600,0 a7.800,6.600 0 1,0 -15.600,0 z M8.300,13.100 a1.100,1.100 0 1,0 2.200,0 a1.100,1.100 0 1,0 -2.200,0 z M13.500,13.100 a1.100,1.100 0 1,0 2.200,0 a1.100,1.100 0 1,0 -2.200,0 z M10.600,16.300 a1.400,1.000 0 1,0 2.800,0 a1.400,1.000 0 1,0 -2.800,0 z" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:fillType="evenOdd"
+        android:pathData="M2.800,6.900 a3.400,3.400 0 1,0 6.800,0 a3.400,3.400 0 1,0 -6.800,0 z M4.300,6.400 a1.500,1.500 0 1,0 3.000,0 a1.500,1.500 0 1,0 -3.000,0 z" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:fillType="evenOdd"
+        android:pathData="M14.400,6.900 a3.400,3.400 0 1,0 6.800,0 a3.400,3.400 0 1,0 -6.800,0 z M16.700,6.400 a1.500,1.500 0 1,0 3.000,0 a1.500,1.500 0 1,0 -3.000,0 z" />
+</vector>

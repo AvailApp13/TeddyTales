@@ -1,0 +1,9 @@
+/* Системные тексты iOS на английском: запрос разрешения на будильник
+   (AlarmKit, docs/wake-alarm.md). Английский же стоит в Info.plist —
+   для языков, которых нет в приложении. */
+"NSAlarmKitUsageDescription" = "To wake you up together with your bear at the time you choose.";
+
+/* Камера и галерея — для своего фото в рамке «мишка с сердцем»
+   (п. 24, 16.12): фото хранится только на телефоне. */
+"NSCameraUsageDescription" = "To take a photo for the picture frame in your bear's room. The photo stays on this phone.";
+"NSPhotoLibraryUsageDescription" = "To choose a photo for the picture frame in your bear's room. The photo stays on this phone.";

@@ -1,0 +1,98 @@
+{
+ "aries": {
+  "active": 0.3,
+  "curious": 0,
+  "affectionate": 0,
+  "calm": 0,
+  "independent": 0.15,
+  "reserved": 0
+ },
+ "taurus": {
+  "active": 0,
+  "curious": 0,
+  "affectionate": 0.15,
+  "calm": 0.3,
+  "independent": 0,
+  "reserved": 0
+ },
+ "gemini": {
+  "active": 0.15,
+  "curious": 0.3,
+  "affectionate": 0,
+  "calm": 0,
+  "independent": 0,
+  "reserved": 0
+ },
+ "cancer": {
+  "active": 0,
+  "curious": 0,
+  "affectionate": 0.3,
+  "calm": 0,
+  "independent": 0,
+  "reserved": 0.1
+ },
+ "leo": {
+  "active": 0.15,
+  "curious": 0,
+  "affectionate": 0.25,
+  "calm": 0,
+  "independent": 0,
+  "reserved": 0
+ },
+ "virgo": {
+  "active": 0,
+  "curious": 0.25,
+  "affectionate": 0,
+  "calm": 0,
+  "independent": 0,
+  "reserved": 0.1
+ },
+ "libra": {
+  "active": 0,
+  "curious": 0,
+  "affectionate": 0.15,
+  "calm": 0.25,
+  "independent": 0,
+  "reserved": 0
+ },
+ "scorpio": {
+  "active": 0,
+  "curious": 0,
+  "affectionate": 0,
+  "calm": 0,
+  "independent": 0.1,
+  "reserved": 0.3
+ },
+ "sagittarius": {
+  "active": 0.3,
+  "curious": 0.15,
+  "affectionate": 0,
+  "calm": 0,
+  "independent": 0,
+  "reserved": 0
+ },
+ "capricorn": {
+  "active": 0,
+  "curious": 0,
+  "affectionate": 0,
+  "calm": 0.15,
+  "independent": 0.25,
+  "reserved": 0
+ },
+ "aquarius": {
+  "active": 0,
+  "curious": 0.15,
+  "affectionate": 0,
+  "calm": 0,
+  "independent": 0.3,
+  "reserved": 0
+ },
+ "pisces": {
+  "active": 0,
+  "curious": 0,
+  "affectionate": 0,
+  "calm": 0.15,
+  "independent": 0,
+  "reserved": 0.25
+ }
+}

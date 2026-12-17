@@ -1,0 +1,454 @@
+{
+ "torso_overlap_before": {
+  "arm_left": {
+   "width": 222.1,
+   "overlap": 270.7,
+   "ratio": 1.219
+  },
+  "arm_right": {
+   "width": 219.0,
+   "overlap": 249.8,
+   "ratio": 1.141
+  },
+  "leg_left": {
+   "width": 381.9,
+   "overlap": 296.3,
+   "ratio": 0.776
+  },
+  "leg_right": {
+   "width": 378.3,
+   "overlap": 299.1,
+   "ratio": 0.79
+  },
+  "head_base": {
+   "width": 750.0,
+   "overlap": 85.0,
+   "ratio": 0.113
+  }
+ },
+ "torso_extension_texture_shift": [
+  0.5,
+  80.0
+ ],
+ "torso_extended_px": 19323,
+ "torso_overlap_after": {
+  "arm_left": {
+   "width": 222.1,
+   "overlap": 270.7,
+   "ratio": 1.219
+  },
+  "arm_right": {
+   "width": 219.0,
+   "overlap": 250.7,
+   "ratio": 1.145
+  },
+  "leg_left": {
+   "width": 381.9,
+   "overlap": 296.3,
+   "ratio": 0.776
+  },
+  "leg_right": {
+   "width": 378.3,
+   "overlap": 299.1,
+   "ratio": 0.79
+  },
+  "head_base": {
+   "width": 750.0,
+   "overlap": 115.0,
+   "ratio": 0.153
+  }
+ },
+ "compare": {
+  "mean_abs_diff_255": 1.029,
+  "p99_diff_255": 3.8,
+  "px_diff_over_8": 4646,
+  "alpha_mean_abs_diff": 0.00244
+ },
+ "rig_test": {
+  "rest": {
+   "enclosed_px": 0,
+   "holes": 0,
+   "semi_seam_px": 0
+  },
+  "arms_minus60": {
+   "enclosed_px": 8,
+   "holes": 1,
+   "largest": 6,
+   "semi_seam_px": 20,
+   "hairline_px": 26
+  },
+  "arms_plus30": {
+   "enclosed_px": 0,
+   "holes": 0,
+   "largest": 0,
+   "semi_seam_px": 234,
+   "hairline_px": 0
+  },
+  "head_minus12": {
+   "enclosed_px": 0,
+   "holes": 0,
+   "largest": 0,
+   "semi_seam_px": 425,
+   "hairline_px": 0
+  },
+  "head_plus12": {
+   "enclosed_px": 13,
+   "holes": 1,
+   "largest": 10,
+   "semi_seam_px": 308,
+   "hairline_px": 0
+  },
+  "legs_minus15": {
+   "enclosed_px": 0,
+   "holes": 0,
+   "largest": 0,
+   "semi_seam_px": 416,
+   "hairline_px": 0
+  },
+  "legs_plus15": {
+   "enclosed_px": 0,
+   "holes": 0,
+   "largest": 0,
+   "semi_seam_px": 366,
+   "hairline_px": 0
+  },
+  "ext_arms_minus90": {
+   "enclosed_px": 13,
+   "holes": 1,
+   "largest": 11,
+   "semi_seam_px": 15,
+   "hairline_px": 24
+  },
+  "ext_arms_plus45": {
+   "enclosed_px": 0,
+   "holes": 0,
+   "largest": 0,
+   "semi_seam_px": 12,
+   "hairline_px": 0
+  },
+  "ext_head_minus20": {
+   "enclosed_px": 0,
+   "holes": 0,
+   "largest": 0,
+   "semi_seam_px": 434,
+   "hairline_px": 0
+  },
+  "ext_head_plus20": {
+   "enclosed_px": 13,
+   "holes": 1,
+   "largest": 10,
+   "semi_seam_px": 319,
+   "hairline_px": 0
+  },
+  "ext_legs_minus25": {
+   "enclosed_px": 0,
+   "holes": 0,
+   "largest": 0,
+   "semi_seam_px": 290,
+   "hairline_px": 0
+  },
+  "ext_legs_plus25": {
+   "enclosed_px": 2,
+   "holes": 0,
+   "largest": 0,
+   "semi_seam_px": 311,
+   "hairline_px": 0
+  },
+  "ext_ears_15": {
+   "enclosed_px": 3,
+   "holes": 0,
+   "largest": 0,
+   "semi_seam_px": 103,
+   "hairline_px": 0
+  },
+  "ext_ears_minus15": {
+   "enclosed_px": 0,
+   "holes": 0,
+   "largest": 0,
+   "semi_seam_px": 205,
+   "hairline_px": 0
+  },
+  "ext_hood_lag_plus5": {
+   "enclosed_px": 14,
+   "holes": 1,
+   "largest": 10,
+   "semi_seam_px": 268,
+   "hairline_px": 0
+  },
+  "ext_hood_lag_minus5": {
+   "enclosed_px": 0,
+   "holes": 0,
+   "largest": 0,
+   "semi_seam_px": 390,
+   "hairline_px": 0
+  },
+  "ext_breath": {
+   "enclosed_px": 3,
+   "holes": 0,
+   "largest": 0,
+   "semi_seam_px": 823,
+   "hairline_px": 0
+  },
+  "ext_combo": {
+   "enclosed_px": 27,
+   "holes": 2,
+   "largest": 10,
+   "semi_seam_px": 799,
+   "hairline_px": 24
+  }
+ },
+ "psd_layers": [
+  [
+   "Reference",
+   "bear_nude",
+   false
+  ],
+  [
+   "Body",
+   "leg_left",
+   true
+  ],
+  [
+   "Body",
+   "leg_right",
+   true
+  ],
+  [
+   "Body",
+   "torso",
+   true
+  ],
+  [
+   "Body",
+   "arm_left",
+   true
+  ],
+  [
+   "Body",
+   "arm_right",
+   true
+  ],
+  [
+   "Clothes_lower",
+   "shadow_shorts",
+   true
+  ],
+  [
+   "Clothes_lower",
+   "shorts",
+   true
+  ],
+  [
+   "Clothes_upper",
+   "shirt",
+   true
+  ],
+  [
+   "Clothes_upper",
+   "shadow_sleeve_left",
+   true
+  ],
+  [
+   "Clothes_upper",
+   "sleeve_left",
+   true
+  ],
+  [
+   "Clothes_upper",
+   "shadow_sleeve_right",
+   true
+  ],
+  [
+   "Clothes_upper",
+   "sleeve_right",
+   true
+  ],
+  [
+   "Head",
+   "head",
+   false
+  ],
+  [
+   "Head",
+   "shadow_hood_back",
+   true
+  ],
+  [
+   "Head",
+   "hood_back",
+   true
+  ],
+  [
+   "Head",
+   "ear_left",
+   true
+  ],
+  [
+   "Head",
+   "ear_right",
+   true
+  ],
+  [
+   "Head",
+   "shadow_head_base",
+   true
+  ],
+  [
+   "Head",
+   "head_base",
+   true
+  ],
+  [
+   "Head",
+   "eye_left",
+   true
+  ],
+  [
+   "Head",
+   "eye_right",
+   true
+  ],
+  [
+   "Head",
+   "nose",
+   true
+  ],
+  [
+   "Head",
+   "mouth",
+   true
+  ],
+  [
+   "Hood_front",
+   "hood_rim",
+   true
+  ]
+ ],
+ "pivots": {
+  "leg_left": [
+   561.3,
+   1657.3,
+   "overlap_center"
+  ],
+  "leg_right": [
+   882.9,
+   1653.6,
+   "overlap_center"
+  ],
+  "torso": [
+   711.0,
+   1674.0,
+   "bottom_center"
+  ],
+  "arm_left": [
+   442.5,
+   1269.6,
+   "overlap_center"
+  ],
+  "arm_right": [
+   980.5,
+   1259.3,
+   "overlap_center"
+  ],
+  "shadow_shorts": [
+   712.5,
+   1606.9,
+   "same_as_shorts"
+  ],
+  "shorts": [
+   712.5,
+   1606.9,
+   "overlap_center"
+  ],
+  "shirt": [
+   710.9,
+   1438.1,
+   "overlap_center"
+  ],
+  "shadow_sleeve_left": [
+   289.4,
+   1324.4,
+   "same_as_sleeve_left"
+  ],
+  "sleeve_left": [
+   289.4,
+   1324.4,
+   "overlap_center"
+  ],
+  "shadow_sleeve_right": [
+   1148.8,
+   1327.8,
+   "same_as_sleeve_right"
+  ],
+  "sleeve_right": [
+   1148.8,
+   1327.8,
+   "overlap_center"
+  ],
+  "shadow_hood_back": [
+   712.6,
+   1132.3,
+   "same_as_hood_back"
+  ],
+  "hood_back": [
+   712.6,
+   1132.3,
+   "overlap_center"
+  ],
+  "ear_left": [
+   447.9,
+   629.5,
+   "overlap_center"
+  ],
+  "ear_right": [
+   965.1,
+   619.7,
+   "overlap_center"
+  ],
+  "shadow_head_base": [
+   712.6,
+   1132.3,
+   "same_as_head_base"
+  ],
+  "head_base": [
+   712.6,
+   1132.3,
+   "overlap_center"
+  ],
+  "eye_left": [
+   585.5,
+   892.9,
+   "overlap_center"
+  ],
+  "eye_right": [
+   836.2,
+   892.4,
+   "overlap_center"
+  ],
+  "nose": [
+   713.1,
+   989.2,
+   "overlap_center"
+  ],
+  "mouth": [
+   714.0,
+   1077.2,
+   "overlap_center"
+  ],
+  "hood_rim": [
+   712.6,
+   1132.3,
+   "overlap_center"
+  ],
+  "head": [
+   712.6,
+   1132.3,
+   "overlap_center"
+  ],
+  "bear_nude": [
+   716.5,
+   1302.9,
+   "center"
+  ]
+ }
+}

@@ -1,0 +1,87 @@
+--- /home/user/TeddyTales/pubspec.yaml	2026-11-17 04:42:58.824255921 +0000
++++ repo/pubspec.yaml	2026-11-29 12:58:01.239873519 +0000
+@@ -22,7 +22,7 @@
+   # Официальный рантайм rive-app/rive-flutter (НЕ rive-flutter-legacy).
+   # Версии >= 0.14 тянут за собой rive_native — нативные библиотеки
+   # скачиваются автоматически на `flutter run` / `flutter build`.
+-  rive: ^0.14.11
++  rive: 0.15.0-dev.5
+   font_awesome_flutter: ^11.0.0
+   supabase_flutter: ^2.17.2
+   shared_preferences: ^2.5.5
+--- /home/user/TeddyTales/lib/bear/bear_rig_binding.dart	2026-11-17 04:42:58.815025001 +0000
++++ repo/lib/bear/bear_rig_binding.dart	2026-11-29 12:58:39.452215772 +0000
+@@ -144,7 +144,6 @@
+       trigger.dispose();
+     }
+     _triggers.clear();
+-    _viewModelInstance?.dispose();
+   }
+ }
+ 
+@@ -154,7 +153,9 @@
+ /// норма, а не ошибка.
+ ViewModelInstance? _tryDataBind(RiveWidgetController controller) {
+   try {
+-    return controller.dataBind(DataBind.auto());
++    // rive 0.15: the controller binds the default view model at construction
++    // and owns it.
++    return controller.viewModelInstance;
+   } on RiveException catch (error) {
+     if (kDebugMode) {
+       debugPrint(
+--- /home/user/TeddyTales/pubspec.lock	2026-11-17 04:42:58.824255921 +0000
++++ repo/pubspec.lock	2026-11-29 12:58:05.538818042 +0000
+@@ -33,6 +33,14 @@
+       url: "https://pub.dev"
+     source: hosted
+     version: "1.0.4"
++  archive:
++    dependency: transitive
++    description:
++      name: archive
++      sha256: "2fda90592c0afd219c5e285618a98da835cd10df38372666093d25dfe457a2d0"
++      url: "https://pub.dev"
++    source: hosted
++    version: "4.7.1"
+   args:
+     dependency: transitive
+     description:
+@@ -629,6 +637,14 @@
+       url: "https://pub.dev"
+     source: hosted
+     version: "4.0.0"
++  posix:
++    dependency: transitive
++    description:
++      name: posix
++      sha256: "613646d076944f3acc125830af935b48d4b8a57a388691547bbfd25b434f4d63"
++      url: "https://pub.dev"
++    source: hosted
++    version: "6.5.4"
+   postgrest:
+     dependency: transitive
+     description:
+@@ -665,18 +681,18 @@
+     dependency: "direct main"
+     description:
+       name: rive
+-      sha256: "0319f216b753f5d8f3f624413cd5b5a18f6ed8f0a677f80d97b53ecd3d2080c3"
++      sha256: "3f4efaa532bf51094089471be6ae9272e34382ae86b63f00753014e2067e4cbf"
+       url: "https://pub.dev"
+     source: hosted
+-    version: "0.14.11"
++    version: "0.15.0-dev.5"
+   rive_native:
+     dependency: transitive
+     description:
+       name: rive_native
+-      sha256: f1ae8a9ec4dab6b803fed006745e55c7de6cd568bd30750d4a6770479b9f8294
++      sha256: "90cda13c1e3185cfd07866de744e4d74f1621ecd9f8df0c7673f63d45288e927"
+       url: "https://pub.dev"
+     source: hosted
+-    version: "0.1.11"
++    version: "0.2.0-dev.5"
+   share_plus:
+     dependency: "direct main"
+     description:

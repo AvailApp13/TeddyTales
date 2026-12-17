@@ -1,0 +1,116 @@
+<!doctype html><html lang="ru"><head><meta charset="utf-8"><link rel="stylesheet" href="style.css"><style>.c3 .li{padding:4px 0;min-height:33px}.c3 .box{padding-bottom:4px;margin-bottom:8px}</style></head><body>
+<div class="sheet-h">Админка TeddyTales в приложении — игроки</div>
+<div class="sheet-s">Только в сборках TestFlight, вкладкой внутри приложения. Макет, данные — пример. <span style="color:#8a5a00">◐</span> — приложение начнёт присылать в новой сборке; остальное сервер уже хранит.</div>
+<div class="row">
+
+<!-- 1. Список игроков -->
+<div class="col"><div class="cap"><b>1</b>Игроки</div>
+<div class="phone"><div class="sb"><span>21:40</span><span>●●●● 4G</span></div>
+<div class="scr">
+  <div class="top">Игроки <span class="i">i</span></div>
+  <div class="tiles">
+    <div class="tile"><div class="n">+3</div><div class="l">за 24 часа</div></div>
+    <div class="tile"><div class="n">128</div><div class="l">всего</div></div>
+    <div class="tile"><div class="n g">4</div><div class="l">сейчас в игре</div></div>
+    <div class="tile"><div class="n">9</div><div class="l">покупали</div></div>
+  </div>
+  <div class="search">🔍&nbsp; Почта, имя мишки или ID</div>
+  <div class="chips"><span class="chip on">Все · 128</span><span class="chip">Новые</span><span class="chip">В игре</span><span class="chip">👦 Мальчики</span><span class="chip">👧 Девочки</span><span class="chip">Покупали</span></div>
+
+  <div class="u"><div class="av g"><img src="img/av_girl.png"><span class="fl">🇨🇳</span></div><div>
+    <div class="t">糖糖 · Тантан</div><div class="s">上海 Шанхай · вход через Apple</div>
+    <div class="tags"><span class="tag new">новый</span><span class="tag">🍼 Новорождённая</span><span class="tag">📱 iPhone</span></div></div>
+    <span class="when on">● в игре</span></div>
+
+  <div class="u"><div class="av"><img src="img/av_boy.png"><span class="fl">🇷🇺</span></div><div>
+    <div class="t">Тедди</div><div class="s">Москва · вход через Google</div>
+    <div class="tags"><span class="tag">👣 Первые шаги</span><span class="tag honey">🛍 2 покупки</span><span class="tag blue">⏱ 6 ч 20 м</span></div></div>
+    <span class="when on">● в игре</span></div>
+
+  <div class="u"><div class="av g"><img src="img/av_girl.png"><span class="fl">🇭🇰</span></div><div>
+    <div class="t">Mimi</div><div class="s">Гонконг · вход по почте</div>
+    <div class="tags"><span class="tag">🧸 Малыш</span><span class="tag blue">⏱ 1 ч 05 м</span><span class="tag">🤖 Android</span></div></div>
+    <span class="when">3 ч</span></div>
+
+  <div class="u"><div class="av"><img src="img/av_boy.png"><span class="fl">🇺🇸</span></div><div>
+    <div class="t">Bobby</div><div class="s">Нью-Йорк · вход через Apple</div>
+    <div class="tags"><span class="tag">🌱 Подрастает</span><span class="tag honey">🛍 5 покупок</span><span class="tag blue">⏱ 9 ч 12 м</span></div></div>
+    <span class="when">вчера</span></div>
+
+  <div class="u"><div class="av"><img src="img/av_boy.png"><span class="fl">🇹🇼</span></div><div>
+    <div class="t">熊熊 · Сюнсюн</div><div class="s">台北 Тайбэй · гость</div>
+    <div class="tags"><span class="tag">⭐ Взрослый</span><span class="tag blue">⏱ 14 ч</span></div></div>
+    <span class="when">2 дн</span></div>
+</div>
+<div class="tabs">
+  <div class="tab"><div class="ic"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg></div>Дашборд</div>
+  <div class="tab on"><div class="ic"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><circle cx="17" cy="9" r="2.8"/><path d="M16.5 14.2c2.6.2 4.4 2 5 4.8"/></svg></div>Игроки</div>
+  <div class="tab"><div class="ic"><svg viewBox="0 0 24 24"><path d="M5 8h14l-1.2 12H6.2z"/><path d="M9 8V6.5a3 3 0 0 1 6 0V8"/></svg></div>Товары</div>
+  <div class="tab"><div class="ic"><svg viewBox="0 0 24 24"><path d="M12 3.5 2.8 19.5h18.4z"/><path d="M12 10v4.5M12 17.2v.3"/></svg></div>Ошибки<span class="badge">3</span></div>
+  <div class="tab"><div class="ic"><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/></svg></div>Ещё</div>
+</div></div></div>
+
+<!-- 2. Карточка игрока -->
+<div class="col"><div class="cap"><b>2</b>Карточка игрока</div>
+<div class="phone"><div class="sb"><span>21:40</span><span>●●●● 4G</span></div>
+<div class="scr">
+  <div class="top"><span class="back">‹</span>Тедди</div>
+  <div class="head"><div class="av"><img src="img/av_boy.png"><span class="fl">🇷🇺</span></div><div style="flex:1;min-width:0">
+    <div class="t">Тедди</div><div class="s">anna.k@gmail.com · Google</div>
+    <div class="idc"><span>ID 3f9a2c1e-7b44-4d0e-9c…</span><span>⧉</span></div>
+    <div class="tags"><span class="tag green">● в игре сейчас <span class="nw" style="color:#7fdcaa">◐</span></span><span class="tag">с 12.12</span></div></div></div>
+  <div class="tiles">
+    <div class="tile"><div class="n">5 дн</div><div class="l">мишке</div></div>
+    <div class="tile"><div class="n">2</div><div class="l">покупки</div></div>
+    <div class="tile"><div class="n">6 ч</div><div class="l">в игре ◐</div></div>
+    <div class="tile hl"><div class="n">340</div><div class="l">монет</div><span class="gift">🪙</span></div>
+  </div>
+  <div class="box"><h4>МИШКА</h4>
+    <div class="li"><span class="e">👦</span><div class="m">Мальчик · голубой капюшон</div></div>
+    <div class="li"><span class="e">👣</span><div class="m">Первые шаги <small>стадия 3 из 5 · «Подрастает» через 14 ч</small></div></div>
+    <div class="li"><span class="e">😊</span><div class="m">Характер: весёлый <small>знак Лев · родился 12.12 в 14:05</small></div></div>
+    <div class="rings">
+      <div class="ring"><svg viewBox="0 0 52 52"><circle cx="26" cy="26" r="21" stroke="#2c2d36" stroke-width="6" fill="none"/><circle cx="26" cy="26" r="21" stroke="#ffa14a" stroke-width="6" fill="none" stroke-dasharray="108.2 132" stroke-linecap="round" transform="rotate(-90 26 26)"/><text x="26" y="31" fill="#f3f3f6" font-size="14" font-weight="700" text-anchor="middle">82</text></svg>Еда</div>
+      <div class="ring"><svg viewBox="0 0 52 52"><circle cx="26" cy="26" r="21" stroke="#2c2d36" stroke-width="6" fill="none"/><circle cx="26" cy="26" r="21" stroke="#5aa9ff" stroke-width="6" fill="none" stroke-dasharray="84.4 132" stroke-linecap="round" transform="rotate(-90 26 26)"/><text x="26" y="31" fill="#f3f3f6" font-size="14" font-weight="700" text-anchor="middle">64</text></svg>Гигиена</div>
+      <div class="ring"><svg viewBox="0 0 52 52"><circle cx="26" cy="26" r="21" stroke="#2c2d36" stroke-width="6" fill="none"/><circle cx="26" cy="26" r="21" stroke="#a98bff" stroke-width="6" fill="none" stroke-dasharray="52.8 132" stroke-linecap="round" transform="rotate(-90 26 26)"/><text x="26" y="31" fill="#f3f3f6" font-size="14" font-weight="700" text-anchor="middle">40</text></svg>Сон</div>
+      <div class="ring"><svg viewBox="0 0 52 52"><circle cx="26" cy="26" r="21" stroke="#2c2d36" stroke-width="6" fill="none"/><circle cx="26" cy="26" r="21" stroke="#34d27f" stroke-width="6" fill="none" stroke-dasharray="118.8 132" stroke-linecap="round" transform="rotate(-90 26 26)"/><text x="26" y="31" fill="#f3f3f6" font-size="14" font-weight="700" text-anchor="middle">90</text></svg>Игра</div>
+    </div>
+  </div>
+  <div class="box"><h4>ПОКУПКИ</h4>
+    <div class="li"><span class="e">🐰</span><div class="m">Зайчик <small>игрушка · 14.12, 19:20</small></div><span class="r" style="color:var(--honey)">110 🪙</span></div>
+    <div class="li"><span class="e">🌈</span><div class="m">Обои «Облака и радуги» <small>стены · 13.12, 10:02</small></div><span class="r" style="color:var(--honey)">60 🪙</span></div>
+    <div class="li"><span class="e">💳</span><div class="m">За деньги <small>покупок нет</small></div><span class="r" style="color:var(--muted)">0 $</span></div>
+  </div>
+</div></div></div>
+
+<!-- 3. Карточка, ниже -->
+<div class="col c3"><div class="cap"><b>3</b>Карточка — ниже</div>
+<div class="phone"><div class="sb"><span>21:40</span><span>●●●● 4G</span></div>
+<div class="scr">
+  <div class="top"><span class="back">‹</span>Тедди</div>
+  <div class="box"><h4>УСТРОЙСТВО И ВХОД</h4>
+    <div class="li"><span class="e">📱</span><div class="m">iPhone 15 Pro · iOS 18.2 <span class="nw">◐</span></div></div>
+    <div class="li"><span class="e">🧸</span><div class="m">TeddyTales 1.0.0 (42) <small>TestFlight</small></div><span class="nw">◐</span></div>
+    <div class="li"><span class="e">🔑</span><div class="m">Вход через Google <small>почта подтверждена</small></div></div>
+    <div class="li"><span class="e">🔔</span><div class="m">Уведомления</div><span class="tag green" style="font-size:12.5px">можно</span></div>
+    <div class="li"><span class="e">🌐</span><div class="m">Язык приложения: русский</div></div>
+    <div class="li"><span class="e">📍</span><div class="m">Москва, Россия <span class="nw">◐</span><small>UTC+3</small></div></div>
+  </div>
+  <div class="box"><h4>АКТИВНОСТЬ</h4>
+    <div class="li"><span class="k">Первый вход</span><span class="v">12.12, 14:05</span></div>
+    <div class="li"><span class="k">Последний вход</span><span class="v">сегодня, 21:40</span></div>
+    <div class="li"><span class="k">Дней в игре</span><span class="v">5 из 5</span></div>
+    <div class="li"><span class="k">В приложении <span class="nw">◐</span></span><span class="v">6 ч 20 м · ≈14 м за заход</span></div>
+    <div class="li"><span class="k">Задания дня</span><span class="v">3 из 4 сегодня</span></div>
+    <div class="li"><span class="k">Обучение</span><span class="v">уровень 4</span></div>
+  </div>
+  <div class="box"><h4>ОТКУДА ПРИШЁЛ</h4>
+    <div class="li"><span class="k">Источник</span><span class="v" style="color:var(--blue)">по приглашению друга ›</span></div>
+    <div class="li"><span class="k">Ошибки за 7 дней <span class="nw">◐</span></span><span class="tag green" style="font-size:12.5px">0</span></div>
+  </div>
+  <div class="btns"><div class="btn">🔔 Уведомление</div><div class="btn">🪙 Выдать монеты</div></div>
+</div></div></div>
+
+</div>
+<div class="foot"><i>Значки:</i> 👦 / 👧 — мальчик или девочка (аватар — его мишка), флаг — страна, 🍼 🧸 👣 🌱 ⭐ — стадия, 🛍 — покупки, ⏱ — время в приложении, ● зелёный — в игре сейчас. <i>Страна и город</i> — по сети, примерно (с VPN покажет другую страну); точный адрес не берём. <i>Китай:</i> город пишем и по-китайски, игроки из Китая, Гонконга и Тайваня видны отдельно.</div>
+</body></html>

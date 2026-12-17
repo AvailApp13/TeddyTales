@@ -1,0 +1,350 @@
+{
+ "id": "boy_p100",
+ "status": {
+  "provisional": true,
+  "note": "⚠ временная подложка: бок (кофта, открытая на подъёме под руками, и shirt_flat_*) — до Б1. После приёмки Б1 и записи в shirt_img пересобрать проект и запустить plates.py заново; Б2 на этих файлах не запускать (таблица генерации: «утверждённая кофта из Б1»; план, п. 12)"
+ },
+ "theta_deg": 100.0,
+ "theta_measured_deg": {
+  "l": 99.8281,
+  "r": 99.8281
+ },
+ "theta_note": "по костям (п. 1.1) θ на дыхание `idle_life` с 0 меньше: b_arm_*1 там −0,003 рад; ключи формы — ровно позы θ (как у проверок)",
+ "source": {
+  "project": "proj_m1",
+  "scene_md5": "43fbfaa486b04689e8280e273a9b3243",
+  "riv_md5": "547550beb05e3522aa9a2d26606b48b0",
+  "app_riv_md5": "547550beb05e3522aa9a2d26606b48b0"
+ },
+ "frame": {
+  "size_px": 1404,
+  "frame_F_canvas_px": [
+   -24,
+   460,
+   1380,
+   1864
+  ],
+  "background": "#808080",
+  "art_from_plate": [
+   0.629817,
+   70.8133,
+   140.4156
+  ],
+  "note": "артборд = k·px подложки + (bx; by); холст слоёв px = px подложки·1404/size + (−24; 460)",
+  "crop": {
+   "bear_wu": {
+    "top": 43.4,
+    "bottom": 983.4,
+    "left": 209.8,
+    "right": 813.8
+   },
+   "frame_wu": {
+    "top": 140.4,
+    "bottom": 1024.7,
+    "left": 70.8,
+    "right": 955.1
+   },
+   "cut_top_wu": 97.0,
+   "margin_bottom_wu": 41.3,
+   "margin_left_wu": 139.0,
+   "margin_right_wu": 141.3,
+   "edge_rows_px": {
+    "top": 199,
+    "bottom": 0,
+    "left": 0,
+    "right": 0
+   },
+   "note": "⚠ ждёт решения: кадр F (п. 1.3) срезает верхушку капюшона; п. 0.6 и 5.1 — «в кадре целый мишка». Либо сдвинуть F вверх (тогда и масштаб приёмки, и подложки заново), либо в промте прямо сказать, что верх капюшона срезан кадром"
+  }
+ },
+ "pose": {
+  "path": "checks.raise_pose_keys(rig, \"lr\", θ) поверх idle_life@0 (как checks.sweep_frames)",
+  "ladder": [
+   [
+    100,
+    1.0
+   ],
+   [
+    110,
+    0.0
+   ]
+  ],
+  "elbow": "покой (прямой)",
+  "light_layers": "нет",
+  "composite_vs_direct_max": 1.1920928955078125e-07,
+  "app_clips_check": {
+   "path": "arm_sweep_test@2.3912 с поверх idle_life@0, arm_clips.resolve",
+   "theta_bones_deg": {
+    "l": 99.822,
+    "r": 99.822
+   },
+   "clips": [
+    "aop_l_80@1",
+    "aop_l_100@0.9911",
+    "aop_l_low@1",
+    "aop_l_fill@1",
+    "aop_r_80@1",
+    "aop_r_100@0.9911",
+    "aop_r_low@1",
+    "aop_r_fill@1"
+   ],
+   "max_vertex_wu": 0.325,
+   "max_vertex_px": 0.52,
+   "arm_iou": 0.9988,
+   "arm_xor_px": 142,
+   "max_pixel_255": 105.9,
+   "px_over_8": 298,
+   "note": "подложка — ровно ключи P100 (путь проверок); приложение на тех же костях берёт θ по костям (дыхание idle_life@0 даёт −0,003 рад) и смешивает соседние клипы лестницы"
+  }
+ },
+ "tex": {
+  "vs_app_frame": {
+   "max_255": 50.52,
+   "px_over_2": 792,
+   "threads_px": {
+    "sleeve_left_img": 2,
+    "sleeve_tail_l_img": 0,
+    "sleeve_right_img": 21,
+    "sleeve_tail_r_img": 0
+   },
+   "specks_px": 1,
+   "hood_shade_on_sleeve": {
+    "max_alpha": 0.085,
+    "px": 756
+   }
+  },
+  "note": "кадр рига, кроме: тень кромки капюшона на поднятом рукаве не кладётся (огрех рига — рука перед капюшоном, а тень лежит на ней; промт: «no shadow line on the sleeves»); нитки и обрывки у края рукава и куски меньше 50 px — фон. Шапка плеча у корня (cap_bump) — как в риге: это контур рукава"
+ },
+ "face": {
+  "source": "mood_happy@0 поверх idle_life@0 — как приложение в покое (кадр стенда); каналы тела петли не берутся",
+  "channels": [
+   "e_apple_l",
+   "e_apple_r",
+   "e_cheek_l",
+   "e_cheek_r",
+   "e_chin",
+   "e_ear_l1",
+   "e_ear_l2",
+   "e_ear_r1",
+   "e_ear_r2",
+   "e_face",
+   "e_fore_c",
+   "e_jaw",
+   "e_mouth_l",
+   "e_mouth_r",
+   "e_muzzle",
+   "e_nose",
+   "e_seam_c",
+   "e_seam_l1",
+   "e_seam_l10",
+   "e_seam_l2",
+   "e_seam_l3",
+   "e_seam_l4",
+   "e_seam_l5",
+   "e_seam_l6",
+   "e_seam_l7",
+   "e_seam_l8",
+   "e_seam_l9",
+   "e_seam_r1",
+   "e_seam_r10",
+   "e_seam_r2",
+   "e_seam_r3",
+   "e_seam_r4",
+   "e_seam_r5",
+   "e_seam_r6",
+   "e_seam_r7",
+   "e_seam_r8",
+   "e_seam_r9",
+   "e_zyg_l",
+   "e_zyg_r",
+   "face_blush_img"
+  ]
+ },
+ "flat": {
+  "fabric_lab": [
+   75.05,
+   -7.07,
+   -20.13
+  ],
+  "fabric_rgb": [
+   147,
+   190,
+   221
+  ],
+  "light_L": 8.0,
+  "hem_px": 44.0,
+  "hem_note": "сгиб и строчка подгибки — 32–38 px от края манжеты; 14 px плана брали только кромку",
+  "join_px": [
+   4.0,
+   28.0
+  ],
+  "join_note": "у видимой кофты (шов ластовицы J, корень у груди) — наша ткань, за 24 px заливка нарастает до полной; бок ниже подмышки P′ — наша ткань",
+  "cap_note": "шапка плеча, торчащая за контур рукава у груди (п. 2.2 — огрех рига на 100°), на _flat не заливается: там кофта и капюшон, как под ней (arms.*.cap_bump)",
+  "specks_px": 1,
+  "arms": {
+   "l": {
+    "axis_px": [
+     457.26,
+     629.83
+    ],
+    "dir": [
+     -0.6373,
+     -0.7706
+    ],
+    "outer_normal": [
+     0.7706,
+     -0.6373
+    ],
+    "cuff_edge_px": [
+     [
+      395.3,
+      410.1
+     ],
+     [
+      236.1,
+      515.8
+     ]
+    ],
+    "armpit_px": [
+     416.2,
+     772.6
+    ],
+    "cap_bump": {
+     "center_px": [
+      459.7,
+      631.3
+     ],
+     "axis_px": [
+      457.2,
+      629.8
+     ],
+     "r_px": 30.17,
+     "arc_deg": [
+      313.0,
+      131.0
+     ],
+     "chord_px": [
+      [
+       480.3,
+       609.3
+      ],
+      [
+       440.0,
+       654.1
+      ]
+     ],
+     "area_px": 1239
+    },
+    "fill_px": 33464,
+    "sleeve_px": 45881
+   },
+   "r": {
+    "axis_px": [
+     948.2,
+     628.01
+    ],
+    "dir": [
+     0.6202,
+     -0.7845
+    ],
+    "outer_normal": [
+     -0.7845,
+     -0.6202
+    ],
+    "cuff_edge_px": [
+     [
+      1004.2,
+      407.0
+     ],
+     [
+      1175.5,
+      480.3
+     ]
+    ],
+    "armpit_px": [
+     995.2,
+     764.6
+    ],
+    "cap_bump": {
+     "center_px": [
+      945.7,
+      629.0
+     ],
+     "axis_px": [
+      948.2,
+      628.0
+     ],
+     "r_px": 31.76,
+     "arc_deg": [
+      47.5,
+      228.0
+     ],
+     "chord_px": [
+      [
+       967.2,
+       652.4
+      ],
+      [
+       924.5,
+       605.4
+      ]
+     ],
+     "area_px": 1444
+    },
+    "fill_px": 34586,
+    "sleeve_px": 46942
+   }
+  }
+ },
+ "sides": {
+  "l": {
+   "paw_head_overlap_pct": 3.35,
+   "sleeve_behind_head_wu2": 0.0,
+   "paw_center_wu": [
+    251.06,
+    407.2
+   ],
+   "paw_center_to_eyes_wu": [
+    205.22,
+    317.12
+   ],
+   "paw_nearest_to_eye_wu": 144.67,
+   "paw_area_wu2": 4773.9,
+   "whole_paw": {
+    "head_overlap_pct": 17.92,
+    "area_wu2": 8417.7,
+    "hidden_under_sleeve_pct": 43.3,
+    "note": "вся картинка лапы, с частью под манжетой — только для сравнения, фраза не по ней"
+   }
+  },
+  "r": {
+   "paw_head_overlap_pct": 3.34,
+   "sleeve_behind_head_wu2": 0.0,
+   "paw_center_wu": [
+    772.55,
+    401.43
+   ],
+   "paw_center_to_eyes_wu": [
+    316.99,
+    205.22
+   ],
+   "paw_nearest_to_eye_wu": 132.64,
+   "paw_area_wu2": 4391.9,
+   "whole_paw": {
+    "head_overlap_pct": 16.73,
+    "area_wu2": 8067.9,
+    "hidden_under_sleeve_pct": 45.6,
+    "note": "вся картинка лапы, с частью под манжетой — только для сравнения, фраза не по ней"
+   }
+  }
+ },
+ "bow": null,
+ "bow_note": "у мальчика банта нет — перекрытие с хвостом банта и расстояние до него не считаются",
+ "eye_min_wu": 40.0,
+ "usable": true,
+ "prompt_phrases": {
+  "paw_hood": "each paw just touches the outer edge of the hood",
+  "sleeve_behind": null,
+  "bow": null
+ }
+}
