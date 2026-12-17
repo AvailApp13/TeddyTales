@@ -120,7 +120,7 @@ cat ~/Desktop/codemagic_key | pbcopy
 ## Шаг 6. Группа тестировщиков
 
 App Store Connect → **TestFlight** → **Internal Testing** → **+** →
-название группы **`Internal testers`** → добавить себя.
+название группы **`Admin`** (так с 17.12; имя должно совпадать с `beta_groups` в `codemagic.yaml`) → добавить себя.
 
 Имя тоже должно совпасть: на него ссылается `beta_groups` в `codemagic.yaml`.
 Внутренние тестировщики получают сборку сразу, без ревью Apple.
@@ -138,7 +138,7 @@ Codemagic сам найдёт файл в корне и увидит воркф�
 
 Что произойдёт: установка зависимостей → `flutter analyze` и `flutter test`
 (95 тестов) → выпуск сертификата и профиля → сборка `ipa` → загрузка в
-App Store Connect → раздача группе `Internal testers`.
+App Store Connect → раздача группе `Admin`.
 
 Первая сборка идёт дольше остальных: Codemagic выпускает сертификат
 распространения и профиль. Дальше они переиспользуются.
@@ -193,7 +193,8 @@ TestFlight на каждой сборке спрашивает про экспо
 | `No matching profiles found` | Bundle ID не зарегистрирован или не совпал | сверить шаг 1 и `BUNDLE_ID` в `codemagic.yaml` |
 | «No matching profiles found», лог пустой | имя интеграции в yaml не совпало с именем ключа в Codemagic | сверить `integrations.app_store_connect` с Manage keys |
 | `App not found` при публикации | не создано приложение или неверный `APP_STORE_APP_ID` | шаги 2 и 5 |
-| `Beta group not found` | нет группы или имя другое | шаг 6, имя точно `Internal testers` |
+| `Beta group not found` | нет группы или имя другое | шаг 6, имя точно `Admin` (как в `codemagic.yaml`) |
+| `Complete test information is required` | сборка ушла на проверку для внешних тестировщиков, а «Информация о тестировании» пустая | TestFlight → «Информация о тестировании»: почта для отзывов и контакт для проверки Apple; внутренняя группа сборку уже получила |
 | Падает на `flutter test` | сломаны тесты | чинить код, гейт стоит намеренно |
 | `The build number must be higher` | номер не вырос | проверить `APP_STORE_APP_ID` — без него номер берётся со счётчика Codemagic |
 

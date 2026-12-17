@@ -13,7 +13,8 @@
 #      (Teams → Integrations → Developer Portal → добавить ключ API).
 #   2. Группа переменных `appstore` с переменной APP_STORE_APP_ID —
 #      числовой ID приложения из App Store Connect.
-#   3. Группа тестировщиков `Internal testers` в TestFlight.
+#   3. Группа тестировщиков `Admin` во внутреннем тестировании TestFlight
+#      (так она называется у Teddy Tales, заказчик 17.12).
 # Подробный порядок — docs/release-ios.md.
 
 definitions:
@@ -402,8 +403,13 @@ workflows:
       app_store_connect:
         auth: integration
         submit_to_testflight: true
+        # Внутренняя группа Teddy Tales называется «Admin» (заказчик 17.12) —
+        # имя побуквенно, иначе сборка в группу не попадёт. Отправка на
+        # проверку Apple для внешних тестировщиков после неё требует
+        # заполненной «Информации о тестировании»; до внутренней группы
+        # сборка доходит раньше этого шага.
         beta_groups:
-          - Internal testers
+          - Admin
         # В App Store не подаём: это отдельное решение и отдельная проверка.
         submit_to_app_store: false
 
