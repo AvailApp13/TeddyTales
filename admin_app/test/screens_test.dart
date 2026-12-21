@@ -253,7 +253,7 @@ void main() {
     expect(asList(data.savedKitchens.single['ingredients']), hasLength(24));
   });
 
-  testWidgets('кухня: рецепт — шаги по порядку, обманки, выбор продукта', (tester) async {
+  testWidgets('кухня: рецепт — нужные продукты без порядка, обманки, выбор продукта', (tester) async {
     final data = FakeData();
     await _pump(tester, _app(data, _wrap(const Scaffold(body: GoodsScreen(initialPart: GoodsPart.kitchen)))));
     await tester.pumpAndSettle();
@@ -262,19 +262,19 @@ void main() {
     await _shot(tester, 'kitchen_recipes');
     await tester.tap(find.text('Печенье'));
     await tester.pumpAndSettle();
-    expect(find.text('ШАГИ ПО ПОРЯДКУ · 5'), findsOneWidget);
+    expect(find.text('НУЖНЫЕ ПРОДУКТЫ · 5'), findsOneWidget);
     await _shot(tester, 'kitchen_recipe');
     await _scrollTo(tester, find.textContaining('На столе будет'));
     expect(find.textContaining('На столе будет 8 продуктов'), findsOneWidget);
-    // Убрать «Шоколад» (5-й шаг) — на столе 7.
+    // Убрать «Шоколад» (пятый нужный) — на столе 7.
     await tester.tap(find.text('✕').at(4));
     await tester.pump();
     expect(find.textContaining('На столе будет 7 продуктов'), findsOneWidget);
-    // Добавить шаг: шторка со всеми продуктами, взять «Шоколад» обратно.
-    await _scrollTo(tester, find.text('＋ Добавить шаг'));
-    await tester.tap(find.text('＋ Добавить шаг'));
+    // Добавить продукт: шторка со всеми продуктами, взять «Шоколад» обратно.
+    await _scrollTo(tester, find.text('＋ Добавить продукт'));
+    await tester.tap(find.text('＋ Добавить продукт'));
     await tester.pumpAndSettle();
-    expect(find.text('Добавить шаг 5'), findsOneWidget);
+    expect(find.text('Добавить нужный продукт'), findsOneWidget);
     await _shot(tester, 'kitchen_picker');
     final choc = find.descendant(of: find.byType(IngredientPicker), matching: find.text('Шоколад'));
     await tester.dragUntilVisible(choc, find.byType(GridView), const Offset(0, -150));

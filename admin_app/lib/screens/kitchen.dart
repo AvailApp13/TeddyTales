@@ -933,12 +933,10 @@ class _RecipeEditScreenState extends State<RecipeEditScreen> with KitchenSaver {
               ),
             ),
           ]),
-          FieldLabel('Шаги по порядку · ${_r.steps.length}'),
-          ReorderableListView(
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            buildDefaultDragHandles: false,
-            onReorderItem: (from, to) => setState(() => _r.steps.insert(to, _r.steps.removeAt(from))),
+          // Порядка нет (заказчик 21.12, п. 37): в игре нужные продукты кладут как
+          // угодно — номера и перетаскивания здесь больше нет.
+          FieldLabel('Нужные продукты · ${_r.steps.length}'),
+          Column(
             children: [
               for (var n = 0; n < _r.steps.length; n++)
                 _StepRow(
@@ -952,7 +950,7 @@ class _RecipeEditScreenState extends State<RecipeEditScreen> with KitchenSaver {
           ),
           Align(
             alignment: Alignment.centerLeft,
-            child: _AddChip('＋ Добавить шаг', onTap: () => _addTo(decoy: false)),
+            child: _AddChip('＋ Добавить продукт', onTap: () => _addTo(decoy: false)),
           ),
           const FieldLabel('Лишние продукты · обманки'),
           Wrap(spacing: 6, runSpacing: 6, children: [
@@ -969,7 +967,7 @@ class _RecipeEditScreenState extends State<RecipeEditScreen> with KitchenSaver {
             child: Text(
               composition == null
                   ? '✓ На столе будет ${_r.onTable} ${plural(_r.onTable, 'продукт', 'продукта', 'продуктов')}. '
-                      'Порядок — как выше, перетаскивайте ≡.'
+                      'Порядок не важен: в игре их кладут как угодно.'
                   : '✕ $composition',
               style: TextStyle(fontSize: 12.5, height: 1.4, color: composition == null ? C.green : C.red),
             ),
@@ -1026,7 +1024,7 @@ class _StepRow extends StatelessWidget {
         height: 24,
         alignment: Alignment.center,
         decoration: const BoxDecoration(color: C.blueBg, shape: BoxShape.circle),
-        child: Text('${index + 1}', style: const TextStyle(color: C.blue, fontSize: 12.5, fontWeight: FontWeight.w800)),
+        child: Text('✓', style: const TextStyle(color: C.blue, fontSize: 12.5, fontWeight: FontWeight.w800)),
       ),
       const SizedBox(width: 9),
       SizedBox(width: 36, height: 36, child: KitchenImage(ingredient?.image ?? '', emoji: ingredient?.emoji ?? '')),
@@ -1042,13 +1040,6 @@ class _StepRow extends StatelessWidget {
               ),
           ]),
           style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
-        ),
-      ),
-      ReorderableDragStartListener(
-        index: index,
-        child: const Padding(
-          padding: EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-          child: Text('≡', style: TextStyle(color: C.dim, fontSize: 18)),
         ),
       ),
       GestureDetector(
@@ -1108,8 +1099,8 @@ class _AddChip extends StatelessWidget {
   );
 }
 
-/// Нижняя шторка: все продукты сеткой (макет, экран 6). Уже в шагах —
-/// блеклые с номером шага; для обманки нельзя взять и то, что уже в
+/// Нижняя шторка: все продукты сеткой (макет, экран 6). Уже в нужных —
+/// блеклые с галочкой; для обманки нельзя взять и то, что уже в
 /// обманках. Последняя клетка — «＋ Новый продукт».
 class IngredientPicker extends StatelessWidget {
   const IngredientPicker({super.key, required this.kitchen, required this.recipe, required this.decoy});
@@ -1134,11 +1125,11 @@ class IngredientPicker extends StatelessWidget {
               decoration: BoxDecoration(color: const Color(0xFF3A3B44), borderRadius: BorderRadius.circular(3)),
             ),
           ),
-          Text(decoy ? 'Добавить обманку' : 'Добавить шаг ${recipe.steps.length + 1}',
+          Text(decoy ? 'Добавить обманку' : 'Добавить нужный продукт',
               style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
           const SizedBox(height: 4),
           Text(
-            'Продукты из игры · ${kitchen.ingredients.length}. Уже в рецепте — с номером шага.',
+            'Продукты из игры · ${kitchen.ingredients.length}. Уже в рецепте — с галочкой.',
             style: const TextStyle(fontSize: 12, color: C.muted),
           ),
           const SizedBox(height: 8),
@@ -1153,7 +1144,7 @@ class IngredientPicker extends StatelessWidget {
                 for (final i in kitchen.ingredients)
                   IngredientCell(
                     ingredient: i,
-                    badge: recipe.steps.contains(i.id) ? '${recipe.steps.indexOf(i.id) + 1}' : null,
+                    badge: recipe.steps.contains(i.id) ? '✓' : null,
                     disabled: recipe.steps.contains(i.id) || (decoy && recipe.decoys.contains(i.id)),
                     onTap: () => Navigator.pop(context, i.id),
                   ),

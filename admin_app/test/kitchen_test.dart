@@ -49,7 +49,7 @@ void main() {
     final k = Kitchen(seedKitchen());
     final cookie = k.recipes.firstWhere((r) => r.id == 'cookie');
     cookie.decoys.add(cookie.steps.first);
-    expect(checkComposition(cookie, k.ingredients.map((i) => i.id)), contains('и в шагах, и в обманках'));
+    expect(checkComposition(cookie, k.ingredients.map((i) => i.id)), contains('и в нужных, и в обманках'));
   });
 
   test('нет китайского названия', () {

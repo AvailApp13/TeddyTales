@@ -2,7 +2,7 @@ import 'format.dart';
 import 'models.dart';
 
 /// Кухня игры — `game_config.kitchen` (миграция 0047, заказчик 17.12):
-/// блюда, рецепты (шаги по порядку и обманки), продукты. Формат —
+/// блюда, рецепты (нужные продукты — без порядка, заказчик 21.12 — и обманки), продукты. Формат —
 /// `supabase/seed/kitchen.json`. Сохраняет сервер — `admin_kitchen_save`
 /// (проверяет то же, что [kitchenProblems], и переносит цены в
 /// `game_config.dishes` / `recipes`).
@@ -172,7 +172,7 @@ class Kitchen {
     return null;
   }
 
-  /// В каких рецептах есть продукт (шагом или обманкой).
+  /// В каких рецептах есть продукт (нужным или обманкой).
   List<KRecipe> usingIngredient(String id) =>
       [for (final r in recipes) if (r.steps.contains(id) || r.decoys.contains(id)) r];
 
@@ -224,14 +224,14 @@ String? checkPrice(int price) {
 
 String? checkFood(num food) => food <= 0 || food > 100 ? 'Сытость от 1 до 100' : null;
 
-/// Состав рецепта: шаги 2–8 без повторов, обманки ≤ 6 и не из шагов, все —
+/// Состав рецепта: нужных продуктов 2–8 без повторов, обманки ≤ 6 и не из нужных, все —
 /// из списка продуктов.
 String? checkComposition(KRecipe r, Iterable<String> ingredientIds) {
   final known = ingredientIds.toSet();
-  if (r.steps.length < 2 || r.steps.length > 8) return 'Шагов от 2 до 8';
-  if (r.steps.toSet().length != r.steps.length) return 'Один продукт дважды в шагах';
+  if (r.steps.length < 2 || r.steps.length > 8) return 'Нужных продуктов от 2 до 8';
+  if (r.steps.toSet().length != r.steps.length) return 'Один продукт дважды в нужных';
   if (r.decoys.length > 6) return 'Обманок не больше 6';
-  if (r.steps.any(r.decoys.contains)) return 'Продукт и в шагах, и в обманках';
+  if (r.steps.any(r.decoys.contains)) return 'Продукт и в нужных, и в обманках';
   if ([...r.steps, ...r.decoys].any((x) => !known.contains(x))) {
     return 'В составе продукт, которого нет в списке продуктов';
   }
