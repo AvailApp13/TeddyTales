@@ -5,6 +5,11 @@
 > Названия пунктов — как в английском интерфейсе Play Console. Отличия от
 > iPhone: на Android нет входа через Apple (`appleSignInReady` — только
 > iOS) и пока нет push с сервера (FCM не подключён).
+>
+> **Обновлено 21.12**: с 16.12 приложение присылает для админки модель
+> телефона, систему, версию, время в игре и ошибки, сервер по IP узнаёт
+> страну и город (миграция 0046) — добавлены Approximate location, Crash
+> logs, Diagnostics; политика — так же.
 
 ## 1. Data collection and security
 
@@ -24,35 +29,46 @@
 | Personal info → **User IDs** | Yes | No | No | Required (аккаунт создаётся сам) | App functionality, Account management |
 | App activity → **App interactions** | Yes | No | No | Required | App functionality, Analytics |
 | App activity → **Other user-generated content** | Yes (имя мишки) | No | No | Optional (можно «Позже») | App functionality |
+| Location → **Approximate location** | Yes (с 16.12) | No | No | Required | App functionality, Analytics |
+| App info and performance → **Crash logs** | Yes (с 16.12) | No | No | Required | App functionality |
+| App info and performance → **Diagnostics** | Yes (с 16.12) | No | No | Required | App functionality |
 | Financial info → **Purchase history** | **Когда включим покупки за деньги** | No | No | Optional | App functionality |
 
 Что за этим стоит:
 
 - **App interactions** — журнал действий ухода со временем (из него
   складываются характер и рост), задания дня, обучение; общие числа в
-  панели (игроки, активные за сутки). Analytics — только из-за этих общих
-  чисел.
+  панели (игроки, активные за сутки); отметка «в игре» раз в минуту и
+  время в приложении. Analytics — из-за общих чисел.
+- **Approximate location** — страна и город по IP, примерно (сервис
+  DB-IP); IP после ответа стирается, храним страну и город.
+- **Crash logs** — сбои Dart и Flutter: текст, стек, экран.
+- **Diagnostics** — модель телефона, система и версия, версия приложения;
+  неудачные запросы к серверу, риг не загрузился.
 - **Purchase history** — товар, транзакция и ответ Google при проверке.
   Сейчас список товаров на сервере пуст: если в первом выпуске покупок
   нет — не отмечаем.
 
 Не собираем (отвечаем **No**):
 
-- **Location** — нет. Часовой пояс (смещение от UTC) — не местоположение.
+- **Precise location** — нет: GPS не запрашиваем. Часовой пояс (смещение
+  от UTC) — не местоположение.
 - **Device or other IDs** — нет: рекламного ID нет, Firebase не подключён.
   ⚠ Подключим push через FCM — пересмотреть (токен FCM).
-- **App info and performance** (Crash logs, Diagnostics) — нет.
+- **App info and performance → Other app performance data** — нет.
 - **Personal info:** Name, Address, Phone, Race, Political/Religious
   beliefs, Sexual orientation, Other info — нет. **Age** — нет:
   возрастная группа («Взрослый / Ребёнок до 12») на сервер не уходит.
 - **Financial info:** платёжные данные, кредитная история — нет (оплату
   проводит Google Play).
-- **Health and fitness, Messages, Photos and videos, Audio, Files and docs,
+- **Photos and videos** — нет: своё фото для «Картины с сердцем» (с 16.12)
+  остаётся только на телефоне.
+- **Health and fitness, Messages, Audio, Files and docs,
   Calendar, Contacts, Web browsing, App activity → Installed apps / In-app
   search history** — нет.
 
-**Shared — нигде.** Supabase (сервер) работает по нашему поручению — по
-определению Google это не «передача». Оплату проводит сама Google Play.
+**Shared — нигде.** Supabase (сервер) и DB-IP (страна и город по IP)
+работают по нашему поручению — по определению Google это не «передача». Оплату проводит сама Google Play.
 
 ## 3. Security practices
 
@@ -92,6 +108,8 @@
   Play.
 
 Нет: геолокации, камеры, микрофона, контактов, файлов, рекламного ID.
+Фото для «Картины с сердцем» (с 16.12) — через системные окна камеры и
+галереи (`image_picker`), отдельного разрешения не нужно.
 
 ## 6. Когда пересмотреть
 

@@ -7,8 +7,8 @@ The Teddy Tales app for iPhone, iPad and Android is provided by [Названи�
 ## In short
 
 - We show no ads, do not track you across other apps or websites, and do not sell data.
-- The app has no third-party analytics and no advertising identifiers.
-- The app does not ask for your location, camera, microphone, photos or contacts.
+- The app has no third-party analytics and no advertising identifiers. Information about how the app works (phone model, errors, time in the app) is collected only by us, on our own server (section 7).
+- The app does not ask for your location, microphone or contacts. It asks for the camera and photos only if you choose to put your own photo in the "Heart picture" frame: the photo stays on your phone and never reaches us. We determine your approximate country and city from your IP address (section 7).
 - We do not ask for your name, date of birth or age in years. The "birthday" in the app is your bear's birthday, i.e. the day you signed up; your bear's zodiac sign is based on it.
 - Data is stored on Supabase servers in Singapore.
 - You can delete your account and all data right in the app.
@@ -31,7 +31,7 @@ An account is created the first time you sign in: without registration ("Skip"),
 - Game progress: care stats (food, hygiene, sleep, play, love); the history of care actions with times (fed, bathed, put to bed, etc.), from which personality and growth are calculated; coins and the history of coins earned and spent; items received for coins and where they stand in the room; daily gift and daily tasks; completed learning levels.
 - App language — saved in your account so the game opens in the same language on a new phone.
 
-Why: so that the game works, your progress is kept on the server and comes back on a new device, and coins and time are counted by the server, fairly for everyone. We also look at overall numbers — how many players there are, how many played in the last day, how many coins were earned — to tune the game. We do not study individual people through these numbers.
+Why: so that the game works, your progress is kept on the server and comes back on a new device, and coins and time are counted by the server, fairly for everyone. We also look at overall numbers — how many players there are, how many played in the last day, how many coins were earned — to tune the game. In an internal app, TeddyTales staff can also see an individual player's card — sign-in method and email, the bear's stage, items and purchases, time in the app, device, country and city — to help players and fix errors. This information is not used for advertising and is not sold to anyone.
 
 ## 3. Who's playing
 
@@ -53,21 +53,28 @@ If you buy something for real money in the App Store or Google Play, we receive 
 - You enter a friend's code yourself; the app does not read your clipboard.
 - "Share" (bear card, invite code) uses your device's system share sheet. We do not see who you send it to.
 
-## 7. Technical data
+## 7. Technical data, device and errors
 
-When the app contacts the server, the hosting provider automatically processes your IP address and technical details of the request (logs). They are needed to run and protect the server, are kept for a limited period under the provider's rules, and are not used for advertising or to determine your location.
+- Server logs. When the app contacts the server, the hosting provider automatically processes your IP address and technical details of the request. They are needed to run and protect the server and are kept for a limited period under the provider's rules.
+- Device and app — when you sign in: phone model, operating system and its version, app version.
+- Time in the app. While the app is open, it checks in with the server once a minute: when you were playing and how much time you spent in the app.
+- App errors: the error text and technical details, the screen where it happened, phone model and app version. They contain no name, email or photos. Without a connection, errors wait on the device and are sent later.
+- Country and city — approximately, from your IP address. The address is sent to the DB-IP service and erased after the reply; we keep only the country and city and update them no more than once every 7 days. The app does not ask for your precise location (GPS).
+
+Why: to find and fix errors, to understand which phones and countries people play on, and to help players. This information is not used for advertising.
 
 ## 8. Data on your device
 
-On the device itself the app keeps a copy of the latest game state (so it opens without a connection), settings (language, sound, notifications) and the sign-in key. All of this is deleted together with the app.
+On the device itself the app keeps a copy of the latest game state (so it opens without a connection), settings (language, sound, notifications), the sign-in key and errors not yet sent. If you put your own photo in the "Heart picture" frame, it is stored only in the app's folder on this phone and is never sent to the server. All of this is deleted together with the app.
 
 ## 9. Who else processes data
 
-We do not sell or rent data. It is handled only by providers the app cannot work without, and only on our instructions:
+We do not sell or rent data. It is handled only by providers needed to run the app, and only on our instructions:
 
 - Supabase — server, database and sign-in. Servers are in Singapore.
 - Apple — Sign in with Apple, notification delivery to iPhone and iPad, App Store payments.
 - Google — Google Play payments on Android.
+- DB-IP — determines your approximate country and city from your IP address (section 7). It receives only the IP address.
 
 We do not send marketing emails. A service email (an email confirmation code) may be sent only if email confirmation is turned on; it is sent by Supabase.
 
@@ -75,12 +82,12 @@ We may disclose data if the law requires it.
 
 ## 10. International transfers
 
-Data is stored on servers in Singapore. If you live in another country, data is transferred there with the safeguards required by applicable law.
+Data is stored on servers in Singapore. If you live in another country, data is transferred there with the safeguards required by applicable law. To determine your country and city, your IP address is sent to the DB-IP service (section 9).
 
 ## 11. How long we keep data
 
 - For as long as your account exists.
-- If you delete your account, the account, bear, progress, coins, items, purchase history, notification addresses and invitations are removed from the server right away. Data may remain in the hosting provider's backups for a limited time until the backups are refreshed.
+- If you delete your account, the account, bear, progress, coins, items, purchase history, notification addresses, invitations, device details, country and city, and time in the app are removed from the server right away. Error records remain, but are no longer linked to the account. Data may remain in the hosting provider's backups for a limited time until the backups are refreshed.
 - A guest account (without email or Apple) cannot be restored after you sign out. You can delete it like any other account, in the app settings.
 - Apple and Google keep purchase records under their own rules.
 
@@ -98,7 +105,7 @@ Teddy Tales is made for a wide audience; the main audience is adults. If, under 
 
 ## 14. Security
 
-The connection to the server is encrypted (HTTPS). In the database each player can see only their own data. Store and notification keys are kept only on the server. Nobody can promise perfect security, but we take reasonable measures.
+The connection to the server is encrypted (HTTPS). In the database each player can see only their own data. Store and notification keys are kept only on the server. The internal app is open only to TeddyTales staff, with a separate sign-in. Nobody can promise perfect security, but we take reasonable measures.
 
 ## 15. Changes to this policy
 
