@@ -304,7 +304,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String cookSteps(int count) {
-    return '$count步';
+    return '$count种食材';
   }
 
   @override

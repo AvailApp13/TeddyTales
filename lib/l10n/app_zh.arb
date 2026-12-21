@@ -90,7 +90,7 @@
   "dishYogurt": "酸奶",
   "dishesClose": "收起菜品",
   "dishesAllEaten": "全都吃完啦！小熊饿了，菜就会回来。",
-  "cookSteps": "{count}步",
+  "cookSteps": "{count}种食材",
   "cookClose": "不做了",
   "cookIngredient": "放入：{ingredient}",
   "dishDescPorridge": "配莓果和蜂蜜",

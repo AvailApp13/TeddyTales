@@ -92,7 +92,7 @@ void main() {
 
       expect(find.byKey(const ValueKey('recipe-sandwich')), findsOneWidget);
       expect(find.byKey(const ValueKey('recipe-price-board')), findsOneWidget);
-      expect(labels(tester), contains('Сэндвич  5 шагов'));
+      expect(labels(tester), contains('Сэндвич  5 продуктов'));
       expect(find.text('+9'), findsOneWidget);
 
       // Нажатие на рецепт перед мишкой — начать готовку.
@@ -195,10 +195,32 @@ void main() {
       expect(item('flour'), findsOneWidget);
       expect(filled(tester), 0);
 
-      // Правильный, но не по порядку, — тоже «не то»: порядок важен.
+      // Продукт рецепта не по порядку — верно: порядка нет (заказчик
+      // 21.12, п. 37), ошибка — только лишний.
       await tester.tap(item('tomato'));
       await tester.pump();
-      expect(wrong, 2);
+      expect(wrong, 1);
+      await tester.pump(const Duration(milliseconds: 200));
+      await tester.pump(KitchenCooking.hop);
+      expect(item('tomato'), findsNothing);
+      expect(filled(tester), 1);
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    testWidgets('порядок не важен: сэндвич с конца рецепта готов', (
+      tester,
+    ) async {
+      final recipe = FoodCatalog.recipeById('sandwich');
+      await pump(tester, recipe);
+
+      for (final step in recipe.steps.reversed) {
+        await tester.tap(item(step.id));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      expect(wrong, 0);
+      await tester.pump(KitchenCooking.popDelay);
+      expect(cooked.map((r) => r.id), ['sandwich']);
       await tester.pumpWidget(const SizedBox());
     });
 
@@ -257,25 +279,48 @@ void main() {
       expect(cooked, hasLength(1));
     });
 
-    testWidgets('долго не выбирают — нужный продукт подсказывает', (
+    testWidgets('подсказка — крайний левый из оставшихся нужных', (
       tester,
     ) async {
       final recipe = FoodCatalog.recipeById('cookie');
       await pump(tester, recipe);
-      // Первый шаг печенья у Ирины — масло (28.09).
-      final flour = find.descendant(
+      Finder picture(Ingredient ingredient) => find.descendant(
         of: find.byType(KitchenCooking),
         matching: find.byWidgetPredicate(
           (w) =>
               w is Image &&
               w.image is AssetImage &&
-              (w.image as AssetImage).assetName.endsWith('/butter.webp'),
+              (w.image as AssetImage).assetName == ingredient.image,
         ),
       );
-      final rest = tester.getRect(flour).top;
+      // Нужные продукты слева направо, как стоят в ряду.
+      final needed = [...recipe.steps]
+        ..sort(
+          (a, b) => tester
+              .getRect(item(a.id))
+              .left
+              .compareTo(tester.getRect(item(b.id)).left),
+        );
+      final first = needed.first;
+      final second = needed[1];
+      final restFirst = tester.getRect(picture(first)).top;
+      final restSecond = tester.getRect(picture(second)).top;
+
+      // Долго не выбирают — покачивается только крайний левый нужный.
       await tester.pump(KitchenCooking.idleHint);
       await tester.pump(const Duration(milliseconds: 550));
-      expect(tester.getRect(flour).top, lessThan(rest));
+      expect(tester.getRect(picture(first)).top, lessThan(restFirst));
+      expect(tester.getRect(picture(second)).top, restSecond);
+
+      // Положили его — после ошибки подсказывает следующий слева.
+      await tester.tap(item(first.id));
+      await tester.pump();
+      await tester.pump(KitchenCooking.hop);
+      await tester.tap(item(recipe.distractors.first.id));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 550));
+      expect(wrong, 1);
+      expect(tester.getRect(picture(second)).top, lessThan(restSecond));
       await tester.pumpWidget(const SizedBox());
     });
 
@@ -293,7 +338,7 @@ void main() {
         expect(boxes[i].left, greaterThanOrEqualTo(boxes[i - 1].right - 0.01));
       }
       // Каждое касание попадает в свой продукт: лишние — «не то»,
-      // шаги по порядку закрашивают кружки.
+      // продукты рецепта закрашивают кружки.
       for (final extra in recipe.distractors) {
         await tester.tap(item(extra.id));
         await tester.pump(const Duration(milliseconds: 700));

@@ -640,10 +640,10 @@ abstract class AppLocalizations {
   /// **'Всё съедено! Блюда вернутся, когда мишка проголодается.'**
   String get dishesAllEaten;
 
-  /// Сколько шагов в рецепте — на табло под тарелкой рецепта.
+  /// Сколько продуктов в рецепте — на табло под тарелкой рецепта. Порядка нет (заказчик 21.12, п. 37): было «5 шагов».
   ///
   /// In ru, this message translates to:
-  /// **'{count, plural, one{{count} шаг} few{{count} шага} other{{count} шагов}}'**
+  /// **'{count, plural, one{{count} продукт} few{{count} продукта} other{{count} продуктов}}'**
   String cookSteps(int count);
 
   /// Подпись крестика под табло рецептов и готовки (для озвучки).

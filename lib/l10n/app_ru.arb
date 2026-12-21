@@ -213,9 +213,9 @@
   "@dishesAllEaten": {
     "description": "Все готовые блюда съедены — вернутся при следующем голоде (заказчик 24.09)."
   },
-  "cookSteps": "{count, plural, one{{count} шаг} few{{count} шага} other{{count} шагов}}",
+  "cookSteps": "{count, plural, one{{count} продукт} few{{count} продукта} other{{count} продуктов}}",
   "@cookSteps": {
-    "description": "Сколько шагов в рецепте — на табло под тарелкой рецепта.",
+    "description": "Сколько продуктов в рецепте — на табло под тарелкой рецепта. Порядка нет (заказчик 21.12, п. 37): было «5 шагов».",
     "placeholders": {
       "count": {
         "type": "int"

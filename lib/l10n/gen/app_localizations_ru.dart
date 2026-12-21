@@ -347,9 +347,9 @@ class AppLocalizationsRu extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: '$count шагов',
-      few: '$count шага',
-      one: '$count шаг',
+      other: '$count продуктов',
+      few: '$count продукта',
+      one: '$count продукт',
     );
     return '$_temp0';
   }
