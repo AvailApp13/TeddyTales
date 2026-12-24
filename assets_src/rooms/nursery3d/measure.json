@@ -5,7 +5,8 @@
   "2026-12-06: место у окна (floor_left) — кресла по росту мишки, U-24 и U-54",
   "2026-12-07: сетка размеров игровой, вариант А — места toy_left, toy_right, wall_shelf, wall_pic_left, wall_pic_right, floor_right; игрушки на toy_* — 0,70 размера, полки на wall_shelf — 0,90 м; 31 пара пересчитана в Blender с тенью",
   "2026-12-08: вид за окном — сменный живой слой «Двор» (вариант Б): стекло в отделке прозрачное, слои assets/rooms/nursery/window/",
-  "2026-12-16: места wall_pic_left и wall_pic_right ниже на 0,34 м (z 1,95 → 1,61) — кольца показателей закрывали картины (снимок заказчика, макет А); слои 4 пар сдвинуты по кадру на 83 px, полка на месте"
+  "2026-12-16: места wall_pic_left и wall_pic_right ниже на 0,34 м (z 1,95 → 1,61) — кольца показателей закрывали картины (снимок заказчика, макет А); слои 4 пар сдвинуты по кадру на 83 px, полка на месте",
+  "2026-12-24: «Растение» (plant) — целые кончики листьев (заказчик: «Да, исправить» — дорисовать кончики листьев, остальное не трогать): картинка шире, ширина 0,45 → 0,595, глубина тени 0,8 → 0,6 ширины (те же 0,30 м), вместимость corner_right 0,52 → 0,60; 2 пары пересчитаны, растение на прежнем месте и того же размера"
  ],
  "how": "Числа из tool/nursery3d/scene.py и items.py; положения и рамки вещей — постановкой каждой пары место/вещь в сцену Blender (bpy 4.5.14) тем же кодом (items.place) без рендера; слои — tool/nursery3d/renders.json. Человеческая версия — docs/nursery3d.md.",
  "units": {
@@ -823,7 +824,7 @@
    "floorLine": 0.5335,
    "ceilingMetres": 2.7
   },
-  "note": "камера игровой в приложении — мерки прежней плоской картинки (20.09); по ней считаются линия мишки, что впереди/позади мишки (room_slot_layer.dart:36-39), рамки пустых мест (boxOfHint, room_slots.dart:472-495) и по ним — подъём комнаты в обустройстве, пока место пустое (slotBoxIn → furnishLift, room_slot_layer.dart:68-80, 92-113); слои вещей из 3D от неё не зависят. Не исправлено — только записано."
+  "note": "камера игровой в приложении — мерки прежней плоской картинки (20.09); по ней считаются линия мишки, что впереди/позади мишки (room_slot_layer.dart:36-39), рамки пустых мест (boxOfHint, room_slots.dart:481-503) и по ним — подъём комнаты в обустройстве, пока место пустое (slotBoxIn → furnishLift, room_slot_layer.dart:68-80, 92-113); слои вещей из 3D от неё не зависят. Не исправлено — только записано."
  },
  "slots": [
   {
@@ -842,7 +843,7 @@
     3.4,
     0.0
    ],
-   "position_note": "x — линия −WL + 0,035, к которой place придвигает вещь (items.py:710-716, 725-730): у вещей-картинок к ней приходится задний край силуэта тени, у модели кресла — угол коробки по bound_box её частей, сама модель стоит в 0,11 м от линии (см. items[armchair]); y — из SPOTS (3,40 м с 06.12), у розового кресла своя глубина 3,60 м (ITEM_Y); корень каждой вещи — items[].root_m. Кресла — 0,68 настоящего размера (CHAIR_SIZE, 06.12: U-24, U-54, макет 06.12, вариант А)",
+   "position_note": "x — линия −WL + 0,035, к которой place придвигает вещь (items.py:722-728, 737-742): у вещей-картинок к ней приходится задний край силуэта тени, у модели кресла — угол коробки по bound_box её частей, сама модель стоит в 0,11 м от линии (см. items[armchair]); y — из SPOTS (3,40 м с 06.12), у розового кресла своя глубина 3,60 м (ITEM_Y); корень каждой вещи — items[].root_m. Кресла — 0,68 настоящего размера (CHAIR_SIZE, 06.12: U-24, U-54, макет 06.12, вариант А)",
    "app_slot": {
     "x_frac": 0.222,
     "y_frac": 0.593,
@@ -855,7 +856,7 @@
      "seats"
     ],
     "depth_order": 3,
-    "source": "lib/game/room_slots.dart:144-154",
+    "source": "lib/game/room_slots.dart:146-156",
     "vs_3d": {
      "du_px": [
       -14.5,
@@ -956,7 +957,7 @@
        0.489
       ]
      ],
-     "place_bbox_note": "коробка из углов bound_box частей (валик, сиденье, подушка) после поворота на 50° — по ней footprint_x (items.py:680-687) и place (items.py:725-730) придвигают кресло к x −1,923; у скруглённых частей углы коробки дальше самой ткани",
+     "place_bbox_note": "коробка из углов bound_box частей (валик, сиденье, подушка) после поворота на 50° — по ней footprint_x (items.py:692-699) и place (items.py:737-742) придвигают кресло к x −1,923; у скруглённых частей углы коробки дальше самой ткани",
      "gap_to_place_line_m": 0.11,
      "gap_to_wall_m": 0.145,
      "shadow_solid_bbox_m": null,
@@ -981,7 +982,7 @@
      "card_corners_px": null,
      "layer_file": "assets/rooms/nursery/items/floor_left__armchair.webp",
      "shadow": "вещь в Blender: модель (валик, сиденье, подушка), букле; тень — Shadow Catcher, полное разрешение",
-     "hit": "HitMask 32×32 по альфе самой вещи без тени (items.py:949, tool/hit_grid.py:17)"
+     "hit": "HitMask 32×32 по альфе самой вещи без тени (items.py:965, tool/hit_grid.py:17)"
     },
     {
      "id": "armchair_sage",
@@ -1067,8 +1068,8 @@
       ]
      ],
      "layer_file": "assets/rooms/nursery/items/floor_left__armchair_sage.webp",
-     "shadow": "вещь-картинка (build_standee): картинку кладёт compose_job по 4 углам; тень — от невидимого силуэта (контур, вытянутый назад на глубину силуэта size_m[1] = DEPTH × ширина, items.py:627), Blender считает только тень: 0,5 разрешения, 64 сэмпла",
-     "hit": "HitMask 32×32 по альфе самой вещи без тени (items.py:949, tool/hit_grid.py:17)"
+     "shadow": "вещь-картинка (build_standee): картинку кладёт compose_job по 4 углам; тень — от невидимого силуэта (контур, вытянутый назад на глубину силуэта size_m[1] = DEPTH × ширина, items.py:639), Blender считает только тень: 0,5 разрешения, 64 сэмпла",
+     "hit": "HitMask 32×32 по альфе самой вещи без тени (items.py:965, tool/hit_grid.py:17)"
     },
     {
      "id": "armchair_bean",
@@ -1154,8 +1155,8 @@
       ]
      ],
      "layer_file": "assets/rooms/nursery/items/floor_left__armchair_bean.webp",
-     "shadow": "вещь-картинка (build_standee): картинку кладёт compose_job по 4 углам; тень — от невидимого силуэта (контур, вытянутый назад на глубину силуэта size_m[1] = DEPTH × ширина, items.py:627), Blender считает только тень: 0,5 разрешения, 64 сэмпла",
-     "hit": "HitMask 32×32 по альфе самой вещи без тени (items.py:949, tool/hit_grid.py:17)"
+     "shadow": "вещь-картинка (build_standee): картинку кладёт compose_job по 4 углам; тень — от невидимого силуэта (контур, вытянутый назад на глубину силуэта size_m[1] = DEPTH × ширина, items.py:639), Blender считает только тень: 0,5 разрешения, 64 сэмпла",
+     "hit": "HitMask 32×32 по альфе самой вещи без тени (items.py:965, tool/hit_grid.py:17)"
     },
     {
      "id": "armchair_flower",
@@ -1241,8 +1242,8 @@
       ]
      ],
      "layer_file": "assets/rooms/nursery/items/floor_left__armchair_flower.webp",
-     "shadow": "вещь-картинка (build_standee): картинку кладёт compose_job по 4 углам; тень — от невидимого силуэта (контур, вытянутый назад на глубину силуэта size_m[1] = DEPTH × ширина, items.py:627), Blender считает только тень: 0,5 разрешения, 64 сэмпла",
-     "hit": "HitMask 32×32 по альфе самой вещи без тени (items.py:949, tool/hit_grid.py:17)"
+     "shadow": "вещь-картинка (build_standee): картинку кладёт compose_job по 4 углам; тень — от невидимого силуэта (контур, вытянутый назад на глубину силуэта size_m[1] = DEPTH × ширина, items.py:639), Blender считает только тень: 0,5 разрешения, 64 сэмпла",
+     "hit": "HitMask 32×32 по альфе самой вещи без тени (items.py:965, tool/hit_grid.py:17)"
     },
     {
      "id": "armchair_wing",
@@ -1328,8 +1329,8 @@
       ]
      ],
      "layer_file": "assets/rooms/nursery/items/floor_left__armchair_wing.webp",
-     "shadow": "вещь-картинка (build_standee): картинку кладёт compose_job по 4 углам; тень — от невидимого силуэта (контур, вытянутый назад на глубину силуэта size_m[1] = DEPTH × ширина, items.py:627), Blender считает только тень: 0,5 разрешения, 64 сэмпла",
-     "hit": "HitMask 32×32 по альфе самой вещи без тени (items.py:949, tool/hit_grid.py:17)"
+     "shadow": "вещь-картинка (build_standee): картинку кладёт compose_job по 4 углам; тень — от невидимого силуэта (контур, вытянутый назад на глубину силуэта size_m[1] = DEPTH × ширина, items.py:639), Blender считает только тень: 0,5 разрешения, 64 сэмпла",
+     "hit": "HitMask 32×32 по альфе самой вещи без тени (items.py:965, tool/hit_grid.py:17)"
     },
     {
      "id": "swing",
@@ -1415,11 +1416,11 @@
       ]
      ],
      "layer_file": "assets/rooms/nursery/items/floor_left__swing.webp",
-     "shadow": "вещь-картинка (build_standee): картинку кладёт compose_job по 4 углам; тень — от невидимого силуэта (контур, вытянутый назад на глубину силуэта size_m[1] = DEPTH × ширина, items.py:627), Blender считает только тень: 0,5 разрешения, 64 сэмпла",
-     "hit": "HitMask 32×32 по альфе самой вещи без тени (items.py:949, tool/hit_grid.py:17)"
+     "shadow": "вещь-картинка (build_standee): картинку кладёт compose_job по 4 углам; тень — от невидимого силуэта (контур, вытянутый назад на глубину силуэта size_m[1] = DEPTH × ширина, items.py:639), Blender считает только тень: 0,5 разрешения, 64 сэмпла",
+     "hit": "HitMask 32×32 по альфе самой вещи без тени (items.py:965, tool/hit_grid.py:17)"
     }
    ],
-   "source": "tool/nursery3d/items.py:65; CHAIR_SIZE — items.py:162-167, ITEM_Y — items.py:185-189",
+   "source": "tool/nursery3d/items.py:65; CHAIR_SIZE — items.py:170-175, ITEM_Y — items.py:193-197",
    "changed": "2026-12-06: U-24, U-54 (макет 06.12, вариант А «Кресло по росту мишки») — кресла 0,68 настоящего размера, место глубже 3,30 → 3,40 м, розовое кресло — 3,60 м; все 6 пар пересчитаны в Blender с тенью"
   },
   {
@@ -1583,8 +1584,8 @@
       ]
      ],
      "layer_file": "assets/rooms/nursery/items/floor_right__dresser.webp",
-     "shadow": "вещь-картинка (build_standee): картинку кладёт compose_job по 4 углам; тень — от невидимого силуэта (контур, вытянутый назад на глубину силуэта size_m[1] = DEPTH × ширина, items.py:627), Blender считает только тень: 0,5 разрешения, 64 сэмпла",
-     "hit": "HitMask 32×32 по альфе самой вещи без тени (items.py:949, tool/hit_grid.py:17)"
+     "shadow": "вещь-картинка (build_standee): картинку кладёт compose_job по 4 углам; тень — от невидимого силуэта (контур, вытянутый назад на глубину силуэта size_m[1] = DEPTH × ширина, items.py:639), Blender считает только тень: 0,5 разрешения, 64 сэмпла",
+     "hit": "HitMask 32×32 по альфе самой вещи без тени (items.py:965, tool/hit_grid.py:17)"
     },
     {
      "id": "table",
@@ -1670,21 +1671,21 @@
       ]
      ],
      "layer_file": "assets/rooms/nursery/items/floor_right__table.webp",
-     "shadow": "вещь-картинка (build_standee): картинку кладёт compose_job по 4 углам; тень — от невидимого силуэта (контур, вытянутый назад на глубину силуэта size_m[1] = DEPTH × ширина, items.py:627), Blender считает только тень: 0,5 разрешения, 64 сэмпла",
-     "hit": "HitMask 32×32 по альфе самой вещи без тени (items.py:949, tool/hit_grid.py:17)"
+     "shadow": "вещь-картинка (build_standee): картинку кладёт compose_job по 4 углам; тень — от невидимого силуэта (контур, вытянутый назад на глубину силуэта size_m[1] = DEPTH × ширина, items.py:639), Blender считает только тень: 0,5 разрешения, 64 сэмпла",
+     "hit": "HitMask 32×32 по альфе самой вещи без тени (items.py:965, tool/hit_grid.py:17)"
     },
     {
      "id": "plant",
      "builder": "standee",
      "size_m": [
-      0.3807,
-      0.3046,
-      0.5923
+      0.5034,
+      0.3021,
+      0.5921
      ],
-     "size_note": "ширина картинки × глубина силуэта тени × высота картинки",
+     "size_note": "ширина картинки × глубина силуэта тени × высота картинки; ширина — вместе с пустым полем слева: с 24.12 у листьев целые кончики, картинка 369 px вместо 279 (tool/cut_plant.py), само растение прежнего размера, видимая ширина 0,446 м",
      "root_m": [
       -0.26,
-      4.9729,
+      4.9723,
       0.0
      ],
      "rot_z_deg": 3.08,
@@ -1694,12 +1695,12 @@
      ],
      "world_bbox_m": [
       [
-       -0.45,
-       -0.07
+       -0.511,
+       -0.009
       ],
       [
-       4.963,
-       4.983
+       4.959,
+       4.986
       ],
       [
        0.0,
@@ -1708,11 +1709,11 @@
      ],
      "shadow_solid_bbox_m": [
       [
-       -0.467,
-       -0.071
+       -0.465,
+       -0.013
       ],
       [
-       4.967,
+       4.966,
        5.291
       ],
       [
@@ -1721,44 +1722,44 @@
       ]
      ],
      "layer_rect_frac": [
-      0.6238,
-      0.41447,
-      0.37513,
-      0.13816
+      0.62062,
+      0.41388,
+      0.37938,
+      0.13935
      ],
      "layer_rect_px": [
-      587,
-      693,
-      940,
-      924
+      584,
+      692,
+      941,
+      925
      ],
      "item_bbox_px": [
-      639,
+      638,
       750,
-      739,
+      755,
       905
      ],
      "card_corners_px": [
       [
-       639.1,
-       905.0
+       622.9,
+       905.1
       ],
       [
-       738.8,
-       904.2
+       754.7,
+       904.1
       ],
       [
-       738.8,
+       754.7,
        749.7
       ],
       [
-       639.1,
-       749.8
+       622.9,
+       749.9
       ]
      ],
      "layer_file": "assets/rooms/nursery/items/floor_right__plant.webp",
-     "shadow": "вещь-картинка (build_standee): картинку кладёт compose_job по 4 углам; тень — от невидимого силуэта (контур, вытянутый назад на глубину силуэта size_m[1] = DEPTH × ширина, items.py:627), Blender считает только тень: 0,5 разрешения, 64 сэмпла",
-     "hit": "HitMask 32×32 по альфе самой вещи без тени (items.py:949, tool/hit_grid.py:17)"
+     "shadow": "вещь-картинка (build_standee): картинку кладёт compose_job по 4 углам; тень — от невидимого силуэта (контур, вытянутый назад на глубину силуэта size_m[1] = DEPTH × ширина, items.py:639), Blender считает только тень: 0,5 разрешения, 64 сэмпла",
+     "hit": "HitMask 32×32 по альфе самой вещи без тени (items.py:965, tool/hit_grid.py:17)"
     },
     {
      "id": "plant_ivy",
@@ -1844,8 +1845,8 @@
       ]
      ],
      "layer_file": "assets/rooms/nursery/items/floor_right__plant_ivy.webp",
-     "shadow": "вещь-картинка (build_standee): картинку кладёт compose_job по 4 углам; тень — от невидимого силуэта (контур, вытянутый назад на глубину силуэта size_m[1] = DEPTH × ширина, items.py:627), Blender считает только тень: 0,5 разрешения, 64 сэмпла",
-     "hit": "HitMask 32×32 по альфе самой вещи без тени (items.py:949, tool/hit_grid.py:17)"
+     "shadow": "вещь-картинка (build_standee): картинку кладёт compose_job по 4 углам; тень — от невидимого силуэта (контур, вытянутый назад на глубину силуэта size_m[1] = DEPTH × ширина, items.py:639), Blender считает только тень: 0,5 разрешения, 64 сэмпла",
+     "hit": "HitMask 32×32 по альфе самой вещи без тени (items.py:965, tool/hit_grid.py:17)"
     },
     {
      "id": "plant_bear",
@@ -1931,8 +1932,8 @@
       ]
      ],
      "layer_file": "assets/rooms/nursery/items/floor_right__plant_bear.webp",
-     "shadow": "вещь-картинка (build_standee): картинку кладёт compose_job по 4 углам; тень — от невидимого силуэта (контур, вытянутый назад на глубину силуэта size_m[1] = DEPTH × ширина, items.py:627), Blender считает только тень: 0,5 разрешения, 64 сэмпла",
-     "hit": "HitMask 32×32 по альфе самой вещи без тени (items.py:949, tool/hit_grid.py:17)"
+     "shadow": "вещь-картинка (build_standee): картинку кладёт compose_job по 4 углам; тень — от невидимого силуэта (контур, вытянутый назад на глубину силуэта size_m[1] = DEPTH × ширина, items.py:639), Blender считает только тень: 0,5 разрешения, 64 сэмпла",
+     "hit": "HitMask 32×32 по альфе самой вещи без тени (items.py:965, tool/hit_grid.py:17)"
     },
     {
      "id": "flowers_daisy",
@@ -2018,8 +2019,8 @@
       ]
      ],
      "layer_file": "assets/rooms/nursery/items/floor_right__flowers_daisy.webp",
-     "shadow": "вещь-картинка (build_standee): картинку кладёт compose_job по 4 углам; тень — от невидимого силуэта (контур, вытянутый назад на глубину силуэта size_m[1] = DEPTH × ширина, items.py:627), Blender считает только тень: 0,5 разрешения, 64 сэмпла",
-     "hit": "HitMask 32×32 по альфе самой вещи без тени (items.py:949, tool/hit_grid.py:17)"
+     "shadow": "вещь-картинка (build_standee): картинку кладёт compose_job по 4 углам; тень — от невидимого силуэта (контур, вытянутый назад на глубину силуэта size_m[1] = DEPTH × ширина, items.py:639), Blender считает только тень: 0,5 разрешения, 64 сэмпла",
+     "hit": "HitMask 32×32 по альфе самой вещи без тени (items.py:965, tool/hit_grid.py:17)"
     },
     {
      "id": "flowers_orchid",
@@ -2105,8 +2106,8 @@
       ]
      ],
      "layer_file": "assets/rooms/nursery/items/floor_right__flowers_orchid.webp",
-     "shadow": "вещь-картинка (build_standee): картинку кладёт compose_job по 4 углам; тень — от невидимого силуэта (контур, вытянутый назад на глубину силуэта size_m[1] = DEPTH × ширина, items.py:627), Blender считает только тень: 0,5 разрешения, 64 сэмпла",
-     "hit": "HitMask 32×32 по альфе самой вещи без тени (items.py:949, tool/hit_grid.py:17)"
+     "shadow": "вещь-картинка (build_standee): картинку кладёт compose_job по 4 углам; тень — от невидимого силуэта (контур, вытянутый назад на глубину силуэта size_m[1] = DEPTH × ширина, items.py:639), Blender считает только тень: 0,5 разрешения, 64 сэмпла",
+     "hit": "HitMask 32×32 по альфе самой вещи без тени (items.py:965, tool/hit_grid.py:17)"
     },
     {
      "id": "flowers_euc",
@@ -2192,8 +2193,8 @@
       ]
      ],
      "layer_file": "assets/rooms/nursery/items/floor_right__flowers_euc.webp",
-     "shadow": "вещь-картинка (build_standee): картинку кладёт compose_job по 4 углам; тень — от невидимого силуэта (контур, вытянутый назад на глубину силуэта size_m[1] = DEPTH × ширина, items.py:627), Blender считает только тень: 0,5 разрешения, 64 сэмпла",
-     "hit": "HitMask 32×32 по альфе самой вещи без тени (items.py:949, tool/hit_grid.py:17)"
+     "shadow": "вещь-картинка (build_standee): картинку кладёт compose_job по 4 углам; тень — от невидимого силуэта (контур, вытянутый назад на глубину силуэта size_m[1] = DEPTH × ширина, items.py:639), Blender считает только тень: 0,5 разрешения, 64 сэмпла",
+     "hit": "HitMask 32×32 по альфе самой вещи без тени (items.py:965, tool/hit_grid.py:17)"
     },
     {
      "id": "dollhouse",
@@ -2279,8 +2280,8 @@
       ]
      ],
      "layer_file": "assets/rooms/nursery/items/floor_right__dollhouse.webp",
-     "shadow": "вещь-картинка (build_standee): картинку кладёт compose_job по 4 углам; тень — от невидимого силуэта (контур, вытянутый назад на глубину силуэта size_m[1] = DEPTH × ширина, items.py:627), Blender считает только тень: 0,5 разрешения, 64 сэмпла",
-     "hit": "HitMask 32×32 по альфе самой вещи без тени (items.py:949, tool/hit_grid.py:17)"
+     "shadow": "вещь-картинка (build_standee): картинку кладёт compose_job по 4 углам; тень — от невидимого силуэта (контур, вытянутый назад на глубину силуэта size_m[1] = DEPTH × ширина, items.py:639), Blender считает только тень: 0,5 разрешения, 64 сэмпла",
+     "hit": "HitMask 32×32 по альфе самой вещи без тени (items.py:965, tool/hit_grid.py:17)"
     },
     {
      "id": "house_felt",
@@ -2366,8 +2367,8 @@
       ]
      ],
      "layer_file": "assets/rooms/nursery/items/floor_right__house_felt.webp",
-     "shadow": "вещь-картинка (build_standee): картинку кладёт compose_job по 4 углам; тень — от невидимого силуэта (контур, вытянутый назад на глубину силуэта size_m[1] = DEPTH × ширина, items.py:627), Blender считает только тень: 0,5 разрешения, 64 сэмпла",
-     "hit": "HitMask 32×32 по альфе самой вещи без тени (items.py:949, tool/hit_grid.py:17)"
+     "shadow": "вещь-картинка (build_standee): картинку кладёт compose_job по 4 углам; тень — от невидимого силуэта (контур, вытянутый назад на глубину силуэта size_m[1] = DEPTH × ширина, items.py:639), Blender считает только тень: 0,5 разрешения, 64 сэмпла",
+     "hit": "HitMask 32×32 по альфе самой вещи без тени (items.py:965, tool/hit_grid.py:17)"
     }
    ],
    "source": "tool/nursery3d/items.py:73",
@@ -2394,10 +2395,10 @@
     "x_px": 771.6,
     "y_px": 944.7,
     "metres": 0.45,
-    "max_metres": 0.52,
+    "max_metres": 0.6,
     "groups": null,
     "depth_order": 4,
-    "source": "lib/game/room_slots.dart:190-199",
+    "source": "lib/game/room_slots.dart:195-204",
     "vs_3d": {
      "du_px": [
       -1.3,
@@ -2413,11 +2414,11 @@
    },
    "size_m": {
     "expected_width": 0.45,
-    "max_width": 0.52,
+    "max_width": 0.6,
     "items_envelope_m": [
      [
       -0.162,
-      0.266
+      0.301
      ],
      [
       4.097,
@@ -2439,7 +2440,7 @@
    "items_bbox_px": [
     706,
     754,
-    840,
+    853,
     945
    ],
    "items_bbox_note": "объединение самих вещей без тени [u0, v0, u1, v1]",
@@ -2528,8 +2529,8 @@
       ]
      ],
      "layer_file": "assets/rooms/nursery/items/corner_right__table.webp",
-     "shadow": "вещь-картинка (build_standee): картинку кладёт compose_job по 4 углам; тень — от невидимого силуэта (контур, вытянутый назад на глубину силуэта size_m[1] = DEPTH × ширина, items.py:627), Blender считает только тень: 0,5 разрешения, 64 сэмпла",
-     "hit": "HitMask 32×32 по альфе самой вещи без тени (items.py:949, tool/hit_grid.py:17)"
+     "shadow": "вещь-картинка (build_standee): картинку кладёт compose_job по 4 углам; тень — от невидимого силуэта (контур, вытянутый назад на глубину силуэта size_m[1] = DEPTH × ширина, items.py:639), Blender считает только тень: 0,5 разрешения, 64 сэмпла",
+     "hit": "HitMask 32×32 по альфе самой вещи без тени (items.py:965, tool/hit_grid.py:17)"
     },
     {
      "id": "basket",
@@ -2615,8 +2616,8 @@
       ]
      ],
      "layer_file": "assets/rooms/nursery/items/corner_right__basket.webp",
-     "shadow": "вещь-картинка (build_standee): картинку кладёт compose_job по 4 углам; тень — от невидимого силуэта (контур, вытянутый назад на глубину силуэта size_m[1] = DEPTH × ширина, items.py:627), Blender считает только тень: 0,5 разрешения, 64 сэмпла",
-     "hit": "HitMask 32×32 по альфе самой вещи без тени (items.py:949, tool/hit_grid.py:17)"
+     "shadow": "вещь-картинка (build_standee): картинку кладёт compose_job по 4 углам; тень — от невидимого силуэта (контур, вытянутый назад на глубину силуэта size_m[1] = DEPTH × ширина, items.py:639), Blender считает только тень: 0,5 разрешения, 64 сэмпла",
+     "hit": "HitMask 32×32 по альфе самой вещи без тени (items.py:965, tool/hit_grid.py:17)"
     },
     {
      "id": "basket_star",
@@ -2702,8 +2703,8 @@
       ]
      ],
      "layer_file": "assets/rooms/nursery/items/corner_right__basket_star.webp",
-     "shadow": "вещь-картинка (build_standee): картинку кладёт compose_job по 4 углам; тень — от невидимого силуэта (контур, вытянутый назад на глубину силуэта size_m[1] = DEPTH × ширина, items.py:627), Blender считает только тень: 0,5 разрешения, 64 сэмпла",
-     "hit": "HitMask 32×32 по альфе самой вещи без тени (items.py:949, tool/hit_grid.py:17)"
+     "shadow": "вещь-картинка (build_standee): картинку кладёт compose_job по 4 углам; тень — от невидимого силуэта (контур, вытянутый назад на глубину силуэта size_m[1] = DEPTH × ширина, items.py:639), Blender считает только тень: 0,5 разрешения, 64 сэмпла",
+     "hit": "HitMask 32×32 по альфе самой вещи без тени (items.py:965, tool/hit_grid.py:17)"
     },
     {
      "id": "pillow_star",
@@ -2789,18 +2790,18 @@
       ]
      ],
      "layer_file": "assets/rooms/nursery/items/corner_right__pillow_star.webp",
-     "shadow": "вещь-картинка (build_standee): картинку кладёт compose_job по 4 углам; тень — от невидимого силуэта (контур, вытянутый назад на глубину силуэта size_m[1] = DEPTH × ширина, items.py:627), Blender считает только тень: 0,5 разрешения, 64 сэмпла",
-     "hit": "HitMask 32×32 по альфе самой вещи без тени (items.py:949, tool/hit_grid.py:17)"
+     "shadow": "вещь-картинка (build_standee): картинку кладёт compose_job по 4 углам; тень — от невидимого силуэта (контур, вытянутый назад на глубину силуэта size_m[1] = DEPTH × ширина, items.py:639), Blender считает только тень: 0,5 разрешения, 64 сэмпла",
+     "hit": "HitMask 32×32 по альфе самой вещи без тени (items.py:965, tool/hit_grid.py:17)"
     },
     {
      "id": "plant",
      "builder": "standee",
      "size_m": [
-      0.3807,
-      0.305,
-      0.592
+      0.5034,
+      0.3021,
+      0.5921
      ],
-     "size_note": "ширина картинки × глубина силуэта тени × высота картинки",
+     "size_note": "ширина картинки × глубина силуэта тени × высота картинки; ширина — вместе с пустым полем слева: с 24.12 у листьев целые кончики, картинка 369 px вместо 279 (tool/cut_plant.py), само растение прежнего размера, видимая ширина 0,446 м",
      "root_m": [
       0.05,
       4.1,
@@ -2813,12 +2814,12 @@
      ],
      "world_bbox_m": [
       [
-       -0.14,
-       0.24
+       -0.202,
+       0.302
       ],
       [
-       4.098,
-       4.102
+       4.097,
+       4.103
       ],
       [
        0.0,
@@ -2827,12 +2828,12 @@
      ],
      "shadow_solid_bbox_m": [
       [
-       -0.14,
-       0.243
+       -0.139,
+       0.301
       ],
       [
-       4.102,
-       4.411
+       4.101,
+       4.408
       ],
       [
        0.001,
@@ -2840,44 +2841,44 @@
       ]
      ],
      "layer_rect_frac": [
-      0.75452,
-      0.39354,
-      0.24548,
-      0.1878
+      0.75345,
+      0.38995,
+      0.24655,
+      0.19199
      ],
      "layer_rect_px": [
-      710,
-      658,
+      709,
+      652,
       941,
-      972
+      973
      ],
      "item_bbox_px": [
-      712,
+      711,
       757,
-      833,
+      853,
       945
      ],
      "card_corners_px": [
       [
-       712.5,
+       693.1,
        944.8
       ],
       [
-       833.3,
+       852.7,
        945.1
       ],
       [
-       833.3,
+       852.7,
        757.2
       ],
       [
-       712.5,
-       757.1
+       693.1,
+       757.2
       ]
      ],
      "layer_file": "assets/rooms/nursery/items/corner_right__plant.webp",
-     "shadow": "вещь-картинка (build_standee): картинку кладёт compose_job по 4 углам; тень — от невидимого силуэта (контур, вытянутый назад на глубину силуэта size_m[1] = DEPTH × ширина, items.py:627), Blender считает только тень: 0,5 разрешения, 64 сэмпла",
-     "hit": "HitMask 32×32 по альфе самой вещи без тени (items.py:949, tool/hit_grid.py:17)"
+     "shadow": "вещь-картинка (build_standee): картинку кладёт compose_job по 4 углам; тень — от невидимого силуэта (контур, вытянутый назад на глубину силуэта size_m[1] = DEPTH × ширина, items.py:639), Blender считает только тень: 0,5 разрешения, 64 сэмпла",
+     "hit": "HitMask 32×32 по альфе самой вещи без тени (items.py:965, tool/hit_grid.py:17)"
     },
     {
      "id": "plant_ivy",
@@ -2963,8 +2964,8 @@
       ]
      ],
      "layer_file": "assets/rooms/nursery/items/corner_right__plant_ivy.webp",
-     "shadow": "вещь-картинка (build_standee): картинку кладёт compose_job по 4 углам; тень — от невидимого силуэта (контур, вытянутый назад на глубину силуэта size_m[1] = DEPTH × ширина, items.py:627), Blender считает только тень: 0,5 разрешения, 64 сэмпла",
-     "hit": "HitMask 32×32 по альфе самой вещи без тени (items.py:949, tool/hit_grid.py:17)"
+     "shadow": "вещь-картинка (build_standee): картинку кладёт compose_job по 4 углам; тень — от невидимого силуэта (контур, вытянутый назад на глубину силуэта size_m[1] = DEPTH × ширина, items.py:639), Blender считает только тень: 0,5 разрешения, 64 сэмпла",
+     "hit": "HitMask 32×32 по альфе самой вещи без тени (items.py:965, tool/hit_grid.py:17)"
     },
     {
      "id": "plant_bear",
@@ -3050,8 +3051,8 @@
       ]
      ],
      "layer_file": "assets/rooms/nursery/items/corner_right__plant_bear.webp",
-     "shadow": "вещь-картинка (build_standee): картинку кладёт compose_job по 4 углам; тень — от невидимого силуэта (контур, вытянутый назад на глубину силуэта size_m[1] = DEPTH × ширина, items.py:627), Blender считает только тень: 0,5 разрешения, 64 сэмпла",
-     "hit": "HitMask 32×32 по альфе самой вещи без тени (items.py:949, tool/hit_grid.py:17)"
+     "shadow": "вещь-картинка (build_standee): картинку кладёт compose_job по 4 углам; тень — от невидимого силуэта (контур, вытянутый назад на глубину силуэта size_m[1] = DEPTH × ширина, items.py:639), Blender считает только тень: 0,5 разрешения, 64 сэмпла",
+     "hit": "HitMask 32×32 по альфе самой вещи без тени (items.py:965, tool/hit_grid.py:17)"
     },
     {
      "id": "flowers_daisy",
@@ -3137,8 +3138,8 @@
       ]
      ],
      "layer_file": "assets/rooms/nursery/items/corner_right__flowers_daisy.webp",
-     "shadow": "вещь-картинка (build_standee): картинку кладёт compose_job по 4 углам; тень — от невидимого силуэта (контур, вытянутый назад на глубину силуэта size_m[1] = DEPTH × ширина, items.py:627), Blender считает только тень: 0,5 разрешения, 64 сэмпла",
-     "hit": "HitMask 32×32 по альфе самой вещи без тени (items.py:949, tool/hit_grid.py:17)"
+     "shadow": "вещь-картинка (build_standee): картинку кладёт compose_job по 4 углам; тень — от невидимого силуэта (контур, вытянутый назад на глубину силуэта size_m[1] = DEPTH × ширина, items.py:639), Blender считает только тень: 0,5 разрешения, 64 сэмпла",
+     "hit": "HitMask 32×32 по альфе самой вещи без тени (items.py:965, tool/hit_grid.py:17)"
     },
     {
      "id": "flowers_orchid",
@@ -3224,8 +3225,8 @@
       ]
      ],
      "layer_file": "assets/rooms/nursery/items/corner_right__flowers_orchid.webp",
-     "shadow": "вещь-картинка (build_standee): картинку кладёт compose_job по 4 углам; тень — от невидимого силуэта (контур, вытянутый назад на глубину силуэта size_m[1] = DEPTH × ширина, items.py:627), Blender считает только тень: 0,5 разрешения, 64 сэмпла",
-     "hit": "HitMask 32×32 по альфе самой вещи без тени (items.py:949, tool/hit_grid.py:17)"
+     "shadow": "вещь-картинка (build_standee): картинку кладёт compose_job по 4 углам; тень — от невидимого силуэта (контур, вытянутый назад на глубину силуэта size_m[1] = DEPTH × ширина, items.py:639), Blender считает только тень: 0,5 разрешения, 64 сэмпла",
+     "hit": "HitMask 32×32 по альфе самой вещи без тени (items.py:965, tool/hit_grid.py:17)"
     },
     {
      "id": "flowers_euc",
@@ -3311,8 +3312,8 @@
       ]
      ],
      "layer_file": "assets/rooms/nursery/items/corner_right__flowers_euc.webp",
-     "shadow": "вещь-картинка (build_standee): картинку кладёт compose_job по 4 углам; тень — от невидимого силуэта (контур, вытянутый назад на глубину силуэта size_m[1] = DEPTH × ширина, items.py:627), Blender считает только тень: 0,5 разрешения, 64 сэмпла",
-     "hit": "HitMask 32×32 по альфе самой вещи без тени (items.py:949, tool/hit_grid.py:17)"
+     "shadow": "вещь-картинка (build_standee): картинку кладёт compose_job по 4 углам; тень — от невидимого силуэта (контур, вытянутый назад на глубину силуэта size_m[1] = DEPTH × ширина, items.py:639), Blender считает только тень: 0,5 разрешения, 64 сэмпла",
+     "hit": "HitMask 32×32 по альфе самой вещи без тени (items.py:965, tool/hit_grid.py:17)"
     },
     {
      "id": "teddy",
@@ -3398,8 +3399,8 @@
       ]
      ],
      "layer_file": "assets/rooms/nursery/items/corner_right__teddy.webp",
-     "shadow": "вещь-картинка (build_standee): картинку кладёт compose_job по 4 углам; тень — от невидимого силуэта (контур, вытянутый назад на глубину силуэта size_m[1] = DEPTH × ширина, items.py:627), Blender считает только тень: 0,5 разрешения, 64 сэмпла",
-     "hit": "HitMask 32×32 по альфе самой вещи без тени (items.py:949, tool/hit_grid.py:17)"
+     "shadow": "вещь-картинка (build_standee): картинку кладёт compose_job по 4 углам; тень — от невидимого силуэта (контур, вытянутый назад на глубину силуэта size_m[1] = DEPTH × ширина, items.py:639), Blender считает только тень: 0,5 разрешения, 64 сэмпла",
+     "hit": "HitMask 32×32 по альфе самой вещи без тени (items.py:965, tool/hit_grid.py:17)"
     },
     {
      "id": "teddy_cream",
@@ -3485,8 +3486,8 @@
       ]
      ],
      "layer_file": "assets/rooms/nursery/items/corner_right__teddy_cream.webp",
-     "shadow": "вещь-картинка (build_standee): картинку кладёт compose_job по 4 углам; тень — от невидимого силуэта (контур, вытянутый назад на глубину силуэта size_m[1] = DEPTH × ширина, items.py:627), Blender считает только тень: 0,5 разрешения, 64 сэмпла",
-     "hit": "HitMask 32×32 по альфе самой вещи без тени (items.py:949, tool/hit_grid.py:17)"
+     "shadow": "вещь-картинка (build_standee): картинку кладёт compose_job по 4 углам; тень — от невидимого силуэта (контур, вытянутый назад на глубину силуэта size_m[1] = DEPTH × ширина, items.py:639), Blender считает только тень: 0,5 разрешения, 64 сэмпла",
+     "hit": "HitMask 32×32 по альфе самой вещи без тени (items.py:965, tool/hit_grid.py:17)"
     },
     {
      "id": "bunny",
@@ -3572,8 +3573,8 @@
       ]
      ],
      "layer_file": "assets/rooms/nursery/items/corner_right__bunny.webp",
-     "shadow": "вещь-картинка (build_standee): картинку кладёт compose_job по 4 углам; тень — от невидимого силуэта (контур, вытянутый назад на глубину силуэта size_m[1] = DEPTH × ширина, items.py:627), Blender считает только тень: 0,5 разрешения, 64 сэмпла",
-     "hit": "HitMask 32×32 по альфе самой вещи без тени (items.py:949, tool/hit_grid.py:17)"
+     "shadow": "вещь-картинка (build_standee): картинку кладёт compose_job по 4 углам; тень — от невидимого силуэта (контур, вытянутый назад на глубину силуэта size_m[1] = DEPTH × ширина, items.py:639), Blender считает только тень: 0,5 разрешения, 64 сэмпла",
+     "hit": "HitMask 32×32 по альфе самой вещи без тени (items.py:965, tool/hit_grid.py:17)"
     },
     {
      "id": "bunny_pink",
@@ -3659,8 +3660,8 @@
       ]
      ],
      "layer_file": "assets/rooms/nursery/items/corner_right__bunny_pink.webp",
-     "shadow": "вещь-картинка (build_standee): картинку кладёт compose_job по 4 углам; тень — от невидимого силуэта (контур, вытянутый назад на глубину силуэта size_m[1] = DEPTH × ширина, items.py:627), Blender считает только тень: 0,5 разрешения, 64 сэмпла",
-     "hit": "HitMask 32×32 по альфе самой вещи без тени (items.py:949, tool/hit_grid.py:17)"
+     "shadow": "вещь-картинка (build_standee): картинку кладёт compose_job по 4 углам; тень — от невидимого силуэта (контур, вытянутый назад на глубину силуэта size_m[1] = DEPTH × ширина, items.py:639), Blender считает только тень: 0,5 разрешения, 64 сэмпла",
+     "hit": "HitMask 32×32 по альфе самой вещи без тени (items.py:965, tool/hit_grid.py:17)"
     },
     {
      "id": "cubes",
@@ -3746,8 +3747,8 @@
       ]
      ],
      "layer_file": "assets/rooms/nursery/items/corner_right__cubes.webp",
-     "shadow": "вещь-картинка (build_standee): картинку кладёт compose_job по 4 углам; тень — от невидимого силуэта (контур, вытянутый назад на глубину силуэта size_m[1] = DEPTH × ширина, items.py:627), Blender считает только тень: 0,5 разрешения, 64 сэмпла",
-     "hit": "HitMask 32×32 по альфе самой вещи без тени (items.py:949, tool/hit_grid.py:17)"
+     "shadow": "вещь-картинка (build_standee): картинку кладёт compose_job по 4 углам; тень — от невидимого силуэта (контур, вытянутый назад на глубину силуэта size_m[1] = DEPTH × ширина, items.py:639), Blender считает только тень: 0,5 разрешения, 64 сэмпла",
+     "hit": "HitMask 32×32 по альфе самой вещи без тени (items.py:965, tool/hit_grid.py:17)"
     },
     {
      "id": "pyramid",
@@ -3833,11 +3834,12 @@
       ]
      ],
      "layer_file": "assets/rooms/nursery/items/corner_right__pyramid.webp",
-     "shadow": "вещь-картинка (build_standee): картинку кладёт compose_job по 4 углам; тень — от невидимого силуэта (контур, вытянутый назад на глубину силуэта size_m[1] = DEPTH × ширина, items.py:627), Blender считает только тень: 0,5 разрешения, 64 сэмпла",
-     "hit": "HitMask 32×32 по альфе самой вещи без тени (items.py:949, tool/hit_grid.py:17)"
+     "shadow": "вещь-картинка (build_standee): картинку кладёт compose_job по 4 углам; тень — от невидимого силуэта (контур, вытянутый назад на глубину силуэта size_m[1] = DEPTH × ширина, items.py:639), Blender считает только тень: 0,5 разрешения, 64 сэмпла",
+     "hit": "HitMask 32×32 по альфе самой вещи без тени (items.py:965, tool/hit_grid.py:17)"
     }
    ],
-   "source": "tool/nursery3d/items.py:74"
+   "source": "tool/nursery3d/items.py:74",
+   "changed": "2026-12-24: вместимость 0,52 → 0,60 м — у «Растения» картинка с целыми кончиками листьев шире (0,595 м); вещи те же 16"
   },
   {
    "id": "nursery.rug",
@@ -3852,7 +3854,7 @@
     1.62,
     0.0
    ],
-   "position_note": "центр ковра на полу (корень вещи): build_rug ставит контур серединой в начало координат (items.py:343), place — корень в точку места без поворота (items.py:731-732); в приложении y — тоже середина ковра (room_slots.dart:491)",
+   "position_note": "центр ковра на полу (корень вещи): build_rug ставит контур серединой в начало координат (items.py:355), place — корень в точку места без поворота (items.py:743-744); в приложении y — тоже середина ковра (room_slots.dart:498)",
    "app_slot": {
     "x_frac": 0.523,
     "y_frac": 0.776,
@@ -3862,7 +3864,7 @@
     "max_metres": 1.1,
     "groups": null,
     "depth_order": 1,
-    "source": "lib/game/room_slots.dart:200-209",
+    "source": "lib/game/room_slots.dart:205-214",
     "vs_3d": {
      "du_px": [
       -0.1,
@@ -3964,7 +3966,7 @@
      "card_corners_px": null,
      "layer_file": "assets/rooms/nursery/items/rug__rug.webp",
      "shadow": "вещь в Blender: контур ковра толщиной 0,012 м, картинка сверху; тень — Shadow Catcher, полное разрешение",
-     "hit": "HitMask 32×32 по альфе самой вещи без тени (items.py:949, tool/hit_grid.py:17)"
+     "hit": "HitMask 32×32 по альфе самой вещи без тени (items.py:965, tool/hit_grid.py:17)"
     },
     {
      "id": "rug_cloud",
@@ -4021,7 +4023,7 @@
      "card_corners_px": null,
      "layer_file": "assets/rooms/nursery/items/rug__rug_cloud.webp",
      "shadow": "вещь в Blender: контур ковра толщиной 0,012 м, картинка сверху; тень — Shadow Catcher, полное разрешение",
-     "hit": "HitMask 32×32 по альфе самой вещи без тени (items.py:949, tool/hit_grid.py:17)"
+     "hit": "HitMask 32×32 по альфе самой вещи без тени (items.py:965, tool/hit_grid.py:17)"
     },
     {
      "id": "rug_heart",
@@ -4078,7 +4080,7 @@
      "card_corners_px": null,
      "layer_file": "assets/rooms/nursery/items/rug__rug_heart.webp",
      "shadow": "вещь в Blender: контур ковра толщиной 0,012 м, картинка сверху; тень — Shadow Catcher, полное разрешение",
-     "hit": "HitMask 32×32 по альфе самой вещи без тени (items.py:949, tool/hit_grid.py:17)"
+     "hit": "HitMask 32×32 по альфе самой вещи без тени (items.py:965, tool/hit_grid.py:17)"
     }
    ],
    "source": "tool/nursery3d/items.py:75"
@@ -4110,7 +4112,7 @@
      "toys"
     ],
     "depth_order": 5,
-    "source": "lib/game/room_slots.dart:227-237",
+    "source": "lib/game/room_slots.dart:230-240",
     "vs_3d": {
      "du_px": [
       0.2,
@@ -4241,8 +4243,8 @@
       ]
      ],
      "layer_file": "assets/rooms/nursery/items/toy_left__teddy.webp",
-     "shadow": "вещь-картинка (build_standee): картинку кладёт compose_job по 4 углам; тень — от невидимого силуэта (контур, вытянутый назад на глубину силуэта size_m[1] = DEPTH × ширина, items.py:627), Blender считает только тень: 0,5 разрешения, 64 сэмпла",
-     "hit": "HitMask 32×32 по альфе самой вещи без тени (items.py:949, tool/hit_grid.py:17)"
+     "shadow": "вещь-картинка (build_standee): картинку кладёт compose_job по 4 углам; тень — от невидимого силуэта (контур, вытянутый назад на глубину силуэта size_m[1] = DEPTH × ширина, items.py:639), Blender считает только тень: 0,5 разрешения, 64 сэмпла",
+     "hit": "HitMask 32×32 по альфе самой вещи без тени (items.py:965, tool/hit_grid.py:17)"
     },
     {
      "id": "teddy_cream",
@@ -4328,8 +4330,8 @@
       ]
      ],
      "layer_file": "assets/rooms/nursery/items/toy_left__teddy_cream.webp",
-     "shadow": "вещь-картинка (build_standee): картинку кладёт compose_job по 4 углам; тень — от невидимого силуэта (контур, вытянутый назад на глубину силуэта size_m[1] = DEPTH × ширина, items.py:627), Blender считает только тень: 0,5 разрешения, 64 сэмпла",
-     "hit": "HitMask 32×32 по альфе самой вещи без тени (items.py:949, tool/hit_grid.py:17)"
+     "shadow": "вещь-картинка (build_standee): картинку кладёт compose_job по 4 углам; тень — от невидимого силуэта (контур, вытянутый назад на глубину силуэта size_m[1] = DEPTH × ширина, items.py:639), Blender считает только тень: 0,5 разрешения, 64 сэмпла",
+     "hit": "HitMask 32×32 по альфе самой вещи без тени (items.py:965, tool/hit_grid.py:17)"
     },
     {
      "id": "bunny",
@@ -4415,8 +4417,8 @@
       ]
      ],
      "layer_file": "assets/rooms/nursery/items/toy_left__bunny.webp",
-     "shadow": "вещь-картинка (build_standee): картинку кладёт compose_job по 4 углам; тень — от невидимого силуэта (контур, вытянутый назад на глубину силуэта size_m[1] = DEPTH × ширина, items.py:627), Blender считает только тень: 0,5 разрешения, 64 сэмпла",
-     "hit": "HitMask 32×32 по альфе самой вещи без тени (items.py:949, tool/hit_grid.py:17)"
+     "shadow": "вещь-картинка (build_standee): картинку кладёт compose_job по 4 углам; тень — от невидимого силуэта (контур, вытянутый назад на глубину силуэта size_m[1] = DEPTH × ширина, items.py:639), Blender считает только тень: 0,5 разрешения, 64 сэмпла",
+     "hit": "HitMask 32×32 по альфе самой вещи без тени (items.py:965, tool/hit_grid.py:17)"
     },
     {
      "id": "bunny_pink",
@@ -4502,8 +4504,8 @@
       ]
      ],
      "layer_file": "assets/rooms/nursery/items/toy_left__bunny_pink.webp",
-     "shadow": "вещь-картинка (build_standee): картинку кладёт compose_job по 4 углам; тень — от невидимого силуэта (контур, вытянутый назад на глубину силуэта size_m[1] = DEPTH × ширина, items.py:627), Blender считает только тень: 0,5 разрешения, 64 сэмпла",
-     "hit": "HitMask 32×32 по альфе самой вещи без тени (items.py:949, tool/hit_grid.py:17)"
+     "shadow": "вещь-картинка (build_standee): картинку кладёт compose_job по 4 углам; тень — от невидимого силуэта (контур, вытянутый назад на глубину силуэта size_m[1] = DEPTH × ширина, items.py:639), Blender считает только тень: 0,5 разрешения, 64 сэмпла",
+     "hit": "HitMask 32×32 по альфе самой вещи без тени (items.py:965, tool/hit_grid.py:17)"
     },
     {
      "id": "cubes",
@@ -4589,8 +4591,8 @@
       ]
      ],
      "layer_file": "assets/rooms/nursery/items/toy_left__cubes.webp",
-     "shadow": "вещь-картинка (build_standee): картинку кладёт compose_job по 4 углам; тень — от невидимого силуэта (контур, вытянутый назад на глубину силуэта size_m[1] = DEPTH × ширина, items.py:627), Blender считает только тень: 0,5 разрешения, 64 сэмпла",
-     "hit": "HitMask 32×32 по альфе самой вещи без тени (items.py:949, tool/hit_grid.py:17)"
+     "shadow": "вещь-картинка (build_standee): картинку кладёт compose_job по 4 углам; тень — от невидимого силуэта (контур, вытянутый назад на глубину силуэта size_m[1] = DEPTH × ширина, items.py:639), Blender считает только тень: 0,5 разрешения, 64 сэмпла",
+     "hit": "HitMask 32×32 по альфе самой вещи без тени (items.py:965, tool/hit_grid.py:17)"
     },
     {
      "id": "pyramid",
@@ -4676,11 +4678,11 @@
       ]
      ],
      "layer_file": "assets/rooms/nursery/items/toy_left__pyramid.webp",
-     "shadow": "вещь-картинка (build_standee): картинку кладёт compose_job по 4 углам; тень — от невидимого силуэта (контур, вытянутый назад на глубину силуэта size_m[1] = DEPTH × ширина, items.py:627), Blender считает только тень: 0,5 разрешения, 64 сэмпла",
-     "hit": "HitMask 32×32 по альфе самой вещи без тени (items.py:949, tool/hit_grid.py:17)"
+     "shadow": "вещь-картинка (build_standee): картинку кладёт compose_job по 4 углам; тень — от невидимого силуэта (контур, вытянутый назад на глубину силуэта size_m[1] = DEPTH × ширина, items.py:639), Blender считает только тень: 0,5 разрешения, 64 сэмпла",
+     "hit": "HitMask 32×32 по альфе самой вещи без тени (items.py:965, tool/hit_grid.py:17)"
     }
    ],
-   "source": "tool/nursery3d/items.py:88; TOY_SPOT_SIZE — items.py:168-175, item_width — items.py:208-217",
+   "source": "tool/nursery3d/items.py:88; TOY_SPOT_SIZE — items.py:176-183, item_width — items.py:218-227",
    "changed": "2026-12-07: сетка размеров игровой, вариант А (решение заказчика) — место вглубь и левее: (−0,658; 1,62) → (−0,90; 2,00) м; игрушки — 0,70 размера (TOY_SPOT_SIZE)"
   },
   {
@@ -4710,7 +4712,7 @@
      "toys"
     ],
     "depth_order": 5,
-    "source": "lib/game/room_slots.dart:238-248",
+    "source": "lib/game/room_slots.dart:241-251",
     "vs_3d": {
      "du_px": [
       -0.2,
@@ -4841,8 +4843,8 @@
       ]
      ],
      "layer_file": "assets/rooms/nursery/items/toy_right__teddy.webp",
-     "shadow": "вещь-картинка (build_standee): картинку кладёт compose_job по 4 углам; тень — от невидимого силуэта (контур, вытянутый назад на глубину силуэта size_m[1] = DEPTH × ширина, items.py:627), Blender считает только тень: 0,5 разрешения, 64 сэмпла",
-     "hit": "HitMask 32×32 по альфе самой вещи без тени (items.py:949, tool/hit_grid.py:17)"
+     "shadow": "вещь-картинка (build_standee): картинку кладёт compose_job по 4 углам; тень — от невидимого силуэта (контур, вытянутый назад на глубину силуэта size_m[1] = DEPTH × ширина, items.py:639), Blender считает только тень: 0,5 разрешения, 64 сэмпла",
+     "hit": "HitMask 32×32 по альфе самой вещи без тени (items.py:965, tool/hit_grid.py:17)"
     },
     {
      "id": "teddy_cream",
@@ -4928,8 +4930,8 @@
       ]
      ],
      "layer_file": "assets/rooms/nursery/items/toy_right__teddy_cream.webp",
-     "shadow": "вещь-картинка (build_standee): картинку кладёт compose_job по 4 углам; тень — от невидимого силуэта (контур, вытянутый назад на глубину силуэта size_m[1] = DEPTH × ширина, items.py:627), Blender считает только тень: 0,5 разрешения, 64 сэмпла",
-     "hit": "HitMask 32×32 по альфе самой вещи без тени (items.py:949, tool/hit_grid.py:17)"
+     "shadow": "вещь-картинка (build_standee): картинку кладёт compose_job по 4 углам; тень — от невидимого силуэта (контур, вытянутый назад на глубину силуэта size_m[1] = DEPTH × ширина, items.py:639), Blender считает только тень: 0,5 разрешения, 64 сэмпла",
+     "hit": "HitMask 32×32 по альфе самой вещи без тени (items.py:965, tool/hit_grid.py:17)"
     },
     {
      "id": "bunny",
@@ -5015,8 +5017,8 @@
       ]
      ],
      "layer_file": "assets/rooms/nursery/items/toy_right__bunny.webp",
-     "shadow": "вещь-картинка (build_standee): картинку кладёт compose_job по 4 углам; тень — от невидимого силуэта (контур, вытянутый назад на глубину силуэта size_m[1] = DEPTH × ширина, items.py:627), Blender считает только тень: 0,5 разрешения, 64 сэмпла",
-     "hit": "HitMask 32×32 по альфе самой вещи без тени (items.py:949, tool/hit_grid.py:17)"
+     "shadow": "вещь-картинка (build_standee): картинку кладёт compose_job по 4 углам; тень — от невидимого силуэта (контур, вытянутый назад на глубину силуэта size_m[1] = DEPTH × ширина, items.py:639), Blender считает только тень: 0,5 разрешения, 64 сэмпла",
+     "hit": "HitMask 32×32 по альфе самой вещи без тени (items.py:965, tool/hit_grid.py:17)"
     },
     {
      "id": "bunny_pink",
@@ -5102,8 +5104,8 @@
       ]
      ],
      "layer_file": "assets/rooms/nursery/items/toy_right__bunny_pink.webp",
-     "shadow": "вещь-картинка (build_standee): картинку кладёт compose_job по 4 углам; тень — от невидимого силуэта (контур, вытянутый назад на глубину силуэта size_m[1] = DEPTH × ширина, items.py:627), Blender считает только тень: 0,5 разрешения, 64 сэмпла",
-     "hit": "HitMask 32×32 по альфе самой вещи без тени (items.py:949, tool/hit_grid.py:17)"
+     "shadow": "вещь-картинка (build_standee): картинку кладёт compose_job по 4 углам; тень — от невидимого силуэта (контур, вытянутый назад на глубину силуэта size_m[1] = DEPTH × ширина, items.py:639), Blender считает только тень: 0,5 разрешения, 64 сэмпла",
+     "hit": "HitMask 32×32 по альфе самой вещи без тени (items.py:965, tool/hit_grid.py:17)"
     },
     {
      "id": "cubes",
@@ -5189,8 +5191,8 @@
       ]
      ],
      "layer_file": "assets/rooms/nursery/items/toy_right__cubes.webp",
-     "shadow": "вещь-картинка (build_standee): картинку кладёт compose_job по 4 углам; тень — от невидимого силуэта (контур, вытянутый назад на глубину силуэта size_m[1] = DEPTH × ширина, items.py:627), Blender считает только тень: 0,5 разрешения, 64 сэмпла",
-     "hit": "HitMask 32×32 по альфе самой вещи без тени (items.py:949, tool/hit_grid.py:17)"
+     "shadow": "вещь-картинка (build_standee): картинку кладёт compose_job по 4 углам; тень — от невидимого силуэта (контур, вытянутый назад на глубину силуэта size_m[1] = DEPTH × ширина, items.py:639), Blender считает только тень: 0,5 разрешения, 64 сэмпла",
+     "hit": "HitMask 32×32 по альфе самой вещи без тени (items.py:965, tool/hit_grid.py:17)"
     },
     {
      "id": "pyramid",
@@ -5276,11 +5278,11 @@
       ]
      ],
      "layer_file": "assets/rooms/nursery/items/toy_right__pyramid.webp",
-     "shadow": "вещь-картинка (build_standee): картинку кладёт compose_job по 4 углам; тень — от невидимого силуэта (контур, вытянутый назад на глубину силуэта size_m[1] = DEPTH × ширина, items.py:627), Blender считает только тень: 0,5 разрешения, 64 сэмпла",
-     "hit": "HitMask 32×32 по альфе самой вещи без тени (items.py:949, tool/hit_grid.py:17)"
+     "shadow": "вещь-картинка (build_standee): картинку кладёт compose_job по 4 углам; тень — от невидимого силуэта (контур, вытянутый назад на глубину силуэта size_m[1] = DEPTH × ширина, items.py:639), Blender считает только тень: 0,5 разрешения, 64 сэмпла",
+     "hit": "HitMask 32×32 по альфе самой вещи без тени (items.py:965, tool/hit_grid.py:17)"
     }
    ],
-   "source": "tool/nursery3d/items.py:89; TOY_SPOT_SIZE — items.py:168-175, item_width — items.py:208-217",
+   "source": "tool/nursery3d/items.py:89; TOY_SPOT_SIZE — items.py:176-183, item_width — items.py:218-227",
    "changed": "2026-12-07: сетка размеров игровой, вариант А (решение заказчика) — место вглубь и правее: (−0,036; 1,62) → (+0,03; 2,00) м; игрушки — 0,70 размера (TOY_SPOT_SIZE)"
   },
   {
@@ -5306,7 +5308,7 @@
     "max_metres": 1.0,
     "groups": null,
     "depth_order": 1,
-    "source": "lib/game/room_slots.dart:257-265",
+    "source": "lib/game/room_slots.dart:264-272",
     "vs_3d": {
      "du_px": [
       0.6,
@@ -5408,7 +5410,7 @@
      "card_corners_px": null,
      "layer_file": "assets/rooms/nursery/items/wall_shelf__pic_bear.webp",
      "shadow": "вещь в Blender: картинка на плоскости у стены, свет комнаты; тень — проход Shadow Catcher, полное разрешение",
-     "hit": "HitMask 32×32 по альфе самой вещи без тени (items.py:949, tool/hit_grid.py:17)"
+     "hit": "HitMask 32×32 по альфе самой вещи без тени (items.py:965, tool/hit_grid.py:17)"
     },
     {
      "id": "pic_heart",
@@ -5465,7 +5467,7 @@
      "card_corners_px": null,
      "layer_file": "assets/rooms/nursery/items/wall_shelf__pic_heart.webp",
      "shadow": "вещь в Blender: картинка на плоскости у стены, свет комнаты; тень — проход Shadow Catcher, полное разрешение",
-     "hit": "HitMask 32×32 по альфе самой вещи без тени (items.py:949, tool/hit_grid.py:17)"
+     "hit": "HitMask 32×32 по альфе самой вещи без тени (items.py:965, tool/hit_grid.py:17)"
     },
     {
      "id": "shelf",
@@ -5522,7 +5524,7 @@
      "card_corners_px": null,
      "layer_file": "assets/rooms/nursery/items/wall_shelf__shelf.webp",
      "shadow": "вещь в Blender: картинка на плоскости у стены, свет комнаты; тень — проход Shadow Catcher, полное разрешение",
-     "hit": "HitMask 32×32 по альфе самой вещи без тени (items.py:949, tool/hit_grid.py:17)"
+     "hit": "HitMask 32×32 по альфе самой вещи без тени (items.py:965, tool/hit_grid.py:17)"
     },
     {
      "id": "shelf_house",
@@ -5579,7 +5581,7 @@
      "card_corners_px": null,
      "layer_file": "assets/rooms/nursery/items/wall_shelf__shelf_house.webp",
      "shadow": "вещь в Blender: картинка на плоскости у стены, свет комнаты; тень — проход Shadow Catcher, полное разрешение",
-     "hit": "HitMask 32×32 по альфе самой вещи без тени (items.py:949, tool/hit_grid.py:17)"
+     "hit": "HitMask 32×32 по альфе самой вещи без тени (items.py:965, tool/hit_grid.py:17)"
     },
     {
      "id": "shelf_moon",
@@ -5636,10 +5638,10 @@
      "card_corners_px": null,
      "layer_file": "assets/rooms/nursery/items/wall_shelf__shelf_moon.webp",
      "shadow": "вещь в Blender: картинка на плоскости у стены, свет комнаты; тень — проход Shadow Catcher, полное разрешение",
-     "hit": "HitMask 32×32 по альфе самой вещи без тени (items.py:949, tool/hit_grid.py:17)"
+     "hit": "HitMask 32×32 по альфе самой вещи без тени (items.py:965, tool/hit_grid.py:17)"
     }
    ],
-   "source": "tool/nursery3d/items.py:95; SHELF_WIDTH, SHELF_TOP_Z — items.py:177-183, item_width — items.py:208-217, полка верхом — items.py:703-708",
+   "source": "tool/nursery3d/items.py:100; SHELF_WIDTH, SHELF_TOP_Z — items.py:185-191, item_width — items.py:218-227, полка верхом — items.py:715-720",
    "changed": "2026-12-07: сетка размеров игровой, вариант А (решение заказчика) — место левее: x −0,09 → −0,20 м; полки — во всю ширину места 0,90 м (SHELF_WIDTH), верх вровень с картинами z 2,245 м (SHELF_TOP_Z); картины на месте — прежнего размера"
   },
   {
@@ -5665,7 +5667,7 @@
     "max_metres": 0.7,
     "groups": null,
     "depth_order": 1,
-    "source": "lib/game/room_slots.dart:266-274",
+    "source": "lib/game/room_slots.dart:273-281",
     "vs_3d": {
      "du_px": [
       1.5,
@@ -5767,7 +5769,7 @@
      "card_corners_px": null,
      "layer_file": "assets/rooms/nursery/items/wall_pic_left__pic_bear.webp",
      "shadow": "вещь в Blender: картинка на плоскости у стены, свет комнаты; тень — проход Shadow Catcher, полное разрешение",
-     "hit": "HitMask 32×32 по альфе самой вещи без тени (items.py:949, tool/hit_grid.py:17)"
+     "hit": "HitMask 32×32 по альфе самой вещи без тени (items.py:965, tool/hit_grid.py:17)"
     },
     {
      "id": "pic_heart",
@@ -5824,10 +5826,10 @@
      "card_corners_px": null,
      "layer_file": "assets/rooms/nursery/items/wall_pic_left__pic_heart.webp",
      "shadow": "вещь в Blender: картинка на плоскости у стены, свет комнаты; тень — проход Shadow Catcher, полное разрешение",
-     "hit": "HitMask 32×32 по альфе самой вещи без тени (items.py:949, tool/hit_grid.py:17)"
+     "hit": "HitMask 32×32 по альфе самой вещи без тени (items.py:965, tool/hit_grid.py:17)"
     }
    ],
-   "source": "tool/nursery3d/items.py:96",
+   "source": "tool/nursery3d/items.py:101",
    "changed": "2026-12-07: сетка размеров игровой, вариант А (решение заказчика) — x −1,50 → −1,52 м"
   },
   {
@@ -5853,7 +5855,7 @@
     "max_metres": 0.7,
     "groups": null,
     "depth_order": 1,
-    "source": "lib/game/room_slots.dart:275-283",
+    "source": "lib/game/room_slots.dart:282-290",
     "vs_3d": {
      "du_px": [
       1.1,
@@ -5955,7 +5957,7 @@
      "card_corners_px": null,
      "layer_file": "assets/rooms/nursery/items/wall_pic_right__pic_bear.webp",
      "shadow": "вещь в Blender: картинка на плоскости у стены, свет комнаты; тень — проход Shadow Catcher, полное разрешение",
-     "hit": "HitMask 32×32 по альфе самой вещи без тени (items.py:949, tool/hit_grid.py:17)"
+     "hit": "HitMask 32×32 по альфе самой вещи без тени (items.py:965, tool/hit_grid.py:17)"
     },
     {
      "id": "pic_heart",
@@ -6012,10 +6014,10 @@
      "card_corners_px": null,
      "layer_file": "assets/rooms/nursery/items/wall_pic_right__pic_heart.webp",
      "shadow": "вещь в Blender: картинка на плоскости у стены, свет комнаты; тень — проход Shadow Catcher, полное разрешение",
-     "hit": "HitMask 32×32 по альфе самой вещи без тени (items.py:949, tool/hit_grid.py:17)"
+     "hit": "HitMask 32×32 по альфе самой вещи без тени (items.py:965, tool/hit_grid.py:17)"
     }
    ],
-   "source": "tool/nursery3d/items.py:97",
+   "source": "tool/nursery3d/items.py:102",
    "changed": "2026-12-07: сетка размеров игровой, вариант А (решение заказчика) — x −0,82 → −0,95 м"
   }
  ],
@@ -6063,30 +6065,30 @@
   "WALLS, FLOORS": "tool/nursery3d/compose.py:337-363",
   "swatch crops": "tool/nursery3d/compose.py:424, 429",
   "SCALE": "tool/nursery3d/items.py:50",
-  "SPOTS": "tool/nursery3d/items.py:55-98",
-  "JOBS": "tool/nursery3d/items.py:101-138",
-  "WIDTH": "tool/nursery3d/items.py:141-152",
-  "REAL_SIZE": "tool/nursery3d/items.py:159-160",
-  "CHAIR_SIZE": "tool/nursery3d/items.py:162-167",
-  "TOY_SPOT_SIZE, TOY_SPOTS": "tool/nursery3d/items.py:168-175",
-  "SHELF_WIDTH, SHELF_TOP_Z": "tool/nursery3d/items.py:177-183",
-  "item_width": "tool/nursery3d/items.py:208-217",
-  "ITEM_Y": "tool/nursery3d/items.py:185-189",
-  "DEPTH": "tool/nursery3d/items.py:193-201",
-  "RUG_FORESHORTEN": "tool/nursery3d/items.py:225",
-  "card gap 0.025 / 0.05": "tool/nursery3d/items.py:653, 655",
-  "rug thickness": "tool/nursery3d/items.py:341",
-  "armchair model": "tool/nursery3d/items.py:555-578",
-  "wall gap 0.035": "tool/nursery3d/items.py:713-739",
-  "screen_bbox margins": "tool/nursery3d/items.py:748, 847",
-  "standee shadow pass": "tool/nursery3d/items.py:830-844",
-  "shadow compose": "tool/nursery3d/items.py:895-910",
-  "hit grid": "tool/nursery3d/items.py:949; tool/hit_grid.py:14-17",
+  "SPOTS": "tool/nursery3d/items.py:55-103",
+  "JOBS": "tool/nursery3d/items.py:106-143",
+  "WIDTH": "tool/nursery3d/items.py:146-160",
+  "REAL_SIZE": "tool/nursery3d/items.py:167-168",
+  "CHAIR_SIZE": "tool/nursery3d/items.py:170-175",
+  "TOY_SPOT_SIZE, TOY_SPOTS": "tool/nursery3d/items.py:176-183",
+  "SHELF_WIDTH, SHELF_TOP_Z": "tool/nursery3d/items.py:185-191",
+  "item_width": "tool/nursery3d/items.py:218-227",
+  "ITEM_Y": "tool/nursery3d/items.py:193-197",
+  "DEPTH": "tool/nursery3d/items.py:203-211",
+  "RUG_FORESHORTEN": "tool/nursery3d/items.py:235",
+  "card gap 0.025 / 0.05": "tool/nursery3d/items.py:665, 667",
+  "rug thickness": "tool/nursery3d/items.py:353",
+  "armchair model": "tool/nursery3d/items.py:567-590",
+  "wall gap 0.035": "tool/nursery3d/items.py:725-751",
+  "screen_bbox margins": "tool/nursery3d/items.py:760, 863",
+  "standee shadow pass": "tool/nursery3d/items.py:846-860",
+  "shadow compose": "tool/nursery3d/items.py:911-926",
+  "hit grid": "tool/nursery3d/items.py:965; tool/hit_grid.py:14-17",
   "layers rects": "tool/nursery3d/renders.json; lib/game/room_renders.dart",
-  "RoomSlot nursery3dSlots": "lib/game/room_slots.dart:130-282",
+  "RoomSlot nursery3dSlots": "lib/game/room_slots.dart:130-289",
   "item group widths": "lib/game/item_groups.dart:44-73",
-  "_ownWidth": "lib/game/item_metrics.dart:91-97",
-  "_aspects": "lib/game/item_metrics.dart:103-150",
+  "_ownWidth": "lib/game/item_metrics.dart:91-101",
+  "_aspects": "lib/game/item_metrics.dart:107-154",
   "kNursery3d": "lib/game/room_kind.dart:42",
   "kRoomSurfacesShown": "lib/game/shop_items.dart:193",
   "RoomCamera nursery": "lib/game/room_camera.dart:190-207",
@@ -6096,11 +6098,11 @@
   "RoomSurfaces": "lib/widgets/room_surfaces.dart:24-60",
   "ceiling edge colour": "lib/widgets/room_ceiling.dart:47",
   "old nursery picture (name; lines)": "tool/nursery3d/scene.py:1, 21-26",
-  "build_item (rug*, pic_*, shelf*, armchair, DEPTH)": "tool/nursery3d/items.py:648-660",
-  "build_armchair branch": "tool/nursery3d/items.py:656-657",
-  "standee shadow depth = DEPTH × width": "tool/nursery3d/items.py:627",
+  "build_item (rug*, pic_*, shelf*, armchair, DEPTH)": "tool/nursery3d/items.py:660-672",
+  "build_armchair branch": "tool/nursery3d/items.py:668-669",
+  "standee shadow depth = DEPTH × width": "tool/nursery3d/items.py:639",
   "curtains frame columns": "assets/rooms/nursery/curtains.webp (замер слоя 03.12)",
-  "boxOfHint": "lib/game/room_slots.dart:472-495",
+  "boxOfHint": "lib/game/room_slots.dart:481-503",
   "slotBoxIn": "lib/widgets/room_slot_layer.dart:68-80",
   "furnishLift": "lib/widgets/room_slot_layer.dart:92-113; lib/screens/home_screen.dart:1831-1840",
   "surfaceLayer (wall/floor file by kind)": "lib/game/shop_items.dart:148-151",

@@ -22,6 +22,14 @@ import numpy as np
 from PIL import Image
 from scipy import ndimage
 
+# Вещи, у которых пустое поле сбоку — нарочно, обрезать его нельзя. У
+# «Растения» (24.12, tool/cut_plant.py) справа место заняли длинные листья, а
+# слева оставлено столько же пустого: картинка встаёт серединой — и в
+# карточке магазина, и в комнате, — и кашпо осталось там, где было. Ширина
+# такой вещи — вместе с полями (`_ownWidth` в lib/game/item_metrics.dart,
+# WIDTH в tool/nursery3d/items.py).
+FRAMED = {'plant'}
+
 
 def clean(
     path: Path,
@@ -42,6 +50,7 @@ def cleaned_image(
     keep: float = 0.01,
     reach: float = 0.005,
     solid_floor: int = 128,
+    framed: bool = False,
 ) -> tuple[Image.Image, int, int]:
     image = source.convert('RGBA')
     data = np.array(image)
@@ -51,7 +60,7 @@ def cleaned_image(
     if count <= 1:
         # Убирать нечего, но обрезать поля всё равно надо: край картинки —
         # это край вещи, по нему комната считает её размер.
-        return (_cropped(image), count, 0)
+        return (_cropped(image, framed), count, 0)
 
     sizes = ndimage.sum_labels(solid, labels, range(1, count + 1))
     main = int(np.argmax(sizes)) + 1
@@ -81,14 +90,17 @@ def cleaned_image(
     edge = ndimage.binary_dilation(mask, iterations=2)
     data[..., 3] = np.where(edge, data[..., 3], 0)
 
-    result = _cropped(Image.fromarray(data))
+    result = _cropped(Image.fromarray(data), framed)
 
     return (result, count, count - len(keep_labels))
 
 
-def _cropped(image: Image.Image) -> Image.Image:
-    """Обрезает прозрачные поля до самой вещи."""
+def _cropped(image: Image.Image, framed: bool = False) -> Image.Image:
+    """Обрезает прозрачные поля до самой вещи; [framed] — только сверху и
+    снизу, поля по бокам остаются (FRAMED)."""
     box = image.split()[-1].point(lambda v: 255 if v > 8 else 0).getbbox()
+    if box and framed:
+        box = (0, box[1], image.width, box[3])
     return image.crop(box) if box else image
 
 

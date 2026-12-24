@@ -61,7 +61,12 @@ void main() {
             item.id,
       ];
 
-      expect(own..sort(), ['armchair_bean', 'armchair_wing', 'shelf_house']);
+      expect(own..sort(), [
+        'armchair_bean',
+        'armchair_wing',
+        'plant',
+        'shelf_house',
+      ]);
     });
 
     test('у каждой подкатегории, куда что-то ставят, есть размер', () {
@@ -110,6 +115,11 @@ void main() {
     // Поле вокруг вещи ломает размер: комната меряет вещь по краям файла, и
     // лишние пустые точки превращаются в лишние сантиметры. До 21.09 поле
     // было у каждой вещи своё — отсюда и разнобой на экране заказчика.
+    //
+    // Одно поле — нарочно: у «Растения» (24.12, `tool/cut_plant.py`) справа
+    // место заняли длинные листья, слева оставлено столько же пустого, чтобы
+    // кашпо осталось там, где было. Ширина вещи считается вместе с ним.
+    const emptyLeft = {'plant': 42};
     for (final id in itemMetrics.keys) {
       final codec = await ui.instantiateImageCodec(
         await File('assets/shop/items/$id.webp').readAsBytes(),
@@ -132,7 +142,8 @@ void main() {
       image.dispose();
       codec.dispose();
 
-      expect(left, lessThanOrEqualTo(1), reason: '$id: поле слева');
+      final pad = emptyLeft[id] ?? 0;
+      expect(left, inInclusiveRange(pad, pad + 1), reason: '$id: поле слева');
       expect(top, lessThanOrEqualTo(1), reason: '$id: поле сверху');
       expect(
         right,
@@ -145,5 +156,37 @@ void main() {
         reason: '$id: поле снизу',
       );
     }
+  });
+
+  test('кашпо «Растения» — прежнего размера и на прежнем месте', () async {
+    // Заказчик 24.12: дорисовать кончики листьев, остальное не трогать.
+    // Картинка стала шире (279 → 369 точек), и вместе с ней — ширина в метрах
+    // и поля по бокам. Кашпо должно остаться той же ширины и так же далеко
+    // от середины картинки — на неё вещь и ставится.
+    final codec = await ui.instantiateImageCodec(
+      await File('assets/shop/items/plant.webp').readAsBytes(),
+    );
+    final image = (await codec.getNextFrame()).image;
+    final data = (await image.toByteData())!;
+    final size = metricsOf('plant')!;
+    final metre = image.width / size.metres;
+    // Самое широкое место кашпо — 380-я строка из 438.
+    final row = (image.height * 380 / 438).round();
+    var left = image.width, right = -1;
+    for (var x = 0; x < image.width; x++) {
+      if (data.getUint8((row * image.width + x) * 4 + 3) <= 128) continue;
+      if (x < left) left = x;
+      if (x > right) right = x;
+    }
+    // До 24.12: 0,45 м на 279 точек, кашпо — точки 79…227, пропорция 1,570.
+    const before = 0.45 / 279;
+    expect((right + 1 - left) / metre, closeTo(149 * before, 0.002));
+    expect(
+      ((left + right + 1) / 2 - image.width / 2) / metre,
+      closeTo((153.5 - 279 / 2) * before, 0.002),
+    );
+    expect(size.heightMetres, closeTo(0.45 * 1.570, 0.002));
+    image.dispose();
+    codec.dispose();
   });
 }

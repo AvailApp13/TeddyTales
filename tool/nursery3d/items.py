@@ -150,7 +150,10 @@ WIDTH = {
     'armchair': 0.88, 'armchair_sage': 0.88, 'armchair_flower': 0.88,
     'armchair_bean': 0.95, 'armchair_wing': 0.75, 'swing': 0.88,
     'dresser': 1.20, 'table': 0.50, 'basket': 0.45, 'basket_star': 0.45,
-    'pillow_star': 0.45, 'plant': 0.45, 'plant_ivy': 0.45, 'plant_bear': 0.45,
+    # «Растение» — шире рода (0,45): с 24.12 картинка с целыми кончиками
+    # листьев, 369 px вместо 279 (tool/cut_plant.py); само растение того же
+    # размера — 0,45 · 369 / 279.
+    'pillow_star': 0.45, 'plant': 0.595, 'plant_ivy': 0.45, 'plant_bear': 0.45,
     'flowers_daisy': 0.30, 'flowers_orchid': 0.30, 'flowers_euc': 0.30,
     'teddy': 0.35, 'teddy_cream': 0.35, 'bunny': 0.35, 'bunny_pink': 0.35,
     'cubes': 0.30, 'pyramid': 0.30, 'dollhouse': 0.66, 'house_felt': 0.66,
@@ -195,9 +198,11 @@ ITEM_Y = {('nursery.floor_left', 'armchair'): 3.60}
 
 # Вещи-картинки (build_standee): глубина невидимого силуэта, отбрасывающего
 # тень, — в долях ширины вещи (комод неглубокий, игрушки и горшки круглые).
+# У «Растения» доля меньше, потому что шире картинка, а глубина прежняя:
+# 0,6 · 0,595 ≈ 0,8 · 0,45, — поэтому и место у задней стены, и тень прежние.
 DEPTH = {
     'dresser': 0.37, 'table': 0.9, 'basket': 0.9, 'basket_star': 0.9,
-    'pillow_star': 0.35, 'plant': 0.8, 'plant_ivy': 0.8, 'plant_bear': 0.8,
+    'pillow_star': 0.35, 'plant': 0.6, 'plant_ivy': 0.8, 'plant_bear': 0.8,
     'flowers_daisy': 0.6, 'flowers_orchid': 0.6, 'flowers_euc': 0.6,
     'teddy': 0.7, 'teddy_cream': 0.7, 'bunny': 0.7, 'bunny_pink': 0.7,
     'cubes': 0.8, 'pyramid': 0.8, 'dollhouse': 0.6, 'house_felt': 0.7,
@@ -251,12 +256,13 @@ def prepare_texture(item_id, tex_dir, unsquash=1.0, single=False):
     Возвращает путь к PNG, пропорцию (высота / ширина) и контур вещи в долях
     картинки (для ковра — форма основы)."""
     import cv2
-    from clean_cut import cleaned_image
+    from clean_cut import FRAMED, cleaned_image
     # Та же чистка, что у картинок магазина в приложении (tool/pack_shop.py):
     # в вырезку с листа попадают клочки соседних вещей. Без неё у плюща в
     # комнате стояли полоска чужих листьев и обрывок цветов, а размер вещи
     # считался по краям вместе с клочками — плющ выходил на 12 % мельче.
-    im = cleaned_image(Image.open(shop_source(item_id)))[0]
+    framed = item_id in FRAMED
+    im = cleaned_image(Image.open(shop_source(item_id)), framed=framed)[0]
     a = np.asarray(im)[..., 3]
     if single:
         n, lab, st, _ = cv2.connectedComponentsWithStats((a > 200).astype(np.uint8))
@@ -266,7 +272,8 @@ def prepare_texture(item_id, tex_dir, unsquash=1.0, single=False):
         im = Image.fromarray(px, 'RGBA')
         a = px[..., 3]
     ys, xs = np.nonzero(a > 200)
-    im = im.crop((xs.min(), ys.min(), xs.max() + 1, ys.max() + 1))
+    x0, x1 = (0, im.width) if framed else (xs.min(), xs.max() + 1)
+    im = im.crop((x0, ys.min(), x1, ys.max() + 1))
     if unsquash != 1.0:
         im = im.resize((im.width, round(im.height / unsquash)), Image.LANCZOS)
     tex_dir.mkdir(parents=True, exist_ok=True)
@@ -781,10 +788,14 @@ def setup_job(samples, scale):
     room.setup_render(scale, samples)
     sc.render.film_transparent = True
     # Комната — «ловец теней»: её самой на картинке нет, есть тень вещи на
-    # ней. Улица за окном камере не видна.
+    # ней. Улица за окном камере не видна. С 08.12 деревья и небо, что светят
+    # в комнату через окно, — в своей группе `bounce` (scene.outdoor), в
+    # `view` осталось стекло. Ловцами теней их делать нельзя: свет из окна
+    # слабел, и тень вещи выходила заметно больше, чем у остальных слоёв
+    # (проверено 24.12: так прежние слои пересчитываются один в один).
     for coll in bpy.data.collections:
         for ob in coll.objects:
-            if coll.name == 'view':
+            if coll.name in ('view', 'bounce'):
                 ob.visible_camera = False
             elif coll.name != 'items':
                 ob.is_shadow_catcher = True

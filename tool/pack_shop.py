@@ -14,7 +14,8 @@
 кресла — 480. В комнате вещь показывается по своему настоящему размеру в
 метрах, и считается он по краям картинки: с разными полями один и тот же
 метр давал бы разный размер на экране. Поэтому край картинки — это край
-вещи, и ничего больше.
+вещи, и ничего больше. Исключение — `clean_cut.FRAMED` («Растение»): поля по
+бокам там нарочно, и ширина вещи считается вместе с ними.
 
     python3 tool/pack_shop.py assets/shop/mapping.json
 """
@@ -27,20 +28,20 @@ from pathlib import Path
 
 from PIL import Image
 
-from clean_cut import cleaned_image
+from clean_cut import FRAMED, cleaned_image
 
 SIDE = 512
 QUALITY = 86
 
 
-def pack(source: Path, target: Path) -> tuple[int, int]:
+def pack(source: Path, target: Path, framed: bool = False) -> tuple[int, int]:
     # Сначала чистим: нарезка листа режет прямоугольниками, и в угол куска
     # попадает лист соседнего растения или полоска фона. В карточке этого
     # не видно, а в полноэкранном просмотре бросается в глаза — заказчик
     # 20.09: «вырезано не аккуратно». Заодно обрезаются прозрачные поля —
     # а с 21.09 это ещё и размер вещи: по краям картинки комната считает,
     # каким она встанет в кадр.
-    image, _, _ = cleaned_image(Image.open(source))
+    image, _, _ = cleaned_image(Image.open(source), framed=framed)
     image.thumbnail((SIDE, SIDE), Image.LANCZOS)
 
     target.parent.mkdir(parents=True, exist_ok=True)
@@ -59,7 +60,7 @@ def main() -> int:
     total = 0
     for item_id, relative in mapping.items():
         target = args.out / f'{item_id}.webp'
-        pack(args.root / relative, target)
+        pack(args.root / relative, target, framed=item_id in FRAMED)
         total += target.stat().st_size
 
     print(f'{len(mapping)} шт., всего {total / 1024:.0f} КБ, '

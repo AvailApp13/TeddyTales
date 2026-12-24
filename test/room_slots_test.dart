@@ -331,6 +331,36 @@ void main() {
       expect(corner.takes(ItemCatalog.byId('plant')), isTrue);
     });
 
+    test('в угол встают те же 16 вещей', () {
+      // 24.12: вместимость угла 0,52 → 0,60 м — ради картинки «Растения» с
+      // целыми кончиками листьев (0,595). Ничего крупнее прежнего вместе с
+      // ней пройти не должно: слои посчитаны ровно для этих вещей.
+      expect(
+        ItemCatalog.all
+            .where(slotById('nursery.corner_right')!.takes)
+            .map((i) => i.id)
+            .toSet(),
+        {
+          'table',
+          'basket',
+          'basket_star',
+          'pillow_star',
+          'plant',
+          'plant_ivy',
+          'plant_bear',
+          'flowers_daisy',
+          'flowers_orchid',
+          'flowers_euc',
+          'teddy',
+          'teddy_cream',
+          'bunny',
+          'bunny_pink',
+          'cubes',
+          'pyramid',
+        },
+      );
+    });
+
     test('у задней стены справа — ни кресла, ни кроватки', () {
       // Заказчик 09.10: «там максимум должны становиться тумбочки, которые
       // у нас есть, какие-то шкафчики, цветы, пальмы».

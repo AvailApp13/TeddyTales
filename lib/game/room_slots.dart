@@ -189,6 +189,9 @@ const List<RoomSlot> nursery3dSlots = [
   // В углу правее комода, чуть ближе к нам: растение, корзина, цветы.
   // Стоит в глубине, у стены: ближе вещь вырастает и закрывает комод, а
   // правее — уходит за край экрана.
+  // 24.12: вместимость 0,52 → 0,60 — у «Растения» картинка с целыми
+  // кончиками листьев шире (0,595, `item_metrics.dart`); вещи сюда встают
+  // те же 16, что и раньше.
   RoomSlot(
     id: 'nursery.corner_right',
     room: RoomKind.nursery,
@@ -196,7 +199,7 @@ const List<RoomSlot> nursery3dSlots = [
     y: 0.565,
     fit: ItemFit.floor,
     metres: 0.45,
-    maxMetres: 0.52,
+    maxMetres: 0.60,
     depth: 4,
   ),
   RoomSlot(
