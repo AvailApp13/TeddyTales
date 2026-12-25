@@ -1,0 +1,136 @@
+<!doctype html><html lang="ru"><head><meta charset="utf-8"><link rel="stylesheet" href="style.css"></head><body>
+<div class="sheet-h">Админка TeddyTales в приложении — показатели, ошибки, товары</div>
+<div class="sheet-s">Макет, данные — пример. Ошибки приходят сразу, без обновления экрана. Новые вещи выходят без обновления приложения: картинку готовим в Blender, админка её выпускает.</div>
+<div class="row">
+
+<!-- 4. Дашборд -->
+<div class="col"><div class="cap"><b>4</b>Дашборд</div>
+<div class="phone"><div class="sb"><span>21:40</span><span>●●●● 4G</span></div>
+<div class="scr">
+  <div class="top">Дашборд<span class="sp"></span><span class="pill">Пекин · UTC+8 ▾</span><span class="pill">30 дн ▾</span></div>
+  <div class="tiles">
+    <div class="tile"><div class="n">128</div><div class="l">игроков</div></div>
+    <div class="tile"><div class="n">+3</div><div class="l">за 24 часа</div></div>
+    <div class="tile"><div class="n g">4</div><div class="l">в игре сейчас</div></div>
+    <div class="tile"><div class="n">46%</div><div class="l">вернулись на 2-й день</div></div>
+  </div>
+  <div class="box"><h4>НОВЫЕ И АКТИВНЫЕ ЗА ДЕНЬ</h4>
+    <svg class="chart" id="chart" viewBox="0 0 360 120"></svg>
+    <div style="display:flex;gap:14px;font-size:12px;color:var(--muted);padding:2px 0 8px"><span><span style="color:#5aa9ff">■</span> активные</span><span><span style="color:#ff5c97">■</span> новые</span></div>
+  </div>
+  <div class="box"><h4>МИШКИ</h4>
+    <div class="bar2"><div style="width:58%;background:#2d5d93">👦 Мальчики 74</div><div style="width:42%;background:#8a3557">👧 Девочки 54</div></div>
+    <div class="stages">
+      <div class="st"><span class="e">🍼</span><b>31</b>новорожд.</div>
+      <div class="st"><span class="e">🧸</span><b>28</b>малыш</div>
+      <div class="st"><span class="e">👣</span><b>24</b>первые шаги</div>
+      <div class="st"><span class="e">🌱</span><b>30</b>подрастает</div>
+      <div class="st"><span class="e">⭐</span><b>15</b>взрослый</div>
+    </div>
+  </div>
+  <div class="box"><h4>СТРАНЫ</h4>
+    <div class="hb"><span class="nm">🇨🇳 Китай</span><span class="tr"><div style="width:100%"></div></span><span class="nu">41</span></div>
+    <div class="hb"><span class="nm">🇷🇺 Россия</span><span class="tr"><div style="width:68%"></div></span><span class="nu">28</span></div>
+    <div class="hb"><span class="nm">🇭🇰 Гонконг</span><span class="tr"><div style="width:29%"></div></span><span class="nu">12</span></div>
+    <div class="hb"><span class="nm">🇺🇸 США</span><span class="tr"><div style="width:22%"></div></span><span class="nu">9</span></div>
+    <div class="hb"><span class="nm">🇹🇼 Тайвань</span><span class="tr"><div style="width:20%"></div></span><span class="nu">8</span></div>
+  </div>
+  <div class="box"><h4>ВХОД И УСТРОЙСТВА</h4>
+    <div class="bar2"><div style="width:48%;background:#3a3b44">Apple 48%</div><div style="width:21%;background:#2d5d93">Google</div><div style="width:12%;background:#6b4b1c">✉️</div><div style="width:19%;background:#4b2c3a">гость</div></div>
+  </div>
+</div>
+<div class="tabs">
+  <div class="tab on"><div class="ic"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg></div>Дашборд</div>
+  <div class="tab"><div class="ic"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><circle cx="17" cy="9" r="2.8"/><path d="M16.5 14.2c2.6.2 4.4 2 5 4.8"/></svg></div>Игроки</div>
+  <div class="tab"><div class="ic"><svg viewBox="0 0 24 24"><path d="M5 8h14l-1.2 12H6.2z"/><path d="M9 8V6.5a3 3 0 0 1 6 0V8"/></svg></div>Товары</div>
+  <div class="tab"><div class="ic"><svg viewBox="0 0 24 24"><path d="M12 3.5 2.8 19.5h18.4z"/><path d="M12 10v4.5M12 17.2v.3"/></svg></div>Ошибки<span class="badge">3</span></div>
+  <div class="tab"><div class="ic"><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/></svg></div>Ещё</div>
+</div></div></div>
+
+<!-- 5. Ошибки -->
+<div class="col"><div class="cap"><b>5</b>Ошибки</div>
+<div class="phone"><div class="sb"><span>21:40</span><span>●●●● 4G</span></div>
+<div class="scr">
+  <div class="top">Ошибки<span class="sp"></span><span class="live">● приходят сразу</span></div>
+  <div class="tiles">
+    <div class="tile"><div class="n r">3</div><div class="l">новых</div></div>
+    <div class="tile"><div class="n">12</div><div class="l">за 24 часа</div></div>
+    <div class="tile"><div class="n">5</div><div class="l">игроков задело</div></div>
+    <div class="tile"><div class="n g">96%</div><div class="l">без ошибок</div></div>
+  </div>
+  <div class="chips"><span class="chip on">Все · 7</span><span class="chip">Новые · 3</span><span class="chip">В работе · 1</span><span class="chip">Исправлено · 3</span></div>
+  <div class="err"><div class="t"><span class="dot" style="background:var(--red)"></span>Мишка не загрузился</div><div class="s">bear_girl_v2.riv · iOS 17.5 · 1.0.0 (42)</div>
+    <div class="tags"><span class="tag red">новая</span><span class="tag">4 раза</span><span class="tag">2 игрока</span><span class="tag">📱 iPhone 12</span></div><span class="when">5 мин</span></div>
+  <div class="err"><div class="t"><span class="dot" style="background:var(--red)"></span>Сервер не ответил при входе</div><div class="s">sync_state · ждали 30 с · 🇨🇳 Китай</div>
+    <div class="tags"><span class="tag red">новая</span><span class="tag">6 раз</span><span class="tag">3 игрока</span></div><span class="when">1 ч</span></div>
+  <div class="err"><div class="t"><span class="dot" style="background:var(--red)"></span>Покупка не подтвердилась</div><div class="s">verify-purchase · App Store</div>
+    <div class="tags"><span class="tag red">новая</span><span class="tag">1 раз</span><span class="tag">1 игрок</span></div><span class="when">2 ч</span></div>
+  <div class="err"><div class="t"><span class="dot" style="background:var(--yellow)"></span>Кухня: нет картинки блюда</div><div class="s">dishes/pasta.webp · Android 14</div>
+    <div class="tags"><span class="tag yel">в работе</span><span class="tag">2 раза</span><span class="tag">🤖 Xiaomi 13</span></div><span class="when">вчера</span></div>
+  <div class="err"><div class="t"><span class="dot" style="background:var(--dim)"></span>Уведомление не доставлено</div><div class="s">send-push · адрес телефона устарел</div>
+    <div class="tags"><span class="tag">исправлено в 1.0.1</span></div><span class="when">3 дн</span></div>
+  <div class="box" style="padding:11px 14px"><div class="li" style="padding:0"><span class="e">📕</span><div class="m">Приложение закрылось целиком <small>такие падения — в App Store Connect и Google Play Console</small></div><span style="color:var(--blue);font-size:18px">›</span></div></div>
+</div>
+<div class="tabs">
+  <div class="tab"><div class="ic"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg></div>Дашборд</div>
+  <div class="tab"><div class="ic"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><circle cx="17" cy="9" r="2.8"/><path d="M16.5 14.2c2.6.2 4.4 2 5 4.8"/></svg></div>Игроки</div>
+  <div class="tab"><div class="ic"><svg viewBox="0 0 24 24"><path d="M5 8h14l-1.2 12H6.2z"/><path d="M9 8V6.5a3 3 0 0 1 6 0V8"/></svg></div>Товары</div>
+  <div class="tab on"><div class="ic"><svg viewBox="0 0 24 24"><path d="M12 3.5 2.8 19.5h18.4z"/><path d="M12 10v4.5M12 17.2v.3"/></svg></div>Ошибки<span class="badge">3</span></div>
+  <div class="tab"><div class="ic"><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/></svg></div>Ещё</div>
+</div></div></div>
+
+<!-- 6. Товары -->
+<div class="col"><div class="cap"><b>6</b>Товары</div>
+<div class="phone"><div class="sb"><span>21:40</span><span>●●●● 4G</span></div>
+<div class="scr">
+  <div class="top">Товары<span class="sp"></span><span class="add">+ Добавить</span></div>
+  <div class="chips"><span class="chip on">Обои · 10</span><span class="chip">Полы · 10</span><span class="chip">Ковры · 3</span><span class="chip">Мебель · 17</span><span class="chip">Игрушки · 16</span></div>
+  <div class="grid">
+    <div class="it"><div class="ph" style="background-image:url(img/wall_clouds.webp)"><span class="eye">👁</span></div><div class="b"><div class="nm">Обои «Облака и радуги»</div><div class="pr"><span>60 🪙</span><span style="color:var(--muted);font-weight:600;font-size:12px">купили 34</span></div><div class="tags"><span class="tag new">новинка до 30.12</span></div></div></div>
+    <div class="it"><div class="ph" style="background-image:url(img/wall_forest.webp)"><span class="eye">👁</span></div><div class="b"><div class="nm">Обои «Лесные звери»</div><div class="pr"><span>60 🪙</span><span style="color:var(--muted);font-weight:600;font-size:12px">купили 21</span></div><div class="tags"><span class="tag">в магазине</span></div></div></div>
+    <div class="it"><div class="ph" style="background-image:url(img/wall_bunnies.webp)"><span class="eye">👁</span></div><div class="b"><div class="nm">Обои «Зайцы и бантики»</div><div class="pr"><span>60 🪙</span><span style="color:var(--muted);font-weight:600;font-size:12px">купили 18</span></div><div class="tags"><span class="tag">в магазине</span></div></div></div>
+    <div class="it off"><div class="ph" style="background-image:url(img/wall_sprigs.webp)"><span class="eye">🙈</span></div><div class="b"><div class="nm">Обои «Веточки»</div><div class="pr"><span>60 🪙</span><span style="color:var(--muted);font-weight:600;font-size:12px">купили 3</span></div><div class="tags"><span class="tag">скрыта</span></div></div></div>
+    <div class="it"><div class="ph" style="background-image:url(img/wall_lavender.webp)"><span class="eye">👁</span></div><div class="b"><div class="nm">Лавандовая</div><div class="pr"><span>38 🪙</span><span style="color:var(--muted);font-weight:600;font-size:12px">купили 12</span></div><div class="tags"><span class="tag blue">🎄 с 20.12 по 10.01</span></div></div></div>
+    <div class="it"><div class="ph" style="background-image:url(img/wall_sky.webp)"><span class="eye">👁</span></div><div class="b"><div class="nm">Небесная</div><div class="pr"><span>38 🪙</span><span style="color:var(--muted);font-weight:600;font-size:12px">купили 9</span></div><div class="tags"><span class="tag">в магазине</span></div></div></div>
+  </div>
+</div>
+<div class="tabs">
+  <div class="tab"><div class="ic"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg></div>Дашборд</div>
+  <div class="tab"><div class="ic"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><circle cx="17" cy="9" r="2.8"/><path d="M16.5 14.2c2.6.2 4.4 2 5 4.8"/></svg></div>Игроки</div>
+  <div class="tab on"><div class="ic"><svg viewBox="0 0 24 24"><path d="M5 8h14l-1.2 12H6.2z"/><path d="M9 8V6.5a3 3 0 0 1 6 0V8"/></svg></div>Товары</div>
+  <div class="tab"><div class="ic"><svg viewBox="0 0 24 24"><path d="M12 3.5 2.8 19.5h18.4z"/><path d="M12 10v4.5M12 17.2v.3"/></svg></div>Ошибки<span class="badge">3</span></div>
+  <div class="tab"><div class="ic"><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/></svg></div>Ещё</div>
+</div></div></div>
+
+<!-- 7. Новая вещь -->
+<div class="col"><div class="cap"><b>7</b>Новая вещь</div>
+<div class="phone"><div class="sb"><span>21:40</span><span>●●●● 4G</span></div>
+<div class="scr">
+  <div class="top"><span class="back">‹</span>Новая вещь</div>
+  <div class="upl"><img src="img/rug_cloud.webp"><div class="m">Ковёр-облако<small>пакет из Blender: вещь на 9 местах, тени, где нажимается</small></div></div>
+  <div class="f"><label>РАЗДЕЛ</label><div class="in">Ковры<span style="margin-left:auto;color:var(--muted)">▾</span></div></div>
+  <div class="f"><label>НАЗВАНИЕ</label>
+    <div class="in" style="margin-bottom:5px"><span class="fl">RU</span>Ковёр-облако<span class="ok">✓</span></div>
+    <div class="in" style="margin-bottom:5px"><span class="fl">EN</span>Cloud rug<span class="ok">✓</span></div>
+    <div class="in"><span class="fl">中文</span>云朵地毯<span class="ok">✓</span></div></div>
+  <div class="f"><label>ЦЕНА И ПОКАЗ</label>
+    <div class="in" style="margin-bottom:5px">110 🪙<span class="ok">✓ без цифры 4</span></div>
+    <div class="in">с 20.12 · без конца<span style="margin-left:auto;color:var(--muted)">▾</span></div></div>
+  <div class="tog">Новинка 14 дней<span class="sw"></span></div>
+  <div class="tog"><div>Уведомить игроков<small>«Новинки» на трёх языках</small></div><span class="sw"></span></div>
+  <div class="tog" style="border:none"><div>Проверено для Китая<small>нет зелёной шапки, часов, траурного белого</small></div><span class="sw"></span></div>
+  <div style="display:flex;gap:8px;margin-top:8px"><div class="big s" style="flex:1;font-size:14px">Примерить в комнате</div><div class="big g" style="flex:1">Выпустить</div></div>
+</div></div></div>
+
+</div>
+<div class="foot"><i>Ещё</i> (вкладка «•••») — то, что уже есть в админке: экономика, цены, знаки зодиака, реплики и уведомления, задания обучения, отправить уведомление, модерация имён, история правок, доступы. <i>Китай:</i> часовой пояс дашборда — Пекин или Москва; названия вещи на трёх языках обязательны, цена с цифрой 4 не пропускается.</div>
+<script>
+const svg=document.getElementById('chart');const W=360,H=120,L=26,B=100,T=8,max=40;
+const act=[5,6,6,7,8,8,9,10,11,12,12,13,14,15,16,17,18,18,19,20,22,23,24,25,27,28,30,31,33,36];
+const nw=[2,1,3,2,2,4,1,3,2,3,5,2,3,4,2,3,6,3,4,5,3,4,6,5,4,7,5,6,8,3];
+let s='';for(const v of [0,20,40]){const y=B-(B-T)*v/max;s+=`<line x1="${L}" x2="${W}" y1="${y}" y2="${y}" stroke="#2b2c35" stroke-width="1"/><text x="${L-6}" y="${y+4}" fill="#8f909b" font-size="10" text-anchor="end">${v}</text>`;}
+const bw=(W-L)/30;act.forEach((v,i)=>{const x=L+i*bw+1;const h=(B-T)*v/max;s+=`<rect x="${x}" y="${B-h}" width="${bw-3}" height="${h}" rx="2" fill="#5aa9ff" opacity=".85"/>`;const h2=(B-T)*nw[i]/max;s+=`<rect x="${x}" y="${B-h2}" width="${bw-3}" height="${h2}" rx="2" fill="#ff5c97"/>`;});
+[[0,'17.11'],[14,'1.12'],[29,'16.12']].forEach(([i,t])=>{s+=`<text x="${L+i*bw+bw/2}" y="${B+15}" fill="#8f909b" font-size="10" text-anchor="${i==0?'start':i==29?'end':'middle'}">${t}</text>`;});
+svg.innerHTML=s;
+</script>
+</body></html>

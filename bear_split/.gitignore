@@ -1,0 +1,13 @@
+# дубль: те же файлы, что в bear_out/
+bear_out/bear_parts_pack.zip
+# промежуточное: полные холсты слоёв, приведённые и совмещённые генерации, отладочные листы
+bear_out/layers/
+bear_out/work/*/
+bear_out/work/*.png
+bear_out/work/*.log
+# промежуточные этапы исправления исходника (итог — bear_front_fixed.png)
+fix_source/bear_front_fixed_stage*.png
+fix_source/*.npy
+fix_source/gen_collar_r_aligned.png
+# архивы для отправки (те же файлы, что в папках)
+report_bundle.zip

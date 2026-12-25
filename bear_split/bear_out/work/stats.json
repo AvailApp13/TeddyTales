@@ -1,0 +1,187 @@
+{
+ "leg_split_x": 727,
+ "ear_notches": {
+  "inner": {
+   "l": [
+    554,
+    483
+   ],
+   "r": [
+    860,
+    484
+   ]
+  },
+  "outer": {
+   "l": [
+    342,
+    770
+   ],
+   "r": [
+    1074,
+    751
+   ]
+  }
+ },
+ "gap_px_before": 40702,
+ "gap_px_after": 0,
+ "smoothed_px_changed": 4034,
+ "hood_rim": {
+  "visible_px": 131907,
+  "layer_px": 159032,
+  "deltaE_before": 5.69,
+  "color_ref": "own_visible",
+  "histogram_matched": true,
+  "deltaE_after": 1.38,
+  "contact_from_below_px": 35579,
+  "iou_visible": 0.835
+ },
+ "head_base": {
+  "visible_px": 319869,
+  "layer_px": 445943,
+  "deltaE_before": 2.76,
+  "color_ref": "own_visible",
+  "contact_px": 17335,
+  "underlap_added_px": 228,
+  "contact_from_below_px": 5965,
+  "shadow_px": 904,
+  "muzzle_replaced_px": 12931,
+  "iou_visible": 0.997
+ },
+ "ear_right": {
+  "visible_px": 30507,
+  "layer_px": 53588,
+  "deltaE_before": 1.45,
+  "color_ref": "own_visible",
+  "contact_px": 3272,
+  "underlap_added_px": 34,
+  "contact_from_below_px": 573,
+  "iou_visible": 0.993
+ },
+ "ear_left": {
+  "visible_px": 30632,
+  "layer_px": 57153,
+  "deltaE_before": 1.31,
+  "color_ref": "own_visible",
+  "contact_px": 3660,
+  "underlap_added_px": 57,
+  "contact_from_below_px": 15,
+  "iou_visible": 0.994
+ },
+ "hood_back": {
+  "visible_px": 229657,
+  "layer_px": 727203,
+  "deltaE_before": 3.59,
+  "color_ref": "own_visible",
+  "contact_px": 18554,
+  "underlap_added_px": 74,
+  "shadow_px": 7375,
+  "iou_visible": 0.991
+ },
+ "sleeve_right": {
+  "visible_px": 77416,
+  "layer_px": 78916,
+  "deltaE_before": 0.14,
+  "color_ref": "own_visible",
+  "contact_px": 923,
+  "underlap_added_px": 387,
+  "shadow_px": 4049,
+  "contact_from_below_px": 2314,
+  "iou_visible": 0.993
+ },
+ "sleeve_left": {
+  "visible_px": 75344,
+  "layer_px": 78554,
+  "deltaE_before": 0.11,
+  "color_ref": "own_visible",
+  "contact_px": 1474,
+  "underlap_added_px": 454,
+  "shadow_px": 3842,
+  "contact_from_below_px": 2403,
+  "iou_visible": 0.995
+ },
+ "shirt": {
+  "visible_px": 407667,
+  "layer_px": 539455,
+  "deltaE_before": 0.33,
+  "color_ref": "own_visible",
+  "contact_px": 14022,
+  "underlap_added_px": 593,
+  "contact_from_below_px": 8833,
+  "shadow_px": 7,
+  "iou_visible": 0.999
+ },
+ "shorts": {
+  "visible_px": 226475,
+  "layer_px": 474240,
+  "deltaE_before": 0.3,
+  "color_ref": "own_visible",
+  "contact_px": 9097,
+  "underlap_added_px": 26,
+  "shadow_px": 6692,
+  "iou_visible": 1.0
+ },
+ "arm_right": {
+  "visible_px": 31079,
+  "layer_px": 115955,
+  "deltaE_before": 0.84,
+  "color_ref": "own_visible",
+  "contact_px": 2314,
+  "underlap_added_px": 162,
+  "iou_visible": 0.997
+ },
+ "arm_left": {
+  "visible_px": 33435,
+  "layer_px": 114987,
+  "deltaE_before": 0.96,
+  "color_ref": "own_visible",
+  "contact_px": 2417,
+  "underlap_added_px": 436,
+  "iou_visible": 0.992
+ },
+ "torso": {
+  "visible_px": 11,
+  "layer_px": 417846,
+  "deltaE_before": 1.56,
+  "color_ref": "material",
+  "contact_px": 11,
+  "blue_strip_replaced_px": 0,
+  "iou_visible": null
+ },
+ "leg_right": {
+  "visible_px": 55980,
+  "layer_px": 230287,
+  "deltaE_before": 0.17,
+  "color_ref": "own_visible",
+  "contact_px": 3405,
+  "underlap_added_px": 42,
+  "iou_visible": 0.996
+ },
+ "leg_left": {
+  "visible_px": 53055,
+  "layer_px": 230946,
+  "deltaE_before": 0.44,
+  "color_ref": "own_visible",
+  "contact_px": 3554,
+  "underlap_added_px": 93,
+  "iou_visible": 0.996
+ },
+ "shadow_layers": [
+  "shadow_head_base",
+  "shadow_hood_back",
+  "shadow_shorts",
+  "shadow_sleeve_left",
+  "shadow_sleeve_right"
+ ],
+ "head": {
+  "visible_px": 339595,
+  "layer_px": 439943,
+  "deltaE_before": 2.58,
+  "color_ref": "own_visible"
+ },
+ "bear_nude": {
+  "visible_px": 0,
+  "layer_px": 1446321,
+  "deltaE_before": 2.49,
+  "color_ref": "material"
+ }
+}
