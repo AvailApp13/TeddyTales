@@ -76,7 +76,7 @@ jobs:
           cp parts/* "$staging/"
 
           git config user.name 'TeddyTales build'
-          git config user.email 'ru.life3@gmail.com'
+          git config user.email 'github-actions[bot]@users.noreply.github.com'
 
           # Сирота: рабочее дерево очищается, истории нет.
           git switch --orphan "$CACHE_BRANCH"
