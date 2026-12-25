@@ -68,7 +68,7 @@ jobs:
           cp -r media/. "$staging/"
 
           git config user.name 'TeddyTales build'
-          git config user.email 'ru.life3@gmail.com'
+          git config user.email 'github-actions[bot]@users.noreply.github.com'
           git switch --orphan "$CACHE_BRANCH"
           mkdir -p media
           cp -r "$staging"/. media/
