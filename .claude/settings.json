@@ -58,5 +58,39 @@
       "mcp__ElevenLabs__creative_get_available_assets",
       "mcp__ElevenLabs__account_get_usage"
     ]
+  },
+  "hooks": {
+    "PreCompact": [
+      {
+        "matcher": "manual|auto",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"$CLAUDE_PROJECT_DIR\"/tool/save/save_state.sh",
+            "timeout": 60,
+            "statusMessage": "Сохраняю состояние проекта"
+          }
+        ]
+      }
+    ],
+    "SessionStart": [
+      {
+        "matcher": "compact|resume|startup",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"$CLAUDE_PROJECT_DIR\"/tool/save/show_status.sh",
+            "timeout": 10,
+            "statusMessage": "Читаю, где мы остановились"
+          },
+          {
+            "type": "command",
+            "command": "\"$CLAUDE_PROJECT_DIR\"/tool/save/show_rules.sh",
+            "timeout": 10,
+            "statusMessage": "Читаю правила 3D"
+          }
+        ]
+      }
+    ]
   }
 }
