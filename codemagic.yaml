@@ -50,17 +50,10 @@ definitions:
   android_apk_artifacts: &android_apk_artifacts
     - build/app/outputs/flutter-apk/app-release.apk
 
-  android_apk_email: &android_apk_email
-    email:
-      recipients:
-        - ru.life3@gmail.com
-      notify:
-        success: true
-        failure: true
 
 workflows:
   # Android: APK для тестировщиков. Ставится на телефон напрямую — по
-  # ссылке из письма или из раздела Artifacts сборки (в настройках телефона
+  # ссылке из раздела Artifacts сборки (в настройках телефона
   # разрешить установку из этого источника).
   #
   # Подпись — ключом `teddytales_upload` из Codemagic (Teams → codemagic.yaml
@@ -83,7 +76,6 @@ workflows:
     cache: *android_cache
     scripts: *android_apk_scripts
     artifacts: *android_apk_artifacts
-    publishing: *android_apk_email
 
   # Android: APK для показа, без ключа (12.12, к встрече с Ириной).
   # Подписан отладочным ключом машины сборки (в журнале — предупреждение
@@ -102,7 +94,6 @@ workflows:
     cache: *android_cache
     scripts: *android_apk_scripts
     artifacts: *android_apk_artifacts
-    publishing: *android_apk_email
 
   # Android: бета во внутреннем канале Google Play (КП 17.2).
   #
@@ -173,12 +164,6 @@ workflows:
         # Ключ Codemagic — submit_as_draft (release_status он не знает и
         # бракует весь файл, вместе с iOS; 28.09).
         submit_as_draft: true
-      email:
-        recipients:
-          - ru.life3@gmail.com
-        notify:
-          success: true
-          failure: true
 
   ios-testflight:
     name: iOS → TestFlight
@@ -412,10 +397,3 @@ workflows:
           - Admin
         # В App Store не подаём: это отдельное решение и отдельная проверка.
         submit_to_app_store: false
-
-      email:
-        recipients:
-          - ru.life3@gmail.com
-        notify:
-          success: true
-          failure: true
