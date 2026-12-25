@@ -1,0 +1,1014 @@
+{
+ "bear_boy_v3": {
+  "emo_smile": {
+   "fps": 60,
+   "frames": 168,
+   "seconds": 2.8,
+   "loop": false
+  },
+  "emo_laugh": {
+   "fps": 60,
+   "frames": 252,
+   "seconds": 4.2,
+   "loop": false
+  },
+  "emo_surprised": {
+   "fps": 60,
+   "frames": 132,
+   "seconds": 2.2,
+   "loop": false
+  },
+  "emo_sad": {
+   "fps": 60,
+   "frames": 270,
+   "seconds": 4.5,
+   "loop": false
+  },
+  "emo_chew": {
+   "fps": 60,
+   "frames": 248,
+   "seconds": 4.13,
+   "loop": false
+  },
+  "emo_lick": {
+   "fps": 60,
+   "frames": 180,
+   "seconds": 3.0,
+   "loop": false
+  },
+  "emo_yawn": {
+   "fps": 60,
+   "frames": 216,
+   "seconds": 3.6,
+   "loop": false
+  },
+  "emo_sleepy": {
+   "fps": 60,
+   "frames": 210,
+   "seconds": 3.5,
+   "loop": false
+  },
+  "emo_upset": {
+   "fps": 60,
+   "frames": 240,
+   "seconds": 4.0,
+   "loop": false
+  },
+  "emo_love": {
+   "fps": 60,
+   "frames": 216,
+   "seconds": 3.6,
+   "loop": false
+  },
+  "pet_face": {
+   "fps": 60,
+   "frames": 40,
+   "seconds": 0.67,
+   "loop": false
+  },
+  "pet_pass": {
+   "fps": 60,
+   "frames": 48,
+   "seconds": 0.8,
+   "loop": false
+  },
+  "pet_out": {
+   "fps": 60,
+   "frames": 60,
+   "seconds": 1.0,
+   "loop": false
+  },
+  "act_pet_b": {
+   "fps": 60,
+   "frames": 150,
+   "seconds": 2.5,
+   "loop": false
+  },
+  "pet_startle": {
+   "fps": 60,
+   "frames": 42,
+   "seconds": 0.7,
+   "loop": false
+  },
+  "idle_bonus_1": {
+   "fps": 60,
+   "frames": 144,
+   "seconds": 2.4,
+   "loop": false
+  },
+  "idle_bonus_2": {
+   "fps": 60,
+   "frames": 132,
+   "seconds": 2.2,
+   "loop": false
+  },
+  "idle_bonus_3": {
+   "fps": 60,
+   "frames": 150,
+   "seconds": 2.5,
+   "loop": false
+  },
+  "idle_bonus_4": {
+   "fps": 60,
+   "frames": 120,
+   "seconds": 2.0,
+   "loop": false
+  },
+  "idle_bonus_5": {
+   "fps": 60,
+   "frames": 84,
+   "seconds": 1.4,
+   "loop": false
+  },
+  "idle_bonus_6": {
+   "fps": 60,
+   "frames": 168,
+   "seconds": 2.8,
+   "loop": false
+  },
+  "reaction_trait_active_touch": {
+   "fps": 60,
+   "frames": 96,
+   "seconds": 1.6,
+   "loop": false
+  },
+  "reaction_trait_active_treat": {
+   "fps": 60,
+   "frames": 180,
+   "seconds": 3.0,
+   "loop": false
+  },
+  "reaction_trait_curious_touch": {
+   "fps": 60,
+   "frames": 108,
+   "seconds": 1.8,
+   "loop": false
+  },
+  "reaction_trait_curious_treat": {
+   "fps": 60,
+   "frames": 204,
+   "seconds": 3.4,
+   "loop": false
+  },
+  "reaction_trait_affectionate_touch": {
+   "fps": 60,
+   "frames": 132,
+   "seconds": 2.2,
+   "loop": false
+  },
+  "reaction_trait_affectionate_treat": {
+   "fps": 60,
+   "frames": 216,
+   "seconds": 3.6,
+   "loop": false
+  },
+  "reaction_trait_calm_touch": {
+   "fps": 60,
+   "frames": 108,
+   "seconds": 1.8,
+   "loop": false
+  },
+  "reaction_trait_calm_treat": {
+   "fps": 60,
+   "frames": 216,
+   "seconds": 3.6,
+   "loop": false
+  },
+  "reaction_trait_independent_touch": {
+   "fps": 60,
+   "frames": 84,
+   "seconds": 1.4,
+   "loop": false
+  },
+  "reaction_trait_independent_treat": {
+   "fps": 60,
+   "frames": 144,
+   "seconds": 2.4,
+   "loop": false
+  },
+  "reaction_trait_reserved_touch": {
+   "fps": 60,
+   "frames": 132,
+   "seconds": 2.2,
+   "loop": false
+  },
+  "reaction_trait_reserved_treat": {
+   "fps": 60,
+   "frames": 192,
+   "seconds": 3.2,
+   "loop": false
+  },
+  "emo_joy": {
+   "fps": 60,
+   "frames": 180,
+   "seconds": 3.0,
+   "loop": false
+  },
+  "emo_delight": {
+   "fps": 60,
+   "frames": 180,
+   "seconds": 3.0,
+   "loop": false
+  },
+  "emo_fear": {
+   "fps": 60,
+   "frames": 180,
+   "seconds": 3.0,
+   "loop": false
+  },
+  "emo_sorry": {
+   "fps": 60,
+   "frames": 180,
+   "seconds": 3.0,
+   "loop": false
+  },
+  "emo_cry": {
+   "fps": 60,
+   "frames": 300,
+   "seconds": 5.0,
+   "loop": false
+  },
+  "emo_kiss": {
+   "fps": 60,
+   "frames": 216,
+   "seconds": 3.6,
+   "loop": false
+  },
+  "emo_tender": {
+   "fps": 60,
+   "frames": 216,
+   "seconds": 3.6,
+   "loop": false
+  },
+  "emo_anger": {
+   "fps": 60,
+   "frames": 180,
+   "seconds": 3.0,
+   "loop": false
+  },
+  "emo_doubt": {
+   "fps": 60,
+   "frames": 216,
+   "seconds": 3.6,
+   "loop": false
+  },
+  "emo_wink": {
+   "fps": 60,
+   "frames": 150,
+   "seconds": 2.5,
+   "loop": false
+  },
+  "emo_shy": {
+   "fps": 60,
+   "frames": 216,
+   "seconds": 3.6,
+   "loop": false
+  },
+  "emo_confused": {
+   "fps": 60,
+   "frames": 180,
+   "seconds": 3.0,
+   "loop": false
+  },
+  "mood_happy": {
+   "fps": 60,
+   "frames": 720,
+   "seconds": 12.0,
+   "loop": false
+  },
+  "mood_sad": {
+   "fps": 60,
+   "frames": 720,
+   "seconds": 12.0,
+   "loop": false
+  },
+  "mood_hungry": {
+   "fps": 60,
+   "frames": 720,
+   "seconds": 12.0,
+   "loop": false
+  },
+  "mood_sleepy": {
+   "fps": 60,
+   "frames": 720,
+   "seconds": 12.0,
+   "loop": false
+  },
+  "mood_dirty": {
+   "fps": 60,
+   "frames": 720,
+   "seconds": 12.0,
+   "loop": false
+  },
+  "mood_asleep": {
+   "fps": 60,
+   "frames": 720,
+   "seconds": 12.0,
+   "loop": false
+  },
+  "idle_trait_active": {
+   "fps": 60,
+   "frames": 720,
+   "seconds": 12.0,
+   "loop": false
+  },
+  "idle_trait_curious": {
+   "fps": 60,
+   "frames": 720,
+   "seconds": 12.0,
+   "loop": false
+  },
+  "idle_trait_affectionate": {
+   "fps": 60,
+   "frames": 720,
+   "seconds": 12.0,
+   "loop": false
+  },
+  "idle_trait_calm": {
+   "fps": 60,
+   "frames": 720,
+   "seconds": 12.0,
+   "loop": false
+  },
+  "idle_trait_independent": {
+   "fps": 60,
+   "frames": 720,
+   "seconds": 12.0,
+   "loop": false
+  },
+  "idle_trait_reserved": {
+   "fps": 60,
+   "frames": 720,
+   "seconds": 12.0,
+   "loop": false
+  },
+  "mood_normal": {
+   "fps": 60,
+   "frames": 720,
+   "seconds": 12.0,
+   "loop": false
+  },
+  "mop_zero": {
+   "fps": 60,
+   "frames": 1,
+   "seconds": 0.02,
+   "loop": false
+  },
+  "mop_rest": {
+   "fps": 60,
+   "frames": 1,
+   "seconds": 0.02,
+   "loop": false
+  },
+  "mop_open": {
+   "fps": 60,
+   "frames": 1,
+   "seconds": 0.02,
+   "loop": false
+  },
+  "mop_yawn": {
+   "fps": 60,
+   "frames": 1,
+   "seconds": 0.02,
+   "loop": false
+  },
+  "mop_chew": {
+   "fps": 60,
+   "frames": 1,
+   "seconds": 0.02,
+   "loop": false
+  },
+  "mop_sad": {
+   "fps": 60,
+   "frames": 1,
+   "seconds": 0.02,
+   "loop": false
+  },
+  "mop_pout": {
+   "fps": 60,
+   "frames": 1,
+   "seconds": 0.02,
+   "loop": false
+  },
+  "mop_sleepy": {
+   "fps": 60,
+   "frames": 1,
+   "seconds": 0.02,
+   "loop": false
+  },
+  "mop_content": {
+   "fps": 60,
+   "frames": 1,
+   "seconds": 0.02,
+   "loop": false
+  },
+  "mop_o": {
+   "fps": 60,
+   "frames": 1,
+   "seconds": 0.02,
+   "loop": false
+  },
+  "mop_kiss": {
+   "fps": 60,
+   "frames": 1,
+   "seconds": 0.02,
+   "loop": false
+  },
+  "mop_d": {
+   "fps": 60,
+   "frames": 1,
+   "seconds": 0.02,
+   "loop": false
+  },
+  "mop_laugh": {
+   "fps": 60,
+   "frames": 1,
+   "seconds": 0.02,
+   "loop": false
+  },
+  "mop_delight": {
+   "fps": 60,
+   "frames": 1,
+   "seconds": 0.02,
+   "loop": false
+  },
+  "mop_frown": {
+   "fps": 60,
+   "frames": 1,
+   "seconds": 0.02,
+   "loop": false
+  },
+  "mop_sob": {
+   "fps": 60,
+   "frames": 1,
+   "seconds": 0.02,
+   "loop": false
+  },
+  "mop_munch": {
+   "fps": 60,
+   "frames": 1,
+   "seconds": 0.02,
+   "loop": false
+  },
+  "mop_gape": {
+   "fps": 60,
+   "frames": 1,
+   "seconds": 0.02,
+   "loop": false
+  },
+  "idle_life": {
+   "fps": 60,
+   "frames": 720,
+   "seconds": 12.0,
+   "loop": true
+  },
+  "idle_calm": {
+   "fps": 60,
+   "frames": 720,
+   "seconds": 12.0,
+   "loop": true
+  },
+  "pose_body_off": {
+   "fps": 60,
+   "frames": 1,
+   "seconds": 0.02,
+   "loop": false
+  },
+  "idle_asleep": {
+   "fps": 60,
+   "frames": 768,
+   "seconds": 12.8,
+   "loop": true
+  },
+  "pose_eyes_shut": {
+   "fps": 60,
+   "frames": 1,
+   "seconds": 0.02,
+   "loop": false
+  },
+  "pose_eyes_squash": {
+   "fps": 60,
+   "frames": 1,
+   "seconds": 0.02,
+   "loop": false
+  },
+  "face_demo": {
+   "fps": 60,
+   "frames": 1332,
+   "seconds": 22.2,
+   "loop": true
+  },
+  "demo_moves": {
+   "fps": 60,
+   "frames": 600,
+   "seconds": 10.0,
+   "loop": true
+  }
+ },
+ "bear_girl_v2": {
+  "emo_smile": {
+   "fps": 60,
+   "frames": 168,
+   "seconds": 2.8,
+   "loop": false
+  },
+  "emo_laugh": {
+   "fps": 60,
+   "frames": 240,
+   "seconds": 4.0,
+   "loop": false
+  },
+  "emo_surprised": {
+   "fps": 60,
+   "frames": 132,
+   "seconds": 2.2,
+   "loop": false
+  },
+  "emo_sad": {
+   "fps": 60,
+   "frames": 270,
+   "seconds": 4.5,
+   "loop": false
+  },
+  "emo_chew": {
+   "fps": 60,
+   "frames": 248,
+   "seconds": 4.13,
+   "loop": false
+  },
+  "emo_lick": {
+   "fps": 60,
+   "frames": 180,
+   "seconds": 3.0,
+   "loop": false
+  },
+  "emo_yawn": {
+   "fps": 60,
+   "frames": 216,
+   "seconds": 3.6,
+   "loop": false
+  },
+  "emo_sleepy": {
+   "fps": 60,
+   "frames": 210,
+   "seconds": 3.5,
+   "loop": false
+  },
+  "emo_upset": {
+   "fps": 60,
+   "frames": 240,
+   "seconds": 4.0,
+   "loop": false
+  },
+  "emo_love": {
+   "fps": 60,
+   "frames": 216,
+   "seconds": 3.6,
+   "loop": false
+  },
+  "pet_face": {
+   "fps": 60,
+   "frames": 40,
+   "seconds": 0.67,
+   "loop": false
+  },
+  "pet_pass": {
+   "fps": 60,
+   "frames": 48,
+   "seconds": 0.8,
+   "loop": false
+  },
+  "pet_out": {
+   "fps": 60,
+   "frames": 60,
+   "seconds": 1.0,
+   "loop": false
+  },
+  "act_pet_b": {
+   "fps": 60,
+   "frames": 150,
+   "seconds": 2.5,
+   "loop": false
+  },
+  "pet_startle": {
+   "fps": 60,
+   "frames": 72,
+   "seconds": 1.2,
+   "loop": false
+  },
+  "idle_bonus_1": {
+   "fps": 60,
+   "frames": 176,
+   "seconds": 2.93,
+   "loop": false
+  },
+  "idle_bonus_2": {
+   "fps": 60,
+   "frames": 150,
+   "seconds": 2.5,
+   "loop": false
+  },
+  "idle_bonus_3": {
+   "fps": 60,
+   "frames": 162,
+   "seconds": 2.7,
+   "loop": false
+  },
+  "idle_bonus_4": {
+   "fps": 60,
+   "frames": 132,
+   "seconds": 2.2,
+   "loop": false
+  },
+  "idle_bonus_5": {
+   "fps": 60,
+   "frames": 120,
+   "seconds": 2.0,
+   "loop": false
+  },
+  "idle_bonus_6": {
+   "fps": 60,
+   "frames": 180,
+   "seconds": 3.0,
+   "loop": false
+  },
+  "reaction_trait_active_touch": {
+   "fps": 60,
+   "frames": 102,
+   "seconds": 1.7,
+   "loop": false
+  },
+  "reaction_trait_active_treat": {
+   "fps": 60,
+   "frames": 180,
+   "seconds": 3.0,
+   "loop": false
+  },
+  "reaction_trait_curious_touch": {
+   "fps": 60,
+   "frames": 114,
+   "seconds": 1.9,
+   "loop": false
+  },
+  "reaction_trait_curious_treat": {
+   "fps": 60,
+   "frames": 204,
+   "seconds": 3.4,
+   "loop": false
+  },
+  "reaction_trait_affectionate_touch": {
+   "fps": 60,
+   "frames": 144,
+   "seconds": 2.4,
+   "loop": false
+  },
+  "reaction_trait_affectionate_treat": {
+   "fps": 60,
+   "frames": 216,
+   "seconds": 3.6,
+   "loop": false
+  },
+  "reaction_trait_calm_touch": {
+   "fps": 60,
+   "frames": 114,
+   "seconds": 1.9,
+   "loop": false
+  },
+  "reaction_trait_calm_treat": {
+   "fps": 60,
+   "frames": 216,
+   "seconds": 3.6,
+   "loop": false
+  },
+  "reaction_trait_independent_touch": {
+   "fps": 60,
+   "frames": 90,
+   "seconds": 1.5,
+   "loop": false
+  },
+  "reaction_trait_independent_treat": {
+   "fps": 60,
+   "frames": 144,
+   "seconds": 2.4,
+   "loop": false
+  },
+  "reaction_trait_reserved_touch": {
+   "fps": 60,
+   "frames": 138,
+   "seconds": 2.3,
+   "loop": false
+  },
+  "reaction_trait_reserved_treat": {
+   "fps": 60,
+   "frames": 192,
+   "seconds": 3.2,
+   "loop": false
+  },
+  "emo_joy": {
+   "fps": 60,
+   "frames": 180,
+   "seconds": 3.0,
+   "loop": false
+  },
+  "emo_delight": {
+   "fps": 60,
+   "frames": 180,
+   "seconds": 3.0,
+   "loop": false
+  },
+  "emo_fear": {
+   "fps": 60,
+   "frames": 180,
+   "seconds": 3.0,
+   "loop": false
+  },
+  "emo_sorry": {
+   "fps": 60,
+   "frames": 180,
+   "seconds": 3.0,
+   "loop": false
+  },
+  "emo_cry": {
+   "fps": 60,
+   "frames": 300,
+   "seconds": 5.0,
+   "loop": false
+  },
+  "emo_kiss": {
+   "fps": 60,
+   "frames": 216,
+   "seconds": 3.6,
+   "loop": false
+  },
+  "emo_tender": {
+   "fps": 60,
+   "frames": 216,
+   "seconds": 3.6,
+   "loop": false
+  },
+  "emo_anger": {
+   "fps": 60,
+   "frames": 180,
+   "seconds": 3.0,
+   "loop": false
+  },
+  "emo_doubt": {
+   "fps": 60,
+   "frames": 216,
+   "seconds": 3.6,
+   "loop": false
+  },
+  "emo_wink": {
+   "fps": 60,
+   "frames": 150,
+   "seconds": 2.5,
+   "loop": false
+  },
+  "emo_shy": {
+   "fps": 60,
+   "frames": 216,
+   "seconds": 3.6,
+   "loop": false
+  },
+  "emo_confused": {
+   "fps": 60,
+   "frames": 180,
+   "seconds": 3.0,
+   "loop": false
+  },
+  "mood_happy": {
+   "fps": 60,
+   "frames": 720,
+   "seconds": 12.0,
+   "loop": false
+  },
+  "mood_sad": {
+   "fps": 60,
+   "frames": 720,
+   "seconds": 12.0,
+   "loop": false
+  },
+  "mood_hungry": {
+   "fps": 60,
+   "frames": 720,
+   "seconds": 12.0,
+   "loop": false
+  },
+  "mood_sleepy": {
+   "fps": 60,
+   "frames": 720,
+   "seconds": 12.0,
+   "loop": false
+  },
+  "mood_dirty": {
+   "fps": 60,
+   "frames": 720,
+   "seconds": 12.0,
+   "loop": false
+  },
+  "mood_asleep": {
+   "fps": 60,
+   "frames": 720,
+   "seconds": 12.0,
+   "loop": false
+  },
+  "idle_trait_active": {
+   "fps": 60,
+   "frames": 720,
+   "seconds": 12.0,
+   "loop": false
+  },
+  "idle_trait_curious": {
+   "fps": 60,
+   "frames": 720,
+   "seconds": 12.0,
+   "loop": false
+  },
+  "idle_trait_affectionate": {
+   "fps": 60,
+   "frames": 720,
+   "seconds": 12.0,
+   "loop": false
+  },
+  "idle_trait_calm": {
+   "fps": 60,
+   "frames": 720,
+   "seconds": 12.0,
+   "loop": false
+  },
+  "idle_trait_independent": {
+   "fps": 60,
+   "frames": 720,
+   "seconds": 12.0,
+   "loop": false
+  },
+  "idle_trait_reserved": {
+   "fps": 60,
+   "frames": 720,
+   "seconds": 12.0,
+   "loop": false
+  },
+  "mood_normal": {
+   "fps": 60,
+   "frames": 720,
+   "seconds": 12.0,
+   "loop": false
+  },
+  "mop_zero": {
+   "fps": 60,
+   "frames": 1,
+   "seconds": 0.02,
+   "loop": false
+  },
+  "mop_rest": {
+   "fps": 60,
+   "frames": 1,
+   "seconds": 0.02,
+   "loop": false
+  },
+  "mop_open": {
+   "fps": 60,
+   "frames": 1,
+   "seconds": 0.02,
+   "loop": false
+  },
+  "mop_yawn": {
+   "fps": 60,
+   "frames": 1,
+   "seconds": 0.02,
+   "loop": false
+  },
+  "mop_chew": {
+   "fps": 60,
+   "frames": 1,
+   "seconds": 0.02,
+   "loop": false
+  },
+  "mop_sad": {
+   "fps": 60,
+   "frames": 1,
+   "seconds": 0.02,
+   "loop": false
+  },
+  "mop_pout": {
+   "fps": 60,
+   "frames": 1,
+   "seconds": 0.02,
+   "loop": false
+  },
+  "mop_sleepy": {
+   "fps": 60,
+   "frames": 1,
+   "seconds": 0.02,
+   "loop": false
+  },
+  "mop_content": {
+   "fps": 60,
+   "frames": 1,
+   "seconds": 0.02,
+   "loop": false
+  },
+  "mop_o": {
+   "fps": 60,
+   "frames": 1,
+   "seconds": 0.02,
+   "loop": false
+  },
+  "mop_kiss": {
+   "fps": 60,
+   "frames": 1,
+   "seconds": 0.02,
+   "loop": false
+  },
+  "mop_d": {
+   "fps": 60,
+   "frames": 1,
+   "seconds": 0.02,
+   "loop": false
+  },
+  "mop_laugh": {
+   "fps": 60,
+   "frames": 1,
+   "seconds": 0.02,
+   "loop": false
+  },
+  "mop_delight": {
+   "fps": 60,
+   "frames": 1,
+   "seconds": 0.02,
+   "loop": false
+  },
+  "mop_frown": {
+   "fps": 60,
+   "frames": 1,
+   "seconds": 0.02,
+   "loop": false
+  },
+  "mop_sob": {
+   "fps": 60,
+   "frames": 1,
+   "seconds": 0.02,
+   "loop": false
+  },
+  "mop_munch": {
+   "fps": 60,
+   "frames": 1,
+   "seconds": 0.02,
+   "loop": false
+  },
+  "mop_gape": {
+   "fps": 60,
+   "frames": 1,
+   "seconds": 0.02,
+   "loop": false
+  },
+  "idle_life": {
+   "fps": 60,
+   "frames": 720,
+   "seconds": 12.0,
+   "loop": true
+  },
+  "idle_calm": {
+   "fps": 60,
+   "frames": 720,
+   "seconds": 12.0,
+   "loop": true
+  },
+  "pose_body_off": {
+   "fps": 60,
+   "frames": 1,
+   "seconds": 0.02,
+   "loop": false
+  },
+  "idle_asleep": {
+   "fps": 60,
+   "frames": 768,
+   "seconds": 12.8,
+   "loop": true
+  },
+  "pose_eyes_shut": {
+   "fps": 60,
+   "frames": 1,
+   "seconds": 0.02,
+   "loop": false
+  },
+  "pose_eyes_squash": {
+   "fps": 60,
+   "frames": 1,
+   "seconds": 0.02,
+   "loop": false
+  },
+  "face_demo": {
+   "fps": 60,
+   "frames": 1332,
+   "seconds": 22.2,
+   "loop": true
+  },
+  "demo_moves": {
+   "fps": 60,
+   "frames": 600,
+   "seconds": 10.0,
+   "loop": true
+  }
+ }
+}

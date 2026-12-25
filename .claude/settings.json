@@ -1,0 +1,96 @@
+{
+  "permissions": {
+    "allow": [
+      "mcp__ElevenLabs",
+      "mcp__ElevenLabs__*",
+      "mcp__Higgsfield",
+      "mcp__32fb6f4f-19f5-43a7-93e7-08f67a96af7b",
+      "mcp__Higgsfield__balance",
+      "mcp__Higgsfield__models_explore",
+      "mcp__Higgsfield__get_workflow_instructions",
+      "mcp__Higgsfield__media_upload",
+      "mcp__Higgsfield__media_import_url",
+      "mcp__Higgsfield__media_confirm",
+      "mcp__Higgsfield__generate_3d",
+      "mcp__Higgsfield__generate_image",
+      "mcp__Higgsfield__generate_image_batch",
+      "mcp__Higgsfield__generate_video",
+      "mcp__Higgsfield__jobs_wait",
+      "mcp__Higgsfield__job_display",
+      "mcp__Higgsfield__show_generation_by_ids",
+      "mcp__Higgsfield__animation_actions",
+      "mcp__Higgsfield__remove_background",
+      "mcp__Higgsfield__upscale_image",
+      "mcp__32fb6f4f-19f5-43a7-93e7-08f67a96af7b__balance",
+      "mcp__32fb6f4f-19f5-43a7-93e7-08f67a96af7b__models_explore",
+      "mcp__32fb6f4f-19f5-43a7-93e7-08f67a96af7b__get_workflow_instructions",
+      "mcp__32fb6f4f-19f5-43a7-93e7-08f67a96af7b__media_upload",
+      "mcp__32fb6f4f-19f5-43a7-93e7-08f67a96af7b__media_import_url",
+      "mcp__32fb6f4f-19f5-43a7-93e7-08f67a96af7b__media_confirm",
+      "mcp__32fb6f4f-19f5-43a7-93e7-08f67a96af7b__generate_3d",
+      "mcp__32fb6f4f-19f5-43a7-93e7-08f67a96af7b__generate_image",
+      "mcp__32fb6f4f-19f5-43a7-93e7-08f67a96af7b__generate_image_batch",
+      "mcp__32fb6f4f-19f5-43a7-93e7-08f67a96af7b__generate_video",
+      "mcp__32fb6f4f-19f5-43a7-93e7-08f67a96af7b__jobs_wait",
+      "mcp__32fb6f4f-19f5-43a7-93e7-08f67a96af7b__job_display",
+      "mcp__32fb6f4f-19f5-43a7-93e7-08f67a96af7b__show_generation_by_ids",
+      "mcp__32fb6f4f-19f5-43a7-93e7-08f67a96af7b__animation_actions",
+      "mcp__32fb6f4f-19f5-43a7-93e7-08f67a96af7b__remove_background",
+      "mcp__32fb6f4f-19f5-43a7-93e7-08f67a96af7b__upscale_image",
+      "Bash",
+      "Read",
+      "Write",
+      "Edit",
+      "mcp__ElevenLabs__creative_run_flow_nodes",
+      "mcp__ElevenLabs__creative_generate_image",
+      "mcp__ElevenLabs__creative_generate_video",
+      "mcp__ElevenLabs__creative_edit_image",
+      "mcp__ElevenLabs__creative_get_flow_run_status",
+      "mcp__ElevenLabs__creative_get_flow",
+      "mcp__ElevenLabs__creative_get_generations",
+      "mcp__ElevenLabs__creative_update_node",
+      "mcp__ElevenLabs__creative_add_flow_node",
+      "mcp__ElevenLabs__creative_add_flow_asset_node",
+      "mcp__ElevenLabs__creative_connect_flow_nodes",
+      "mcp__ElevenLabs__creative_create_flow",
+      "mcp__ElevenLabs__creative_get_model_schema",
+      "mcp__ElevenLabs__creative_get_model_guide",
+      "mcp__ElevenLabs__creative_get_available_assets",
+      "mcp__ElevenLabs__account_get_usage"
+    ]
+  },
+  "hooks": {
+    "PreCompact": [
+      {
+        "matcher": "manual|auto",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"$CLAUDE_PROJECT_DIR\"/tool/save/save_state.sh",
+            "timeout": 60,
+            "statusMessage": "Сохраняю состояние проекта"
+          }
+        ]
+      }
+    ],
+    "SessionStart": [
+      {
+        "matcher": "compact|resume|startup",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"$CLAUDE_PROJECT_DIR\"/tool/save/show_status.sh",
+            "timeout": 10,
+            "statusMessage": "Читаю, где мы остановились"
+          },
+          {
+            "type": "command",
+            "command": "\"$CLAUDE_PROJECT_DIR\"/tool/save/show_rules.sh",
+            "timeout": 10,
+            "statusMessage": "Читаю правила 3D"
+          }
+        ]
+      }
+    ]
+  }
+}

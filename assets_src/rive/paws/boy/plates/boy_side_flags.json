@@ -1,0 +1,170 @@
+{
+ "id": "boy_side",
+ "source": {
+  "project": "proj_m1",
+  "scene_md5": "43fbfaa486b04689e8280e273a9b3243",
+  "riv_md5": "547550beb05e3522aa9a2d26606b48b0",
+  "app_riv_md5": "547550beb05e3522aa9a2d26606b48b0"
+ },
+ "frame": {
+  "size_px": 1404,
+  "frame_F_canvas_px": [
+   -24,
+   460,
+   1380,
+   1864
+  ],
+  "background": "#808080",
+  "art_from_plate": [
+   0.629817,
+   70.8133,
+   140.4156
+  ],
+  "note": "артборд = k·px подложки + (bx; by); холст слоёв px = px подложки·1404/size + (−24; 460)",
+  "crop": {
+   "bear_wu": {
+    "top": 43.4,
+    "bottom": 983.4,
+    "left": 226.8,
+    "right": 800.8
+   },
+   "frame_wu": {
+    "top": 140.4,
+    "bottom": 1024.7,
+    "left": 70.8,
+    "right": 955.1
+   },
+   "cut_top_wu": 97.0,
+   "margin_bottom_wu": 41.3,
+   "margin_left_wu": 156.0,
+   "margin_right_wu": 154.3,
+   "edge_rows_px": {
+    "top": 199,
+    "bottom": 0,
+    "left": 0,
+    "right": 0
+   },
+   "note": "⚠ ждёт решения: кадр F (п. 1.3) срезает верхушку капюшона; п. 0.6 и 5.1 — «в кадре целый мишка». Либо сдвинуть F вверх (тогда и масштаб приёмки, и подложки заново), либо в промте прямо сказать, что верх капюшона срезан кадром"
+  }
+ },
+ "pose": "покой: idle_life@0, руки, лапы и тени кромки на руке убраны, shirt_flat и угол кофты — 1",
+ "face": {
+  "source": "mood_happy@0",
+  "channels": [
+   "e_apple_l",
+   "e_apple_r",
+   "e_cheek_l",
+   "e_cheek_r",
+   "e_chin",
+   "e_ear_l1",
+   "e_ear_l2",
+   "e_ear_r1",
+   "e_ear_r2",
+   "e_face",
+   "e_fore_c",
+   "e_jaw",
+   "e_mouth_l",
+   "e_mouth_r",
+   "e_muzzle",
+   "e_nose",
+   "e_seam_c",
+   "e_seam_l1",
+   "e_seam_l10",
+   "e_seam_l2",
+   "e_seam_l3",
+   "e_seam_l4",
+   "e_seam_l5",
+   "e_seam_l6",
+   "e_seam_l7",
+   "e_seam_l8",
+   "e_seam_l9",
+   "e_seam_r1",
+   "e_seam_r10",
+   "e_seam_r2",
+   "e_seam_r3",
+   "e_seam_r4",
+   "e_seam_r5",
+   "e_seam_r6",
+   "e_seam_r7",
+   "e_seam_r8",
+   "e_seam_r9",
+   "e_zyg_l",
+   "e_zyg_r",
+   "face_blush_img"
+  ]
+ },
+ "side_dark": {
+  "L": -10.0,
+  "px": 20.0,
+  "below_P_px": 20.0
+ },
+ "feather_px": 10.0,
+ "crease": {
+  "L": 7.0,
+  "note": "тёмные клинья складок «к руке» вплотную к скрытой зоне, ниже середины T…P — подняты к свету соседней кофты, вязка своя"
+ },
+ "contour": "C_s (geometry.json), сплайн x(y), средний отход 0.3 ед., вверх — касательной под кромку капюшона на 8.0 ед.",
+ "specks_px": 2,
+ "arms": null,
+ "paws": null,
+ "bow": null,
+ "sides": {
+  "l": {
+   "fill_lab": [
+    75.71,
+    -7.06,
+    -19.9
+   ],
+   "fill_rgb": [
+    149,
+    192,
+    223
+   ],
+   "spline_max_dev_wu_above_P": 0.39,
+   "contour_top_wu": 516.28,
+   "contour_bottom_wu": 746.91,
+   "hidden_area_wu2": 6234.9,
+   "visible_ref_px": 13095,
+   "crease_lifted": {
+    "px": 623,
+    "box_px": [
+     464,
+     775,
+     510,
+     814
+    ],
+    "max_lift_L": 19.1
+   },
+   "dark_below_P_px": 295
+  },
+  "r": {
+   "fill_lab": [
+    75.45,
+    -6.9,
+    -19.64
+   ],
+   "fill_rgb": [
+    149,
+    191,
+    222
+   ],
+   "spline_max_dev_wu_above_P": 0.37,
+   "contour_top_wu": 505.93,
+   "contour_bottom_wu": 742.5,
+   "hidden_area_wu2": 7524.7,
+   "visible_ref_px": 14500,
+   "crease_lifted": {
+    "px": 661,
+    "box_px": [
+     918,
+     817,
+     957,
+     852
+    ],
+    "max_lift_L": 22.2
+   },
+   "dark_below_P_px": 290
+  }
+ },
+ "rig_defects": "у угла P слева — гладкий светлый диск угла кофты (shirt_fill) без вязки: огрех рига, на подсказке только затемнён у контура"
+}

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Имя приложения под иконкой. Английский — и для языков, которых нет в
+     приложении (как Info.plist на iPhone). -->
+<resources>
+    <string name="app_name">Teddy Tales</string>
+</resources>
